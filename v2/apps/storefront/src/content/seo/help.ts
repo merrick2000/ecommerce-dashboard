@@ -107,6 +107,42 @@ export const HELP: HelpArticle[] = [
     faqs: [{ q: { fr: 'Ma boutique a-t-elle une page d’accueil ?', en: 'Does my store have a home page?' }, a: { fr: 'Oui : votre-nom.zurisell.store présente tous vos produits en vente, et chaque produit a sa page de vente.', en: 'Yes: your-name.zurisell.store lists all your products on sale, and each product has its own sales page.' } }],
   },
   {
+    slug: { fr: 'popups-marketing-et-preuve-sociale', en: 'marketing-popups-and-social-proof' },
+    topic: 'sell',
+    title: { fr: 'Popups marketing, ventes récentes et urgence : récupérer les visiteurs qui hésitent', en: 'Marketing popups, recent sales and urgency: win back hesitant visitors' },
+    description: { fr: 'Popup au moment où le visiteur veut partir ou abandonne le formulaire, code promo appliqué tout seul, compte à rebours, ventes récentes et stock limité : ce que propose Zuri et comment le régler.', en: 'Popup when the visitor is about to leave or abandons the form, promo code applied automatically, countdown, recent sales and limited stock: what Zuri offers and how to set it up.' },
+    answer: {
+      fr: 'Dans le menu Marketing de Zuri, vous créez des popups qui s’ouvrent au bon moment (le visiteur veut partir, a commencé le formulaire sans finir, revient sur la page…), avec un code promo appliqué tout seul au formulaire, un compte à rebours ou la demande de son numéro WhatsApp. Vous ajoutez aussi une popup de ventes récentes et des éléments d’urgence placés où vous voulez sur la page.',
+      en: 'In Zuri’s Marketing menu, you create popups that open at the right moment (the visitor is about to leave, started the form without finishing, comes back to the page…), with a promo code applied to the form automatically, a countdown or a request for their WhatsApp number. You can also add a recent sales popup and urgency elements placed wherever you want on the page.',
+    },
+    blocks: [
+      { type: 'h2', text: { fr: 'Des popups qui s’ouvrent au bon moment', en: 'Popups that open at the right moment' } },
+      { type: 'list', items: [
+        { fr: 'Huit moments au choix : le visiteur veut quitter la page, après un temps, après avoir lu une partie de la page, quand il ne fait plus rien, formulaire commencé mais pas envoyé, arrivé au formulaire sans le remplir, deuxième visite, retour sur l’onglet.', en: 'Eight moments to choose from: the visitor is about to leave, after some time, after reading part of the page, when idle, form started but not sent, reached the form without filling it in, second visit, back to the tab.' },
+        { fr: 'Plusieurs moments par popup : elle s’ouvre dès que l’un arrive, ou seulement quand tous sont arrivés.', en: 'Several moments per popup: it opens as soon as one happens, or only once all of them have.' },
+        { fr: 'Un code promo affiché et appliqué tout seul au formulaire de commande, vérifié à chaque visite (désactivé, expiré ou épuisé, il n’est pas montré).', en: 'A promo code shown and applied to the order form automatically, checked on every visit (disabled, expired or used up, it is not shown).' },
+        { fr: 'Un compte à rebours propre à chaque visiteur, ou jusqu’à la fin du code promo.', en: 'A countdown unique to each visitor, or until the promo code ends.' },
+        { fr: 'Le code contre le numéro WhatsApp : le visiteur laisse son numéro pour voir le code, et vous pouvez le relancer même s’il ne commande pas tout de suite.', en: 'The code in exchange for a WhatsApp number: the visitor leaves their number to see the code, and you can follow up even if they do not order right away.' },
+        { fr: 'Après fermeture, une petite pastille rappelle le code dans un coin de l’écran.', en: 'After closing, a small badge reminds them of the code in a corner of the screen.' },
+      ] },
+      { type: 'h2', text: { fr: 'Un design libre, pensé pour le téléphone', en: 'Free design, built for phones' } },
+      { type: 'p', text: { fr: 'Image entière ou recadrée, en haut, à gauche ou en fond ; couleurs, largeur, forme du bouton, animation ; panneau en bas, au centre ou plein écran sur téléphone. Le bouton reste toujours visible. Des modèles prêts à l’emploi (avant de partir, formulaire commencé, visiteur de retour…) et un aperçu fidèle téléphone et ordinateur. Une seule popup par visite, jamais après une commande, avec une fréquence réglable.', en: 'Full or cropped image, at the top, on the left or as a background; colours, width, button shape, animation; bottom sheet, centred or full screen on phones. The button always stays visible. Ready made templates (before leaving, form started, returning visitor…) and an accurate phone and desktop preview. One popup per visit, never after an order, with an adjustable frequency.' } },
+      { type: 'h2', text: { fr: 'Preuve sociale et urgence', en: 'Social proof and urgency' } },
+      { type: 'list', items: [
+        { fr: 'Popup de ventes récentes : vos vraies commandes et les messages que vous ajoutez, en carte avec la photo du produit, discrète, en pastille, sombre, ou en notification en haut de l’écran comme sur un téléphone.', en: 'Recent sales popup: your real orders and the messages you add, as a card with the product photo, discreet, pill, dark, or as a notification at the top of the screen like on a phone.' },
+        { fr: 'Compte à rebours (par visiteur, jusqu’à minuit ou jusqu’à une date), stock limité avec jauge, visiteurs en ce moment : chacun placé où vous voulez, avec son style et sa couleur.', en: 'Countdown (per visitor, until midnight or until a date), limited stock with a gauge, visitors right now: each placed wherever you want, with its own style and colour.' },
+        { fr: 'Chaque produit peut activer ou masquer popups et urgence, et afficher son propre stock.', en: 'Each product can turn popups and urgency on or off, and show its own stock.' },
+      ] },
+      { type: 'h2', text: { fr: 'Mesurer', en: 'Measure' } },
+      { type: 'p', text: { fr: 'Pour chaque popup marketing : vues, clics, numéros laissés et commandes passées avec son code, sur 30 jours.', en: 'For each marketing popup: views, clicks, numbers left and orders placed with its code, over 30 days.' } },
+    ],
+    faqs: [
+      { q: { fr: 'Les popups ralentissent-elles la page ?', en: 'Do popups slow down the page?' }, a: { fr: 'Non : leur code ne se charge qu’une fois la page affichée, et seulement si une popup vise ce produit.', en: 'No: their code only loads once the page is displayed, and only if a popup targets this product.' } },
+      { q: { fr: 'Un client qui vient de commander voit-il encore des popups ?', en: 'Does a customer who just ordered still see popups?' }, a: { fr: 'Non, plus aucune popup marketing ne s’ouvre pour lui.', en: 'No, no marketing popup opens for them anymore.' } },
+    ],
+    links: [{ label: { fr: 'Ouvrir le menu Marketing', en: 'Open the Marketing menu' }, href: `${APP}/stores` }],
+  },
+  {
     slug: { fr: 'variantes-stock-et-packs', en: 'variants-stock-and-bundles' },
     topic: 'sell',
     title: { fr: 'Variantes, stock, packs et prix dans plusieurs devises', en: 'Variants, stock, bundles and multi currency prices' },

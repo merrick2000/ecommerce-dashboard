@@ -3,10 +3,14 @@
  * (communes, repères de livraison, notes locales) et des données du pays (devise, Mobile Money).
  * Règles : aucun tiret long ou moyen, aucun emoji, aucune statistique inventée, ton prudent sur les faits locaux.
  */
+import { CURRENCIES } from '@zuri/shared'
 import { COUNTRIES } from './countries'
+import { CITIES_W1_AUSTRALE } from './countries-w1-australe'
+import { CITIES_W1_NORD_EST } from './countries-w1-nord-est'
+import { CITIES_W1_PETITS } from './countries-w1-petits'
 import type { CityPage, L10n } from './types'
 
-interface CityData {
+export interface CityData {
   slug: string
   name: string
   country: string
@@ -57,6 +61,10 @@ const build = (d: CityData): CityPage => {
   const mm = c.mobileMoney.length ? c.mobileMoney.join(', ') : ''
   const a3 = d.areas.slice(0, 3).join(', ')
   const cur = c.currency.code
+  // Devise que Zuri sait afficher ; sinon prix en USD (ou EUR) avec le montant local précisé, comme sur la page pays.
+  const managed = (CURRENCIES as readonly string[]).includes(cur)
+  const priceFr = managed ? `Tes prix s’affichent en ${c.currency.label.fr} (${cur}).` : `Le ${c.currency.label.fr} n’est pas encore géré à l’affichage sur Zuri : affiche tes prix en dollars (USD) et précise le montant local dans la description ou à la confirmation.`
+  const priceEn = managed ? `Your prices are shown in ${c.currency.label.en} (${cur}).` : `The ${c.currency.label.en} is not supported for display on Zuri yet: show your prices in US dollars (USD) and state the local amount in the description or when confirming.`
   return {
     slug: d.slug,
     name: d.name,
@@ -78,8 +86,8 @@ const build = (d: CityData): CityPage => {
         en: `In ${d.name}, most online sales start with a Facebook or TikTok ad or a WhatsApp status, and end with a confirmation call and a motorbike delivery. Customers want to see the product before paying: cash on delivery reassures them, especially on a first order.`,
       },
       {
-        fr: `Tes prix s’affichent en ${c.currency.label.fr} (${cur}).${mm ? ` Pour les clients qui préfèrent payer par téléphone, ${mm} sont courants : tu peux proposer un acompte ou le paiement complet avant l’envoi, notamment pour les quartiers éloignés.` : ' Le paiement à la livraison et le paiement par carte sont les moyens les plus simples à proposer.'}`,
-        en: `Your prices are shown in ${c.currency.label.en} (${cur}).${mm ? ` For customers who prefer paying by phone, ${mm} are common: you can offer a deposit or full payment before shipping, especially for distant areas.` : ' Cash on delivery and card payment are the simplest options to offer.'}`,
+        fr: `${priceFr}${mm ? ` Pour les clients qui préfèrent payer par téléphone, ${mm} sont courants : tu peux proposer un acompte ou le paiement complet avant l’envoi, notamment pour les quartiers éloignés.` : ' Le paiement à la livraison reste le moyen le plus simple à proposer ; pour le paiement en ligne, il faut un prestataire de paiement qui couvre le pays.'}`,
+        en: `${priceEn}${mm ? ` For customers who prefer paying by phone, ${mm} are common: you can offer a deposit or full payment before shipping, especially for distant areas.` : ' Cash on delivery remains the simplest option to offer; online payment needs a payment provider that covers the country.'}`,
       },
     ],
     delivery: [
@@ -92,13 +100,13 @@ const build = (d: CityData): CityPage => {
     faqs: [
       { q: { fr: `Peut-on vendre en ligne à ${d.name} sans payer d’abonnement ?`, en: `Can I sell online in ${d.name} without a subscription?` }, a: { fr: 'Oui. Zuri est gratuit pendant le lancement, sans commission sur tes ventes. Tu crées ta boutique en quelques minutes depuis ton téléphone.', en: 'Yes. Zuri is free during launch, with no commission on your sales. You can create your store in minutes from your phone.' } },
       { q: { fr: `Comment fixer mes frais de livraison à ${d.name} ?`, en: `How should I set delivery fees in ${d.name}?` }, a: { fr: `Pars du prix demandé par ton livreur pour chaque zone (par exemple ${a3}) et ajoute une petite marge pour les colis refusés. Sur Zuri, chaque zone a son prix, affiché automatiquement au client.`, en: `Start from your rider’s price for each zone (for example ${a3}) and add a small buffer for refused parcels. On Zuri each zone has its own price, shown automatically to the customer.` } },
-      { q: { fr: `Quels moyens de paiement proposer à ${d.name} ?`, en: `Which payment methods should I offer in ${d.name}?` }, a: { fr: mm ? `Le paiement à la livraison, plus ${mm} pour ceux qui veulent payer par téléphone.` : 'Le paiement à la livraison en priorité, et la carte bancaire si ton prestataire le permet.', en: mm ? `Cash on delivery, plus ${mm} for customers who want to pay by phone.` : 'Cash on delivery first, and card payment if your provider supports it.' } },
+      { q: { fr: `Quels moyens de paiement proposer à ${d.name} ?`, en: `Which payment methods should I offer in ${d.name}?` }, a: { fr: mm ? `Le paiement à la livraison, plus ${mm} pour ceux qui veulent payer par téléphone.` : 'Le paiement à la livraison en priorité. Pour le paiement en ligne, il faut un prestataire de paiement qui couvre le pays.', en: mm ? `Cash on delivery, plus ${mm} for customers who want to pay by phone.` : 'Cash on delivery first. Online payment needs a payment provider that covers the country.' } },
       { q: { fr: `Je n’ai pas de livreur à ${d.name}, comment faire ?`, en: `I have no rider in ${d.name}, what can I do?` }, a: { fr: 'Commence avec une société de livraison locale ou un livreur indépendant recommandé, teste sur quelques commandes, puis garde ceux qui livrent vite et rendent l’argent à temps.', en: 'Start with a local delivery company or a recommended independent rider, test on a few orders, then keep those who deliver fast and pay you back on time.' } },
     ],
   }
 }
 
-export const CITIES: CityPage[] = D.map(build)
+export const CITIES: CityPage[] = [...D, ...CITIES_W1_AUSTRALE, ...CITIES_W1_NORD_EST, ...CITIES_W1_PETITS].map(build)
 export const findCity = (slug: string) => CITIES.find((c) => c.slug === slug)
 
 /** Données brutes d'une ville (note locale, conseil de livraison) : utilisées par les pages « métier × ville » (combos.ts). */

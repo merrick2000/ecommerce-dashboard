@@ -1,6 +1,11 @@
+import { CURRENCIES } from '@zuri/shared'
+import { COUNTRIES_W1_AUSTRALE } from './countries-w1-australe'
+import { COUNTRIES_W1_DIASPORA } from './countries-w1-diaspora'
+import { COUNTRIES_W1_NORD_EST } from './countries-w1-nord-est'
+import { COUNTRIES_W1_PETITS } from './countries-w1-petits'
 import type { CountryPage } from './types'
 
-export const COUNTRIES: CountryPage[] = [
+const BASE: CountryPage[] = [
   {
     slug: 'cote-d-ivoire',
     iso: 'CI',
@@ -2342,16 +2347,16 @@ export const COUNTRIES: CountryPage[] = [
       en: 'Sell online in Rwanda: online store with cash on delivery | Zuri',
     },
     description: {
-      fr: 'Vendre en ligne au Rwanda : boutique en ligne gratuite, Mobile Money MTN et Airtel via PawaPay, paiement à la livraison à Kigali. Lance-toi sur Zuri.',
-      en: 'Sell online in Rwanda: free online store, MTN and Airtel Mobile Money via PawaPay, cash on delivery in Kigali. Launch your shop on Zuri.',
+      fr: 'Vendre en ligne au Rwanda : boutique en ligne gratuite, paiement à la livraison à Kigali, MoMo MTN ou Airtel au livreur. Lance-toi sur Zuri.',
+      en: 'Sell online in Rwanda: free online store, cash on delivery in Kigali, MTN or Airtel MoMo paid to the rider. Launch your shop on Zuri.',
     },
     h1: {
       fr: 'Vendre en ligne au Rwanda : MoMo, livraison à moto et boutique pro',
       en: 'Sell online in Rwanda: MoMo, moto delivery and a pro store',
     },
     intro: {
-      fr: 'Au Rwanda, payer avec MoMo est entré dans les habitudes, et Kigali a un réseau dense de motos pour livrer vite. Avec Zuri, tu combines les deux : paiement Mobile Money via ton compte PawaPay, ou paiement à la livraison pour ceux qui préfèrent voir avant de payer.',
-      en: 'In Rwanda, paying with MoMo is part of daily life, and Kigali has a dense network of moto riders for fast delivery. With Zuri, you combine both: Mobile Money payment through your own PawaPay account, or cash on delivery for people who want to see before they pay.',
+      fr: 'Au Rwanda, payer avec MoMo est entré dans les habitudes, et Kigali a un réseau dense de motos pour livrer vite. Avec Zuri, tu prends les commandes en paiement à la livraison : le client paie en cash ou par MoMo au livreur, ou t’envoie l’argent sur ton numéro et tu confirmes à la main.',
+      en: 'In Rwanda, paying with MoMo is part of daily life, and Kigali has a dense network of moto riders for fast delivery. With Zuri, you take cash on delivery orders: the customer pays the rider in cash or by MoMo, or sends money to your number and you confirm by hand.',
     },
     market: [
       {
@@ -2359,8 +2364,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Kigali is the hub of online selling: Kimihurura, Remera, Kicukiro, Nyamirambo, Kacyiru. Moto taxis are everywhere and also work as couriers, which makes same-day delivery possible. Outside Kigali, Huye, Musanze and Rubavu are often served through intercity buses, with the parcel picked up at the agency.',
       },
       {
-        fr: 'MTN MoMo et Airtel Money sont les deux grands moyens de paiement mobile. PawaPay prend en charge les deux au Rwanda, et Zuri s’y connecte via ton propre compte PawaPay : l’argent arrive chez toi, jamais chez Zuri. Le paiement à la livraison reste utile pour les nouveaux clients qui ne te connaissent pas encore.',
-        en: 'MTN MoMo and Airtel Money are the two main mobile payment options. PawaPay supports both in Rwanda, and Zuri connects to it through your own PawaPay account: the money goes to you, never to Zuri. Cash on delivery is still useful for new customers who do not know you yet.',
+        fr: 'MTN MoMo et Airtel Money sont les deux grands moyens de paiement mobile. Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible au Rwanda : tu encaisses en paiement à la livraison, et le client peut régler le livreur par MoMo ou t’envoyer l’argent sur ton numéro. Ça rassure aussi les nouveaux clients qui ne te connaissent pas encore.',
+        en: 'MTN MoMo and Airtel Money are the two main mobile payment options. Online Mobile Money checkout directly on Zuri is not available in Rwanda yet: you collect with cash on delivery, and the customer can pay the rider by MoMo or send money to your number. It also reassures new customers who do not know you yet.',
       },
       {
         fr: 'Le pays est trilingue (kinyarwanda, anglais, français) et beaucoup de clients naviguent en anglais ou en kinyarwanda. Instagram, WhatsApp, TikTok et X sont actifs à Kigali, surtout chez les jeunes actifs. Une boutique bilingue, avec une version anglaise propre, élargit nettement ton public.',
@@ -2373,8 +2378,8 @@ export const COUNTRIES: CountryPage[] = [
     ],
     tips: [
       {
-        fr: 'Connecte ton compte PawaPay dans Zuri pour accepter MTN MoMo et Airtel Money directement sur ta page. Laisse aussi le paiement à la livraison actif : chaque client choisit ce qui le rassure.',
-        en: 'Connect your PawaPay account in Zuri to accept MTN MoMo and Airtel Money right on your page. Keep cash on delivery on too: each customer picks what reassures them.',
+        fr: 'Active le paiement à la livraison, c’est le moyen d’encaisser avec Zuri au Rwanda. Précise sur ta page que le client peut payer le livreur en cash, en MTN MoMo ou en Airtel Money.',
+        en: 'Turn on cash on delivery, the way to collect with Zuri in Rwanda. Say on your page that customers can pay the rider in cash, with MTN MoMo or with Airtel Money.',
       },
       {
         fr: 'Affiche tes prix en USD sur Zuri (le franc rwandais n’est pas géré) et mets le prix en RWF dans le titre ou la description du produit. Les clients rwandais raisonnent en francs.',
@@ -2389,8 +2394,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Use paper or cardboard packaging from day one, and show it in your videos. It reassures customers and respects the law.',
       },
       {
-        fr: 'Pour Huye, Musanze ou Rubavu, crée des zones de livraison avec un frais « envoi par bus » et explique au client où récupérer le colis. Demande un paiement MoMo avant l’envoi pour ces villes.',
-        en: 'For Huye, Musanze or Rubavu, create delivery zones with a “bus shipping” fee and tell the customer where to pick up the parcel. Ask for MoMo payment before shipping to those cities.',
+        fr: 'Pour Huye, Musanze ou Rubavu, crée des zones de livraison avec un frais « envoi par bus » et explique au client où récupérer le colis. Demande un transfert MoMo sur ton numéro avant l’envoi pour ces villes, et confirme la commande à la main.',
+        en: 'For Huye, Musanze or Rubavu, create delivery zones with a “bus shipping” fee and tell the customer where to pick up the parcel. Ask for a MoMo transfer to your number before shipping to those cities, and confirm the order by hand.',
       },
       {
         fr: 'Active le popup des ventes réelles et le bouton d’achat collant. Sur mobile, le client voit que d’autres achètent et peut commander sans remonter la page.',
@@ -2407,21 +2412,21 @@ export const COUNTRIES: CountryPage[] = [
       { fr: 'Accessoires tech : écouteurs, chargeurs, supports de téléphone.', en: 'Tech accessories: earbuds, chargers, phone stands.' },
       { fr: 'Articles pour la maison et la décoration, populaires dans les nouveaux appartements.', en: 'Home and decor items, popular in new apartments.' },
       { fr: 'Sacs réutilisables et emballages écologiques, cohérents avec l’interdiction du plastique.', en: 'Reusable bags and eco packaging, in line with the plastic ban.' },
-      { fr: 'Formations en ligne et produits digitaux, payables par MoMo.', en: 'Online courses and digital products, payable by MoMo.' },
+      { fr: 'Formations en ligne et produits digitaux, payés par transfert MoMo sur ton numéro.', en: 'Online courses and digital products, paid by MoMo transfer to your number.' },
     ],
     faqs: [
       {
         q: { fr: 'Comment vendre en ligne au Rwanda ?', en: 'How do I sell online in Rwanda?' },
         a: {
-          fr: 'Crée ta boutique Zuri, connecte ton compte PawaPay pour MoMo, configure tes zones de livraison à Kigali et partage ton lien sur Instagram, TikTok et WhatsApp. Tu reçois les commandes payées ou en paiement à la livraison dans un seul tableau de bord.',
-          en: 'Create your Zuri store, connect your PawaPay account for MoMo, set your delivery zones in Kigali and share your link on Instagram, TikTok and WhatsApp. You get paid and cash on delivery orders in one dashboard.',
+          fr: 'Crée ta boutique Zuri, active le paiement à la livraison, configure tes zones de livraison à Kigali et partage ton lien sur Instagram, TikTok et WhatsApp. Tu reçois toutes tes commandes dans un seul tableau de bord.',
+          en: 'Create your Zuri store, turn on cash on delivery, set your delivery zones in Kigali and share your link on Instagram, TikTok and WhatsApp. You get all your orders in one dashboard.',
         },
       },
       {
         q: { fr: 'Comment encaisser par Mobile Money au Rwanda ?', en: 'How do I collect Mobile Money payments in Rwanda?' },
         a: {
-          fr: 'Ouvre un compte marchand chez PawaPay, qui prend en charge MTN MoMo et Airtel Money au Rwanda, puis connecte-le dans Zuri. Le client paie sur ta page et l’argent arrive sur ton compte PawaPay.',
-          en: 'Open a merchant account with PawaPay, which supports MTN MoMo and Airtel Money in Rwanda, then connect it in Zuri. The customer pays on your page and the money lands in your PawaPay account.',
+          fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible au Rwanda. Le client commande en paiement à la livraison et règle le livreur en MTN MoMo ou en Airtel Money, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
+          en: 'Online Mobile Money checkout directly on Zuri is not available in Rwanda yet. The customer orders with cash on delivery and pays the rider with MTN MoMo or Airtel Money, or sends money to your number and you confirm the order by hand.',
         },
       },
       {
@@ -2441,8 +2446,8 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Site de vente en ligne gratuit au Rwanda ?', en: 'Is there a free online store builder in Rwanda?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission et un sous-domaine gratuit. Les frais du prestataire de paiement restent ceux de ton compte PawaPay.',
-          en: 'Zuri is free during launch, with 0% commission and a free subdomain. Payment fees are only those of your own PawaPay account.',
+          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission et un sous-domaine gratuit. Tu gardes tout ce que tu encaisses à la livraison.',
+          en: 'Zuri is free during launch, with 0% commission and a free subdomain. You keep everything you collect on delivery.',
         },
       },
     ],
@@ -3354,16 +3359,16 @@ export const COUNTRIES: CountryPage[] = [
       en: 'Sell online in Sierra Leone: online store with cash on delivery | Zuri',
     },
     description: {
-      fr: 'Vendre en ligne en Sierra Leone : boutique en ligne gratuite, paiement à la livraison, Orange Money via PawaPay et commandes WhatsApp. Sans commission.',
-      en: 'Sell online in Sierra Leone with a free online store: cash on delivery, Orange Money through PawaPay, WhatsApp orders and an order confirmation team.',
+      fr: 'Vendre en ligne en Sierra Leone : boutique en ligne gratuite, paiement à la livraison, Orange Money au livreur et commandes WhatsApp. Sans commission.',
+      en: 'Sell online in Sierra Leone with a free online store: cash on delivery, Orange Money paid to the rider, WhatsApp orders and an order confirmation team.',
     },
     h1: {
       fr: 'Vendre en ligne en Sierra Leone, de Freetown à Makeni',
       en: 'Sell online in Sierra Leone, from Freetown to Makeni',
     },
     intro: {
-      fr: 'En Sierra Leone, beaucoup d’achats en ligne commencent par une vidéo Facebook et se terminent avec un okada devant la porte. Zuri t’aide à transformer ces clics en commandes confirmées, avec paiement à la livraison et Orange Money via ton propre compte PawaPay.',
-      en: 'In Sierra Leone, a lot of online shopping starts with a Facebook video and ends with an okada at the door. Zuri helps you turn those clicks into confirmed orders, with cash on delivery and Orange Money through your own PawaPay account.',
+      fr: 'En Sierra Leone, beaucoup d’achats en ligne commencent par une vidéo Facebook et se terminent avec un okada devant la porte. Zuri t’aide à transformer ces clics en commandes confirmées, en paiement à la livraison, réglées en cash ou en Orange Money au livreur.',
+      en: 'In Sierra Leone, a lot of online shopping starts with a Facebook video and ends with an okada at the door. Zuri helps you turn those clicks into confirmed orders, with cash on delivery paid in cash or with Orange Money to the rider.',
     },
     market: [
       {
@@ -3371,8 +3376,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'The local currency is the leone (SLE), which Zuri does not display yet. The practical fix: show prices in USD on your page and agree the leone amount during the confirmation call. Be clear about the rate you use, that is what prevents arguments with the rider.',
       },
       {
-        fr: 'Orange Money est le service de Mobile Money le plus visible, et Afrimoney (Africell) est aussi utilisé. D’après la documentation officielle de pawaPay, Orange est pris en charge en Sierra Leone : si tu ouvres ton compte marchand PawaPay, Zuri peut proposer l’encaissement Orange Money directement sur ta page, l’argent restant chez PawaPay sur ton compte. Afrimoney n’apparaît pas dans cette liste, donc pour ces clients, reste sur le paiement à la livraison ou un envoi sur ton numéro.',
-        en: 'Orange Money is the most visible mobile money service, and Afrimoney (Africell) is also used. According to pawaPay’s official documentation, Orange is supported in Sierra Leone: with your own PawaPay merchant account, Zuri can offer Orange Money checkout on your page, with the money staying in your PawaPay account. Afrimoney is not on that list, so for those buyers, stick with cash on delivery or a transfer to your own number.',
+        fr: 'Orange Money est le service de Mobile Money le plus visible, et Afrimoney (Africell) est aussi utilisé. Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Sierra Leone. Tu encaisses en paiement à la livraison : le client paie le livreur en cash, en Orange Money ou en Afrimoney, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
+        en: 'Orange Money is the most visible mobile money service, and Afrimoney (Africell) is also used. Online Mobile Money checkout directly on Zuri is not available in Sierra Leone yet. You collect with cash on delivery: the customer pays the rider in cash, with Orange Money or with Afrimoney, or sends money to your number and you confirm the order by hand.',
       },
       {
         fr: 'Freetown concentre la majorité des commandes, de Lumley à Wellington en passant par Aberdeen, Kissy ou Congo Cross. Les livraisons se font surtout en okada ou en keke, et le trafic sur certains axes peut rallonger les délais. Pour Bo, Kenema ou Makeni, les colis passent par des transporteurs routiers : prévois plus de temps et un tarif à part.',
@@ -3389,8 +3394,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Write “price in USD, payable in leones at today’s rate” on your page and repeat the exact leone amount during the confirmation call.',
       },
       {
-        fr: 'Connecte ton compte PawaPay pour proposer Orange Money en ligne. Les clients qui paient avant la livraison refusent rarement leur colis.',
-        en: 'Connect your PawaPay account to offer Orange Money online. Buyers who pay before delivery rarely refuse their parcel.',
+        fr: 'Pour les commandes loin de Freetown, demande un transfert Orange Money sur ton numéro avant l’envoi et confirme à la main. Les clients qui paient avant la livraison refusent rarement leur colis.',
+        en: 'For orders far from Freetown, ask for an Orange Money transfer to your number before shipping and confirm by hand. Buyers who pay before delivery rarely refuse their parcel.',
       },
       {
         fr: 'Crée une zone « Freetown centre » et une zone « Freetown périphérie » avec des frais différents, puis une zone colis pour les villes de province.',
@@ -3432,8 +3437,8 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Comment encaisser Orange Money en Sierra Leone avec Zuri ?', en: 'How do I collect Orange Money in Sierra Leone with Zuri?' },
         a: {
-          fr: 'Ouvre un compte marchand PawaPay et connecte-le à Zuri. pawaPay liste Orange en Sierra Leone dans sa documentation. Zuri ne touche jamais l’argent : il va directement sur ton compte PawaPay.',
-          en: 'Open a PawaPay merchant account and connect it to Zuri. pawaPay lists Orange in Sierra Leone in its documentation. Zuri never touches the money: it goes straight to your PawaPay account.',
+          fr: 'Le paiement Orange Money en ligne directement sur Zuri n’est pas encore disponible en Sierra Leone. Le client peut payer le livreur en Orange Money à la réception, ou t’envoyer l’argent sur ton numéro, et tu confirmes la commande à la main.',
+          en: 'Online Orange Money checkout directly on Zuri is not available in Sierra Leone yet. The customer can pay the rider with Orange Money on delivery, or send money to your number, and you confirm the order by hand.',
         },
       },
       {
@@ -3453,8 +3458,8 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Sierra Leone ?', en: 'Is there a free online store builder in Sierra Leone?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec sous-domaine offert et 0 % de commission. Tu gardes 100 % de tes ventes, hors frais de ton prestataire de paiement.',
-          en: 'Zuri is free during the launch period, with a free subdomain and 0% commission. You keep all your sales, apart from your payment provider’s fees.',
+          fr: 'Zuri est gratuit pendant le lancement, avec sous-domaine offert et 0 % de commission. Tu gardes 100 % de ce que tu encaisses à la livraison.',
+          en: 'Zuri is free during the launch period, with a free subdomain and 0% commission. You keep all the money you collect on delivery.',
         },
       },
     ],
@@ -3604,16 +3609,16 @@ export const COUNTRIES: CountryPage[] = [
       en: 'Sell online in Uganda: online store with cash on delivery | Zuri',
     },
     description: {
-      fr: 'Vendre en ligne en Ouganda : boutique en ligne gratuite, paiement à la livraison et Mobile Money MTN ou Airtel via pawaPay, dropshipping local.',
-      en: 'Sell online in Uganda with a free online store: cash on delivery, MTN and Airtel Mobile Money via pawaPay, boda boda delivery zones and WhatsApp orders.',
+      fr: 'Vendre en ligne en Ouganda : boutique en ligne gratuite, paiement à la livraison, MoMo MTN ou Airtel au livreur, dropshipping local.',
+      en: 'Sell online in Uganda with a free online store: cash on delivery, MTN or Airtel MoMo paid to the rider, boda boda delivery zones and WhatsApp orders.',
     },
     h1: {
       fr: 'Vendre en ligne en Ouganda, de Kampala à Gulu',
       en: 'Sell online in Uganda, from Kampala to Gulu',
     },
     intro: {
-      fr: 'En Ouganda, le client veut voir le colis avant de payer, ou payer sur son téléphone en deux clics. Zuri te donne une boutique légère qui gère les deux : commande en paiement à la livraison et Mobile Money MTN ou Airtel via ton propre compte pawaPay.',
-      en: 'In Uganda, customers either want to see the parcel before paying or pay from their phone in seconds. Zuri gives you a light online store that handles both: cash on delivery orders, and MTN or Airtel Mobile Money through your own pawaPay account.',
+      fr: 'En Ouganda, le client veut voir le colis avant de payer, ou payer sur son téléphone en deux clics. Zuri te donne une boutique légère qui prend les commandes en paiement à la livraison : le client règle le livreur en cash ou en MTN ou Airtel Mobile Money, ou t’envoie l’argent sur ton numéro.',
+      en: 'In Uganda, customers either want to see the parcel before paying or pay from their phone in seconds. Zuri gives you a light online store that takes cash on delivery orders: the customer pays the rider in cash or with MTN or Airtel Mobile Money, or sends money to your number.',
     },
     market: [
       {
@@ -3639,8 +3644,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Zuri does not display Ugandan shillings yet, so set your prices in USD and give the shilling amount clearly in your product text or on the confirmation call so nobody is surprised.',
       },
       {
-        fr: 'Ouvre ton compte pawaPay et connecte-le à Zuri pour encaisser MTN MoMo et Airtel Money directement chez toi. Vérifie avec pawaPay les conditions d’ouverture et la devise d’encaissement. Zuri ne touche jamais ton argent.',
-        en: 'Open your own pawaPay account and connect it to Zuri to collect MTN MoMo and Airtel Money straight into it. Check account requirements and settlement currency with pawaPay. Zuri never holds your money.',
+        fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Ouganda. Encaisse en paiement à la livraison, et précise que le client peut payer le livreur en MTN MoMo ou en Airtel Money.',
+        en: 'Online Mobile Money checkout directly on Zuri is not available in Uganda yet. Collect with cash on delivery, and say that customers can pay the rider with MTN MoMo or Airtel Money.',
       },
       {
         fr: 'Crée des zones de livraison par ville : un tarif pour le centre de Kampala, un autre pour Entebbe ou Mukono, un autre pour l’envoi par bus vers Gulu ou Mbarara.',
@@ -3651,8 +3656,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Call every cash on delivery order within the hour. With automatic assignment, your closers get orders in turn and mark them confirmed or unreachable without wasting time.',
       },
       {
-        fr: 'Propose une petite remise pour le paiement Mobile Money avant l’envoi. Un client qui a déjà payé refuse rarement son colis.',
-        en: 'Offer a small discount for paying by Mobile Money before dispatch. A customer who has already paid rarely refuses the parcel.',
+        fr: 'Propose une petite remise pour un transfert Mobile Money sur ton numéro avant l’envoi, que tu confirmes à la main. Un client qui a déjà payé refuse rarement son colis.',
+        en: 'Offer a small discount for a Mobile Money transfer to your number before dispatch, which you confirm by hand. A customer who has already paid rarely refuses the parcel.',
       },
       {
         fr: 'Installe le pixel Facebook, l’API Conversions et le pixel TikTok avant de lancer ta pub, pour que les algorithmes apprennent à partir de vraies commandes.',
@@ -3675,15 +3680,15 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Comment vendre en ligne en Ouganda ?', en: 'How do I sell online in Uganda?' },
         a: {
-          fr: 'Crée ta boutique sur Zuri, ajoute tes produits, règle tes frais de livraison par ville, puis lance une pub Facebook ou TikTok. Les commandes arrivent en paiement à la livraison ou en Mobile Money, et tes closers les confirment par téléphone.',
-          en: 'Create your store on Zuri, add your products, set delivery fees by city, then run Facebook or TikTok ads. Orders come in as cash on delivery or Mobile Money, and your closers confirm them by phone.',
+          fr: 'Crée ta boutique sur Zuri, ajoute tes produits, règle tes frais de livraison par ville, puis lance une pub Facebook ou TikTok. Les commandes arrivent en paiement à la livraison, et tes closers les confirment par téléphone.',
+          en: 'Create your store on Zuri, add your products, set delivery fees by city, then run Facebook or TikTok ads. Orders come in as cash on delivery, and your closers confirm them by phone.',
         },
       },
       {
         q: { fr: 'Comment encaisser par Mobile Money en Ouganda ?', en: 'How do I accept Mobile Money in Uganda?' },
         a: {
-          fr: 'pawaPay prend en charge MTN et Airtel en Ouganda. Tu ouvres ton compte pawaPay, tu le connectes à Zuri, et le client paie depuis son téléphone. L’argent va sur ton compte, Zuri ne le détient jamais.',
-          en: 'pawaPay supports MTN and Airtel in Uganda. You open your own pawaPay account, connect it to Zuri, and your customer pays from their phone. The money goes to your account; Zuri never holds it.',
+          fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Ouganda. Le client paie le livreur en MTN MoMo ou en Airtel Money à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
+          en: 'Online Mobile Money checkout directly on Zuri is not available in Uganda yet. The customer pays the rider with MTN MoMo or Airtel Money on delivery, or sends money to your number and you confirm the order by hand.',
         },
       },
       {
@@ -3703,8 +3708,8 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Ouganda ?', en: 'Is there a free online store builder in Uganda?' },
         a: {
-          fr: 'Oui, Zuri est gratuit pendant le lancement, avec un sous-domaine gratuit et 0 % de commission sur tes ventes. Tu paies seulement les frais de ton prestataire de paiement quand tu encaisses en Mobile Money.',
-          en: 'Yes. Zuri is free during launch, with a free subdomain and 0% commission on your sales. You only pay your payment provider’s fees when you collect Mobile Money.',
+          fr: 'Oui, Zuri est gratuit pendant le lancement, avec un sous-domaine gratuit et 0 % de commission sur tes ventes. Tu gardes tout ce que tu encaisses à la livraison.',
+          en: 'Yes. Zuri is free during launch, with a free subdomain and 0% commission on your sales. You keep everything you collect on delivery.',
         },
       },
     ],
@@ -3729,21 +3734,21 @@ export const COUNTRIES: CountryPage[] = [
       en: 'Sell online in Tanzania: online store with cash on delivery | Zuri',
     },
     description: {
-      fr: 'Vendre en ligne en Tanzanie : boutique en ligne gratuite, paiement à la livraison, Mobile Money Airtel, Tigo et Halotel via pawaPay, dropshipping local.',
-      en: 'Sell online in Tanzania: free online store, cash on delivery, Airtel, Tigo and Halotel Mobile Money via pawaPay, and delivery fees by city.',
+      fr: 'Vendre en ligne en Tanzanie : boutique en ligne gratuite, paiement à la livraison, M-Pesa ou Airtel Money au livreur, dropshipping local.',
+      en: 'Sell online in Tanzania: free online store, cash on delivery, M-Pesa or Airtel Money paid to the rider, and delivery fees by city.',
     },
     h1: {
       fr: 'Vendre en ligne en Tanzanie avec une boutique pensée pour le mobile',
       en: 'Sell online in Tanzania with a store built for mobile',
     },
     intro: {
-      fr: 'En Tanzanie, le téléphone sert à tout : discuter, regarder des vidéos et payer. Avec Zuri, tu montes une boutique qui charge vite même sur une connexion faible, tu prends les commandes en paiement à la livraison et tu encaisses Airtel, Tigo ou Halotel via ton compte pawaPay (M-Pesa avec l’offre Entreprise de pawaPay).',
-      en: 'In Tanzania, the phone does everything: chatting, watching videos and paying. With Zuri you build a store that loads fast even on a weak connection, take cash on delivery orders, and collect Airtel, Tigo or Halotel payments through your own pawaPay account (M-Pesa on pawaPay’s Enterprise plan).',
+      fr: 'En Tanzanie, le téléphone sert à tout : discuter, regarder des vidéos et payer. Avec Zuri, tu montes une boutique qui charge vite même sur une connexion faible, tu prends les commandes en paiement à la livraison, et le client règle le livreur en cash ou par Mobile Money, ou t’envoie l’argent sur ton numéro.',
+      en: 'In Tanzania, the phone does everything: chatting, watching videos and paying. With Zuri you build a store that loads fast even on a weak connection, take cash on delivery orders, and the customer pays the rider in cash or by Mobile Money, or sends money to your number.',
     },
     market: [
       {
-        fr: 'Le marché tanzanien a une particularité : plusieurs portefeuilles Mobile Money se partagent les clients. M-Pesa de Vodacom, Airtel Money, Mixx by Yas (l’ancien Tigo Pesa) et HaloPesa sont tous utilisés. Un client sur Airtel ne veut pas forcément passer par un agent pour payer sur un autre réseau. pawaPay couvre Airtel, Tigo et Halotel, et Vodacom M-Pesa avec son offre Entreprise : vérifie ce que ton compte permet.',
-        en: 'Tanzania has one key feature: several Mobile Money wallets share the market. Vodacom M-Pesa, Airtel Money, Mixx by Yas (formerly Tigo Pesa) and HaloPesa are all widely used. A customer on Airtel does not want to find an agent just to pay on another network. pawaPay covers Airtel, Tigo and Halotel, plus Vodacom M-Pesa on its Enterprise plan: check what your account allows.',
+        fr: 'Le marché tanzanien a une particularité : plusieurs portefeuilles Mobile Money se partagent les clients. M-Pesa de Vodacom, Airtel Money, Mixx by Yas (l’ancien Tigo Pesa) et HaloPesa sont tous utilisés. Un client sur Airtel ne veut pas forcément passer par un agent pour payer sur un autre réseau. Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Tanzanie : donne plusieurs numéros, un par réseau, pour que le client paie le livreur ou te fasse un transfert sans frais d’agent.',
+        en: 'Tanzania has one key feature: several Mobile Money wallets share the market. Vodacom M-Pesa, Airtel Money, Mixx by Yas (formerly Tigo Pesa) and HaloPesa are all widely used. A customer on Airtel does not want to find an agent just to pay on another network. Online Mobile Money checkout directly on Zuri is not available in Tanzania yet: share several numbers, one per network, so customers can pay the rider or send you a transfer without an agent.',
       },
       {
         fr: 'Dar es Salaam est le cœur du commerce en ligne, avec Kariakoo, le grand marché où beaucoup de vendeurs s’approvisionnent. Arusha, Mwanza et Dodoma suivent, et Zanzibar a ses propres réalités, avec beaucoup de commerce lié au tourisme. Dans les villes, la livraison se fait en boda boda ou en bajaji ; entre les villes, les colis voyagent souvent par bus.',
@@ -3768,8 +3773,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Zuri does not display Tanzanian shillings yet, so price in USD and state the shilling amount in your text or on the confirmation call.',
       },
       {
-        fr: 'Connecte ton compte pawaPay pour accepter Airtel, Tigo et Halotel (M-Pesa avec l’offre Entreprise). Vérifie avec pawaPay les conditions d’ouverture et la devise d’encaissement.',
-        en: 'Connect your pawaPay account to accept Airtel, Tigo and Halotel (M-Pesa on the Enterprise plan). Check account requirements and settlement currency with pawaPay.',
+        fr: 'Active le paiement à la livraison, c’est le moyen d’encaisser avec Zuri en Tanzanie. Pour un transfert M-Pesa, Airtel ou Mixx avant l’envoi, vérifie la réception sur ton téléphone puis confirme la commande à la main.',
+        en: 'Turn on cash on delivery, the way to collect with Zuri in Tanzania. For an M-Pesa, Airtel or Mixx transfer before dispatch, check it arrived on your phone, then confirm the order by hand.',
       },
       {
         fr: 'Si tu achètes à Kariakoo, prends tes propres photos et vidéos. Les clients voient les mêmes visuels chez tous les vendeurs ; une vidéo du vrai produit en main fait la différence.',
@@ -3804,15 +3809,15 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Comment vendre en ligne en Tanzanie ?', en: 'How do I sell online in Tanzania?' },
         a: {
-          fr: 'Ouvre ta boutique Zuri, ajoute tes produits avec des textes en swahili, fixe tes frais de livraison par ville et lance ta pub Instagram, Facebook ou TikTok. Tu reçois les commandes en COD ou en Mobile Money et tes closers les confirment.',
-          en: 'Open your Zuri store, add products with Swahili copy, set delivery fees per city and run Instagram, Facebook or TikTok ads. Orders arrive as cash on delivery or Mobile Money, and your closers confirm them.',
+          fr: 'Ouvre ta boutique Zuri, ajoute tes produits avec des textes en swahili, fixe tes frais de livraison par ville et lance ta pub Instagram, Facebook ou TikTok. Tu reçois les commandes en COD et tes closers les confirment.',
+          en: 'Open your Zuri store, add products with Swahili copy, set delivery fees per city and run Instagram, Facebook or TikTok ads. Orders arrive as cash on delivery, and your closers confirm them.',
         },
       },
       {
         q: { fr: 'Comment encaisser M-Pesa en Tanzanie ?', en: 'How do I accept M-Pesa in Tanzania?' },
         a: {
-          fr: 'pawaPay prend en charge Airtel, Tigo et Halotel en Tanzanie, et Vodacom (M-Pesa) avec son offre Entreprise. Tu connectes ton compte pawaPay à Zuri et l’argent arrive chez toi. Zuri ne détient jamais les fonds.',
-          en: 'pawaPay supports Airtel, Tigo and Halotel in Tanzania, plus Vodacom (M-Pesa) on its Enterprise plan. You connect your pawaPay account to Zuri and the money lands with you. Zuri never holds the funds.',
+          fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Tanzanie. Le client paie le livreur en M-Pesa, Airtel Money ou Mixx à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
+          en: 'Online Mobile Money checkout directly on Zuri is not available in Tanzania yet. The customer pays the rider with M-Pesa, Airtel Money or Mixx on delivery, or sends money to your number and you confirm the order by hand.',
         },
       },
       {
@@ -3825,15 +3830,15 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Comment faire du dropshipping en Tanzanie ?', en: 'How do I do dropshipping in Tanzania?' },
         a: {
-          fr: 'Travaille avec un stock local, par exemple chez un grossiste de Kariakoo, et livre en un ou deux jours à Dar es Salaam. Le client paie à la livraison ou en Mobile Money, et tu ne commandes en gros qu’après avoir validé le produit.',
-          en: 'Work with local stock, for example from a Kariakoo wholesaler, and deliver within a day or two in Dar es Salaam. The customer pays on delivery or by Mobile Money, and you only buy in bulk once the product is proven.',
+          fr: 'Travaille avec un stock local, par exemple chez un grossiste de Kariakoo, et livre en un ou deux jours à Dar es Salaam. Le client paie à la livraison, en cash ou par Mobile Money au livreur, et tu ne commandes en gros qu’après avoir validé le produit.',
+          en: 'Work with local stock, for example from a Kariakoo wholesaler, and deliver within a day or two in Dar es Salaam. The customer pays on delivery, in cash or by Mobile Money to the rider, and you only buy in bulk once the product is proven.',
         },
       },
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Tanzanie ?', en: 'Is there a free online store builder for Tanzania?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, sans commission sur tes ventes, avec un sous-domaine offert. Tu paies seulement les frais pawaPay sur les paiements Mobile Money.',
-          en: 'Zuri is free during launch, with 0% commission on your sales and a free subdomain. You only pay pawaPay’s fees on Mobile Money payments.',
+          fr: 'Zuri est gratuit pendant le lancement, sans commission sur tes ventes, avec un sous-domaine offert. Tu gardes tout ce que tu encaisses à la livraison.',
+          en: 'Zuri is free during launch, with 0% commission on your sales and a free subdomain. You keep everything you collect on delivery.',
         },
       },
     ],
@@ -3858,16 +3863,16 @@ export const COUNTRIES: CountryPage[] = [
       en: 'Sell online in Zambia: online store with cash on delivery | Zuri',
     },
     description: {
-      fr: 'Vendre en ligne en Zambie : boutique en ligne gratuite, paiement à la livraison et Mobile Money MTN, Airtel ou Zamtel via pawaPay. Lusaka, Kitwe, Ndola.',
-      en: 'Sell online in Zambia: free online store, cash on delivery and MTN, Airtel or Zamtel Mobile Money via pawaPay. Built for Lusaka and the Copperbelt.',
+      fr: 'Vendre en ligne en Zambie : boutique en ligne gratuite, paiement à la livraison, Mobile Money MTN, Airtel ou Zamtel au livreur. Lusaka, Kitwe, Ndola.',
+      en: 'Sell online in Zambia: free online store, cash on delivery, MTN, Airtel or Zamtel Mobile Money paid to the rider. Built for Lusaka and the Copperbelt.',
     },
     h1: {
       fr: 'Vendre en ligne en Zambie, de Lusaka au Copperbelt',
       en: 'Sell online in Zambia, from Lusaka to the Copperbelt',
     },
     intro: {
-      fr: 'En Zambie, une bonne partie du commerce en ligne se passe encore dans les groupes Facebook et sur WhatsApp. Zuri t’aide à passer à une vraie boutique : page de vente rapide, commande en paiement à la livraison et Mobile Money MTN, Airtel ou Zamtel via ton compte pawaPay.',
-      en: 'In Zambia, a lot of online selling still happens in Facebook groups and on WhatsApp. Zuri helps you move to a real store: a fast sales page, cash on delivery orders, and MTN, Airtel or Zamtel Mobile Money through your own pawaPay account.',
+      fr: 'En Zambie, une bonne partie du commerce en ligne se passe encore dans les groupes Facebook et sur WhatsApp. Zuri t’aide à passer à une vraie boutique : page de vente rapide, commande en paiement à la livraison, réglée en cash ou en Mobile Money MTN, Airtel ou Zamtel au livreur.',
+      en: 'In Zambia, a lot of online selling still happens in Facebook groups and on WhatsApp. Zuri helps you move to a real store: a fast sales page and cash on delivery orders, paid in cash or with MTN, Airtel or Zamtel Mobile Money to the rider.',
     },
     market: [
       {
@@ -3875,8 +3880,8 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Buy and sell Facebook groups are a habit in Zambia: post a photo, a price and a number, then carry on the chat on WhatsApp. It works to get started, but orders get lost in the messages and the customer has no page to check what they are buying. A store with photos, details and an order form builds more trust.',
       },
       {
-        fr: 'Côté paiement, trois réseaux se partagent le Mobile Money : MTN MoMo, Airtel Money et Zamtel Kwacha. Le client paie volontiers depuis son téléphone quand il connaît le vendeur ; sinon, il préfère payer à la livraison. Proposer les deux options, c’est ne fermer la porte à personne.',
-        en: 'For payments, three networks share Mobile Money: MTN MoMo, Airtel Money and Zamtel Kwacha. Customers happily pay from their phone when they know the seller; otherwise they prefer to pay on delivery. Offering both options means you do not turn anyone away.',
+        fr: 'Côté paiement, trois réseaux se partagent le Mobile Money : MTN MoMo, Airtel Money et Zamtel Kwacha. Le client paie volontiers depuis son téléphone quand il connaît le vendeur ; sinon, il préfère payer à la livraison. Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Zambie : tu encaisses à la livraison, et le client peut régler le livreur par Mobile Money ou t’envoyer l’argent sur ton numéro.',
+        en: 'For payments, three networks share Mobile Money: MTN MoMo, Airtel Money and Zamtel Kwacha. Customers happily pay from their phone when they know the seller; otherwise they prefer to pay on delivery. Online Mobile Money checkout directly on Zuri is not available in Zambia yet: you collect on delivery, and customers can pay the rider by Mobile Money or send money to your number.',
       },
       {
         fr: 'Lusaka concentre la demande, avec des quartiers éloignés les uns des autres. Le Copperbelt, autour de Kitwe et Ndola, est l’autre grand bassin de clients. Entre les villes, les colis partent souvent par bus ou par service de colis, et le client vient chercher son paquet à la gare routière. À Livingstone, la clientèle touristique a ses propres attentes.',
@@ -3897,16 +3902,16 @@ export const COUNTRIES: CountryPage[] = [
         en: 'Keep posting in Facebook groups, but put your Zuri store link in every post. Customers order themselves and you stop copying addresses by hand.',
       },
       {
-        fr: 'Connecte ton compte pawaPay pour encaisser MTN, Airtel et Zamtel. Vérifie avec pawaPay les conditions d’ouverture et la devise d’encaissement.',
-        en: 'Connect your pawaPay account to collect MTN, Airtel and Zamtel. Check account requirements and settlement currency with pawaPay.',
+        fr: 'Active le paiement à la livraison, c’est le moyen d’encaisser avec Zuri en Zambie. Précise sur ta page que le client peut payer le livreur en cash, en MTN, en Airtel ou en Zamtel.',
+        en: 'Turn on cash on delivery, the way to collect with Zuri in Zambia. Say on your page that customers can pay the rider in cash, with MTN, Airtel or Zamtel.',
       },
       {
         fr: 'Crée des zones de livraison : Lusaka centre, Lusaka périphérie, Copperbelt par bus, autres villes. Le client voit le bon prix tout de suite et refuse moins le colis.',
         en: 'Create delivery zones: central Lusaka, outer Lusaka, Copperbelt by bus, and other towns. The customer sees the right fee upfront and is less likely to refuse the parcel.',
       },
       {
-        fr: 'Pour les envois par bus, demande un paiement Mobile Money avant l’expédition, au moins pour les frais de livraison. Un colis qui revient d’une autre ville te coûte deux fois.',
-        en: 'For bus parcels, ask for Mobile Money before dispatch, at least for the delivery fee. A parcel coming back from another town costs you twice.',
+        fr: 'Pour les envois par bus, demande un transfert Mobile Money sur ton numéro avant l’expédition, au moins pour les frais de livraison, et confirme à la main. Un colis qui revient d’une autre ville te coûte deux fois.',
+        en: 'For bus parcels, ask for a Mobile Money transfer to your number before dispatch, at least for the delivery fee, and confirm by hand. A parcel coming back from another town costs you twice.',
       },
       {
         fr: 'Suis ton taux de confirmation et ton taux de livraison chaque semaine. Si un produit génère beaucoup de commandes mais peu de livraisons, revois ta page ou ton prix.',
@@ -3936,8 +3941,8 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Comment encaisser par Mobile Money en Zambie ?', en: 'How do I accept Mobile Money in Zambia?' },
         a: {
-          fr: 'pawaPay prend en charge Airtel, MTN et Zamtel en Zambie. Tu connectes ton compte pawaPay à Zuri, le client paie depuis son téléphone et l’argent va chez toi.',
-          en: 'pawaPay supports Airtel, MTN and Zamtel in Zambia. You connect your pawaPay account to Zuri, the customer pays from their phone and the money goes to you.',
+          fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Zambie. Le client paie le livreur en MTN, Airtel ou Zamtel à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
+          en: 'Online Mobile Money checkout directly on Zuri is not available in Zambia yet. The customer pays the rider with MTN, Airtel or Zamtel on delivery, or sends money to your number and you confirm the order by hand.',
         },
       },
       {
@@ -3957,8 +3962,8 @@ export const COUNTRIES: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Zambie ?', en: 'Is there a free online store builder in Zambia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission. Seuls les frais de ton prestataire Mobile Money s’appliquent quand tu encaisses.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission. Only your Mobile Money provider’s fees apply when you collect payments.',
+          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission. Tu gardes tout ce que tu encaisses à la livraison.',
+          en: 'Zuri is free during launch, with a free subdomain and 0% commission. You keep everything you collect on delivery.',
         },
       },
     ],
@@ -4080,3 +4085,13 @@ export const COUNTRIES: CountryPage[] = [
     ],
   },
 ]
+
+/**
+ * Vague 1 (novembre 2026) : le reste de l'Afrique et la diaspora (Belgique, Suisse, Canada, États-Unis,
+ * Royaume-Uni, Italie, Espagne). Un prestataire de paiement en ligne n'est annoncé que si Zuri sait
+ * afficher et encaisser dans la devise du pays.
+ */
+const managed = (code: string) => (CURRENCIES as readonly string[]).includes(code)
+export const COUNTRIES: CountryPage[] = [...BASE, ...COUNTRIES_W1_AUSTRALE, ...COUNTRIES_W1_NORD_EST, ...COUNTRIES_W1_PETITS, ...COUNTRIES_W1_DIASPORA].map((c) =>
+  c.region === 'diaspora' || managed(c.currency.code) ? c : { ...c, zuriPsps: [] },
+)

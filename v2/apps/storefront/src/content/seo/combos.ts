@@ -11,6 +11,9 @@
  * Règles : aucun tiret long ou moyen, aucun emoji, aucune statistique inventée, faits locaux prudents.
  * Les prix sont des EXEMPLES plausibles, présentés comme tels sur la page.
  */
+import { DELIVERY_W1_AUSTRALE } from './countries-w1-australe'
+import { DELIVERY_W1_NORD_EST } from './countries-w1-nord-est'
+import { DELIVERY_W1_PETITS } from './countries-w1-petits'
 import type { Faq, L10n } from './types'
 
 export interface ComboPage {
@@ -227,7 +230,7 @@ export const COMBO_MONEY: Record<string, ComboMoney> = {
 }
 
 /** Réalité de livraison propre au pays (courte, prudente, écrite pour ces pages). */
-export const COUNTRY_DELIVERY: Record<string, L10n> = {
+const BASE_DELIVERY: Record<string, L10n> = {
   'cote-d-ivoire': l(
     'En Côte d’Ivoire, les livraisons dans Abidjan se font surtout à moto, le jour même ou le lendemain. Pour l’intérieur du pays, les vendeurs passent souvent par les compagnies de car ou des services de colis, avec un acompte.',
     'In Côte d’Ivoire, deliveries inside Abidjan are mostly done by motorbike, same day or next day. For the rest of the country, sellers often use bus companies or parcel services, with a deposit.',
@@ -281,6 +284,7 @@ export const COUNTRY_DELIVERY: Record<string, L10n> = {
     'In Kenya, deliveries in Nairobi are done by boda boda (motorbike) or parcel services, and M-Pesa lets customers pay when the parcel arrives.',
   ),
 }
+export const COUNTRY_DELIVERY: Record<string, L10n> = { ...BASE_DELIVERY, ...DELIVERY_W1_AUSTRALE, ...DELIVERY_W1_NORD_EST, ...DELIVERY_W1_PETITS }
 
 const c = (niche: string, city: string, price: number, cost: number, fr: string, en: string): ComboPage => ({ niche, city, price, cost, local: l(fr, en) })
 

@@ -13,10 +13,18 @@ export const GET: APIRoute = ({ request }) => {
     return new Response(`User-agent: *\nAllow: /\nDisallow: /order/\nDisallow: /*/apercu\nSitemap: ${origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
   }
   const base = `https://${platform}`
+  // Robots des moteurs et des assistants IA nommés un par un : explicitement bienvenus (recherche et réponses).
+  const ai = ['Bingbot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'Google-Extended', 'Applebot', 'Applebot-Extended', 'Amazonbot', 'meta-externalagent', 'MistralAI-User', 'DuckAssistBot', 'YouBot', 'cohere-ai', 'CCBot']
   const body = `User-agent: *
 Allow: /
 Disallow: /*/order/
 Disallow: /*/apercu
+
+${ai.map((a) => `User-agent: ${a}`).join('\n')}
+Allow: /
+Disallow: /*/order/
+Disallow: /*/apercu
+
 Sitemap: ${base}/sitemap.xml
 `
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
