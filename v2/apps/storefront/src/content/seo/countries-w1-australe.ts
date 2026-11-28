@@ -523,8 +523,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
     },
     market: [
       {
-        fr: 'Le Mobile Money repose sur les deux grands opérateurs, Airtel et TNM. Le client paie volontiers depuis son téléphone quand il connaît le vendeur ; pour un premier achat, il préfère souvent payer à la livraison. Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible au Malawi : le client paie le livreur par Mobile Money ou t’envoie l’argent sur ton numéro.',
-        en: 'Mobile Money runs on the two big operators, Airtel and TNM. Customers happily pay from their phone when they know the seller; for a first purchase, they often prefer to pay on delivery. Online Mobile Money checkout directly on Zuri is not available in Malawi yet: customers pay the rider by Mobile Money or send money to your number.',
+        fr: 'Le Mobile Money repose sur les deux grands opérateurs, Airtel et TNM. Le client paie volontiers depuis son téléphone quand il connaît le vendeur ; pour un premier achat, il préfère souvent payer à la livraison. Avec Zuri, tu proposes les deux : paiement en ligne par Airtel ou TNM via ton propre compte pawaPay, et paiement à la livraison.',
+        en: 'Mobile Money runs on the two big operators, Airtel and TNM. Customers happily pay from their phone when they know the seller; for a first purchase, they often prefer to pay on delivery. With Zuri you offer both: online payment with Airtel or TNM through your own pawaPay account, and cash on delivery.',
       },
       {
         fr: 'Lilongwe, la capitale, et Blantyre, le grand centre commercial du sud, concentrent l’essentiel des commandes. À Lilongwe, les quartiers portent souvent des numéros (Area 47, Area 18, Area 25…), un repère utile pour tes zones de livraison. Mzuzu, au nord, et Zomba suivent. Entre les villes, les colis partent souvent par bus.',
@@ -541,8 +541,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
     ],
     tips: [
       {
-        fr: 'Le kwacha malawite n’est pas encore géré pour l’affichage sur Zuri : affiche tes prix en USD et précise le montant en kwacha dans le texte et à la confirmation.',
-        en: 'Zuri does not display Malawian kwacha yet, so set prices in USD and state the kwacha amount in your copy and on the confirmation call.',
+        fr: 'Affiche tes prix directement en kwacha malawites (MWK) sur Zuri. La devise est proposée automatiquement à la création de ta boutique selon ton pays.',
+        en: 'Show your prices directly in Malawian kwacha (MWK) on Zuri. The currency is suggested automatically from your country when you create your store.',
       },
       {
         fr: 'Active le paiement à la livraison, c’est le moyen d’encaisser avec Zuri au Malawi. Pour un acompte en Airtel Money ou Mpamba sur ton numéro, vérifie la réception puis confirme la commande à la main.',
@@ -584,8 +584,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Comment encaisser Airtel Money ou Mpamba au Malawi ?', en: 'How do I accept Airtel Money or Mpamba in Malawi?' },
         a: {
-          fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible au Malawi. Le client paie le livreur en Airtel Money ou en Mpamba à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
-          en: 'Online Mobile Money checkout directly on Zuri is not available in Malawi yet. The customer pays the rider with Airtel Money or Mpamba on delivery, or sends money to your number and you confirm the order by hand.',
+          fr: 'Branche ton propre compte pawaPay dans Zuri (Paramètres, Paiements). Le client peut alors payer en ligne par Airtel Money ou TNM Mpamba, et l’argent arrive sur ton compte pawaPay, jamais chez Zuri. Le paiement à la livraison reste disponible.',
+          en: 'Connect your own pawaPay account in Zuri (Settings, Payments). Customers can then pay online with Airtel Money or TNM Mpamba, and the money lands in your pawaPay account, never with Zuri. Cash on delivery stays available.',
         },
       },
       {
@@ -657,12 +657,12 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
     ],
     tips: [
       {
-        fr: 'Le metical n’est pas encore géré pour l’affichage sur Zuri : affiche tes prix en USD et donne le montant en meticais dans le texte et à la confirmation.',
-        en: 'Zuri does not display meticais yet, so set prices in USD and give the metical amount in your copy and on the confirmation call.',
+        fr: 'Affiche tes prix directement en meticais (MZN) sur Zuri. La devise est proposée automatiquement à la création de ta boutique selon ton pays.',
+        en: 'Show your prices directly in meticais (MZN) on Zuri. The currency is suggested automatically from your country when you create your store.',
       },
       {
-        fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible au Mozambique. Encaisse en paiement à la livraison, qui fonctionne partout, et accepte M-Pesa ou e-Mola au livreur ou par transfert sur ton numéro.',
-        en: 'Online Mobile Money checkout directly on Zuri is not available in Mozambique yet. Collect with cash on delivery, which works everywhere, and accept M-Pesa or e-Mola paid to the rider or sent to your number.',
+        fr: 'Encaisse en paiement à la livraison, qui fonctionne partout. Si pawaPay ouvre le Mozambique pour ton compte (les opérateurs y sont réservés à son offre Entreprise), branche-le dans Zuri : le client pourra payer en ligne par Vodacom M-Pesa ou Movitel e-Mola.',
+        en: 'Collect with cash on delivery, which works everywhere. If pawaPay opens Mozambique for your account (operators there are limited to its Enterprise plan), connect it in Zuri: customers can then pay online with Vodacom M-Pesa or Movitel e-Mola.',
       },
       {
         fr: 'Crée tes zones : Maputo ville, Matola, périphérie, puis Beira et Nampula avec acompte.',
@@ -700,8 +700,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Comment encaisser M-Pesa au Mozambique ?', en: 'How do I accept M-Pesa in Mozambique?' },
         a: {
-          fr: 'Le paiement M-Pesa en ligne directement sur Zuri n’est pas encore disponible au Mozambique. Le client paie le livreur en M-Pesa ou en e-Mola à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
-          en: 'Online M-Pesa checkout directly on Zuri is not available in Mozambique yet. The customer pays the rider with M-Pesa or e-Mola on delivery, or sends money to your number and you confirm the order by hand.',
+          fr: 'Si pawaPay ouvre le Mozambique pour ton compte (les opérateurs y sont réservés à son offre Entreprise), branche ce compte dans Zuri (Paramètres, Paiements). Le client peut alors payer en ligne par Vodacom M-Pesa ou Movitel e-Mola, et l’argent arrive sur ton compte pawaPay, jamais chez Zuri. Sinon, le client paie le livreur à la réception.',
+          en: 'If pawaPay opens Mozambique for your account (operators there are limited to its Enterprise plan), connect that account in Zuri (Settings, Payments). Customers can then pay online with Vodacom M-Pesa or Movitel e-Mola, and the money lands in your pawaPay account, never with Zuri. Otherwise, the customer pays the rider on delivery.',
         },
       },
       {

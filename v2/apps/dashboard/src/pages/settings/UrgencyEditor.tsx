@@ -83,7 +83,7 @@ export function UrgencyEditor({ value, onChange, errors }: { value: Urgency; onC
               ]}
             />
             <div className="grid gap-3 sm:grid-cols-2">
-              {(cd.mode ?? 'visitor') === 'visitor' && <NumberField label="Durée pour chaque visiteur" value={cd.minutes} onChange={(v) => setCd({ minutes: v ?? 15 })} suffix="min" error={errors['urgency.countdown.minutes']} hint="Elle ne repart pas si le visiteur revient." />}
+              {(cd.mode ?? 'visitor') === 'visitor' && <NumberField label="Durée pour chaque visiteur" value={cd.minutes} onChange={(v) => setCd({ minutes: v ?? 15 })} suffix="min" error={errors['urgency.countdown.minutes']} hint="Elle ne repart pas si le visiteur revient pendant l’offre." />}
               {cd.mode === 'date' && (
                 <Input
                   label="Fin de l’offre"
@@ -96,7 +96,7 @@ export function UrgencyEditor({ value, onChange, errors }: { value: Urgency; onC
               <Input label="Texte" optional placeholder="L’offre expire dans" value={cd.label ?? ''} maxLength={80} onChange={(e) => setCd({ label: e.target.value || undefined })} />
             </div>
             <Segmented showLabel label="Affichage du temps" value={cd.format ?? 'clock'} onChange={(format) => setCd({ format })} options={[{ value: 'clock', label: 'Texte : 18 min 15 s' }, { value: 'blocks', label: 'Cases : 00 h 18 min 15 s' }]} />
-            <p className="text-[12px] text-muted">Une fois l’heure passée, le compte à rebours disparaît : on n’invente pas une nouvelle offre.</p>
+            <p className="text-[12px] text-muted">{(cd.mode ?? 'visitor') === 'visitor' ? 'Une fois la durée écoulée, le compte à rebours disparaît pour ce visiteur pendant 24 h, puis une nouvelle offre démarre. Si vous changez la durée, il repart pour tout le monde. Dans votre aperçu, il démarre toujours plein.' : 'Une fois l’heure passée, le compte à rebours disparaît.'}</p>
             <LookFields look={cd} onChange={(l) => setCd(l)} />
           </>
         )}

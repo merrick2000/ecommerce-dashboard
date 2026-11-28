@@ -31,7 +31,11 @@ const base = {
   orderId: 'ZR-1001',
 }
 
+/** Jeton de test au bon format (commence par EAA, plus de 60 caractères). */
+const TOKEN = 'EAATestestestestestestestestestestestestestestestestestestestestestestestest'
+
 describe('API Conversions de Meta', () => {
+
   test('téléphone international, prénom et nom', () => {
     expect(phoneForMeta('97 00 00 00', 'BJ')).toBe('22997000000')
     expect(phoneForMeta('+229 01 97 00 00 00', 'BJ')).toBe('2290197000000')
@@ -111,7 +115,7 @@ describe('API Conversions de Meta', () => {
     await owner.post('/api/auth/login', { email: 'capi-test@test.dev', password: 'motdepasse-solide' })
     const s = (await owner.post('/api/stores', { name: 'Capi Test', slug: 'capi-test-shop', currency: 'XOF' })).body.id
     const prd = (await owner.post(`/api/stores/${s}/products`, { type: 'physical', name: 'Gel', isActive: true, price: 7500 })).body.id
-    await owner.put(`/api/stores/${s}/tracking`, { facebookPixelId: '472781488939349', facebookAccessToken: 'jeton-boutique' })
+    await owner.put(`/api/stores/${s}/tracking`, { facebookPixelId: '472781488939349', facebookAccessToken: TOKEN })
     expect((await owner.post(`/api/stores/${s}/tracking/capi-test`)).body.code).toBe('no_test_code')
     await owner.put(`/api/stores/${s}/tracking`, { facebookPixelId: '472781488939349', facebookTestEventCode: 'TEST777' })
 
@@ -123,10 +127,10 @@ describe('API Conversions de Meta', () => {
     const t = await owner.post(`/api/stores/${s}/tracking/capi-test`)
     expect(t.body).toMatchObject({ ok: true, eventsReceived: 1, fbtraceId: 'Tr1' })
     expect(sent[0]!.body).toMatchObject({ test_event_code: 'TEST777', data: [{ event_name: 'PageView' }] })
-    expect(sent[0]!.url).toContain('access_token=jeton-boutique')
+    expect(sent[0]!.url).toContain(`access_token=${TOKEN}`)
     const cfg = await owner.get(`/api/stores/${s}/checkout-settings`)
     expect(cfg.body.tracking.capiLog[0]).toMatchObject({ event: 'PageView', ok: true, test: true })
-    expect(JSON.stringify(cfg.body)).not.toContain('jeton-boutique')
+    expect(JSON.stringify(cfg.body)).not.toContain(TOKEN)
 
     const visitor = new Client()
     visitor.headers = { 'user-agent': 'Mozilla/5.0 (iPhone)' }
@@ -136,4 +140,14 @@ describe('API Conversions de Meta', () => {
     const last = sent.at(-1)!.body
     expect(last.data[0]).toMatchObject({ event_name: 'InitiateCheckout', event_id: 'ic_abc12345', custom_data: { value: 7500, currency: 'XOF', content_ids: [prd] }, user_data: { fbp: 'fb.1.1.9', client_user_agent: 'Mozilla/5.0 (iPhone)' } })
   }, 20_000)
+
+  test('jeton au mauvais format refusé avec une explication', async () => {
+    const c = new Client()
+    await db.insert(users).values({ email: 'capi-format@test.dev', name: 'Format', passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await c.post('/api/auth/login', { email: 'capi-format@test.dev', password: 'motdepasse-solide' })
+    const s = (await c.post('/api/stores', { name: 'Format', slug: 'capi-format', currency: 'XOF' })).body.id
+    const r = await c.put(`/api/stores/${s}/tracking`, { facebookPixelId: '472781488939349', facebookAccessToken: '472781488939349' })
+    expect(r.status).toBe(422)
+    expect(JSON.stringify(r.body)).toContain('EAA')
+  })
 })

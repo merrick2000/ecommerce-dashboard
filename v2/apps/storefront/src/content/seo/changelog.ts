@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-28',
+    title: { fr: '50 pays d’Afrique et la diaspora, 9 nouvelles devises, menu Marketing complet', en: '50 African countries and the diaspora, 9 new currencies, full Marketing menu' },
+    items: [
+      { fr: 'Zuri couvre maintenant 50 des 54 pays d’Afrique, de l’Égypte à l’Afrique du Sud, et la diaspora qui vend vers l’Afrique depuis la France, la Belgique, la Suisse, le Canada, les États-Unis, le Royaume-Uni, l’Italie et l’Espagne.', en: 'Zuri now covers 50 of Africa’s 54 countries, from Egypt to South Africa, and the diaspora selling to Africa from France, Belgium, Switzerland, Canada, the United States, the United Kingdom, Italy and Spain.' },
+      { fr: '9 nouvelles devises : shilling tanzanien et ougandais, franc rwandais, kwacha zambien et malawite, birr, leone, metical et loti. Les prix s’affichent dans la monnaie locale et le client paie en ligne par Mobile Money via le compte pawaPay du vendeur.', en: '9 new currencies: Tanzanian and Ugandan shilling, Rwandan franc, Zambian and Malawian kwacha, birr, leone, metical and loti. Prices show in the local currency and customers pay online by Mobile Money through the seller’s pawaPay account.' },
+      { fr: 'Menu Marketing : popups qui s’ouvrent au bon moment (sortie de page, formulaire abandonné, visiteur de retour…), plusieurs moments combinables, code promo appliqué tout seul, compte à rebours, code contre numéro WhatsApp, design libre et aperçu téléphone et ordinateur.', en: 'Marketing menu: popups that open at the right moment (leaving the page, abandoned form, returning visitor…), several moments combined, promo code applied automatically, countdown, code in exchange for a WhatsApp number, free design and phone and desktop preview.' },
+      { fr: 'Popup de ventes récentes en notification en haut de l’écran, comme sur un téléphone ; moments variés et crédibles ; plus de chevauchement avec le bouton d’achat collant.', en: 'Recent sales popup as a notification at the top of the screen, like on a phone; varied, believable times; no more overlap with the sticky buy button.' },
+      { fr: 'Urgence réglable : compte à rebours, stock limité et visiteurs placés où l’on veut, avec leur style et leur couleur.', en: 'Adjustable urgency: countdown, limited stock and visitors placed wherever you want, with their own style and colour.' },
+      { fr: 'Tableau de bord plus aéré : sections repliables partout, avec un résumé.', en: 'Airier dashboard: collapsible sections everywhere, with a summary.' },
+    ],
+  },
+  {
     date: '2026-11-25',
     title: { fr: 'Parrainage, liste de démarrage, panier en test', en: 'Referrals, launch checklist, cart in testing' },
     items: [

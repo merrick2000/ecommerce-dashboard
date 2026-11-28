@@ -408,7 +408,8 @@ function CollapsibleCard({ children, className, title, actions, description, def
           </div>
           <ChevronDown className={cx('size-4 shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} aria-hidden />
         </button>
-        {actions}
+        {/* Réglage dans l'en-tête (ex. affichage des témoignages) : largeur limitée, le titre garde sa place. */}
+        {actions && <div className="flex w-40 max-w-[45%] shrink-0 justify-end sm:w-48">{actions}</div>}
       </header>
       <div id={bodyId} className={cx('grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
         <div ref={body} className="min-h-0 overflow-hidden" inert={!open}>

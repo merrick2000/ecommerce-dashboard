@@ -196,7 +196,7 @@ export async function sendCapiEvent(e: CapiEvent): Promise<CapiResult> {
   }
   if (e.storeId && (e.logMode !== 'errors' || !last.ok)) await (await import('./capi-log')).recordCapi(e.storeId, { event: e.eventName, ref: e.orderId ?? null, test: Boolean(e.testEventCode), ...last })
   if (!last.ok) {
-    console.warn(`[capi] ${e.eventName} ${e.orderId ?? ''} refusé : ${last.error} (fbtrace ${last.fbtraceId ?? '-'})`)
+    console.warn(`[capi] ${e.eventName} ${e.orderId || 'panier abandonné'} (boutique ${e.storeId ?? '?'}) refusé : ${last.error} (fbtrace ${last.fbtraceId ?? '-'})`)
     if (last.status === null || last.status >= 500 || last.status === 429) throw new Error(`CAPI ${last.status ?? 'réseau'} : ${last.error}`)
   }
   return last

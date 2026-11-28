@@ -37,7 +37,7 @@ export interface ZoneRule {
 }
 
 /** Arrondi à l'unité pour les devises sans décimales usuelles (FCFA…), au centime sinon. */
-const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'CDF', 'KES', 'NGN'])
+const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'CDF', 'KES', 'NGN', 'UGX', 'RWF', 'TZS', 'MWK'])
 export function roundMoney(amount: number, currency: string): number {
   if (ZERO_DECIMAL.has(currency)) return Math.round(amount)
   return Math.round(amount * 100) / 100

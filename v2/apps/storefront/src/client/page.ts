@@ -69,6 +69,7 @@ document.addEventListener('click', (e) => {
 // daily : jusqu'à minuit, chaque jour ; date : jusqu'à la date choisie par le vendeur.
 // Échéance passée : l'élément disparaît, on n'invente pas une nouvelle offre.
 const pad = (n: number) => String(n).padStart(2, '0')
+const preview = /\/preview(\/|$)|\/apercu(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('notrack')
 document.querySelectorAll<HTMLElement>('[data-countdown]').forEach((cd) => {
   const mode = cd.dataset.mode ?? 'visitor'
   const endOf = (): number => {
@@ -78,13 +79,19 @@ document.querySelectorAll<HTMLElement>('[data-countdown]').forEach((cd) => {
       d.setHours(24, 0, 0, 0)
       return d.getTime()
     }
+    // Durée propre au visiteur : elle ne repart pas s'il revient pendant l'offre. Une fois écoulée, rien pendant
+    // 24 h, puis une nouvelle offre. Durée changée par le vendeur, ou aperçu du vendeur : on repart de zéro.
+    const minutes = Number(cd.dataset.countdown)
+    const fresh = Date.now() + minutes * 60_000
+    if (preview) return fresh
     const key = `sf_cd_${cd.dataset.pid}`
-    let end = Number(getStr(key))
-    if (!end || Number.isNaN(end)) {
-      end = Date.now() + Number(cd.dataset.countdown) * 60_000
-      setStr(key, String(end))
+    const [savedEnd, savedMin] = (getStr(key) ?? '').split('|').map(Number)
+    const stale = !savedEnd || Number.isNaN(savedEnd) || savedMin !== minutes || Date.now() > savedEnd + 24 * 3600_000
+    if (stale) {
+      setStr(key, `${fresh}|${minutes}`)
+      return fresh
     }
-    return end
+    return savedEnd
   }
   let end = endOf()
   const clock = cd.querySelector('.cd-time:not(.cd-blocks)')

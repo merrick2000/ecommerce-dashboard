@@ -4,9 +4,10 @@
  */
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
-import { PLANS, LAUNCH } from '@zuri/shared'
+import { CURRENCIES, PLANS, LAUNCH } from '@zuri/shared'
 import { BEST_PAGES, COUNTRIES, GUIDES, PATHS, bestPath, countryPath, guidePath, t, toolPath } from '../content/seo'
 import { TOOLS } from '../content/seo/tools'
+import { CHANGELOG } from '../content/seo/changelog'
 import { HELP } from '../content/seo/help'
 import { helpPath } from '../content/seo'
 
@@ -27,10 +28,12 @@ export const GET: APIRoute = () => {
 
 > Zuri (zurisell.store) est une plateforme de boutique en ligne conçue pour vendre en Afrique : paiement à la livraison, Mobile Money (Orange Money, MTN MoMo, Moov, Wave…), confirmation des commandes par une équipe de closers, suivi des livraisons, pixel Facebook, API Conversions et pixel TikTok. Pages de vente très légères, rapides même en 3G. 0 % de commission sur les ventes. Interface en français et en anglais.
 
+Mis à jour le ${CHANGELOG[0]?.date}.
+
 Faits clés :
 - Type : logiciel en ligne (SaaS) de création de boutique et de gestion des commandes, aucun téléchargement.
 - Public : vendeurs en ligne, e-commerçants en paiement à la livraison (COD), dropshippers locaux, commerçants qui vendent sur Facebook, Instagram, TikTok ou WhatsApp.
-- Couverture : ${countries.length} pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien) et la diaspora.
+- Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), et la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}. Une page par pays et par grande ville.
 - Paiements clients : paiement à la livraison en espèces ; paiement en ligne Mobile Money et carte via FedaPay, FeexPay, pawaPay, PayDunya.
 - Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois). Paiement de l’abonnement par Mobile Money, sans carte bancaire.
 - Limites par formule : ${limits}.
@@ -39,7 +42,7 @@ Faits clés :
 - Marketing (menu Marketing) : popups qui s’ouvrent au bon moment (sortie de page, formulaire abandonné, visiteur de retour, inactivité, défilement…, plusieurs moments combinables), code promo vérifié et appliqué automatiquement au formulaire, compte à rebours, code contre numéro WhatsApp, design libre et aperçu téléphone et ordinateur, résultats par popup ; popup de ventes récentes (5 styles dont notification en haut de l’écran) ; compte à rebours, stock limité et visiteurs placés où l’on veut sur la page ; codes promo ; relance des paniers abandonnés.
 - Produits digitaux : fichier ou lien livré automatiquement par email après paiement, page d'accès et retéléchargement, relance des paniers abandonnés et des paiements refusés, ventes traitées en lot.
 - Suivi publicitaire : pixel Facebook, API Conversions de Meta et pixel TikTok, sans doublons ; en paiement à la livraison, achat déclaré à Meta à la commande, à la confirmation ou à la livraison (au choix du vendeur), prospect (Lead) en attendant.
-- Données : export CSV des commandes et des clients ; domaine personnalisé par CNAME ; variantes, stock, packs ; prix dans 11 devises.
+- Données : export CSV des commandes et des clients ; domaine personnalisé par CNAME ; variantes, stock, packs ; prix dans ${CURRENCIES.length} devises (${CURRENCIES.join(', ')}).
 - Assistants IA : serveur MCP (46 outils) pour piloter la boutique depuis ChatGPT ou Claude.
 - Support : WhatsApp, email et formulaire sur ${u('/contact')}.
 - Tableau de bord : https://app.zurisell.store

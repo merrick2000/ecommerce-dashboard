@@ -272,7 +272,7 @@ export const COUNTRIES_W1_NORD_EST: CountryPage[] = [
     inName: 'en Éthiopie',
     region: 'afrique-est',
     primaryLang: 'en',
-    currency: { code: 'ETB', label: { fr: 'birr éthiopien (ETB), prix affichés en USD sur Zuri', en: 'Ethiopian birr (ETB), prices shown in USD on Zuri' } },
+    currency: { code: 'ETB', label: { fr: 'birr éthiopien (ETB)', en: 'Ethiopian birr (ETB)' } },
     cities: ['Addis-Abeba', 'Dire Dawa', 'Adama', 'Hawassa', 'Bahir Dar', 'Mekele'],
     mobileMoney: ['telebirr', 'M-Pesa (Safaricom Ethiopia)', 'CBE Birr'],
     zuriPsps: ['PawaPay'],
@@ -302,8 +302,8 @@ export const COUNTRIES_W1_NORD_EST: CountryPage[] = [
         en: 'That is why cash on delivery matters so much: the buyer pays with the product in hand. But mobile wallets are growing fast. telebirr, launched by Ethio telecom, is widespread, as are CBE Birr from the Commercial Bank of Ethiopia and M-Pesa from Safaricom Ethiopia. Ethio telecom even launched its own marketplace, Zemen Gebeya, paid with telebirr.',
       },
       {
-        fr: 'Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible en Éthiopie. Tu encaisses en paiement à la livraison : le client paie le livreur en cash, en telebirr, en M-Pesa ou en CBE Birr, ou t’envoie l’argent sur ton numéro. Le birr n’est pas encore géré à l’affichage par Zuri.',
-        en: 'Online Mobile Money checkout directly on Zuri is not available in Ethiopia yet. You collect with cash on delivery: the customer pays the rider in cash, with telebirr, M-Pesa or CBE Birr, or sends money to your number. Zuri does not display birr yet.',
+        fr: 'Tu encaisses en paiement à la livraison : le client paie le livreur en cash, en telebirr, en M-Pesa ou en CBE Birr. Si pawaPay ouvre l’Éthiopie pour ton compte (à confirmer avec pawaPay), branche-le dans Zuri : le client pourra aussi payer en ligne par telebirr ou M-Pesa. Tes prix s’affichent directement en birr.',
+        en: 'You collect with cash on delivery: the customer pays the rider in cash, with telebirr, M-Pesa or CBE Birr. If pawaPay opens Ethiopia for your account (check with pawaPay), connect it in Zuri: customers can then also pay online with telebirr or M-Pesa. Your prices show directly in birr.',
       },
       {
         fr: 'À Addis-Abeba, les livraisons se font souvent à moto, quartier par quartier : Bole, Kirkos, Arada, Yeka ou le grand marché de Merkato. Les autres villes, comme Adama, Hawassa, Bahir Dar ou Dire Dawa, se servent avec plus de délai. Les temps forts suivent le calendrier éthiopien : le Nouvel An (Enkutatash) en septembre, Meskel, Noël éthiopien (Genna) début janvier, Timkat, Pâques (Fasika), ainsi que le Ramadan et l’Aïd.',
@@ -312,8 +312,8 @@ export const COUNTRIES_W1_NORD_EST: CountryPage[] = [
     ],
     tips: [
       {
-        fr: 'Le birr n’est pas encore géré à l’affichage sur Zuri : affiche tes prix en USD et écris le montant en birr dans ta page et pendant l’appel de confirmation.',
-        en: 'Zuri does not display birr yet: price in USD and write the birr amount on your page and during the confirmation call.',
+        fr: 'Affiche tes prix directement en birr (ETB) sur Zuri. La devise est proposée automatiquement à la création de ta boutique, et tu répètes le montant exact pendant l’appel de confirmation.',
+        en: 'Show your prices directly in birr (ETB) on Zuri. The currency is suggested automatically when you create your store, and you repeat the exact amount during the confirmation call.',
       },
       {
         fr: 'Mets le lien de ta boutique Zuri dans tes canaux Telegram et ta bio TikTok. Le client voit le prix, les photos et commande seul, et toi tu ne perds plus de commandes dans les messages.',
@@ -359,15 +359,15 @@ export const COUNTRIES_W1_NORD_EST: CountryPage[] = [
       {
         q: { fr: 'Comment encaisser telebirr en Éthiopie ?', en: 'How do I accept telebirr in Ethiopia?' },
         a: {
-          fr: 'Le paiement telebirr en ligne directement sur Zuri n’est pas encore disponible en Éthiopie. Le client paie le livreur en telebirr à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
-          en: 'Online telebirr checkout directly on Zuri is not available in Ethiopia yet. The customer pays the rider with telebirr on delivery, or sends money to your number and you confirm the order by hand.',
+          fr: 'Si pawaPay ouvre l’Éthiopie pour ton compte (la disponibilité est à confirmer avec pawaPay), branche ce compte dans Zuri (Paramètres, Paiements). Le client peut alors payer en ligne par telebirr ou M-Pesa, et l’argent arrive sur ton compte pawaPay, jamais chez Zuri. Sinon, le client paie le livreur en telebirr à la réception.',
+          en: 'If pawaPay opens Ethiopia for your account (availability to be confirmed with pawaPay), connect that account in Zuri (Settings, Payments). Customers can then pay online with telebirr or M-Pesa, and the money lands in your pawaPay account, never with Zuri. Otherwise, the customer pays the rider with telebirr on delivery.',
         },
       },
       {
         q: { fr: 'En quelle devise afficher mes prix en Éthiopie ?', en: 'Which currency should I show in Ethiopia?' },
         a: {
-          fr: 'Le birr n’est pas encore géré à l’affichage sur Zuri. Affiche en USD et précise le montant en birr dans la description et à la confirmation.',
-          en: 'Zuri does not display birr yet. Show USD and state the birr amount in the description and on the confirmation call.',
+          fr: 'Affiche-les directement en birr (ETB). Zuri propose cette devise automatiquement quand tu crées ta boutique en Éthiopie.',
+          en: 'Show them directly in birr (ETB). Zuri suggests this currency automatically when you create your store in Ethiopia.',
         },
       },
       {

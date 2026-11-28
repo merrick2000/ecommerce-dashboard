@@ -141,6 +141,8 @@ function CapiPanel({ tracking }: { tracking: CheckoutSettingsResponse['tracking'
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; eventsReceived: number | null; fbtraceId: string | null; error: string | null } | null>(null)
   const log = tracking.capiLog ?? []
+  // Dernier envoi refusé pour un jeton invalide ou expiré : alerte en tête, avec la marche à suivre.
+  const tokenBad = log[0] && !log[0].ok && /access token|oauth|session has expired|jeton/i.test(log[0].error ?? '')
   const test = async () => {
     setBusy(true)
     setResult(null)
@@ -156,6 +158,12 @@ function CapiPanel({ tracking }: { tracking: CheckoutSettingsResponse['tracking'
   return (
     <Card collapsible title="API Conversions (envois du serveur)" description="Achats, prospects et débuts de commande envoyés par le serveur avec votre jeton, en plus du pixel du navigateur (même identifiant : Meta ne compte chaque événement qu’une fois).">
       <div className="space-y-4">
+        {tokenBad && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+            <p className="font-semibold">Meta refuse votre jeton : vos ventes ne lui sont plus envoyées par le serveur.</p>
+            <p className="mt-1">Le jeton enregistré est invalide ou expiré. Dans le Gestionnaire d’événements Meta, ouvrez votre pixel, onglet Paramètres, puis « Générer un jeton d’accès ». Collez le nouveau jeton (il commence par « EAA ») dans le champ ci-dessus, enregistrez, puis cliquez sur « Tester l’envoi ».</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" onClick={() => void test()} loading={busy} disabled={!tracking.facebookPixelId || !tracking.hasFacebookAccessToken}>
             Tester l’envoi

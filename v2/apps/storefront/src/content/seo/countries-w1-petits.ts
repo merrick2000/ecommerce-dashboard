@@ -475,8 +475,8 @@ export const COUNTRIES_W1_PETITS: CountryPage[] = [
         en: 'Maseru, the capital, holds most online buyers. Other towns such as Teyateyaneng, Mafeteng or Hlotse are smaller, and the mountainous terrain makes trips inland long. Many sellers deliver themselves in Maseru and send the rest by taxi or courier.',
       },
       {
-        fr: 'M-Pesa, de Vodacom Lesotho, domine le paiement mobile, et EcoCash, d’Econet Telecom Lesotho, est l’autre grand portefeuille. Ils servent à envoyer de l’argent, payer des factures et recevoir des salaires. Le paiement Mobile Money en ligne directement sur Zuri n’est pas encore disponible au Lesotho : le client paie le livreur par M-Pesa ou EcoCash, ou t’envoie l’argent sur ton numéro.',
-        en: 'M-Pesa, from Vodacom Lesotho, leads mobile payments, and EcoCash, from Econet Telecom Lesotho, is the other main wallet. Both are used to send money, pay bills and receive salaries. Online Mobile Money checkout directly on Zuri is not available in Lesotho yet: customers pay the rider with M-Pesa or EcoCash, or send money to your number.',
+        fr: 'M-Pesa, de Vodacom Lesotho, domine le paiement mobile, et EcoCash, d’Econet Telecom Lesotho, est l’autre grand portefeuille. Ils servent à envoyer de l’argent, payer des factures et recevoir des salaires. Le client peut payer le livreur par M-Pesa ou EcoCash. Si pawaPay ouvre le Lesotho pour ton compte (à confirmer avec pawaPay), il pourra aussi payer en ligne par Vodacom M-Pesa.',
+        en: 'M-Pesa, from Vodacom Lesotho, leads mobile payments, and EcoCash, from Econet Telecom Lesotho, is the other main wallet. Both are used to send money, pay bills and receive salaries. Customers can pay the rider with M-Pesa or EcoCash. If pawaPay opens Lesotho for your account (check with pawaPay), they can also pay online with Vodacom M-Pesa.',
       },
       {
         fr: 'Le pays est entouré par l’Afrique du Sud, d’où arrive une grande partie des produits, et beaucoup de clients y font aussi leurs achats. Le loti est à parité avec le rand, qui circule aussi. Ton avantage face aux boutiques sud-africaines : pas de frontière à passer, une livraison rapide et un vendeur joignable. On parle sesotho et anglais.',
@@ -485,8 +485,8 @@ export const COUNTRIES_W1_PETITS: CountryPage[] = [
     ],
     tips: [
       {
-        fr: 'Le loti n’est pas encore géré pour l’affichage sur Zuri : affiche tes prix en USD et donne le montant en maloti dans ta description et pendant l’appel de confirmation.',
-        en: 'Zuri does not display the loti yet: price in USD and give the maloti amount in your description and during the confirmation call.',
+        fr: 'Affiche tes prix directement en maloti (LSL) sur Zuri. La devise est proposée automatiquement à la création de ta boutique, et tu répètes le montant pendant l’appel de confirmation.',
+        en: 'Show your prices directly in maloti (LSL) on Zuri. The currency is suggested automatically when you create your store, and you repeat the amount during the confirmation call.',
       },
       {
         fr: 'Active le paiement à la livraison, c’est le moyen d’encaisser avec Zuri au Lesotho. Pour un acompte M-Pesa sur ton numéro, vérifie la réception en maloti puis confirme la commande à la main.',
@@ -516,22 +516,22 @@ export const COUNTRIES_W1_PETITS: CountryPage[] = [
       {
         q: { fr: 'Comment vendre en ligne au Lesotho ?', en: 'How do I sell online in Lesotho?' },
         a: {
-          fr: 'Crée ta boutique Zuri avec des prix en USD et le montant en maloti, règle tes zones à Maseru et dans les autres villes, puis lance ta pub Facebook. Les commandes arrivent en paiement à la livraison, réglées en cash ou en M-Pesa au livreur.',
-          en: 'Create your Zuri store with USD prices and the maloti amount, set zones in Maseru and other towns, then run a Facebook ad. Orders arrive as cash on delivery, paid in cash or with M-Pesa to the rider.',
+          fr: 'Crée ta boutique Zuri avec tes prix en maloti, règle tes zones à Maseru et dans les autres villes, puis lance ta pub Facebook. Les commandes arrivent en paiement à la livraison, réglées en cash ou en M-Pesa au livreur.',
+          en: 'Create your Zuri store with prices in maloti, set zones in Maseru and other towns, then run a Facebook ad. Orders arrive as cash on delivery, paid in cash or with M-Pesa to the rider.',
         },
       },
       {
         q: { fr: 'Comment encaisser M-Pesa au Lesotho ?', en: 'How do I accept M-Pesa in Lesotho?' },
         a: {
-          fr: 'Le paiement M-Pesa en ligne directement sur Zuri n’est pas encore disponible au Lesotho. Le client paie le livreur en M-Pesa à la réception, ou il t’envoie l’argent sur ton numéro et tu confirmes la commande à la main.',
-          en: 'Online M-Pesa checkout directly on Zuri is not available in Lesotho yet. The customer pays the rider with M-Pesa on delivery, or sends money to your number and you confirm the order by hand.',
+          fr: 'Si pawaPay ouvre le Lesotho pour ton compte (la disponibilité est à confirmer avec pawaPay), branche ce compte dans Zuri (Paramètres, Paiements). Le client peut alors payer en ligne par Vodacom M-Pesa, et l’argent arrive sur ton compte pawaPay, jamais chez Zuri. Sinon, le client paie le livreur en M-Pesa à la réception.',
+          en: 'If pawaPay opens Lesotho for your account (availability to be confirmed with pawaPay), connect that account in Zuri (Settings, Payments). Customers can then pay online with Vodacom M-Pesa, and the money lands in your pawaPay account, never with Zuri. Otherwise, the customer pays the rider with M-Pesa on delivery.',
         },
       },
       {
         q: { fr: 'Peut-on afficher les prix en maloti sur Zuri ?', en: 'Can I show prices in maloti on Zuri?' },
         a: {
-          fr: 'Pas encore. Affiche en USD et indique le prix en maloti dans le texte et à la confirmation. Le loti étant à parité avec le rand, tes clients s’y retrouvent vite.',
-          en: 'Not yet. Price in USD and state the maloti price in your text and on the confirmation call. Since the loti is at par with the rand, customers follow easily.',
+          fr: 'Oui. Choisis le loti (LSL) à la création de ta boutique : il est proposé automatiquement pour le Lesotho. Le loti étant à parité avec le rand, tes clients s’y retrouvent vite.',
+          en: 'Yes. Pick the loti (LSL) when you create your store: it is suggested automatically for Lesotho. Since the loti is at par with the rand, customers follow easily.',
         },
       },
       {

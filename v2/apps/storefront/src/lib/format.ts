@@ -1,5 +1,5 @@
 /** Formatage monétaire partagé serveur / îlots (aucune dépendance). */
-const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'CDF', 'KES', 'NGN'])
+const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'CDF', 'KES', 'NGN', 'UGX', 'RWF', 'TZS', 'MWK'])
 const LABEL: Record<string, string> = { XOF: 'FCFA', XAF: 'FCFA', GNF: 'GNF', CDF: 'FC' }
 
 export function money(amount: number, currency: string, locale = 'fr'): string {

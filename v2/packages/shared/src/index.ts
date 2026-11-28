@@ -9,7 +9,15 @@ export * from './form-runtime'
 
 // ─── Énumérations ────────────────────────────────────────────────────────────
 
-export const CURRENCIES = ['XOF', 'XAF', 'GNF', 'CDF', 'NGN', 'GHS', 'KES', 'MAD', 'EUR', 'USD', 'CAD'] as const
+export const CURRENCIES = ['XOF', 'XAF', 'GNF', 'CDF', 'NGN', 'GHS', 'KES', 'MAD', 'EUR', 'USD', 'CAD', 'TZS', 'UGX', 'RWF', 'ZMW', 'MWK', 'ETB', 'SLE', 'MZN', 'LSL'] as const
+/** Devise habituelle par pays (création de boutique) ; le vendeur peut en choisir une autre. */
+export const COUNTRY_CURRENCY: Record<string, (typeof CURRENCIES)[number]> = {
+  BJ: 'XOF', CI: 'XOF', SN: 'XOF', TG: 'XOF', BF: 'XOF', ML: 'XOF', NE: 'XOF', GW: 'XOF',
+  CM: 'XAF', GA: 'XAF', CG: 'XAF', TD: 'XAF', CF: 'XAF', GQ: 'XAF',
+  GN: 'GNF', CD: 'CDF', NG: 'NGN', GH: 'GHS', KE: 'KES', MA: 'MAD',
+  TZ: 'TZS', UG: 'UGX', RW: 'RWF', ZM: 'ZMW', MW: 'MWK', ET: 'ETB', SL: 'SLE', MZ: 'MZN', LS: 'LSL',
+  FR: 'EUR', BE: 'EUR', CA: 'CAD',
+}
 export const currencySchema = z.enum(CURRENCIES)
 export type Currency = z.infer<typeof currencySchema>
 
@@ -657,7 +665,14 @@ export const trackingSettingsSchema = z.object({
   /** Paiement à la livraison : achat déclaré à Meta à la création, à la confirmation ou à la livraison. */
   codPurchaseOn: z.enum(['created', 'confirmed', 'delivered']).optional(),
   /** Jamais renvoyé en clair : seul `hasFacebookAccessToken` sort de l'API. */
-  facebookAccessToken: z.string().max(500).nullable().optional(),
+  /** Jeton de l'API Conversions (Gestionnaire d'événements > Paramètres > Générer un jeton) : commence par « EAA ». */
+  facebookAccessToken: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || /^EAA[A-Za-z0-9]{60,}$/.test(v), 'Ce n’est pas un jeton de l’API Conversions : il commence par « EAA » et fait plus de 60 caractères. Copiez-le depuis le Gestionnaire d’événements Meta, Paramètres, Générer un jeton d’accès.')
+    .nullable()
+    .optional(),
 })
 
 export const STICKY_TRIGGERS = ['after_hero', 'immediate', 'scroll'] as const
