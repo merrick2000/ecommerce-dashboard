@@ -43,7 +43,13 @@ await boss.work('onboarding.run', async () => {
   if (b) console.log(`[abonnements] ${b} relance(s) de paiement abandonné`)
 })
 
+await boss.work('domains.refresh', async () => {
+  const { refreshPendingDomains } = await import('./services/custom-domains')
+  const n = await refreshPendingDomains()
+  if (n) console.log(`[domaines] ${n} domaine(s) personnalisé(s) actif(s)`)
+})
 await boss.schedule('leads.remind', '*/5 * * * *')
+await boss.schedule('domains.refresh', '*/5 * * * *')
 await boss.schedule('payments.reconcile', '*/5 * * * *')
 // Toutes les heures (envoi seulement en journée, heure d'Afrique), jamais deux fois le même email.
 await boss.schedule('onboarding.run', '10 * * * *')

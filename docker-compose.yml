@@ -34,6 +34,11 @@ x-api-env: &api-env
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   KIE_API_KEY: ${KIE_API_KEY:-}
   KIE_MODEL: ${KIE_MODEL:-}
+  # Domaines personnalisés des boutiques (Cloudflare for SaaS).
+  CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+  CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+  CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-domaines.zurisell.store}
+  STOREFRONT_WORKER: ${STOREFRONT_WORKER:-zuri-storefront}
 
 services:
   api:

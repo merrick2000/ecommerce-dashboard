@@ -13,6 +13,7 @@ import type { AppEnv } from '../lib/context'
 import { decrypt, encrypt } from '../lib/crypto'
 import { clientIp } from '../lib/rate-limit'
 import { conflict } from '../lib/errors'
+import { customDomainsEnabled, domainInstructions, normalizeDomain, refreshCustomDomain, setCustomDomain } from '../services/custom-domains'
 import { v } from '../lib/validate'
 import { customerRoutes } from './customers'
 import { orderRoutes } from './orders'
@@ -48,7 +49,13 @@ export function withCheckoutDefaults(settings: unknown) {
 }
 
 /** Jamais de secret (même chiffré) dans une réponse. */
-const storeView = ({ integrationSecretEnc, ...rest }: typeof stores.$inferSelect) => ({ ...rest, hasIntegrationSecret: Boolean(integrationSecretEnc) })
+const storeView = ({ integrationSecretEnc, customDomainCfId: _cf, customDomainRouteId: _rt, ...rest }: typeof stores.$inferSelect) => ({
+  ...rest,
+  hasIntegrationSecret: Boolean(integrationSecretEnc),
+  /** Domaine personnalisé : disponible sur la plateforme, et réglage à faire chez le registraire. */
+  customDomainsEnabled: customDomainsEnabled(),
+  customDomainSetup: rest.customDomain ? domainInstructions(rest.customDomain) : null,
+})
 
 async function assertUnique(fields: { slug?: string; subdomain?: string | null; customDomain?: string | null }, exceptId?: string) {
   const conds = []
@@ -100,12 +107,20 @@ const storeScoped = new Hono<AppEnv>()
     const store = c.get('store')
     const input = c.req.valid('json')
     await assertUnique(input, store.id)
-    const patch: Partial<typeof stores.$inferInsert> = { ...input }
-    // Changer de domaine perso remet la vérification à zéro.
-    if (input.customDomain !== undefined && input.customDomain !== store.customDomain) patch.customDomainVerifiedAt = null
-    const [row] = await db.update(stores).set(patch).where(eq(stores.id, store.id)).returning()
+    const { customDomain: rawDomain, ...rest } = input
+    // Domaine personnalisé : nettoyé, puis déclaré à Cloudflare (ou retiré) s'il change.
+    const domain = rawDomain === undefined ? undefined : rawDomain ? normalizeDomain(rawDomain) : null
+    if (domain) await assertUnique({ customDomain: domain }, store.id)
+    let [row] = Object.keys(rest).length ? await db.update(stores).set(rest).where(eq(stores.id, store.id)).returning() : [store]
+    if (domain !== undefined && domain !== store.customDomain) row = await setCustomDomain(row ?? store, domain)
     await logActivity(c, { entityType: 'store', entityId: store.id, entityLabel: row?.name ?? store.name, action: 'updated', message: `Réglages de la boutique modifiés (${Object.keys(input).join(', ')})` })
     return c.json(row ? storeView(row) : null)
+  })
+  /** Domaine personnalisé : relit l'état chez Cloudflare (bouton « Vérifier maintenant »). */
+  .post('/domain/check', requirePermission('store.settings'), async (c) => {
+    const store = c.get('store')
+    if (!store.customDomain) throw new HttpError(400, 'Aucun domaine personnalisé', 'no_domain')
+    return c.json(storeView(await refreshCustomDomain(store)))
   })
   .get('/checkout-settings', requirePermission('store.settings'), async (c) => {
     const [row] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, c.get('store').id)).limit(1)

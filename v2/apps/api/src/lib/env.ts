@@ -41,6 +41,14 @@ const schema = z.object({
   /** Payment Orchestrator (payment.zurisell.store) : compte de la plateforme (boutiques du super admin, webhook global). */
   PO_BASE_URL: z.string().url().default('https://payment.zurisell.store'),
   PO_SECRET_KEY: z.string().optional(),
+  /** Domaines personnalisés des boutiques (Cloudflare for SaaS) : jeton avec droits SSL/Custom Hostnames et Workers Routes sur la zone. */
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  /** Zone Cloudflare de BASE_DOMAIN (sinon retrouvée par son nom). */
+  CLOUDFLARE_ZONE_ID: z.string().optional(),
+  /** Adresse vers laquelle les vendeurs font pointer leur CNAME. */
+  CUSTOM_DOMAIN_TARGET: z.string().default('domaines.zurisell.store'),
+  /** Worker qui sert les boutiques. */
+  STOREFRONT_WORKER: z.string().default('zuri-storefront'),
   PO_WEBHOOK_SECRET: z.string().optional(),
   /** Inscriptions ouvertes à tous (par défaut). « false » : seul le premier compte peut s'inscrire (outil perso). */
   REGISTRATION_OPEN: z.enum(['true', 'false']).default('true'),

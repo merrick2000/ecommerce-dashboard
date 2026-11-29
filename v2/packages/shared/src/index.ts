@@ -646,13 +646,8 @@ export const storeCreateSchema = z.object({
 
 export const storeUpdateSchema = storeCreateSchema.omit({ kind: true }).partial().extend({
   subdomain: slug.nullable().optional(),
-  customDomain: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Domaine invalide')
-    .nullable()
-    .optional(),
+  /** Domaine personnalisé tel que saisi (« https://www.maboutique.com/ » accepté) : nettoyé et contrôlé par le serveur. */
+  customDomain: z.string().trim().max(300).nullable().optional(),
   supportPhone: phone.nullable().optional(),
   supportEmail: z.string().email().nullable().optional(),
   timezone: timezoneSchema.optional(),

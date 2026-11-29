@@ -16,6 +16,7 @@ export interface JobPayloads {
   'notify.dispatch': { storeId: string; event: NotificationEvent; data: NotifyData }
   /** Emails d'accompagnement des nouveaux vendeurs (toutes les heures). */
   'onboarding.run': Record<string, never>
+  'domains.refresh': Record<string, never>
   /** Alerte aux administrateurs de la plateforme. */
   'admin.notify': import('../services/admin-notify').AdminAlert
   /** Paiement à la livraison : achat déclaré à Meta à la confirmation ou à la livraison (réglage du vendeur). */
@@ -32,7 +33,7 @@ export interface JobPayloads {
   'activation.campaign': Record<string, never>
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['order.paid', 'order.notify-new', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'order.capi-lead', 'lead.capi']
+export const JOB_NAMES: JobName[] = ['order.paid', 'order.notify-new', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null

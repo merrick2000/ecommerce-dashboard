@@ -33,6 +33,10 @@ export interface Store {
   subdomain: string | null
   customDomain: string | null
   customDomainVerifiedAt: Iso | null
+  /** Dernier état lu chez Cloudflare (nom d'hôte, certificat, erreurs, enregistrement TXT de secours). */
+  customDomainState?: { status: string; ssl: string; errors: string[]; txt: { name: string; value: string } | null; checkedAt: string } | null
+  customDomainsEnabled?: boolean
+  customDomainSetup?: { target: string; apex: boolean; recordName: string; recordType: 'CNAME' } | null
   currency: Currency
   locale: 'fr' | 'en'
   country: string

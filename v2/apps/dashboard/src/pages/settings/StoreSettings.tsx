@@ -1,14 +1,14 @@
 import { CURRENCIES, LOCALES, storeUpdateSchema } from '@zuri/shared'
-import { CheckCircle2, Clock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, ErrorState, Input, Select, Skeleton } from '@/components/ui'
+import { Button, Card, ErrorState, Input, Select, Skeleton } from '@/components/ui'
 import { useStoreInfo, useUpdateStore } from '@/hooks/resources'
 import { serverErrors, strOrNull, validate, type Errors } from '@/lib/form'
 import { COUNTRIES, CURRENCY_NAME } from '@/lib/labels'
 import type { Store } from '@/lib/types'
 import { SaveBar } from '@/components/SaveBar'
 import { StoreLifecycle } from './StoreLifecycle'
+import { CustomDomainPanel } from './CustomDomainPanel'
 
 const toForm = (s: Store) => ({
   name: s.name,
@@ -76,26 +76,14 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
               <Input
                 label="Domaine personnalisé"
                 optional
-                placeholder="boutique.mondomaine.com"
+                placeholder="www.maboutique.com"
                 value={form.customDomain}
                 onChange={(e) => set({ customDomain: e.target.value.toLowerCase() })}
                 error={errors.customDomain}
                 autoCapitalize="off"
-                hint="Créez un enregistrement CNAME vers zurisell.store chez votre registraire."
+                hint="Un domaine que vous avez acheté (Namecheap, GoDaddy, Hostinger, OVH…). Enregistrez : Zuri vous indique le réglage à faire, puis s’occupe du reste, certificat HTTPS compris. Gratuit."
               />
-              {store.customDomain && (
-                <p className="mt-2">
-                  {store.customDomainVerifiedAt ? (
-                    <Badge tone="green">
-                      <CheckCircle2 className="size-3" /> {store.customDomain} vérifié
-                    </Badge>
-                  ) : (
-                    <Badge tone="amber">
-                      <Clock className="size-3" /> Vérification en attente pour {store.customDomain}
-                    </Badge>
-                  )}
-                </p>
-              )}
+              <CustomDomainPanel store={store} canEdit={canEdit} />
             </div>
           </div>
         </Card>
