@@ -12,6 +12,18 @@ import { api } from '@/lib/api'
 import { relative } from '@/lib/format'
 import type { Store } from '@/lib/types'
 
+/** Service vers lequel pointe le domaine aujourd'hui (pour prévenir : la boutique actuelle cessera d'y être servie). */
+const KNOWN: [RegExp, string][] = [
+  [/myshopify\.com$|^23\.227\.38\./, 'Shopify'],
+  [/wixdns\.net$|wix\.com$/, 'Wix'],
+  [/squarespace\.com$/, 'Squarespace'],
+  [/wordpress\.com$|wpengine\.com$/, 'WordPress'],
+  [/hostinger|hstgr/, 'Hostinger'],
+  [/youcan\.shop$/, 'YouCan'],
+  [/selar\.co$/, 'Selar'],
+]
+const serviceOf = (target: string) => KNOWN.find(([re]) => re.test(target))?.[1] ?? null
+
 function CopyCell({ value }: { value: string }) {
   const toast = useToast()
   return (
@@ -72,6 +84,40 @@ export function CustomDomainPanel({ store, canEdit }: { store: Store; canEdit: b
         </div>
       </div>
 
+      {setup?.apex && setup.wwwAlternative && canEdit && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <p className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Vous avez saisi <strong>{domain}</strong> sans « www ». La plupart des registraires n’acceptent pas de CNAME à cet endroit. Le plus sûr : utiliser <strong>{setup.wwwAlternative}</strong>, puis rediriger {domain} vers {setup.wwwAlternative} chez votre registraire (option « Redirection » ou « URL redirect »).
+            </span>
+          </p>
+          <Button
+            size="sm"
+            variant="primary"
+            className="mt-2"
+            loading={update.isPending}
+            onClick={() => update.mutate({ customDomain: setup.wwwAlternative }, { onSuccess: () => toast.success(`Domaine changé pour ${setup.wwwAlternative}`), onError: (e) => toast.error(e) })}
+          >
+            Utiliser {setup.wwwAlternative} (recommandé)
+          </Button>
+        </div>
+      )}
+
+      {st?.dns && st.dns !== setup?.target && (
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-[13px]">
+          Aujourd’hui, {domain} pointe vers <span className="font-mono">{st.dns}</span>
+          {serviceOf(st.dns) ? (
+            <>
+              {' '}
+              (<strong>{serviceOf(st.dns)}</strong>). Dès que vous changez l’enregistrement, ce domaine affichera votre boutique Zuri au lieu de votre site {serviceOf(st.dns)}.
+            </>
+          ) : (
+            '. Remplacez cet enregistrement par celui ci-dessous.'
+          )}
+        </p>
+      )}
+
       {setup && !sslPending && (
         <div>
           <p className="mb-2 text-sm font-medium">Chez votre registraire (là où vous avez acheté le domaine), menu DNS, ajoutez cet enregistrement :</p>
@@ -97,18 +143,14 @@ export function CustomDomainPanel({ store, canEdit }: { store: Store; canEdit: b
               </tbody>
             </table>
           </div>
-          <p className="mt-1.5 text-[12px] text-muted">Supprimez d’abord tout autre enregistrement (A, AAAA ou CNAME) qui porte le même nom. Chez Namecheap, GoDaddy, Hostinger ou OVH, cherchez « DNS », « Zone DNS » ou « Gérer les DNS ».</p>
+          <p className="mt-1.5 text-[12px] text-muted">
+            {setup.apex ? '« @ » désigne le domaine lui-même. Si votre registraire refuse un CNAME sur « @ », choisissez le type ALIAS ou ANAME avec la même valeur, ou utilisez plutôt la version www. ' : ''}
+            Supprimez d’abord tout autre enregistrement (A, AAAA ou CNAME) qui porte le même nom. Chez Namecheap, GoDaddy, Spaceship, Hostinger ou OVH, cherchez « DNS », « Zone DNS » ou « Gérer les DNS ».
+          </p>
         </div>
       )}
 
-      {setup?.apex && (
-        <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>
-            Vous avez saisi {domain} sans « www ». Beaucoup de registraires n’acceptent pas de CNAME à cet endroit. Le plus sûr : utilisez <strong>www.{domain}</strong> comme domaine ici, et chez votre registraire, redirigez {domain} vers www.{domain}.
-          </span>
-        </p>
-      )}
+
 
       {st?.errors?.length ? (
         <ul className="space-y-1 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-muted">

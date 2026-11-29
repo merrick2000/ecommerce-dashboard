@@ -89,8 +89,10 @@ const stateOf = (h: Hostname): DomainState => ({
   ssl: h.ssl?.status ?? 'unknown',
   errors: [...(h.verification_errors ?? []), ...(h.ssl?.validation_errors ?? []).map((e) => e.message)].filter(Boolean).slice(0, 5),
   txt: h.ownership_verification?.type === 'txt' ? { name: h.ownership_verification.name, value: h.ownership_verification.value } : null,
+  dns: null,
   checkedAt: new Date().toISOString(),
 })
+const withDns = async (s: DomainState, domain: string): Promise<DomainState> => ({ ...s, dns: await currentDnsTarget(domain).catch(() => null) })
 const isLive = (s: DomainState) => s.status === 'active' && s.ssl === 'active'
 
 /** Retire le domaine de Cloudflare (nom d'hôte et route). Sans erreur si déjà absent. */
@@ -140,7 +142,7 @@ export async function setCustomDomain(store: Store, domain: string | null): Prom
     } else throw e
   }
   const routeId = await ensureRoute(domain)
-  const state = stateOf(host)
+  const state = await withDns(stateOf(host), domain)
   const [row] = await db
     .update(stores)
     .set({ ...cleared, customDomainCfId: host.id, customDomainRouteId: routeId, customDomainState: state, customDomainVerifiedAt: isLive(state) ? new Date() : null })
@@ -162,7 +164,7 @@ export async function refreshCustomDomain(store: Store): Promise<Store> {
     if (e instanceof CfError && (e.code === 1436 || /not found/i.test(e.message))) return setCustomDomain(store, store.customDomain)
     throw e
   }
-  const state = stateOf(host)
+  const state = await withDns(stateOf(host), store.customDomain)
   const routeId = store.customDomainRouteId ?? (await ensureRoute(store.customDomain))
   const live = isLive(state)
   const [row] = await db
@@ -207,6 +209,17 @@ export async function refreshPendingDomains(): Promise<number> {
 /** Ce que le vendeur doit faire chez son registraire. */
 export function domainInstructions(domain: string) {
   const apex = isApex(domain)
-  const sub = apex ? 'www' : domain.split('.').slice(0, -registrableLength(domain)).join('.')
-  return { target: env.CUSTOM_DOMAIN_TARGET, apex, recordName: sub, recordType: 'CNAME' as const }
+  // Domaine nu : l'enregistrement se met à la racine (« @ »), possible seulement chez les registraires qui
+  // acceptent un CNAME, ALIAS ou ANAME à cet endroit ; d'où la proposition de passer à www.
+  const sub = apex ? '@' : domain.split('.').slice(0, -registrableLength(domain)).join('.')
+  return { target: env.CUSTOM_DOMAIN_TARGET, apex, recordName: sub, recordType: 'CNAME' as const, wwwAlternative: apex ? `www.${domain}` : null }
+}
+
+/** Où pointe le domaine en ce moment (CNAME, sinon adresse IP) : pour prévenir le vendeur (ex. encore chez Shopify). */
+export async function currentDnsTarget(domain: string): Promise<string | null> {
+  const { resolveCname, resolve4 } = await import('node:dns/promises')
+  const cname = await resolveCname(domain).catch(() => [] as string[])
+  if (cname[0]) return cname[0].replace(/\.$/, '').toLowerCase()
+  const a = await resolve4(domain).catch(() => [] as string[])
+  return a[0] ?? null
 }

@@ -231,7 +231,7 @@ export const stores = pgTable('stores', {
   /** Domaine personnalisé chez Cloudflare for SaaS : identifiants du nom d'hôte et de la route, dernier état lu. */
   customDomainCfId: varchar('custom_domain_cf_id', { length: 64 }),
   customDomainRouteId: varchar('custom_domain_route_id', { length: 64 }),
-  customDomainState: jsonb('custom_domain_state').$type<{ status: string; ssl: string; errors: string[]; txt: { name: string; value: string } | null; checkedAt: string } | null>(),
+  customDomainState: jsonb('custom_domain_state').$type<{ status: string; ssl: string; errors: string[]; txt: { name: string; value: string } | null; dns?: string | null; checkedAt: string } | null>(),
   currency: varchar('currency', { length: 5 }).notNull().default('XOF'),
   locale: varchar('locale', { length: 5 }).notNull().default('fr'),
   country: varchar('country', { length: 2 }).notNull().default('BJ'),
