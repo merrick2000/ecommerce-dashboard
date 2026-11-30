@@ -106,7 +106,7 @@ export default function Traffic() {
   const productOptions = [{ value: '', label: t('Tous les produits', 'All products') }, ...(products.data ?? []).map((p) => ({ value: p.id, label: p.name }))]
   const header = (
     <PageHeader
-      title={t('Trafic', 'Traffic')}
+      title={t('Statistiques', 'Statistics')}
       description={preset === '1' ? t('Aujourd’hui, comparé à hier', 'Today, compared to yesterday') : t(`${preset} derniers jours, comparés aux ${preset} précédents`, `Last ${preset} days, compared to the previous ${preset}`)}
       actions={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

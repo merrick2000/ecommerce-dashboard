@@ -106,7 +106,7 @@ const EXAMPLES = () => [
   t('Crée le code TABASKI à -15 % valable jusqu’à dimanche.', 'Create the code TABASKI for 15% off, valid until Sunday.'),
 ]
 
-export default function ApiKeys() {
+export default function ApiKeys({ embedded = false }: { embedded?: boolean }) {
   const { store, storeId } = useCurrentStore()
   const toast = useToast()
   const qc = useQueryClient()
@@ -141,10 +141,14 @@ export default function ApiKeys() {
 
   return (
     <div>
-      <PageHeader
-        title={t('API et IA', 'API and AI')}
-        description={t('Pilote ta boutique depuis Claude, ChatGPT, Cursor ou tes automatisations : créer et modifier des fiches produit, suivre les commandes, sortir tes récaps de ventes sur n’importe quelle période.', 'Run your store from Claude, ChatGPT, Cursor or your automations: create and edit products, track orders, get sales recaps for any period.')}
-      />
+      {embedded ? (
+        <p className="mb-4 max-w-3xl text-sm text-muted">{t('Pilote ta boutique depuis Claude, ChatGPT, Cursor ou tes automatisations : créer et modifier des fiches produit, suivre les commandes, sortir tes récaps de ventes sur n’importe quelle période.', 'Run your store from Claude, ChatGPT, Cursor or your automations: create and edit products, track orders, get sales recaps for any period.')}</p>
+      ) : (
+        <PageHeader
+          title={t('API et IA', 'API and AI')}
+          description={t('Pilote ta boutique depuis Claude, ChatGPT, Cursor ou tes automatisations : créer et modifier des fiches produit, suivre les commandes, sortir tes récaps de ventes sur n’importe quelle période.', 'Run your store from Claude, ChatGPT, Cursor or your automations: create and edit products, track orders, get sales recaps for any period.')}
+        />
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_minmax(0,22rem)]">
         <div className="space-y-4">

@@ -81,7 +81,7 @@ export default function Finances() {
   return (
     <>
       <PageHeader
-        title={t('Finances', 'Finances')}
+        title={t('Portefeuille', 'Wallet')}
         description={t('Votre argent encaissé par Zuri, et vos retraits vers Mobile Money.', 'Your money collected by Zuri, and your withdrawals to Mobile Money.')}
         actions={
           d?.enabled ? (

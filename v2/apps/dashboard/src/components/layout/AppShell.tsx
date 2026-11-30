@@ -1,8 +1,8 @@
 import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
 import { LangSwitch } from '@/components/LangSwitch'
-import { Activity, Bell, Bot, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Announcements } from '@/components/Announcements'
 import { useCurrentStore, useLogout, usePermissions, useStoreBadges } from '@/hooks/auth'
@@ -32,27 +32,35 @@ interface NavItem {
   kind?: 'physical' | 'digital'
   /** Libellé pour une boutique digitale. */
   digitalLabel?: string
+  /** Groupe du menu (titre affiché au-dessus). */
+  group?: NavGroup
 }
+type NavGroup = 'sales' | 'store' | 'numbers' | 'team' | 'settings'
+const groupLabel = (g: NavGroup) =>
+  ({ sales: t('Ventes', 'Sales'), store: t('Boutique', 'Store'), numbers: t('Chiffres', 'Numbers'), team: t('Équipe', 'Team'), settings: t('Réglages', 'Settings') })[g]
 
 const navItems = (): NavItem[] => [
-  { to: '', label: t('Tableau de bord', 'Dashboard'), short: t('Accueil', 'Home'), icon: LayoutDashboard, end: true },
-  { to: 'orders', label: t('Commandes', 'Orders'), digitalLabel: t('Ventes', 'Sales'), icon: ShoppingBag, perm: 'orders.view' },
-  { to: 'products', label: t('Produits', 'Products'), icon: Package, perm: 'products.view' },
-  { to: 'customers', label: t('Clients', 'Customers'), icon: Users, perm: 'customers.view' },
-  { to: 'traffic', label: t('Trafic', 'Traffic'), icon: ChartLine, perm: 'stats.view' },
-  { to: 'zones', label: t('Livraison', 'Delivery'), icon: Truck, perm: 'delivery.edit', kind: 'physical' },
-  { to: 'expenses', label: t('Dépenses', 'Expenses'), icon: Receipt, perm: 'stats.revenue' },
-  { to: 'finances', label: t('Finances', 'Finances'), icon: Wallet, perm: 'payments.manage', kind: 'digital' },
-  { to: 'marketing', label: t('Marketing', 'Marketing'), icon: Megaphone },
-  { to: 'activity', label: t('Activité', 'Activity'), icon: Activity, perm: 'activity.view' },
-  { to: 'team', label: t('Équipe', 'Team'), icon: UserPlus, perm: 'team.manage' },
-  { to: 'notifications', label: t('Notifications', 'Notifications'), icon: Bell },
-  { to: 'api', label: t('API et IA', 'API and AI'), icon: Bot },
-  { to: 'settings', label: t('Paramètres', 'Settings'), icon: Settings },
+  { to: '', label: t('Accueil', 'Home'), icon: LayoutDashboard, end: true },
+  { to: 'orders', label: t('Commandes', 'Orders'), digitalLabel: t('Ventes', 'Sales'), icon: ShoppingBag, perm: 'orders.view', group: 'sales' },
+  { to: 'customers', label: t('Clients', 'Customers'), icon: Users, perm: 'customers.view', group: 'sales' },
+  { to: 'zones', label: t('Livraison', 'Delivery'), icon: Truck, perm: 'delivery.edit', kind: 'physical', group: 'sales' },
+  { to: 'products', label: t('Produits', 'Products'), icon: Package, perm: 'products.view', group: 'store' },
+  { to: 'sales-page', label: t('Page de vente', 'Sales page'), icon: LayoutTemplate, perm: 'store.settings', group: 'store' },
+  { to: 'marketing', label: t('Marketing', 'Marketing'), icon: Megaphone, group: 'store' },
+  { to: 'traffic', label: t('Statistiques', 'Statistics'), icon: ChartLine, perm: 'stats.view', group: 'numbers' },
+  { to: 'expenses', label: t('Dépenses', 'Expenses'), icon: Receipt, perm: 'stats.revenue', group: 'numbers' },
+  { to: 'finances', label: t('Portefeuille', 'Wallet'), icon: Wallet, perm: 'payments.manage', kind: 'digital', group: 'numbers' },
+  { to: 'team', label: t('Membres', 'Members'), icon: UserPlus, perm: 'team.manage', group: 'team' },
+  { to: 'activity', label: t('Historique', 'History'), icon: Activity, perm: 'activity.view', group: 'team' },
+  { to: 'settings', label: t('Paramètres', 'Settings'), icon: Settings, group: 'settings' },
+  { to: 'api', label: t('Connexions', 'Connections'), icon: Bot, group: 'settings' },
+  { to: 'notifications', label: t('Notifications', 'Notifications'), icon: Bell, group: 'settings' },
 ]
 
-/** Les paramètres regroupent boutique, paiements et intégrations : visibles si au moins un onglet l'est. */
-const SETTINGS_PERMS: Permission[] = ['store.settings', 'payments.manage', 'integrations.manage']
+/** Les paramètres regroupent boutique et paiements : visibles si au moins un onglet l'est. */
+const SETTINGS_PERMS: Permission[] = ['store.settings', 'payments.manage']
+/** Barre du bas sur téléphone : les 4 entrées les plus utilisées (le reste est dans « Plus »). */
+const MOBILE_PRIMARY = ['', 'orders', 'products', 'customers']
 
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
@@ -189,8 +197,8 @@ export function AppShell() {
   const permissions = usePermissions()
   const nav = navItems().filter((i) => (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
     .map((i) => (store?.kind === 'digital' && i.digitalLabel ? { ...i, label: i.digitalLabel } : i))
-  const primaryMobile = nav.slice(0, 4)
-  const moreMobile = nav.slice(4)
+  const primaryMobile = [...nav.filter((i) => MOBILE_PRIMARY.includes(i.to)), ...nav.filter((i) => !MOBILE_PRIMARY.includes(i.to))].slice(0, 4)
+  const moreMobile = nav.filter((i) => !primaryMobile.includes(i))
   const canOrders = permissions.includes('orders.view')
   // Commandes à traiter (nouvelles) : pastille sur l'onglet Commandes.
   const pending = useOrders({ fulfillmentStatus: 'new', pageSize: 1 }, canOrders)
@@ -237,15 +245,21 @@ export function AppShell() {
           <StoreSwitcher collapsed={collapsed} />
         </div>
         <nav className={cx('flex-1 space-y-0.5 overflow-y-auto py-2', collapsed ? 'px-2' : 'px-3')} aria-label={t('Navigation principale', 'Main navigation')}>
-          {nav.map((item) => (
+          {nav.map((item, idx) => (
+            <Fragment key={item.to}>
+            {item.group && item.group !== nav[idx - 1]?.group &&
+              (collapsed ? (
+                <div className="mx-2 my-2 border-t border-line" aria-hidden />
+              ) : (
+                <p className="px-3 pt-3 pb-0.5 text-[11px] font-semibold tracking-wide text-muted/80 uppercase">{groupLabel(item.group)}</p>
+              ))}
             <NavLink
-              key={item.to}
               to={href(item.to)}
               end={item.end}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 cx(
-                  'relative flex items-center gap-3 rounded-lg py-2 text-sm font-medium transition-colors',
+                  'relative flex items-center gap-3 rounded-lg py-1.5 text-sm font-medium transition-colors',
                   collapsed ? 'justify-center px-0' : 'px-3',
                   isActive ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg',
                 )
@@ -264,6 +278,7 @@ export function AppShell() {
                 </>
               )}
             </NavLink>
+            </Fragment>
           ))}
         </nav>
         <div className={cx('space-y-0.5 border-t border-line py-2', collapsed ? 'px-2' : 'px-3')}>
@@ -355,12 +370,16 @@ export function AppShell() {
 
       <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title="Menu">
         <div className="space-y-1">
-          {moreMobile.map((item) => (
-            <NavLink key={item.to} to={href(item.to)} className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium', isActive ? 'bg-accent-soft' : 'hover:bg-surface-2')}>
-              <item.icon className="size-5 text-muted" aria-hidden />
-              {item.label}
-            </NavLink>
+          {moreMobile.map((item, idx) => (
+            <Fragment key={item.to}>
+              {item.group && item.group !== moreMobile[idx - 1]?.group && <p className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{groupLabel(item.group)}</p>}
+              <NavLink to={href(item.to)} className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium', isActive ? 'bg-accent-soft' : 'hover:bg-surface-2')}>
+                <item.icon className="size-5 text-muted" aria-hidden />
+                {item.label}
+              </NavLink>
+            </Fragment>
           ))}
+          <p className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{t('Compte', 'Account')}</p>
           <NavLink to="/billing" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Crown className="size-5 text-muted" aria-hidden />
             {t('Abonnement', 'Subscription')}

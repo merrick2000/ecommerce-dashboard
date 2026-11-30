@@ -500,7 +500,7 @@ export default function Team() {
   return (
     <>
       <PageHeader
-        title={t('Équipe', 'Team')}
+        title={t('Membres', 'Members')}
         description={t('Invitez vos closers et gestionnaires, choisissez ce qu’ils voient.', 'Invite your closers and managers, and choose what they see.')}
         actions={
           <Button variant="primary" onClick={() => setInviteOpen(true)}>

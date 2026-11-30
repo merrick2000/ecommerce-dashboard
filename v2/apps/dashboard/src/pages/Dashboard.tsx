@@ -202,7 +202,7 @@ export default function Dashboard() {
   const header = (
     <>
       <PageHeader
-        title={t('Tableau de bord', 'Dashboard')}
+        title={t('Accueil', 'Home')}
         description={t(`Comparé aux ${preset} jours précédents`, `Compared to the previous ${preset} days`)}
         actions={<Segmented label={t('Période', 'Period')} value={preset} onChange={setPreset} options={PRESETS.map((p) => ({ value: p.value, label: t(`${p.value} j`, `${p.value} d`) }))} />}
       />

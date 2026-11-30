@@ -133,7 +133,7 @@ export default function Activity() {
 
   return (
     <>
-      <PageHeader title={t('Activité', 'Activity')} description={t('Qui a fait quoi, et quand : commandes, appels, notes, produits, équipe.', 'Who did what, and when: orders, calls, notes, products, team.')} />
+      <PageHeader title={t('Historique', 'History')} description={t('Qui a fait quoi, et quand : commandes, appels, notes, produits, équipe.', 'Who did what, and when: orders, calls, notes, products, team.')} />
 
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:max-w-xl">
         <Select
