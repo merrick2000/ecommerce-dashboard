@@ -17,6 +17,22 @@ import { useProducts } from '@/hooks/resources'
 import { LiveFormPreview } from './LiveFormPreview'
 import { intlLocale, lmap, t } from '@/lib/i18n'
 
+/** Infobulles des variables du formulaire, dans la langue de l'interface. */
+const VAR_LABEL = lmap({
+  produit: ['Nom du produit', 'Product name'],
+  prix: ['Prix unitaire', 'Unit price'],
+  quantite: ['Quantité', 'Quantity'],
+  offre: ['Offre choisie', 'Chosen offer'],
+  sous_total: ['Sous-total', 'Subtotal'],
+  livraison: ['Frais de livraison', 'Delivery fee'],
+  total: ['Total à payer', 'Total to pay'],
+  devise: ['Devise', 'Currency'],
+  ville: ['Ville choisie', 'Chosen city'],
+  prenom: ['Prénom du client', 'Customer first name'],
+  boutique: ['Nom de la boutique', 'Store name'],
+  commande: ['N° de commande (message de succès)', 'Order number (success message)'],
+}) as Record<string, string | undefined>
+
 export const BUILTIN_LABEL: Record<string, string> = lmap({
   variant: ['Choix (variante)', 'Choice (variant)'],
   quantity: ['Quantité / offres', 'Quantity / offers'],
@@ -298,7 +314,7 @@ export function OrderFormBuilder({
               <button
                 key={v.key}
                 type="button"
-                title={v.label}
+                title={VAR_LABEL[v.key] ?? v.label}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertVar(v.key)}
                 className="rounded-md border border-line-strong bg-surface px-2 py-1 font-mono text-[12px] text-fg hover:border-accent hover:text-accent"

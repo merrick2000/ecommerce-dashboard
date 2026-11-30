@@ -7,7 +7,18 @@ import { Badge, Button, Card, cx, ErrorState, ListSkeleton, PageHeader, Switch }
 import { useDevices, useNotificationConfig, useNotificationPrefs, useRemoveDevice, useSaveNotificationPrefs, useTelegramLink, useTelegramUnlink, useTestNotification } from '@/hooks/notifications'
 import { errorMessage } from '@/lib/api'
 import { relative } from '@/lib/format'
-import { t } from '@/lib/i18n'
+import { getLang, t } from '@/lib/i18n'
+
+/** Libellés anglais des événements (le serveur les renvoie en français). */
+const EVENT_EN: Record<string, { label: string; description: string }> = {
+  'order.new': { label: 'New order', description: 'A cash on delivery order just came in.' },
+  'order.paid': { label: 'Payment received', description: 'An online sale has been paid.' },
+  'order.assigned': { label: 'Order assigned', description: 'Someone assigns an order to you.' },
+  'order.status': { label: 'Status changed', description: 'A member confirms, ships, delivers or cancels an order.' },
+  'lead.abandoned': { label: 'Abandoned cart', description: 'A customer started an order without finishing it.' },
+  'team.activity': { label: 'Team', description: 'A member joins the team or accepts an invitation.' },
+}
+const eventText = (e: { event: string; label: string; description: string }) => (getLang() === 'en' && EVENT_EN[e.event]) || e
 import { disablePush, enablePush, getPushState, isIOS, type PushState } from '@/lib/push'
 import { getSoundSettings, playSound, setSoundSettings, SOUNDS, type SoundId, type SoundSettings } from '@/lib/sound'
 
@@ -249,15 +260,15 @@ function Preferences() {
           {prefs.data.events.map((e) => (
             <tr key={e.event}>
               <td className="px-4 py-3 sm:px-0">
-                <p className="font-medium">{e.label}</p>
-                <p className="text-xs text-muted">{e.description}</p>
+                <p className="font-medium">{eventText(e).label}</p>
+                <p className="text-xs text-muted">{eventText(e).description}</p>
               </td>
               {CHANNELS.map((c) => (
                 <td key={c.key} className="text-center">
                   <div className="inline-flex">
                     <Switch
                       size="sm"
-                      ariaLabel={`${e.label} ${t('par', 'by')} ${c.label}`}
+                      ariaLabel={`${eventText(e).label} ${t('par', 'by')} ${c.label}`}
                       checked={Boolean(draft[e.event]?.[c.key])}
                       disabled={c.key === 'telegram' && telegramOff}
                       onChange={(v) => toggle(e.event, c.key, v)}
