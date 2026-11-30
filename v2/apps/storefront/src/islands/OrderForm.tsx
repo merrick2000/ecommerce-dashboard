@@ -6,7 +6,9 @@ import type { CustomFieldValue, OrderForm, OrderFormField, PublicOrderCreate, Qu
 import { checkCustomFields, interpolate, resolveFormFields } from '@zuri/shared/form-runtime'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { api, fmt } from '../client/http'
-import { DIAL, dialFor, flag, fullPhone, validEmail } from '../client/phone'
+import { DIAL, dialFor, fullPhone, validEmail } from '../client/phone'
+import { visitorCountry } from '../client/geo'
+import CountryPicker from './CountryPicker'
 import { getJSON, getStr, setJSON, setStr } from '../client/storage'
 import { initiateCheckout, noTrack, orderAttribution, purchaseOnce, track } from '../client/track'
 import { money, roundMoney } from '../lib/format'
@@ -58,7 +60,7 @@ export interface OrderFormProps {
 /** Champs intégrés, « form » (erreur générale) ou clé d'un champ personnalisé (« cf_xxxx »). */
 type Field = string
 type Errors = Partial<Record<Field, string>>
-type Buyer = { name?: string; phone?: string; dial?: string; email?: string; address?: string; cityKey?: string; city?: string }
+type Buyer = { name?: string; phone?: string; dial?: string; cc?: string; email?: string; address?: string; cityKey?: string; city?: string }
 type Promo = { code: string; status: 'checking' | 'ok' | 'bad'; discount: number; subtotal: number; reason?: string }
 /** Offre en cours du tunnel : index de l'upsell, et s'il s'agit de son offre de repli. */
 type OfferStage = { kind: 'offer'; token: string; orderNumber: string; total: number; eventId: string | null; pixelEvent?: 'Purchase' | 'Lead'; method: string; idx: number; down: boolean; added: number }
@@ -73,7 +75,10 @@ export default function OrderForm(p: OrderFormProps) {
 
   const firstInStock = p.variants.find((v) => v.inStock)
   const [name, setName] = useState('')
-  const [dial, setDial] = useState(dialFor(p.country))
+  // Pays de l'indicatif : celui de la boutique au départ, puis celui du visiteur (détecté) ou son dernier choix.
+  const [cc, setCc] = useState(p.country)
+  const [geo, setGeo] = useState<string | null>(null)
+  const dial = dialFor(cc)
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [cityKey, setCityKey] = useState('')
@@ -162,13 +167,26 @@ export default function OrderForm(p: OrderFormProps) {
   const leadMode = p.method === 'native' && !p.onlineEnabled
   const allSoldOut = !p.inStock || (p.variants.length > 0 && !firstInStock)
 
+  // Pays du visiteur : indicatif par défaut s'il n'a encore rien choisi (sinon on garde son choix).
+  useEffect(() => {
+    if (p.preview) return
+    void visitorCountry().then((g) => {
+      if (!g || !DIAL.some((d) => d[0] === g)) return
+      setGeo(g)
+      const b = getJSON<Buyer>('sf_buyer')
+      if (!b?.cc && !b?.dial) setCc(g)
+    })
+  }, [])
+
   // ─── Préremplissage APRÈS montage (pas de décalage d'hydratation) ───
   useEffect(() => {
     if (p.preview) return
     const b = getJSON<Buyer>('sf_buyer')
     if (b) {
       if (b.name) setName(b.name)
-      if (b.dial) setDial(b.dial)
+      // Dernier pays choisi par ce client (anciennes données : retrouvé depuis l'indicatif).
+      const saved = b.cc && DIAL.some((d) => d[0] === b.cc) ? b.cc : b.dial ? (DIAL.find((d) => d[0] === p.country && d[1] === b.dial) ?? DIAL.find((d) => d[1] === b.dial))?.[0] : undefined
+      if (saved) setCc(saved)
       if (b.phone) setPhone(b.phone)
       if (b.email) setEmail(b.email)
       if (b.address) setAddress(b.address)
@@ -263,7 +281,7 @@ export default function OrderForm(p: OrderFormProps) {
   }
 
   const saveBuyer = () =>
-    setJSON('sf_buyer', { name: name.trim(), phone: phone.trim(), dial, email: email.trim(), address: address.trim(), cityKey, city: picked?.city ?? cityText.trim() } satisfies Buyer)
+    setJSON('sf_buyer', { name: name.trim(), phone: phone.trim(), dial, cc, email: email.trim(), address: address.trim(), cityKey, city: picked?.city ?? cityText.trim() } satisfies Buyer)
 
   const submit = async (ev: Event) => {
     ev.preventDefault()
@@ -779,13 +797,7 @@ export default function OrderForm(p: OrderFormProps) {
               {lbl(f, t.phone)}
             </label>
             <div class="tel">
-              <select class="input dial-sel" aria-label="Indicatif" value={dial} onChange={(e) => setDial(e.currentTarget.value)}>
-                {DIAL.map(([cc, d]) => (
-                  <option value={d} key={cc}>
-                    {flag(cc)} +{d}
-                  </option>
-                ))}
-              </select>
+              <CountryPicker value={cc} onChange={setCc} locale={p.locale} top={[...(geo ? [geo] : []), p.country]} t={{ label: t.countryLabel, search: t.countrySearch, none: t.countryNone }} />
               <input
                 id="sf-phone"
                 class="input"

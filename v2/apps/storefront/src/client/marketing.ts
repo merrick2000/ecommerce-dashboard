@@ -8,7 +8,8 @@
  */
 import { POPUP_CSS, POPUP_X_ICON, popupInnerHtml, popupRootClass, popupRootStyle, TAG_ICON, type RenderPopup, type RenderTexts } from '@zuri/shared/popup-render'
 import { formatCountdown } from '@zuri/shared/time'
-import { fullPhone } from './phone'
+import { DIAL, dialFor, fullPhone } from './phone'
+import { visitorCountry } from './geo'
 import { getJSON, getStr, setJSON, setStr } from './storage'
 import { track } from './track'
 
@@ -37,6 +38,14 @@ export function startMarketing(el: HTMLElement) {
     return
   }
   const { t } = cfg
+  // Indicatif : dernier pays choisi par ce client dans le formulaire, sinon pays du visiteur, sinon celui de la boutique.
+  const buyer = getJSON<{ cc?: string; dial?: string }>('sf_buyer')
+  if (buyer?.cc && DIAL.some((d) => d[0] === buyer.cc)) cfg.dial = dialFor(buyer.cc)
+  else if (buyer?.dial) cfg.dial = buyer.dial
+  else
+    void visitorCountry().then((g) => {
+      if (g && DIAL.some((d) => d[0] === g)) cfg.dial = dialFor(g)
+    })
   const forced = cfg.force ? cfg.popups.find((p) => p.id === cfg.force) : undefined
   const ordered = Number(getStr(`sf_ordered_${cfg.storeId}`)) > Date.now() - 30 * 86400_000
   if (!forced && (ordered || !cfg.popups.length)) return
