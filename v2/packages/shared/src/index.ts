@@ -1074,6 +1074,8 @@ export const registerSchema = z.object({
   country: z.string().length(2).toUpperCase().optional(),
   /** Page du site marketing d'où vient le clic « Créer ma boutique ». */
   source: z.object({ from: z.string().max(200).optional() }).optional(),
+  /** Langue de l'interface choisie ou détectée (navigateur) au moment de l'inscription. */
+  uiLocale: z.enum(['fr', 'en']).optional(),
 })
 
 export const forgotPasswordSchema = z.object({
@@ -1090,6 +1092,8 @@ export const resetPasswordSchema = z.object({
 export type ApiError = { error: string; code?: string; issues?: unknown }
 
 export interface Me {
+  /** Langue de l'interface du tableau de bord (français ou anglais). */
+  uiLocale: 'fr' | 'en' | null
   id: number
   email: string
   name: string

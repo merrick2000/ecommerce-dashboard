@@ -1,9 +1,11 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode } from 'react'
+import { Fragment, StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
 import { z } from 'zod'
 import fr from 'zod/v4/locales/fr.js'
+import en from 'zod/v4/locales/en.js'
+import { getLang, useLang } from '@/lib/i18n'
 import { ToastProvider } from '@/components/Toast'
 import { meKey } from '@/hooks/auth'
 import { ApiError, onUnauthorized } from '@/lib/api'
@@ -18,8 +20,18 @@ window.addEventListener('vite:preloadError', () => {
 import './index.css'
 import { PushBridge } from '@/components/PushBridge'
 
-// Messages de validation zod en français (schémas partagés compris : même instance de zod).
-z.config(fr())
+// Messages de validation zod dans la langue de l'interface (schémas partagés compris : même instance de zod).
+const zodLocale = () => {
+  z.config(getLang() === 'en' ? en() : fr())
+}
+zodLocale()
+
+/** Au changement de langue, toute l'application est redessinée : chaque texte t(…) se relit. */
+function LangRoot({ children }: { children: ReactNode }) {
+  const lang = useLang()
+  useEffect(zodLocale, [lang])
+  return <Fragment key={lang}>{children}</Fragment>
+}
 
 /**
  * Erreurs « métier » (4xx) : inutile de réessayer. Coupure réseau (status 0) ou serveur
@@ -54,7 +66,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <RouterProvider router={router} />
+        <LangRoot>
+          <RouterProvider router={router} />
+        </LangRoot>
         <PushBridge />
       </ToastProvider>
     </QueryClientProvider>

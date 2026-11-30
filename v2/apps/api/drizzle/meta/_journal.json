@@ -204,6 +204,13 @@
       "when": 1795912005500,
       "tag": "0028_custom_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796002750796,
+      "tag": "0029_ui_locale",
+      "breakpoints": true
     }
   ]
 }

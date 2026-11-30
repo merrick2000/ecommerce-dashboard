@@ -1,6 +1,8 @@
 import { forgotPasswordSchema, inviteRegisterSchema, loginSchema, registerSchema, resetPasswordSchema, type Me } from '@zuri/shared'
 import { and, eq, gt, isNull, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { requestLang } from '../lib/lang'
+import { z } from 'zod'
 import { db } from '../db/client'
 import { passwordResets, sessions, storeMembers, stores, users, type User } from '../db/schema'
 import { createSession, destroySession, hashPassword, loadAccess, requireAuth, verifyPassword } from '../lib/auth'
@@ -41,6 +43,7 @@ export async function loadMe(user: User): Promise<Me> {
     email: user.email,
     name: user.name,
     isPlatformAdmin: user.isPlatformAdmin,
+    uiLocale: user.uiLocale ?? null,
     features: await resolveFeatures(user),
     plan: await planForUser(user),
     stores: list,
@@ -78,6 +81,7 @@ export const authRoutes = new Hono<AppEnv>()
         passwordHash: await hashPassword(input.password),
         isPlatformAdmin: count === 0, // le tout premier compte administre la plateforme
         signupSource: readSignupSource(c, 'password', input.source?.from),
+        uiLocale: input.uiLocale ?? requestLang(c),
         lastLoginAt: new Date(),
       })
       .returning()
@@ -94,7 +98,7 @@ export const authRoutes = new Hono<AppEnv>()
     const preview = await previewInvitation(input.token)
     if (!preview || preview.expired || preview.accepted) throw new HttpError(400, 'Cette invitation n’est plus valable. Demandez-en une nouvelle.', 'invite_invalid')
     if (preview.hasAccount) throw new HttpError(409, 'Un compte existe déjà avec cet email : connectez-vous pour rejoindre l’équipe.', 'email_taken')
-    const [user] = await db.insert(users).values({ email: preview.email, name: input.name, passwordHash: await hashPassword(input.password), signupSource: readSignupSource(c, 'invite'), lastLoginAt: new Date() }).returning()
+    const [user] = await db.insert(users).values({ email: preview.email, name: input.name, passwordHash: await hashPassword(input.password), signupSource: readSignupSource(c, 'invite'), uiLocale: requestLang(c), lastLoginAt: new Date() }).returning()
     if (!user) throw new Error('Création du compte échouée')
     await acceptInvitation(user, input.token)
     await createSession(c, user.id)
@@ -140,6 +144,13 @@ export const authRoutes = new Hono<AppEnv>()
     // Clé API limitée à une boutique : elle ne voit que celle-là.
     const only = c.get('apiKey')?.storeId
     return c.json(only ? { ...me, stores: me.stores.filter((s) => s.id === only) } : me)
+  })
+  /** Langue de l'interface (sélecteur FR / EN du tableau de bord). */
+  .patch('/me', requireAuth, v('json', z.object({ uiLocale: z.enum(['fr', 'en']) })), async (c) => {
+    const user = c.get('user')
+    const { uiLocale } = c.req.valid('json')
+    await db.update(users).set({ uiLocale }).where(eq(users.id, user.id))
+    return c.json(await loadMe({ ...user, uiLocale }))
   })
   /** Méthodes de connexion proposées par l'écran de login. */
   .get('/providers', (c) => c.json({ google: googleEnabled(), registrationOpen: registrationOpen() }))

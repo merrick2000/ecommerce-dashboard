@@ -11,6 +11,7 @@ import { readSignupSource } from '../services/platform'
 import { linkReferral } from '../services/referrals'
 import { eq, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { requestLang } from '../lib/lang'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { db } from '../db/client'
 import { users } from '../db/schema'
@@ -155,6 +156,7 @@ export const googleRoutes = new Hono<AppEnv>()
           passwordHash: await hashPassword(randomToken(32)),
           isPlatformAdmin: count === 0,
           signupSource: readSignupSource(c, invited ? 'invite' : 'google'),
+          uiLocale: requestLang(c),
         })
         .returning()
     }

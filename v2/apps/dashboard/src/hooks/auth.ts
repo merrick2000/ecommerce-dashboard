@@ -1,3 +1,4 @@
+import { getLang, setLang } from '@/lib/i18n'
 import { PERMISSIONS, type Me, type Permission, type StoreRole } from '@zuri/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router'
@@ -12,7 +13,10 @@ export function useMe() {
     queryKey: meKey,
     queryFn: async () => {
       try {
-        return await request<Me>('/auth/me', { silent401: true })
+        const me = await request<Me>('/auth/me', { silent401: true })
+        // Langue choisie sur le compte (autre appareil, sélecteur) : elle s'applique ici aussi.
+        if (me?.uiLocale && me.uiLocale !== getLang()) setLang(me.uiLocale)
+        return me
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null
         throw e
@@ -28,6 +32,7 @@ export function useLogin() {
     mutationFn: (body: { email: string; password: string }) => request<Me>('/auth/login', { method: 'POST', body, silent401: true }),
     onSuccess: (me) => {
       qc.clear()
+      if (me?.uiLocale && me.uiLocale !== getLang()) setLang(me.uiLocale)
       qc.setQueryData(meKey, me)
     },
   })
@@ -36,7 +41,7 @@ export function useLogin() {
 export function useRegister() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { name: string; email: string; password: string; phone?: string; source?: { from?: string } }) => api.post<Me>('/auth/register', body),
+    mutationFn: (body: { name: string; email: string; password: string; phone?: string; source?: { from?: string } }) => api.post<Me>('/auth/register', { ...body, uiLocale: getLang() }),
     onSuccess: (me) => qc.setQueryData(meKey, me),
   })
 }
@@ -102,6 +107,7 @@ export function useResetPassword() {
     mutationFn: (body: { token: string; password: string }) => api.post<Me>('/auth/password/reset', body),
     onSuccess: (me) => {
       qc.clear()
+      if (me?.uiLocale && me.uiLocale !== getLang()) setLang(me.uiLocale)
       qc.setQueryData(meKey, me)
     },
   })

@@ -1,3 +1,4 @@
+import { getLang } from './i18n'
 /**
  * Client HTTP typé. Même origine (/api), session par cookie httpOnly :
  * aucun jeton n'est manipulé côté JS.
@@ -94,7 +95,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     res = await fetch(withQuery(`/api${path}`, opts.query), {
       method: opts.method ?? 'GET',
       credentials: 'include',
-      headers: { ...(opts.body !== undefined && !isForm ? { 'content-type': 'application/json' } : {}), ...opts.headers },
+      headers: { ...(opts.body !== undefined && !isForm ? { 'content-type': 'application/json' } : {}), 'x-zuri-lang': getLang(), ...opts.headers },
       body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
       signal,
     })

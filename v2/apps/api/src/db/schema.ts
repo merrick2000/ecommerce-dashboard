@@ -65,6 +65,8 @@ const ref = (name: string) => varchar(name, { length: 40 })
 export const users = pgTable('users', {
   id: id(),
   email: varchar('email', { length: 255 }).notNull().unique(),
+  /** Langue de l'interface du tableau de bord ; null : celle du navigateur. */
+  uiLocale: varchar('ui_locale', { length: 2 }).$type<'fr' | 'en'>(),
   name: varchar('name', { length: 255 }).notNull(),
   phone: varchar('phone', { length: 30 }),
   country: varchar('country', { length: 2 }),

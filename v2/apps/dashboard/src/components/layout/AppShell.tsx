@@ -1,5 +1,6 @@
 import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
+import { LangSwitch } from '@/components/LangSwitch'
 import { Activity, Bell, Bot, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
@@ -266,6 +267,7 @@ export function AppShell() {
                 <p className="truncate text-[12px] text-muted">{me?.email}</p>
               </div>
             )}
+            <LangSwitch compact />
             <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? 'Mode clair' : 'Mode sombre'} title={theme.dark ? 'Mode clair' : 'Mode sombre'}>
               {theme.dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
             </Button>
@@ -281,6 +283,7 @@ export function AppShell() {
         <div className="min-w-0 flex-1">
           <StoreSwitcher compact />
         </div>
+        <LangSwitch compact />
         <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? 'Mode clair' : 'Mode sombre'}>
           {theme.dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
         </Button>
