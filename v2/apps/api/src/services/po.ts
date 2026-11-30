@@ -20,6 +20,7 @@ import { env } from '../lib/env'
 import { badRequest, conflict, HttpError, notFound } from '../lib/errors'
 import { markOrderPaid } from './orders'
 import { phoneCountry } from './order-insights'
+import { DIAL } from './notify'
 
 export interface PoAccount {
   secretKey: string
@@ -202,6 +203,8 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
           email: order.customerEmail ?? undefined,
           phone: order.customerPhone ? order.customerPhone.replace(/\D/g, '').slice(0, 20) : undefined,
         },
+        // Paiement échoué ou indisponible : bouton « Contacter le vendeur sur WhatsApp » sur la page de paiement.
+        support_whatsapp: sellerWhatsapp(store.supportPhone, store.country) ?? undefined,
         success_url: `${orderPageUrl(store.slug, order.accessToken)}?session={SESSION_ID}`,
         // Paiement abandonné : retour sur la page de vente du produit, pas sur la commande en attente.
         cancel_url: mainProduct ? checkoutPageUrl(store.slug, mainProduct) : orderPageUrl(store.slug, order.accessToken),
@@ -464,4 +467,21 @@ export async function backfillPoCharged(order: Order): Promise<void> {
   const [st] = t?.charged_currency ? await db.select({ currency: stores.currency }).from(stores).where(eq(stores.id, order.storeId)).limit(1) : []
   const real = t?.charged_amount != null && st?.currency === t.charged_currency && Number(order.total) > 0 ? { fxRate: Number(t.charged_amount) / Number(order.total) } : {}
   await db.update(orders).set({ poCheckedAt: new Date(), ...(t ? txFields(t) : {}), ...real }).where(eq(orders.id, order.id))
+}
+
+/**
+ * Numéro WhatsApp du vendeur au format international (chiffres seuls), à partir du téléphone de la boutique.
+ * Sans « + », l'indicatif du pays de la boutique est ajouté ; au moindre doute, rien (jamais un numéro faux).
+ */
+export function sellerWhatsapp(phone: string | null | undefined, country: string): string | null {
+  if (!phone?.trim()) return null
+  const digits = phone.replace(/\D/g, '')
+  const dial = DIAL[country]
+  let out: string | null = null
+  if (phone.trim().startsWith('+') || digits.startsWith('00')) out = digits.replace(/^00/, '')
+  else if (dial && digits.startsWith(dial) && digits.length >= dial.length + 8) out = digits
+  // Bénin (01…, depuis 2024) et Côte d'Ivoire (10 chiffres, depuis 2021) : le 0 fait partie du numéro.
+  else if (dial && ((country === 'BJ' && digits.startsWith('01')) || (country === 'CI' && digits.length === 10))) out = dial + digits
+  else if (dial && !digits.startsWith('0')) out = dial + digits
+  return out && /^[1-9]\d{7,14}$/.test(out) ? out : null
 }
