@@ -22,8 +22,9 @@ const CONTENT_DATES = {
   changelog: lastChange(C + 'changelog.ts'),
   guides: lastChange(C + 'guides.ts', C + 'guide-bonus.ts'),
   tools: lastChange(C + 'tools.ts'),
-  countries: lastChange(C + 'countries.ts'),
-  cities: lastChange(C + 'cities.ts'),
+  // Pays et villes : le fichier de base et ceux des vagues (countries-w1-*.ts, countries-w2-*.ts, countries-w3-*.ts…).
+  countries: lastChange(C + 'countries*.ts', C + 'types.ts'),
+  cities: lastChange(C + 'cities.ts', C + 'countries*.ts'),
   niches: lastChange(C + 'niches.ts', C + 'combos.ts'),
   best: lastChange(C + 'best.ts'),
   alternatives: lastChange(C + 'alternatives.ts'),
