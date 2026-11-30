@@ -6,6 +6,7 @@ import { Button, cx, Field, Input } from '@/components/ui'
 import { useStoreId } from '@/hooks/auth'
 import { uploadImage } from '@/hooks/resources'
 import { errorMessage } from '@/lib/api'
+import { t } from '@/lib/i18n'
 
 /**
  * Champ numérique : garde le texte saisi localement (« 15 000 », « 12, ») et
@@ -98,9 +99,9 @@ export function ListEditor<T>({
           <div key={stableKey(item, i)} {...sort.itemProps(i)} className={cx('rounded-xl border border-line bg-surface-2/40 p-3', sort.dragIndex === i && draggingClass)}>
             <div className="mb-2 flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-subtle">
-                <DragHandle {...sort.handleProps(i, `l’élément ${i + 1}`)} className="-ml-1" />#{i + 1}
+                <DragHandle {...sort.handleProps(i, `${t('l’élément', 'item')} ${i + 1}`)} className="-ml-1" />#{i + 1}
               </span>
-              <Button size="sm" variant="ghost" onClick={() => onChange(items.filter((_, k) => k !== i))} aria-label="Supprimer" className="text-red-600 dark:text-red-400">
+              <Button size="sm" variant="ghost" onClick={() => onChange(items.filter((_, k) => k !== i))} aria-label={t('Supprimer', 'Delete')} className="text-red-600 dark:text-red-400">
                 <Trash2 className="size-4" />
               </Button>
             </div>
@@ -193,8 +194,8 @@ export function ImageUpload({
 
   const pick = async (file: File | undefined) => {
     if (!file || busy) return
-    if (!file.type.startsWith('image/')) return setUploadError('Choisissez un fichier image (JPG, PNG, WebP).')
-    if (file.size > 15 * 1024 * 1024) return setUploadError('Image trop lourde : 15 Mo maximum.')
+    if (!file.type.startsWith('image/')) return setUploadError(t('Choisissez un fichier image (JPG, PNG, WebP).', 'Choose an image file (JPG, PNG, WebP).'))
+    if (file.size > 15 * 1024 * 1024) return setUploadError(t('Image trop lourde : 15 Mo maximum.', 'Image too large: 15 MB max.'))
     setUploadError(null)
     // Aperçu immédiat de la photo choisie, pendant tout l'envoi.
     setLocalPreview(URL.createObjectURL(file))
@@ -220,7 +221,7 @@ export function ImageUpload({
       img.src = finalUrl
     })
     onChange(finalUrl)
-    toast.success('Image ajoutée')
+    toast.success(t('Image ajoutée', 'Image added'))
     finish()
   }
 
@@ -236,7 +237,7 @@ export function ImageUpload({
             <PreviewImage src={shown} dimmed={busy} />
             {busy && <UploadOverlay progress={phase === 'finalizing' ? null : progress} />}
             {!busy && (
-              <button type="button" onClick={() => onChange(null)} className="absolute top-2 right-2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80" aria-label="Retirer l’image">
+              <button type="button" onClick={() => onChange(null)} className="absolute top-2 right-2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80" aria-label={t('Retirer l’image', 'Remove image')}>
                 <X className="size-4" />
               </button>
             )}
@@ -244,8 +245,8 @@ export function ImageUpload({
         ) : (
           <button type="button" onClick={() => input.current?.click()} disabled={busy} className="flex size-full flex-col items-center justify-center gap-1.5 text-sm text-muted hover:text-fg">
             <ImagePlus className="size-6" />
-            Choisir une image
-            <span className="text-xs">JPG, PNG ou WebP · 15 Mo max</span>
+            {t('Choisir une image', 'Choose an image')}
+            <span className="text-xs">{t('JPG, PNG ou WebP · 15 Mo max', 'JPG, PNG or WebP · 15 MB max')}</span>
           </button>
         )}
       </div>
@@ -253,23 +254,23 @@ export function ImageUpload({
       <div className="flex flex-wrap gap-2">
         {value && !busy && (
           <Button size="sm" onClick={() => input.current?.click()} disabled={busy}>
-            <Upload className="size-3.5" /> Remplacer
+            <Upload className="size-3.5" /> {t('Remplacer', 'Replace')}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => setUrlMode(!urlMode)} disabled={busy}>
-          <Link2 className="size-3.5" /> Coller une URL
+          <Link2 className="size-3.5" /> {t('Coller une URL', 'Paste a URL')}
         </Button>
       </div>
       {urlMode && (
         <div className="flex gap-2">
-          <Input aria-label="URL de l’image" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <Input aria-label={t('URL de l’image', 'Image URL')} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button
             onClick={() => {
               if (/^https?:\/\//.test(url.trim())) {
                 onChange(url.trim())
                 setUrl('')
                 setUrlMode(false)
-              } else toast.error('URL http(s) attendue')
+              } else toast.error(t('URL http(s) attendue', 'An http(s) URL is required'))
             }}
           >
             OK
@@ -301,7 +302,7 @@ export function PreviewImage({ src, dimmed }: { src: string; dimmed?: boolean })
       {state === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-center text-xs text-muted">
           <ImagePlus className="size-5" />
-          Image indisponible pour le moment
+          {t('Image indisponible pour le moment', 'Image unavailable right now')}
         </div>
       )}
       <img
@@ -327,11 +328,11 @@ export function UploadOverlay({ progress }: { progress: number | null }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 px-4 text-white backdrop-blur-[1px]" role="status" aria-live="polite">
       <Loader2 className="size-8 animate-spin" />
-      <p className="text-sm font-semibold">{finishing ? 'Finalisation de l’image…' : `Envoi de l’image… ${pct} %`}</p>
+      <p className="text-sm font-semibold">{finishing ? t('Finalisation de l’image…', 'Finishing the image…') : `${t('Envoi de l’image…', 'Uploading image…')} ${pct} %`}</p>
       <div className="h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-white/25">
         <div className={cx('h-full rounded-full bg-accent transition-[width] duration-200', finishing && 'animate-pulse')} style={{ width: `${finishing ? 100 : pct}%` }} />
       </div>
-      <p className="text-xs text-white/80">Ne fermez pas la page</p>
+      <p className="text-xs text-white/80">{t('Ne fermez pas la page', 'Do not close the page')}</p>
     </div>
   )
 }

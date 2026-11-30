@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Button, cx, ErrorState, Segmented, Skeleton, CollapseAll } from '@/components/ui'
 import { useCan, useCurrency, useCurrentStore, useMe, useStoreId } from '@/hooks/auth'
 import { keys, useProduct, useSaveProduct } from '@/hooks/resources'
+import { t } from '@/lib/i18n'
 import { trackSeller } from '@/lib/sellerEvents'
 import { api } from '@/lib/api'
 import { productPreviewUrl } from '@/lib/storefront'
@@ -22,13 +23,13 @@ import { DeliverySection, GeneralSection, MediaSection, OffersSection, OrderForm
 type Tab = 'general' | 'page' | 'media' | 'delivery' | 'offers' | 'funnel' | 'payment'
 
 const TABS: { id: Tab; label: string; physicalOnly?: boolean; match: (k: string) => boolean }[] = [
-  { id: 'general', label: 'Général', match: (k) => /^(name|isActive|price|compareAtPrice|costPrice|promo|currencyPrices|bundle)/.test(k) },
-  { id: 'page', label: 'Page de vente', match: (k) => k === 'description' || (k.startsWith('content.') && !k.startsWith('content.gallery')) },
-  { id: 'media', label: 'Médias', match: (k) => /^(coverImage|thumbnail|content\.gallery)/.test(k) },
-  { id: 'delivery', label: 'Livraison', match: (k) => /^(delivery|sku|trackInventory|stock|weightGrams|variantLabel|variants)/.test(k) },
-  { id: 'offers', label: 'Offres', physicalOnly: true, match: (k) => k.startsWith('offers') },
-  { id: 'funnel', label: 'Tunnel', match: (k) => k.startsWith('funnel') },
-  { id: 'payment', label: 'Paiement', match: (k) => /^(payment|externalProductId)/.test(k) },
+  { id: 'general', get label() { return t('Général', 'General') }, match: (k) => /^(name|isActive|price|compareAtPrice|costPrice|promo|currencyPrices|bundle)/.test(k) },
+  { id: 'page', get label() { return t('Page de vente', 'Sales page') }, match: (k) => k === 'description' || (k.startsWith('content.') && !k.startsWith('content.gallery')) },
+  { id: 'media', get label() { return t('Médias', 'Media') }, match: (k) => /^(coverImage|thumbnail|content\.gallery)/.test(k) },
+  { id: 'delivery', get label() { return t('Livraison', 'Delivery') }, match: (k) => /^(delivery|sku|trackInventory|stock|weightGrams|variantLabel|variants)/.test(k) },
+  { id: 'offers', get label() { return t('Offres', 'Offers') }, physicalOnly: true, match: (k) => k.startsWith('offers') },
+  { id: 'funnel', get label() { return t('Tunnel', 'Funnel') }, match: (k) => k.startsWith('funnel') },
+  { id: 'payment', get label() { return t('Paiement', 'Payment') }, match: (k) => /^(payment|externalProductId)/.test(k) },
 ]
 
 function emptyForm(type: ProductType): Form {
@@ -101,9 +102,9 @@ function fromProduct(p: Product): Form {
 /** Nettoie l'état du formulaire avant validation (champs vides → null). */
 /** Lien saisi sans « https:// » : complété ; vide : null. */
 function normalizeUrl(u: string): string | null {
-  const t = u.trim()
-  if (!t) return null
-  return /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t.replace(/^\/+/, '')}`
+  const s = u.trim()
+  if (!s) return null
+  return /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s.replace(/^\/+/, '')}`
 }
 
 function toPayload(f: Form): Form {
@@ -113,7 +114,7 @@ function toPayload(f: Form): Form {
   let funnel = f.funnel
   if (funnel?.thankYou) {
     const url = normalizeUrl(funnel.thankYou.buttonUrl)
-    funnel = { ...funnel, thankYou: url ? { buttonLabel: funnel.thankYou.buttonLabel.trim() || 'Continuer', buttonUrl: url } : null }
+    funnel = { ...funnel, thankYou: url ? { buttonLabel: funnel.thankYou.buttonLabel.trim() || t('Continuer', 'Continue'), buttonUrl: url } : null }
     if (!funnel.bump && !funnel.upsells.length && !funnel.thankYou) funnel = null
   }
   let bundle = f.bundle
@@ -159,7 +160,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
       setSaved((prev) => JSON.stringify({ ...(JSON.parse(prev) as Form), isActive: true }))
       setAskActivate(false)
       void qc.invalidateQueries({ queryKey: keys.products(storeId) })
-      toast.success('Produit en vente : il est visible dans votre boutique et peut recevoir des commandes')
+      toast.success(t('Produit en vente : il est visible dans votre boutique et peut recevoir des commandes', 'Product on sale: it shows in your store and can receive orders'))
     } catch (e) {
       toast.error(e)
     } finally {
@@ -176,7 +177,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
       const url = productPreviewUrl(storeSlug, productId, token)
       if (tab) tab.location.href = url
       else window.location.assign(url)
-      if (dirty) toast.success('Aperçu ouvert : il montre la dernière version enregistrée. Enregistrez pour y voir vos modifications.')
+      if (dirty) toast.success(t('Aperçu ouvert : il montre la dernière version enregistrée. Enregistrez pour y voir vos modifications.', 'Preview opened: it shows the last saved version. Save to see your changes there.'))
     } catch (e) {
       tab?.close()
       toast.error(e)
@@ -206,10 +207,10 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
     if (type === 'digital' && tab === 'offers') setTab('general')
   }
 
-  const tabs = TABS.filter((t) => !t.physicalOnly || form.type === 'physical')
+  const tabs = TABS.filter((x) => !x.physicalOnly || form.type === 'physical')
   const tabErrors = useMemo(() => {
     const keys = Object.keys(errors)
-    return Object.fromEntries(tabs.map((t) => [t.id, keys.some(t.match)])) as Record<Tab, boolean>
+    return Object.fromEntries(tabs.map((x) => [x.id, keys.some(x.match)])) as Record<Tab, boolean>
   }, [errors, tabs])
 
   const submit = () => {
@@ -218,9 +219,9 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
     if (v.errors) {
       setErrors(v.errors)
       if (!productId) trackSeller('product_save_error', storeId, { message: `Champs à corriger : ${Object.keys(v.errors).slice(0, 5).join(', ')}`, fields: Object.keys(v.errors).slice(0, 20), where: 'formulaire' })
-      const first = tabs.find((t) => Object.keys(v.errors).some(t.match))
+      const first = tabs.find((x) => Object.keys(v.errors).some(x.match))
       if (first) setTab(first.id)
-      toast.error('Certains champs sont à corriger')
+      toast.error(t('Certains champs sont à corriger', 'Some fields need fixing'))
       return
     }
     setErrors({})
@@ -231,7 +232,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           const next = fromProduct(p)
           setForm(next)
           setSaved(JSON.stringify(next))
-          toast.success(productId ? 'Produit enregistré' : 'Produit créé')
+          toast.success(productId ? t('Produit enregistré', 'Product saved') : t('Produit créé', 'Product created'))
           setAskActivate(!p.isActive)
           if (!productId) {
             leaving.current = true
@@ -243,9 +244,9 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           const fe = serverErrors(err)
           if (fe) {
             setErrors(fe)
-            const first = tabs.find((t) => Object.keys(fe).some(t.match))
+            const first = tabs.find((x) => Object.keys(fe).some(x.match))
             if (first) setTab(first.id)
-            toast.error('Le serveur a refusé certains champs')
+            toast.error(t('Le serveur a refusé certains champs', 'The server rejected some fields'))
           } else toast.error(err)
         },
       },
@@ -272,21 +273,21 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
     <>
       <div className="mb-4">
         <Link to={`/stores/${storeId}/products`} className="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-          <ArrowLeft className="size-4" /> Produits
+          <ArrowLeft className="size-4" /> {t('Produits', 'Products')}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">{form.name.trim() || (productId ? 'Produit' : 'Nouveau produit')}</h1>
+          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">{form.name.trim() || (productId ? t('Produit', 'Product') : t('Nouveau produit', 'New product'))}</h1>
           <div className="flex items-center gap-2">
-            {dirty && <Badge tone="amber">Non enregistré</Badge>}
-            {!canEdit && <Badge>Lecture seule</Badge>}
+            {dirty && <Badge tone="amber">{t('Non enregistré', 'Unsaved')}</Badge>}
+            {!canEdit && <Badge>{t('Lecture seule', 'Read only')}</Badge>}
             {productId && storeSlug && (
-              <Button onClick={() => void openPreview()} title="Voir la page comme vos clients, même si le produit n’est pas en vente">
-                <Eye className="size-4" /> <span className="hidden sm:inline">Aperçu</span>
+              <Button onClick={() => void openPreview()} title={t('Voir la page comme vos clients, même si le produit n’est pas en vente', 'See the page as your customers do, even if the product is not on sale')}>
+                <Eye className="size-4" /> <span className="hidden sm:inline">{t('Aperçu', 'Preview')}</span>
               </Button>
             )}
             <div className={canEdit ? 'hidden sm:block' : 'hidden'}>
               <Button variant="primary" onClick={submit} loading={save.isPending}>
-                Enregistrer
+                {t('Enregistrer', 'Save')}
               </Button>
             </div>
           </div>
@@ -297,15 +298,15 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3" role="status">
           <Rocket className="size-5 shrink-0 text-accent" aria-hidden />
           <p className="min-w-0 flex-1 text-sm">
-            <span className="font-semibold">Votre produit est enregistré, mais pas encore en vente.</span>{' '}
-            <span className="text-muted">Il n’apparaît pas dans votre boutique et ne peut pas recevoir de commandes.</span>
+            <span className="font-semibold">{t('Votre produit est enregistré, mais pas encore en vente.', 'Your product is saved, but not on sale yet.')}</span>{' '}
+            <span className="text-muted">{t('Il n’apparaît pas dans votre boutique et ne peut pas recevoir de commandes.', 'It does not show in your store and cannot receive orders.')}</span>
           </p>
           <div className="flex gap-2">
             <Button variant="primary" size="sm" loading={activating} onClick={() => void activate()}>
-              Mettre en vente
+              {t('Mettre en vente', 'Put on sale')}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setAskActivate(false)}>
-              Plus tard
+              {t('Plus tard', 'Later')}
             </Button>
           </div>
         </div>
@@ -315,11 +316,11 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         {/* Le type suit la boutique ; le sélecteur n'apparaît que pour un ancien produit d'un autre type. */}
         {storeKind && form.type === storeKind ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] text-muted">
-            {form.type === 'physical' ? <Box className="size-4" /> : <FileDown className="size-4" />} Produit {form.type === 'physical' ? 'physique' : 'digital'}
+            {form.type === 'physical' ? <Box className="size-4" /> : <FileDown className="size-4" />} {form.type === 'physical' ? t('Produit physique', 'Physical product') : t('Produit digital', 'Digital product')}
           </span>
         ) : (
         <Segmented
-          label="Type de produit"
+          label={t('Type de produit', 'Product type')}
           value={form.type}
           onChange={switchType}
           options={[
@@ -327,7 +328,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
               value: 'physical',
               label: (
                 <span className="inline-flex items-center gap-1.5">
-                  <Box className="size-4" /> Physique
+                  <Box className="size-4" /> {t('Physique', 'Physical')}
                 </span>
               ),
             },
@@ -345,24 +346,24 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         {/* Import IA depuis un lien : seulement pour les comptes qui y ont accès (super admin ou ouvert par lui). */}
         {!productId && me?.features.urlImport && (
           <Link to={`/stores/${storeId}/products/import/url`} className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/5 px-3 py-1 text-[13px] font-medium text-fg hover:border-accent">
-            <Sparkles className="size-4 text-accent" /> Importer depuis un lien avec l’IA
+            <Sparkles className="size-4 text-accent" /> {t('Importer depuis un lien avec l’IA', 'Import from a link with AI')}
           </Link>
         )}
       </div>
 
-      <div className="scrollbar-none sticky top-14 z-20 -mx-4 mb-4 overflow-x-auto border-b border-line bg-bg/95 px-4 backdrop-blur sm:mx-0 sm:px-0 lg:top-0" role="tablist" aria-label="Sections">
+      <div className="scrollbar-none sticky top-14 z-20 -mx-4 mb-4 overflow-x-auto border-b border-line bg-bg/95 px-4 backdrop-blur sm:mx-0 sm:px-0 lg:top-0" role="tablist" aria-label={t('Sections', 'Sections')}>
         <div className="flex w-max gap-1">
-          {tabs.map((t) => (
+          {tabs.map((x) => (
             <button
-              key={t.id}
+              key={x.id}
               role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={cx('relative px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors', tab === t.id ? 'text-fg' : 'text-muted hover:text-fg')}
+              aria-selected={tab === x.id}
+              onClick={() => setTab(x.id)}
+              className={cx('relative px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors', tab === x.id ? 'text-fg' : 'text-muted hover:text-fg')}
             >
-              {t.label}
-              {tabErrors[t.id] && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-red-500 align-middle" aria-label="contient des erreurs" />}
-              {tab === t.id && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent" />}
+              {x.label}
+              {tabErrors[x.id] && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-red-500 align-middle" aria-label={t('contient des erreurs', 'has errors')} />}
+              {tab === x.id && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent" />}
             </button>
           ))}
         </div>
@@ -395,15 +396,15 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
       </div>
 
       {/* Enregistrer sans remonter : barre collée en bas dès qu'il y a des modifications (toujours visible sur mobile). */}
-      {canEdit && <SaveBar dirty={dirty} saving={save.isPending} onSave={submit} onDiscard={() => setForm(JSON.parse(saved) as Form)} label={dirty ? 'Enregistrer' : 'Enregistré'} />}
+      {canEdit && <SaveBar dirty={dirty} saving={save.isPending} onSave={submit} onDiscard={() => setForm(JSON.parse(saved) as Form)} label={dirty ? t('Enregistrer', 'Save') : t('Enregistré', 'Saved')} />}
 
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         onClose={() => blocker.reset?.()}
         onConfirm={() => blocker.proceed?.()}
-        title="Quitter sans enregistrer ?"
-        message="Vos modifications seront perdues."
-        confirmLabel="Quitter"
+        title={t('Quitter sans enregistrer ?', 'Leave without saving?')}
+        message={t('Vos modifications seront perdues.', 'Your changes will be lost.')}
+        confirmLabel={t('Quitter', 'Leave')}
         danger
       />
     </>

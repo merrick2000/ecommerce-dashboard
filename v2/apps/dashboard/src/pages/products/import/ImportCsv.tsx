@@ -8,6 +8,7 @@ import { useCurrentStore } from '@/hooks/auth'
 import { refreshAfterProductChange } from '@/hooks/resources'
 import { api, errorMessage } from '@/lib/api'
 import { money } from '@/lib/format'
+import { lmap, t } from '@/lib/i18n'
 
 /** Formes renvoyées par l'API (apps/api/src/routes/product-import.ts). */
 interface Candidate {
@@ -50,7 +51,7 @@ interface CommitResult {
 const MAX_BYTES = 5 * 1024 * 1024
 /** Produits envoyés par appel : les images sont téléchargées côté serveur, on garde des appels courts. */
 const BATCH = 5
-const FORMAT_LABEL = { shopify: 'Export Shopify', zuri: 'Modèle Zuri', generic: 'Tableau personnalisé' } as const
+const FORMAT_LABEL = lmap({ shopify: ['Export Shopify', 'Shopify export'], zuri: ['Modèle Zuri', 'Zuri template'], generic: ['Tableau personnalisé', 'Custom spreadsheet'] })
 
 /** UTF-8, sinon Windows-1252 (CSV enregistré par Excel). */
 function decode(buf: ArrayBuffer): string {
@@ -109,9 +110,9 @@ export default function ImportCsv() {
 
   const pick = async (file: File | undefined) => {
     if (!file) return
-    if (file.size > MAX_BYTES) return setError('Fichier trop lourd (5 Mo maximum).')
+    if (file.size > MAX_BYTES) return setError(t('Fichier trop lourd (5 Mo maximum).', 'File too large (5 MB max).'))
     if (!/\.(csv|txt)$/i.test(file.name) && !file.type.includes('csv') && !file.type.startsWith('text/')) {
-      return setError('Enregistrez votre tableau au format CSV (Excel : Fichier, Enregistrer sous, CSV UTF-8).')
+      return setError(t('Enregistrez votre tableau au format CSV (Excel : Fichier, Enregistrer sous, CSV UTF-8).', 'Save your spreadsheet as CSV (Excel: File, Save As, CSV UTF-8).'))
     }
     const csv = decode(await file.arrayBuffer())
     setFileName(file.name)
@@ -132,7 +133,7 @@ export default function ImportCsv() {
       a.click()
       URL.revokeObjectURL(url)
     } catch {
-      toast.error('Téléchargement du modèle impossible')
+      toast.error(t('Téléchargement du modèle impossible', 'Could not download the template'))
     }
   }
 
@@ -159,12 +160,12 @@ export default function ImportCsv() {
     setProgress(null)
     refreshAfterProductChange(qc, storeId)
     const ok = all.filter((r) => r.ok).length
-    if (ok) toast.success(`${ok} produit${ok > 1 ? 's' : ''} importé${ok > 1 ? 's' : ''}`)
+    if (ok) toast.success(`${ok} ${ok > 1 ? t('produits importés', 'products imported') : t('produit importé', 'product imported')}`)
   }
 
   const back = (
     <Link to={`${base}/products/import`} className="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-      <ArrowLeft className="size-4" /> Importer
+      <ArrowLeft className="size-4" /> {t('Importer', 'Import')}
     </Link>
   )
 
@@ -174,21 +175,21 @@ export default function ImportCsv() {
     const failed = results.filter((r) => !r.ok)
     return (
       <div className="mx-auto max-w-3xl">
-        <PageHeader back={back} title="Import terminé" />
+        <PageHeader back={back} title={t('Import terminé', 'Import complete')} />
         <Card>
           <div className="space-y-4 p-5">
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-emerald-50 p-4 dark:bg-emerald-950/40">
                 <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{created.length}</p>
-                <p className="text-sm text-muted">créé{created.length > 1 ? 's' : ''}{activate ? ' et activé' + (created.length > 1 ? 's' : '') : ' (inactifs)'}</p>
+                <p className="text-sm text-muted">{created.length > 1 ? t('créés', 'created') : t('créé', 'created')}{activate ? (created.length > 1 ? t(' et activés', ' and turned on') : t(' et activé', ' and turned on')) : t(' (inactifs)', ' (inactive)')}</p>
               </div>
               <div className="rounded-xl bg-surface-2 p-4">
                 <p className="text-2xl font-bold">{products.length - chosen.length}</p>
-                <p className="text-sm text-muted">ignoré{products.length - chosen.length > 1 ? 's' : ''}</p>
+                <p className="text-sm text-muted">{products.length - chosen.length > 1 ? t('ignorés', 'skipped') : t('ignoré', 'skipped')}</p>
               </div>
               <div className={cx('rounded-xl p-4', failed.length ? 'bg-red-50 dark:bg-red-950/40' : 'bg-surface-2')}>
                 <p className={cx('text-2xl font-bold', failed.length > 0 && 'text-red-700 dark:text-red-400')}>{failed.length}</p>
-                <p className="text-sm text-muted">en erreur</p>
+                <p className="text-sm text-muted">{t('en erreur', 'with errors')}</p>
               </div>
             </div>
             {created.length > 0 && (
@@ -210,7 +211,7 @@ export default function ImportCsv() {
                   <li key={r.index} className="flex items-start gap-3 px-4 py-2.5 text-sm">
                     <XCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
                     <span className="min-w-0 flex-1">
-                      <span className="font-medium">{r.name || 'Sans nom'}</span>
+                      <span className="font-medium">{r.name || t('Sans nom', 'Untitled')}</span>
                       <span className="block text-xs text-red-700 dark:text-red-400">{r.error}</span>
                     </span>
                   </li>
@@ -219,7 +220,7 @@ export default function ImportCsv() {
             )}
             <div className="flex flex-wrap gap-2">
               <ButtonLink to={`${base}/products`} variant="primary">
-                Voir mes produits
+                {t('Voir mes produits', 'View my products')}
               </ButtonLink>
               <Button
                 onClick={() => {
@@ -229,7 +230,7 @@ export default function ImportCsv() {
                   setFileName(null)
                 }}
               >
-                Importer un autre fichier
+                {t('Importer un autre fichier', 'Import another file')}
               </Button>
             </div>
           </div>
@@ -248,7 +249,7 @@ export default function ImportCsv() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader back={back} title="Importer depuis un fichier CSV" description="Modèle Zuri, export Shopify ou votre propre tableau. Les produits sont créés inactifs par défaut." />
+      <PageHeader back={back} title={t('Importer depuis un fichier CSV', 'Import from a CSV file')} description={t('Modèle Zuri, export Shopify ou votre propre tableau. Les produits sont créés inactifs par défaut.', 'Zuri template, Shopify export or your own spreadsheet. Products are created inactive by default.')} />
 
       <div className="space-y-4">
         <Card>
@@ -268,12 +269,12 @@ export default function ImportCsv() {
                 {loading ? <RefreshCw className="size-5 animate-spin" /> : <FileSpreadsheet className="size-5" />}
               </span>
               <span>
-                <span className="block text-sm font-semibold">{fileName ?? 'Choisir ou déposer un fichier CSV'}</span>
-                <span className="block text-xs text-muted">{loading ? 'Analyse du fichier…' : 'CSV séparé par « , » ou « ; », 5 Mo et 500 produits maximum'}</span>
+                <span className="block text-sm font-semibold">{fileName ?? t('Choisir ou déposer un fichier CSV', 'Choose or drop a CSV file')}</span>
+                <span className="block text-xs text-muted">{loading ? t('Analyse du fichier…', 'Reading the file…') : t('CSV séparé par « , » ou « ; », 5 Mo et 500 produits maximum', 'CSV separated by "," or ";", 5 MB and 500 products max')}</span>
               </span>
             </button>
             <Button variant="ghost" onClick={downloadTemplate}>
-              <Download className="size-4" /> Télécharger le modèle
+              <Download className="size-4" /> {t('Télécharger le modèle', 'Download the template')}
             </Button>
             <input ref={input} type="file" accept=".csv,text/csv,text/plain" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
           </div>
@@ -286,11 +287,11 @@ export default function ImportCsv() {
 
         {preview && (
           <Card
-            title="Correspondance des colonnes"
-            description={preview.needsMapping ? 'Indiquez au moins la colonne du nom et celle du prix.' : `${FORMAT_LABEL[preview.format]} détecté. Ajustez si une colonne a été mal reconnue.`}
+            title={t('Correspondance des colonnes', 'Column matching')}
+            description={preview.needsMapping ? t('Indiquez au moins la colonne du nom et celle du prix.', 'Pick at least the name column and the price column.') : `${FORMAT_LABEL[preview.format]} ${t('détecté. Ajustez si une colonne a été mal reconnue.', 'detected. Adjust if a column was not recognized correctly.')}`}
             actions={
               <Button size="sm" onClick={() => text && runPreview(text, mapping)} loading={loading} disabled={mapping.name === undefined || mapping.price === undefined}>
-                <RefreshCw className="size-3.5" /> Appliquer
+                <RefreshCw className="size-3.5" /> {t('Appliquer', 'Apply')}
               </Button>
             }
           >
@@ -298,10 +299,10 @@ export default function ImportCsv() {
               {preview.headers.map((h, col) => (
                 <Select
                   key={`${h}-${col}`}
-                  label={h || `Colonne ${col + 1}`}
+                  label={h || `${t('Colonne', 'Column')} ${col + 1}`}
                   value={columnField(col)}
                   onChange={(e) => setColumnField(col, e.target.value)}
-                  options={[{ value: '', label: 'Ignorer' }, ...Object.entries(preview.fields).map(([value, label]) => ({ value, label }))]}
+                  options={[{ value: '', label: t('Ignorer', 'Skip') }, ...Object.entries(preview.fields).map(([value, label]) => ({ value, label }))]}
                 />
               ))}
             </div>
@@ -310,16 +311,16 @@ export default function ImportCsv() {
 
         {products.length > 0 && (
           <Card
-            title={`${products.length} produit${products.length > 1 ? 's' : ''} détecté${products.length > 1 ? 's' : ''}`}
-            description={`${importable.length} prêt${importable.length > 1 ? 's' : ''}, ${products.length - importable.length} en erreur`}
+            title={`${products.length} ${products.length > 1 ? t('produits détectés', 'products found') : t('produit détecté', 'product found')}`}
+            description={`${importable.length} ${importable.length > 1 ? t('prêts', 'ready') : t('prêt', 'ready')}, ${products.length - importable.length} ${t('en erreur', 'with errors')}`}
             actions={
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={chosen.length === importable.length && importable.length > 0}
                   onChange={(v) => setSelected(new Set(v ? importable.map((p) => p.index) : []))}
-                  label="Tout sélectionner"
+                  label={t('Tout sélectionner', 'Select all')}
                 />
-                Tout
+                {t('Tout', 'All')}
               </label>
             }
           >
@@ -340,13 +341,13 @@ export default function ImportCsv() {
                             return n
                           })
                         }
-                        label={`Importer ${p.name || 'ce produit'}`}
+                        label={`${t('Importer', 'Import')} ${p.name || t('ce produit', 'this product')}`}
                       />
                       <Thumb src={p.images[0]} />
                       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(expanded ? null : p.index)} aria-expanded={expanded}>
-                        <span className="block truncate text-sm font-semibold">{p.name || <span className="text-muted">Sans nom</span>}</span>
+                        <span className="block truncate text-sm font-semibold">{p.name || <span className="text-muted">{t('Sans nom', 'Untitled')}</span>}</span>
                         <span className="block text-xs text-muted">
-                          {p.type === 'digital' ? 'Digital' : 'Physique'} · {p.variants.length ? `${p.variants.length} variante${p.variants.length > 1 ? 's' : ''}` : 'sans variante'} · {p.images.length} image{p.images.length > 1 ? 's' : ''} · ligne{p.lines.length > 1 ? 's' : ''} {p.lines.join(', ')}
+                          {p.type === 'digital' ? t('Digital', 'Digital') : t('Physique', 'Physical')} · {p.variants.length ? `${p.variants.length} ${p.variants.length > 1 ? t('variantes', 'variants') : t('variante', 'variant')}` : t('sans variante', 'no variants')} · {p.images.length} {p.images.length > 1 ? t('images', 'images') : t('image', 'image')} · {p.lines.length > 1 ? t('lignes', 'rows') : t('ligne', 'row')} {p.lines.join(', ')}
                         </span>
                       </button>
                       <span className="tabular hidden text-sm font-semibold sm:block">
@@ -354,11 +355,11 @@ export default function ImportCsv() {
                         {p.compareAtPrice != null && <s className="ml-1.5 text-xs font-normal text-muted">{money(p.compareAtPrice, currency)}</s>}
                       </span>
                       {status === 'error' ? (
-                        <Badge tone="red">Erreur</Badge>
+                        <Badge tone="red">{t('Erreur', 'Error')}</Badge>
                       ) : status === 'warn' ? (
-                        <Badge tone="amber">À vérifier</Badge>
+                        <Badge tone="amber">{t('À vérifier', 'Check')}</Badge>
                       ) : (
-                        <Badge tone="green">Prêt</Badge>
+                        <Badge tone="green">{t('Prêt', 'Ready')}</Badge>
                       )}
                     </div>
                     {(expanded || status === 'error') && (p.errors.length > 0 || p.warnings.length > 0 || p.variants.length > 0) && (
@@ -391,24 +392,24 @@ export default function ImportCsv() {
           <Card>
             <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
               <div className="flex-1">
-                <Switch checked={activate} onChange={setActivate} label="Activer directement" description="Sinon, les produits sont créés inactifs : vous les vérifiez avant de les mettre en vente." />
+                <Switch checked={activate} onChange={setActivate} label={t('Activer directement', 'Turn on right away')} description={t('Sinon, les produits sont créés inactifs : vous les vérifiez avant de les mettre en vente.', 'Otherwise, products are created inactive: you check them before putting them on sale.')} />
               </div>
               <Button variant="primary" size="lg" onClick={runImport} disabled={!chosen.length || !!progress} loading={!!progress}>
-                <Upload className="size-4" /> Importer {chosen.length} produit{chosen.length > 1 ? 's' : ''}
+                <Upload className="size-4" /> {t('Importer', 'Import')} {chosen.length} {chosen.length > 1 ? t('produits', 'products') : t('produit', 'product')}
               </Button>
             </div>
             {progress && (
               <div className="px-5 pb-5" role="status" aria-live="polite">
                 <div className="mb-1.5 flex justify-between text-sm">
-                  <span className="font-medium">Import en cours, images comprises…</span>
+                  <span className="font-medium">{t('Import en cours, images comprises…', 'Importing, images included…')}</span>
                   <span className="tabular text-muted">
-                    {progress.done} / {progress.total} produits importés
+                    {progress.done} / {progress.total} {t('produits importés', 'products imported')}
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-surface-2">
                   <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.max(4, (progress.done / progress.total) * 100)}%` }} />
                 </div>
-                <p className="mt-1.5 text-xs text-muted">Gardez cette page ouverte jusqu’à la fin.</p>
+                <p className="mt-1.5 text-xs text-muted">{t('Gardez cette page ouverte jusqu’à la fin.', 'Keep this page open until it finishes.')}</p>
               </div>
             )}
           </Card>

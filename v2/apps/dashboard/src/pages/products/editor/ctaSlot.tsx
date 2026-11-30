@@ -6,6 +6,7 @@ import { mergeAttributes, Node, NodeViewWrapper, ReactNodeViewRenderer, type Nod
 import { GripVertical, X } from 'lucide-react'
 import { createContext, useContext } from 'react'
 import { cx } from '@/components/ui'
+import { t } from '@/lib/i18n'
 
 export type CtaLabel = { id: string; text: string }
 
@@ -25,17 +26,17 @@ function CtaSlotView({ node, deleteNode, selected }: NodeViewProps) {
       data-drag-handle
       contentEditable={false}
       className={cx('my-3 flex cursor-grab items-center justify-center gap-2 rounded-lg border-2 border-dashed px-3 py-2 active:cursor-grabbing', selected ? 'border-accent bg-accent/5' : 'border-line-strong')}
-      title="Glissez pour déplacer ce bouton dans le texte"
+      title={t('Glissez pour déplacer ce bouton dans le texte', 'Drag to move this button within the text')}
     >
       <GripVertical className="size-4 shrink-0 text-muted" aria-hidden />
-      <span className={cx('rounded-md px-4 py-1.5 text-sm font-semibold', cta ? 'bg-accent text-white' : 'bg-surface-2 text-muted line-through')}>{cta ? cta.text || 'Bouton' : 'Bouton supprimé'}</span>
+      <span className={cx('rounded-md px-4 py-1.5 text-sm font-semibold', cta ? 'bg-accent text-white' : 'bg-surface-2 text-muted line-through')}>{cta ? cta.text || t('Bouton', 'Button') : t('Bouton supprimé', 'Button deleted')}</span>
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => deleteNode()}
         className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg"
-        aria-label="Retirer ce bouton du texte"
-        title="Retirer du texte (le bouton reste dans la liste)"
+        aria-label={t('Retirer ce bouton du texte', 'Remove this button from the text')}
+        title={t('Retirer du texte (le bouton reste dans la liste)', 'Remove from the text (the button stays in the list)')}
       >
         <X className="size-4" />
       </button>

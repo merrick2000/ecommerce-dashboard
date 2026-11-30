@@ -42,24 +42,25 @@ import { useToast } from '@/components/Toast'
 import { Button, cx } from '@/components/ui'
 import { useStoreId } from '@/hooks/auth'
 import { uploadImage } from '@/hooks/resources'
+import { t } from '@/lib/i18n'
 
 const TEXT_COLORS = [
-  { label: 'Noir', value: '#1c1917' },
-  { label: 'Gris', value: '#57534e' },
-  { label: 'Rouge', value: '#b91c1c' },
-  { label: 'Orange', value: '#c2410c' },
-  { label: 'Ambre', value: '#b45309' },
-  { label: 'Vert', value: '#15803d' },
-  { label: 'Bleu', value: '#1d4ed8' },
-  { label: 'Violet', value: '#7e22ce' },
+  { get label() { return t('Noir', 'Black') }, value: '#1c1917' },
+  { get label() { return t('Gris', 'Gray') }, value: '#57534e' },
+  { get label() { return t('Rouge', 'Red') }, value: '#b91c1c' },
+  { get label() { return t('Orange', 'Orange') }, value: '#c2410c' },
+  { get label() { return t('Ambre', 'Amber') }, value: '#b45309' },
+  { get label() { return t('Vert', 'Green') }, value: '#15803d' },
+  { get label() { return t('Bleu', 'Blue') }, value: '#1d4ed8' },
+  { get label() { return t('Violet', 'Purple') }, value: '#7e22ce' },
 ]
 const HIGHLIGHTS = [
-  { label: 'Jaune', value: '#fef08a' },
-  { label: 'Vert', value: '#bbf7d0' },
-  { label: 'Bleu', value: '#bfdbfe' },
-  { label: 'Rose', value: '#fecdd3' },
-  { label: 'Violet', value: '#e9d5ff' },
-  { label: 'Orange', value: '#fed7aa' },
+  { get label() { return t('Jaune', 'Yellow') }, value: '#fef08a' },
+  { get label() { return t('Vert', 'Green') }, value: '#bbf7d0' },
+  { get label() { return t('Bleu', 'Blue') }, value: '#bfdbfe' },
+  { get label() { return t('Rose', 'Pink') }, value: '#fecdd3' },
+  { get label() { return t('Violet', 'Purple') }, value: '#e9d5ff' },
+  { get label() { return t('Orange', 'Orange') }, value: '#fed7aa' },
 ]
 
 /** Image avec taille (largeur en %) et alignement, gardés dans le HTML : style="width:50%" et data-align. */
@@ -108,20 +109,20 @@ function ImageMenu({ editor }: { editor: Editor }) {
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setAttr({ width: w === 100 ? null : w })}
           aria-pressed={attrs.width === w}
-          title={w === 100 ? 'Pleine largeur' : `Largeur ${w} %`}
+          title={w === 100 ? t('Pleine largeur', 'Full width') : `${t('Largeur', 'Width')} ${w} %`}
           className={cx('h-8 rounded-md px-2 text-[12px] font-semibold text-muted hover:bg-surface-2 hover:text-fg', attrs.width === w && 'bg-accent/10 text-accent hover:bg-accent/15 hover:text-accent')}
         >
-          {w === 100 ? 'Pleine' : `${w} %`}
+          {w === 100 ? t('Pleine', 'Full') : `${w} %`}
         </button>
       ))}
       <Sep />
-      <Tool label="Image à gauche" active={attrs.align === 'left'} onClick={() => setAttr({ align: 'left' })}>
+      <Tool label={t('Image à gauche', 'Image left')} active={attrs.align === 'left'} onClick={() => setAttr({ align: 'left' })}>
         <AlignLeft className="size-4" />
       </Tool>
-      <Tool label="Image centrée" active={attrs.align === 'center'} onClick={() => setAttr({ align: null })}>
+      <Tool label={t('Image centrée', 'Image centered')} active={attrs.align === 'center'} onClick={() => setAttr({ align: null })}>
         <AlignCenter className="size-4" />
       </Tool>
-      <Tool label="Image à droite" active={attrs.align === 'right'} onClick={() => setAttr({ align: 'right' })}>
+      <Tool label={t('Image à droite', 'Image right')} active={attrs.align === 'right'} onClick={() => setAttr({ align: 'right' })}>
         <AlignRight className="size-4" />
       </Tool>
     </BubbleMenu>
@@ -250,11 +251,11 @@ function useActions(editor: Editor) {
   const chain = () => editor.chain().focus()
   const setLink = () => {
     const prev = editor.getAttributes('link').href as string | undefined
-    const url = window.prompt('Adresse du lien (laisser vide pour retirer)', prev ?? 'https://')
+    const url = window.prompt(t('Adresse du lien (laisser vide pour retirer)', 'Link address (leave empty to remove)'), prev ?? 'https://')
     if (url === null) return
     if (!url.trim() || url === 'https://') chain().extendMarkRange('link').unsetLink().run()
     else if (/^(https?:\/\/|mailto:|tel:)/.test(url.trim())) chain().extendMarkRange('link').setLink({ href: url.trim() }).run()
-    else toast.error('Lien http(s), mailto: ou tel: attendu')
+    else toast.error(t('Lien http(s), mailto: ou tel: attendu', 'An http(s), mailto: or tel: link is required'))
   }
   const onImage = async (f: File | undefined) => {
     if (!f) return
@@ -281,75 +282,75 @@ function Toolbar({ editor, images = [] }: { editor: Editor; images?: string[] })
     <div
       className="scrollbar-none sticky top-[6.3rem] z-10 flex items-center gap-0.5 overflow-x-auto rounded-t-lg border-b border-line bg-surface/95 px-1.5 py-1 backdrop-blur lg:top-[2.8rem] sm:flex-wrap sm:overflow-visible"
       role="toolbar"
-      aria-label="Mise en forme"
+      aria-label={t('Mise en forme', 'Formatting')}
     >
-      <Tool label="Annuler" disabled={!s.canUndo} onClick={() => a.chain().undo().run()}>
+      <Tool label={t('Annuler', 'Undo')} disabled={!s.canUndo} onClick={() => a.chain().undo().run()}>
         <Undo2 className="size-4" />
       </Tool>
-      <Tool label="Rétablir" disabled={!s.canRedo} onClick={() => a.chain().redo().run()}>
+      <Tool label={t('Rétablir', 'Redo')} disabled={!s.canRedo} onClick={() => a.chain().redo().run()}>
         <Redo2 className="size-4" />
       </Tool>
       <Sep />
-      <Tool label="Texte normal" active={s.paragraph && !s.h2 && !s.h3} onClick={() => a.chain().setParagraph().run()}>
+      <Tool label={t('Texte normal', 'Normal text')} active={s.paragraph && !s.h2 && !s.h3} onClick={() => a.chain().setParagraph().run()}>
         <Pilcrow className="size-4" />
       </Tool>
-      <Tool label="Titre" active={s.h2} onClick={() => a.chain().toggleHeading({ level: 2 }).run()}>
+      <Tool label={t('Titre', 'Heading')} active={s.h2} onClick={() => a.chain().toggleHeading({ level: 2 }).run()}>
         <Heading2 className="size-4" />
       </Tool>
-      <Tool label="Sous-titre" active={s.h3} onClick={() => a.chain().toggleHeading({ level: 3 }).run()}>
+      <Tool label={t('Sous-titre', 'Subheading')} active={s.h3} onClick={() => a.chain().toggleHeading({ level: 3 }).run()}>
         <Heading3 className="size-4" />
       </Tool>
       <Sep />
-      <Tool label="Gras" active={s.bold} onClick={() => a.chain().toggleBold().run()}>
+      <Tool label={t('Gras', 'Bold')} active={s.bold} onClick={() => a.chain().toggleBold().run()}>
         <Bold className="size-4" />
       </Tool>
-      <Tool label="Italique" active={s.italic} onClick={() => a.chain().toggleItalic().run()}>
+      <Tool label={t('Italique', 'Italic')} active={s.italic} onClick={() => a.chain().toggleItalic().run()}>
         <Italic className="size-4" />
       </Tool>
-      <Tool label="Souligné" active={s.underline} onClick={() => a.chain().toggleUnderline().run()}>
+      <Tool label={t('Souligné', 'Underline')} active={s.underline} onClick={() => a.chain().toggleUnderline().run()}>
         <Underline className="size-4" />
       </Tool>
-      <Tool label="Barré" active={s.strike} onClick={() => a.chain().toggleStrike().run()}>
+      <Tool label={t('Barré', 'Strikethrough')} active={s.strike} onClick={() => a.chain().toggleStrike().run()}>
         <Strikethrough className="size-4" />
       </Tool>
-      <Swatches label="Couleur du texte" icon={<Baseline className="size-4" />} colors={TEXT_COLORS} current={s.color} onPick={(c) => a.chain().setColor(c).run()} onClear={() => a.chain().unsetColor().run()} clearLabel="Couleur par défaut" />
-      <Swatches label="Surligner" icon={<Highlighter className="size-4" />} colors={HIGHLIGHTS} current={s.highlight} onPick={(c) => a.chain().setBackgroundColor(c).run()} onClear={() => a.chain().unsetBackgroundColor().run()} clearLabel="Sans surlignage" />
+      <Swatches label={t('Couleur du texte', 'Text color')} icon={<Baseline className="size-4" />} colors={TEXT_COLORS} current={s.color} onPick={(c) => a.chain().setColor(c).run()} onClear={() => a.chain().unsetColor().run()} clearLabel={t('Couleur par défaut', 'Default color')} />
+      <Swatches label={t('Surligner', 'Highlight')} icon={<Highlighter className="size-4" />} colors={HIGHLIGHTS} current={s.highlight} onPick={(c) => a.chain().setBackgroundColor(c).run()} onClear={() => a.chain().unsetBackgroundColor().run()} clearLabel={t('Sans surlignage', 'No highlight')} />
       <Sep />
-      <Tool label="Aligner à gauche" active={s.left} onClick={() => a.chain().setTextAlign('left').run()}>
+      <Tool label={t('Aligner à gauche', 'Align left')} active={s.left} onClick={() => a.chain().setTextAlign('left').run()}>
         <AlignLeft className="size-4" />
       </Tool>
-      <Tool label="Centrer" active={s.center} onClick={() => a.chain().setTextAlign('center').run()}>
+      <Tool label={t('Centrer', 'Center')} active={s.center} onClick={() => a.chain().setTextAlign('center').run()}>
         <AlignCenter className="size-4" />
       </Tool>
-      <Tool label="Aligner à droite" active={s.right} onClick={() => a.chain().setTextAlign('right').run()}>
+      <Tool label={t('Aligner à droite', 'Align right')} active={s.right} onClick={() => a.chain().setTextAlign('right').run()}>
         <AlignRight className="size-4" />
       </Tool>
       <Sep />
-      <Tool label="Liste à puces" active={s.ul} onClick={() => a.chain().toggleBulletList().run()}>
+      <Tool label={t('Liste à puces', 'Bulleted list')} active={s.ul} onClick={() => a.chain().toggleBulletList().run()}>
         <List className="size-4" />
       </Tool>
-      <Tool label="Liste numérotée" active={s.ol} onClick={() => a.chain().toggleOrderedList().run()}>
+      <Tool label={t('Liste numérotée', 'Numbered list')} active={s.ol} onClick={() => a.chain().toggleOrderedList().run()}>
         <ListOrdered className="size-4" />
       </Tool>
-      <Tool label="Citation" active={s.quote} onClick={() => a.chain().toggleBlockquote().run()}>
+      <Tool label={t('Citation', 'Quote')} active={s.quote} onClick={() => a.chain().toggleBlockquote().run()}>
         <Quote className="size-4" />
       </Tool>
-      <Tool label="Séparateur" onClick={() => a.chain().setHorizontalRule().run()}>
+      <Tool label={t('Séparateur', 'Divider')} onClick={() => a.chain().setHorizontalRule().run()}>
         <Minus className="size-4" />
       </Tool>
       <Sep />
-      <Tool label="Lien" active={s.link} onClick={a.setLink}>
+      <Tool label={t('Lien', 'Link')} active={s.link} onClick={a.setLink}>
         <Link2 className="size-4" />
       </Tool>
-      <Tool label="Insérer une image" onClick={() => (images.length ? setPicker(true) : a.pickImage())} disabled={a.uploading}>
+      <Tool label={t('Insérer une image', 'Insert an image')} onClick={() => (images.length ? setPicker(true) : a.pickImage())} disabled={a.uploading}>
         {a.uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
       </Tool>
-      <Tool label="Effacer la mise en forme" onClick={() => a.chain().unsetAllMarks().clearNodes().run()}>
+      <Tool label={t('Effacer la mise en forme', 'Clear formatting')} onClick={() => a.chain().unsetAllMarks().clearNodes().run()}>
         <RemoveFormatting className="size-4" />
       </Tool>
       {a.imageInput}
       {picker && (
-        <Dialog open onClose={() => setPicker(false)} title="Insérer une image" size="sm">
+        <Dialog open onClose={() => setPicker(false)} title={t('Insérer une image', 'Insert an image')} size="sm">
           <div className="space-y-4">
             <Button
               variant="primary"
@@ -359,10 +360,10 @@ function Toolbar({ editor, images = [] }: { editor: Editor; images?: string[] })
                 a.pickImage()
               }}
             >
-              <ImagePlus className="size-4" /> Importer une nouvelle image
+              <ImagePlus className="size-4" /> {t('Importer une nouvelle image', 'Upload a new image')}
             </Button>
             <div>
-              <p className="mb-2 text-sm font-medium">Ou choisir une photo du produit</p>
+              <p className="mb-2 text-sm font-medium">{t('Ou choisir une photo du produit', 'Or choose a product photo')}</p>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {images.map((src) => (
                   <button
@@ -373,7 +374,7 @@ function Toolbar({ editor, images = [] }: { editor: Editor; images?: string[] })
                       setPicker(false)
                     }}
                     className="aspect-square overflow-hidden rounded-lg border border-line bg-surface-2 hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
-                    aria-label="Insérer cette photo"
+                    aria-label={t('Insérer cette photo', 'Insert this photo')}
                   >
                     <img src={src} alt="" loading="lazy" className="size-full object-cover" />
                   </button>
@@ -399,31 +400,31 @@ function SelectionMenu({ editor }: { editor: Editor }) {
       options={{ strategy: 'fixed', placement: 'top', offset: 8, flip: true, shift: { padding: 8 } }}
       className="z-50 flex items-center gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-lg"
     >
-      <Tool label="Gras" active={s.bold} onClick={() => a.chain().toggleBold().run()}>
+      <Tool label={t('Gras', 'Bold')} active={s.bold} onClick={() => a.chain().toggleBold().run()}>
         <Bold className="size-4" />
       </Tool>
-      <Tool label="Italique" active={s.italic} onClick={() => a.chain().toggleItalic().run()}>
+      <Tool label={t('Italique', 'Italic')} active={s.italic} onClick={() => a.chain().toggleItalic().run()}>
         <Italic className="size-4" />
       </Tool>
-      <Tool label="Souligné" active={s.underline} onClick={() => a.chain().toggleUnderline().run()}>
+      <Tool label={t('Souligné', 'Underline')} active={s.underline} onClick={() => a.chain().toggleUnderline().run()}>
         <Underline className="size-4" />
       </Tool>
-      <Tool label="Barré" active={s.strike} onClick={() => a.chain().toggleStrike().run()}>
+      <Tool label={t('Barré', 'Strikethrough')} active={s.strike} onClick={() => a.chain().toggleStrike().run()}>
         <Strikethrough className="size-4" />
       </Tool>
-      <Swatches label="Couleur du texte" icon={<Baseline className="size-4" />} colors={TEXT_COLORS} current={s.color} onPick={(c) => a.chain().setColor(c).run()} onClear={() => a.chain().unsetColor().run()} clearLabel="Couleur par défaut" />
-      <Swatches label="Surligner" icon={<Highlighter className="size-4" />} colors={HIGHLIGHTS} current={s.highlight} onPick={(c) => a.chain().setBackgroundColor(c).run()} onClear={() => a.chain().unsetBackgroundColor().run()} clearLabel="Sans surlignage" />
+      <Swatches label={t('Couleur du texte', 'Text color')} icon={<Baseline className="size-4" />} colors={TEXT_COLORS} current={s.color} onPick={(c) => a.chain().setColor(c).run()} onClear={() => a.chain().unsetColor().run()} clearLabel={t('Couleur par défaut', 'Default color')} />
+      <Swatches label={t('Surligner', 'Highlight')} icon={<Highlighter className="size-4" />} colors={HIGHLIGHTS} current={s.highlight} onPick={(c) => a.chain().setBackgroundColor(c).run()} onClear={() => a.chain().unsetBackgroundColor().run()} clearLabel={t('Sans surlignage', 'No highlight')} />
       <Sep />
-      <Tool label="Titre" active={s.h2} onClick={() => a.chain().toggleHeading({ level: 2 }).run()}>
+      <Tool label={t('Titre', 'Heading')} active={s.h2} onClick={() => a.chain().toggleHeading({ level: 2 }).run()}>
         <Heading2 className="size-4" />
       </Tool>
-      <Tool label="Sous-titre" active={s.h3} onClick={() => a.chain().toggleHeading({ level: 3 }).run()}>
+      <Tool label={t('Sous-titre', 'Subheading')} active={s.h3} onClick={() => a.chain().toggleHeading({ level: 3 }).run()}>
         <Heading3 className="size-4" />
       </Tool>
-      <Tool label="Lien" active={s.link} onClick={a.setLink}>
+      <Tool label={t('Lien', 'Link')} active={s.link} onClick={a.setLink}>
         <Link2 className="size-4" />
       </Tool>
-      <Tool label="Effacer la mise en forme" onClick={() => a.chain().unsetAllMarks().run()}>
+      <Tool label={t('Effacer la mise en forme', 'Clear formatting')} onClick={() => a.chain().unsetAllMarks().run()}>
         <RemoveFormatting className="size-4" />
       </Tool>
     </BubbleMenu>

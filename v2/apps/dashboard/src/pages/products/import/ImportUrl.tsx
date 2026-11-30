@@ -12,6 +12,7 @@ import { Badge, Button, Card, Checkbox, cx, Input, PageHeader, Switch, Textarea 
 import { useCurrentStore, useMe, useStoreId } from '@/hooks/auth'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { money } from '@/lib/format'
+import { lmap, t } from '@/lib/i18n'
 import { DescriptionAI, PROSE } from '../editor/DescriptionAI'
 import { NumberField } from '../editor/fields'
 
@@ -60,14 +61,14 @@ interface Suggestions {
   faqs: { question: string; answer: string }[]
 }
 
-const SOURCE_LABEL: Record<Source, string> = {
-  shopify: 'Boutique Shopify',
-  jsonld: 'Données produit (schema.org)',
-  microdata: 'Microdonnées',
-  opengraph: 'Balises de partage',
-  page: 'Images de la page',
-  ai: 'Analyse IA',
-}
+const SOURCE_LABEL: Record<Source, string> = lmap({
+  shopify: ['Boutique Shopify', 'Shopify store'],
+  jsonld: ['Données produit (schema.org)', 'Product data (schema.org)'],
+  microdata: ['Microdonnées', 'Microdata'],
+  opengraph: ['Balises de partage', 'Sharing tags'],
+  page: ['Images de la page', 'Page images'],
+  ai: ['Analyse IA', 'AI analysis'],
+})
 
 /** Étape 2 : brouillon éditable. */
 function Review({ preview, onRestart }: { preview: Preview; onRestart: () => void }) {
@@ -88,7 +89,7 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
   const [description, setDescription] = useState(d0.description)
   const [features, setFeatures] = useState<string[]>(d0.features)
   const [faqs, setFaqs] = useState(d0.faqs.map((f) => ({ ...f, selected: true })))
-  const [reviews, setReviews] = useState(d0.testimonials.map((t) => ({ ...t, selected: false })))
+  const [reviews, setReviews] = useState(d0.testimonials.map((x) => ({ ...x, selected: false })))
   const [kicker, setKicker] = useState('')
   const [headline, setHeadline] = useState('')
   const [tagline, setTagline] = useState('')
@@ -141,12 +142,12 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
   }
   const applyAll = () => {
     ;(['name', 'kicker', 'headline', 'tagline', 'features', 'faqs'] as const).forEach(apply)
-    toast.success('Suggestions appliquées')
+    toast.success(t('Suggestions appliquées', 'Suggestions applied'))
   }
 
   const doImport = async () => {
-    if (name.trim().length < 2) return toast.error('Donnez un nom au produit')
-    if (price == null) return toast.error('Indiquez le prix de vente')
+    if (name.trim().length < 2) return toast.error(t('Donnez un nom au produit', 'Give the product a name'))
+    if (price == null) return toast.error(t('Indiquez le prix de vente', 'Enter the sale price'))
     setImporting(true)
     try {
       const r = await api.post<{ id: string; warnings: string[]; images: number }>(`/stores/${storeId}/products/import/url/commit`, {
@@ -155,7 +156,7 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
         activate,
         sourceUrl: preview.sourceUrl,
       })
-      toast.success(r.warnings.length ? `Produit importé (${r.warnings.length} image(s) non récupérée(s))` : 'Produit importé')
+      toast.success(r.warnings.length ? `${t('Produit importé', 'Product imported')} (${r.warnings.length} ${r.warnings.length > 1 ? t('images non récupérées', 'images not retrieved') : t('image non récupérée', 'image not retrieved')})` : t('Produit importé', 'Product imported'))
       navigate(`/stores/${storeId}/products/${r.id}`)
     } catch (e) {
       toast.error(e)
@@ -168,10 +169,10 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
       <div className="mt-2 rounded-lg border border-accent/40 bg-accent/5 p-3">
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-accent">
-            <Sparkles className="size-3.5" /> Proposition : {label}
+            <Sparkles className="size-3.5" /> {t('Proposition :', 'Suggestion:')} {label}
           </span>
           <Button size="sm" variant="ghost" onClick={() => apply(field)}>
-            <Check className="size-3.5" /> Utiliser
+            <Check className="size-3.5" /> {t('Utiliser', 'Use')}
           </Button>
         </div>
         <div className="text-sm">{children}</div>
@@ -182,7 +183,7 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
     <div className="space-y-4">
       <Card>
         <div className="flex flex-wrap items-center gap-2 p-4 sm:p-5">
-          <span className="text-sm text-muted">Source :</span>
+          <span className="text-sm text-muted">{t('Source :', 'Source:')}</span>
           <a href={preview.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-accent hover:underline">
             {preview.domain}
           </a>
@@ -191,9 +192,9 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
               {SOURCE_LABEL[s] ?? s}
             </Badge>
           ))}
-          {preview.fetchedVia === 'firecrawl' && <Badge tone="neutral">Site protégé, lu avec un navigateur</Badge>}
+          {preview.fetchedVia === 'firecrawl' && <Badge tone="neutral">{t('Site protégé, lu avec un navigateur', 'Protected site, read with a browser')}</Badge>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={onRestart}>
-            Autre lien
+            {t('Autre lien', 'Another link')}
           </Button>
         </div>
         {warnings.length > 0 && (
@@ -208,28 +209,28 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
       </Card>
 
       {preview.aiAvailable && (
-        <Card title="Améliorer la fiche" description="Des propositions de nom, titre, accroche, points forts et FAQ (la description se réécrit plus bas). Rien n’est inventé : seules les informations de la page sont utilisées.">
+        <Card title={t('Améliorer la fiche', 'Improve the listing')} description={t('Des propositions de nom, titre, accroche, points forts et FAQ (la description se réécrit plus bas). Rien n’est inventé : seules les informations de la page sont utilisées.', 'Suggestions for the name, headline, tagline, key points and FAQ (the description is rewritten further down). Nothing is made up: only the information on the page is used.')}>
           <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5">
-            <Input label="Objectif" optional placeholder="Ex. cible les femmes de 25 à 40 ans, ton rassurant" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={300} wrapClass="flex-1" />
+            <Input label={t('Objectif', 'Goal')} optional placeholder={t('Ex. cible les femmes de 25 à 40 ans, ton rassurant', 'E.g. aimed at women aged 25 to 40, reassuring tone')} value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={300} wrapClass="flex-1" />
             <div className="flex gap-2">
               <Button variant="primary" onClick={askSuggestions} loading={suggesting}>
-                <Wand2 className="size-4" /> {suggest ? 'Nouvelles propositions' : 'Proposer des améliorations'}
+                <Wand2 className="size-4" /> {suggest ? t('Nouvelles propositions', 'New suggestions') : t('Proposer des améliorations', 'Suggest improvements')}
               </Button>
               {suggest && (
                 <Button onClick={applyAll}>
-                  <Check className="size-4" /> Tout appliquer
+                  <Check className="size-4" /> {t('Tout appliquer', 'Apply all')}
                 </Button>
               )}
             </div>
           </div>
-          {suggesting && <p className="flex items-center gap-2 px-4 pb-4 text-sm text-muted sm:px-5"><Loader2 className="size-4 animate-spin" /> Rédaction en cours, cela peut prendre jusqu’à 30 secondes…</p>}
+          {suggesting && <p className="flex items-center gap-2 px-4 pb-4 text-sm text-muted sm:px-5"><Loader2 className="size-4 animate-spin" /> {t('Rédaction en cours, cela peut prendre jusqu’à 30 secondes…', 'Writing, this can take up to 30 seconds…')}</p>}
         </Card>
       )}
 
-      <Card title={`Images (${selectedImages.length} sur ${images.length})`} description="Cochez les images à importer et glissez-les pour changer l’ordre. La première cochée devient la couverture.">
+      <Card title={`${t('Images', 'Images')} (${selectedImages.length} ${t('sur', 'of')} ${images.length})`} description={t('Cochez les images à importer et glissez-les pour changer l’ordre. La première cochée devient la couverture.', 'Check the images to import and drag them to change the order. The first checked image becomes the cover.')}>
         <div className="p-4 sm:p-5">
           {images.length === 0 ? (
-            <p className="text-sm text-muted">Aucune image détectée. Vous pourrez en ajouter dans l’éditeur après l’import.</p>
+            <p className="text-sm text-muted">{t('Aucune image détectée. Vous pourrez en ajouter dans l’éditeur après l’import.', 'No images found. You can add some in the editor after importing.')}</p>
           ) : (
             <ul ref={imageSort.listRef} className={cx('grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5', imageSort.dragging && 'select-none')}>
               {images.map((img, i) => {
@@ -238,12 +239,12 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
                   <li key={img.url} {...imageSort.itemProps(i)} className={cx('relative aspect-square overflow-hidden rounded-xl border bg-surface-2', img.selected ? 'border-line' : 'border-line opacity-40', imageSort.dragIndex === i && draggingClass)}>
                     <img src={img.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-contain" />
                     <span className="absolute top-1.5 left-1.5 rounded-full bg-black/60 text-white">
-                      <DragHandle {...imageSort.handleProps(i, `l’image ${i + 1}`)} className="text-white hover:bg-black/40 hover:text-white" />
+                      <DragHandle {...imageSort.handleProps(i, `${t('l’image', 'image')} ${i + 1}`)} className="text-white hover:bg-black/40 hover:text-white" />
                     </span>
                     <label className="absolute top-1.5 right-1.5 flex items-center rounded-md bg-surface/90 p-1">
-                      <Checkbox checked={img.selected} onChange={(selected) => setImages(images.map((x, k) => (k === i ? { ...x, selected } : x)))} label={`Importer l’image ${i + 1}`} />
+                      <Checkbox checked={img.selected} onChange={(selected) => setImages(images.map((x, k) => (k === i ? { ...x, selected } : x)))} label={`${t('Importer l’image', 'Import image')} ${i + 1}`} />
                     </label>
-                    {isCover && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-accent-fg">Couverture</span>}
+                    {isCover && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-accent-fg">{t('Couverture', 'Cover')}</span>}
                   </li>
                 )
               })}
@@ -252,60 +253,60 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
         </div>
       </Card>
 
-      <Card title="Produit">
+      <Card title={t('Produit', 'Product')}>
         <div className="space-y-4 p-4 sm:p-5">
           <div>
-            <Input label="Nom" value={name} onChange={(e) => setName(e.target.value)} maxLength={160} />
-            <Suggestion field="name" label="nom">
+            <Input label={t('Nom', 'Name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={160} />
+            <Suggestion field="name" label={t('nom', 'name')}>
               {suggest?.name}
             </Suggestion>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <NumberField label="Prix de vente" value={price} onChange={setPrice} suffix={currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} integer={false} />
-            <NumberField label="Prix barré" optional value={compareAt} onChange={setCompareAt} suffix={currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} integer={false} />
+            <NumberField label={t('Prix de vente', 'Sale price')} value={price} onChange={setPrice} suffix={currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} integer={false} />
+            <NumberField label={t('Prix barré', 'Compare-at price')} optional value={compareAt} onChange={setCompareAt} suffix={currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} integer={false} />
           </div>
           {otherCurrency && (
             <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              Le site source affiche ses prix en {d0.currency}. Votre boutique est en {currency} : saisissez votre prix de vente.
+              {t('Le site source affiche ses prix en', 'The source site shows its prices in')} {d0.currency}. {t('Votre boutique est en', 'Your store uses')} {currency}{t(' : saisissez votre prix de vente.', ': enter your sale price.')}
             </p>
           )}
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-3">
-              <Input label="Sur-titre" optional placeholder="Ex. Accessoire · Gaming" value={kicker} onChange={(e) => setKicker(e.target.value)} maxLength={80} />
-              <Suggestion field="kicker" label="sur-titre">
+              <Input label={t('Sur-titre', 'Eyebrow text')} optional placeholder={t('Ex. Accessoire · Gaming', 'E.g. Accessory · Gaming')} value={kicker} onChange={(e) => setKicker(e.target.value)} maxLength={80} />
+              <Suggestion field="kicker" label={t('sur-titre', 'eyebrow text')}>
                 {suggest?.kicker}
               </Suggestion>
             </div>
             <div className="sm:col-span-3">
-              <Input label="Titre accrocheur" optional value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={160} />
-              <Suggestion field="headline" label="titre accrocheur">
+              <Input label={t('Titre accrocheur', 'Catchy headline')} optional value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={160} />
+              <Suggestion field="headline" label={t('titre accrocheur', 'catchy headline')}>
                 {suggest?.headline}
               </Suggestion>
             </div>
             <div className="sm:col-span-3">
-              <Textarea label="Accroche" optional rows={2} value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={300} />
-              <Suggestion field="tagline" label="accroche">
+              <Textarea label={t('Accroche', 'Tagline')} optional rows={2} value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={300} />
+              <Suggestion field="tagline" label={t('accroche', 'tagline')}>
                 {suggest?.tagline}
               </Suggestion>
             </div>
           </div>
-          <Input label="Vidéo" optional placeholder="Lien YouTube, Vimeo, TikTok…" value={video} onChange={(e) => setVideo(e.target.value)} />
+          <Input label={t('Vidéo', 'Video')} optional placeholder={t('Lien YouTube, Vimeo, TikTok…', 'YouTube, Vimeo, TikTok link…')} value={video} onChange={(e) => setVideo(e.target.value)} />
         </div>
       </Card>
 
       {store?.kind !== 'digital' && (
-      <Card title={`Variantes (${variants.length})`} description={variants.length ? 'Détectées sur la page. Les variantes indisponibles seront importées désactivées.' : 'Aucune variante détectée.'}>
+      <Card title={`${t('Variantes', 'Variants')} (${variants.length})`} description={variants.length ? t('Détectées sur la page. Les variantes indisponibles seront importées désactivées.', 'Found on the page. Unavailable variants will be imported turned off.') : t('Aucune variante détectée.', 'No variants found.')}>
         {variants.length > 0 && (
           <div className="space-y-3 p-4 sm:p-5">
-            <Input label="Nom de l’option" placeholder="Ex. Couleur, Taille" value={variantLabel} onChange={(e) => setVariantLabel(e.target.value)} maxLength={40} wrapClass="sm:max-w-xs" />
+            <Input label={t('Nom de l’option', 'Option name')} placeholder={t('Ex. Couleur, Taille', 'E.g. Color, Size')} value={variantLabel} onChange={(e) => setVariantLabel(e.target.value)} maxLength={40} wrapClass="sm:max-w-xs" />
             <ul className="space-y-2">
               {variants.map((v, i) => (
                 <li key={i} className="grid grid-cols-[1fr_8rem_auto_auto] items-center gap-2">
-                  <Input aria-label="Nom de la variante" value={v.name} onChange={(e) => setVariants(variants.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
-                  <NumberField ariaLabel="Prix de la variante" placeholder={price != null ? String(price) : ''} value={v.price} onChange={(p) => setVariants(variants.map((x, k) => (k === i ? { ...x, price: p } : x)))} integer={false} />
-                  <Switch size="sm" checked={v.available} onChange={(available) => setVariants(variants.map((x, k) => (k === i ? { ...x, available } : x)))} ariaLabel={`Variante ${v.name} disponible`} />
-                  <Button size="icon" variant="ghost" onClick={() => setVariants(variants.filter((_, k) => k !== i))} aria-label={`Retirer ${v.name}`} className="text-red-600 dark:text-red-400">
+                  <Input aria-label={t('Nom de la variante', 'Variant name')} value={v.name} onChange={(e) => setVariants(variants.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
+                  <NumberField ariaLabel={t('Prix de la variante', 'Variant price')} placeholder={price != null ? String(price) : ''} value={v.price} onChange={(p) => setVariants(variants.map((x, k) => (k === i ? { ...x, price: p } : x)))} integer={false} />
+                  <Switch size="sm" checked={v.available} onChange={(available) => setVariants(variants.map((x, k) => (k === i ? { ...x, available } : x)))} ariaLabel={`${t('Variante', 'Variant')} ${v.name} ${t('disponible', 'available')}`} />
+                  <Button size="icon" variant="ghost" onClick={() => setVariants(variants.filter((_, k) => k !== i))} aria-label={`${t('Retirer', 'Remove')} ${v.name}`} className="text-red-600 dark:text-red-400">
                     <Trash2 className="size-4" />
                   </Button>
                 </li>
@@ -316,42 +317,42 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
       </Card>
       )}
 
-      <Card title="Description" description={preview.aiAvailable ? 'Réécrite par l’IA pour être ordonnée et aérée. Vous pouvez revenir à l’original.' : undefined}>
+      <Card title={t('Description', 'Description')} description={preview.aiAvailable ? t('Réécrite par l’IA pour être ordonnée et aérée. Vous pouvez revenir à l’original.', 'Rewritten by AI to be well organized and easy to read. You can go back to the original.') : undefined}>
         <div className="p-4 sm:p-5">
           {description ? (
             // HTML déjà nettoyé par le serveur (sanitize-html).
             <div className={cx(PROSE, 'max-h-[32rem] overflow-y-auto rounded-lg border border-line bg-surface-2/40')} dangerouslySetInnerHTML={{ __html: description }} />
           ) : (
-            <p className="text-sm text-muted">Aucune description détectée. Vous pourrez l’écrire dans l’éditeur.</p>
+            <p className="text-sm text-muted">{t('Aucune description détectée. Vous pourrez l’écrire dans l’éditeur.', 'No description found. You can write it in the editor.')}</p>
           )}
           <DescriptionAI html={description} onChange={setDescription} name={name} features={features} price={price} type={store?.kind === 'digital' ? 'digital' : 'physical'} autoApply />
         </div>
       </Card>
 
-      <Card title="Points forts" description="Repris de la description : modifiables.">
+      <Card title={t('Points forts', 'Key points')} description={t('Repris de la description : modifiables.', 'Taken from the description: you can edit them.')}>
         <div className="space-y-2 p-4 sm:p-5">
           {features.map((f, i) => (
             <div key={i} className="flex gap-2">
-              <Input aria-label={`Point fort ${i + 1}`} value={f} onChange={(e) => setFeatures(features.map((x, k) => (k === i ? e.target.value : x)))} wrapClass="flex-1" maxLength={200} />
-              <Button size="icon" variant="ghost" onClick={() => setFeatures(features.filter((_, k) => k !== i))} aria-label="Retirer" className="text-red-600 dark:text-red-400">
+              <Input aria-label={`${t('Point fort', 'Key point')} ${i + 1}`} value={f} onChange={(e) => setFeatures(features.map((x, k) => (k === i ? e.target.value : x)))} wrapClass="flex-1" maxLength={200} />
+              <Button size="icon" variant="ghost" onClick={() => setFeatures(features.filter((_, k) => k !== i))} aria-label={t('Retirer', 'Remove')} className="text-red-600 dark:text-red-400">
                 <Trash2 className="size-4" />
               </Button>
             </div>
           ))}
           {features.length < 30 && (
             <Button size="sm" onClick={() => setFeatures([...features, ''])}>
-              + Ajouter un point fort
+              + {t('Ajouter un point fort', 'Add a key point')}
             </Button>
           )}
-          <Suggestion field="features" label="points forts">
+          <Suggestion field="features" label={t('points forts', 'key points')}>
             <ul className="ml-5 list-disc">{suggest?.features.map((f) => <li key={f}>{f}</li>)}</ul>
           </Suggestion>
         </div>
       </Card>
 
-      <Card title={`Questions fréquentes (${faqs.filter((f) => f.selected).length})`}>
+      <Card title={`${t('Questions fréquentes', 'FAQ')} (${faqs.filter((f) => f.selected).length})`}>
         <div className="space-y-2 p-4 sm:p-5">
-          {faqs.length === 0 && <p className="text-sm text-muted">Aucune FAQ détectée.</p>}
+          {faqs.length === 0 && <p className="text-sm text-muted">{t('Aucune FAQ détectée.', 'No FAQ found.')}</p>}
           {faqs.map((f, i) => (
             <label key={i} className="flex cursor-pointer gap-3 rounded-lg border border-line p-3">
               <Checkbox checked={f.selected} onChange={(selected) => setFaqs(faqs.map((x, k) => (k === i ? { ...x, selected } : x)))} label={f.question} />
@@ -368,15 +369,15 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
       </Card>
 
       {reviews.length > 0 && (
-        <Card title="Avis détectés sur la page" description="Cochez seulement les avis réels que vous avez le droit de reprendre.">
+        <Card title={t('Avis détectés sur la page', 'Reviews found on the page')} description={t('Cochez seulement les avis réels que vous avez le droit de reprendre.', 'Only check real reviews you have the right to reuse.')}>
           <div className="space-y-2 p-4 sm:p-5">
             {reviews.map((r, i) => (
               <label key={i} className="flex cursor-pointer gap-3 rounded-lg border border-line p-3">
-                <Checkbox checked={r.selected} onChange={(selected) => setReviews(reviews.map((x, k) => (k === i ? { ...x, selected } : x)))} label={`Avis de ${r.name}`} />
+                <Checkbox checked={r.selected} onChange={(selected) => setReviews(reviews.map((x, k) => (k === i ? { ...x, selected } : x)))} label={`${t('Avis de', 'Review by')} ${r.name}`} />
                 <span className="text-sm">
                   <span className="flex items-center gap-1 font-medium">
                     {r.name}
-                    <span className="flex text-amber-500" aria-label={`${r.rating} sur 5`}>
+                    <span className="flex text-amber-500" aria-label={`${r.rating} ${t('sur', 'out of')} 5`}>
                       {Array.from({ length: r.rating }, (_, k) => <Star key={k} className="size-3 fill-current" />)}
                     </span>
                   </span>
@@ -391,15 +392,15 @@ function Review({ preview, onRestart }: { preview: Preview; onRestart: () => voi
       {/* Barre d'action fixe */}
       <div className="sticky bottom-20 z-20 rounded-xl border border-line bg-surface/95 px-4 py-3 shadow-lg backdrop-blur lg:bottom-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Switch checked={activate} onChange={setActivate} label="Mettre en vente tout de suite" description={activate ? 'Le produit sera visible dès l’import.' : 'Le produit sera importé désactivé, pour le relire d’abord.'} />
+          <Switch checked={activate} onChange={setActivate} label={t('Mettre en vente tout de suite', 'Put on sale right away')} description={activate ? t('Le produit sera visible dès l’import.', 'The product will be visible as soon as it is imported.') : t('Le produit sera importé désactivé, pour le relire d’abord.', 'The product will be imported turned off, so you can review it first.')} />
           <div className="flex items-center gap-3">
             {price != null && <span className="hidden text-sm font-semibold sm:inline">{money(price, currency)}</span>}
             <Button variant="primary" size="lg" onClick={doImport} loading={importing}>
-              Importer le produit
+              {t('Importer le produit', 'Import the product')}
             </Button>
           </div>
         </div>
-        {importing && <p className="mt-1 text-xs text-muted">Récupération des {selectedImages.length} image(s) et création du produit…</p>}
+        {importing && <p className="mt-1 text-xs text-muted">{t('Récupération des', 'Fetching')} {selectedImages.length} {selectedImages.length > 1 ? t('images et création du produit…', 'images and creating the product…') : t('image et création du produit…', 'image and creating the product…')}</p>}
       </div>
     </div>
   )
@@ -421,7 +422,7 @@ export default function ImportUrl() {
 
   const analyse = async (e: FormEvent) => {
     e.preventDefault()
-    if (!valid) return setError('Collez l’adresse complète de la page produit (https://…)')
+    if (!valid) return setError(t('Collez l’adresse complète de la page produit (https://…)', 'Paste the full address of the product page (https://…)'))
     setError(null)
     setLoading(true)
     try {
@@ -437,7 +438,7 @@ export default function ImportUrl() {
 
   const analyseText = async (e: FormEvent) => {
     e.preventDefault()
-    if (pasted.trim().length < 40) return setPasteError('Colle le contenu de la page produit : nom, prix, description…')
+    if (pasted.trim().length < 40) return setPasteError(t('Colle le contenu de la page produit : nom, prix, description…', 'Paste the product page content: name, price, description…'))
     setPasteError(null)
     setLoading(true)
     try {
@@ -453,11 +454,11 @@ export default function ImportUrl() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
-        title="Importer depuis un lien"
-        description="Collez le lien d’une page produit : boutique (Shopify, WooCommerce, AliExpress, Jumia, Amazon) ou produit digital (Selar, Chariow, Gumroad, Systeme.io…). Nom, prix, images, contenu et questions fréquentes sont repris automatiquement."
+        title={t('Importer depuis un lien', 'Import from a link')}
+        description={t('Collez le lien d’une page produit : boutique (Shopify, WooCommerce, AliExpress, Jumia, Amazon) ou produit digital (Selar, Chariow, Gumroad, Systeme.io…). Nom, prix, images, contenu et questions fréquentes sont repris automatiquement.', 'Paste the link to a product page: store (Shopify, WooCommerce, AliExpress, Jumia, Amazon) or digital product (Selar, Chariow, Gumroad, Systeme.io…). Name, price, images, content and FAQ are copied over automatically.')}
         back={
           <Link to={`/stores/${storeId}/products`} className="mb-1 inline-block text-sm text-muted hover:text-fg">
-            ← Produits
+            ← {t('Produits', 'Products')}
           </Link>
         }
       />
@@ -465,29 +466,29 @@ export default function ImportUrl() {
         <div className="space-y-4">
           <Card>
             <form onSubmit={analyse} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:p-5" noValidate>
-              <Input aria-label="Lien de la page produit" type="url" inputMode="url" placeholder="https://boutique.com/products/mon-produit" value={url} onChange={(e) => setUrl(e.target.value)} error={error ?? undefined} wrapClass="flex-1" autoFocus />
+              <Input aria-label={t('Lien de la page produit', 'Product page link')} type="url" inputMode="url" placeholder="https://boutique.com/products/mon-produit" value={url} onChange={(e) => setUrl(e.target.value)} error={error ?? undefined} wrapClass="flex-1" autoFocus />
               <Button type="submit" variant="primary" size="lg" loading={loading && !pasteOpen}>
-                <Link2 className="size-4" /> Analyser
+                <Link2 className="size-4" /> {t('Analyser', 'Analyze')}
               </Button>
             </form>
             {loading && (
               <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-sm text-muted sm:px-5">
-                <Loader2 className="size-4 animate-spin" /> Analyse de la page… quelques secondes, jusqu’à une minute pour les sites protégés.
+                <Loader2 className="size-4 animate-spin" /> {t('Analyse de la page… quelques secondes, jusqu’à une minute pour les sites protégés.', 'Analyzing the page… a few seconds, up to a minute for protected sites.')}
               </p>
             )}
             {!pasteOpen && !loading && (
               <button type="button" onClick={() => setPasteOpen(true)} className="w-full border-t border-line px-4 py-3 text-left text-[13px] text-muted hover:text-fg sm:px-5">
-                Le site bloque l’analyse ? <span className="font-medium text-accent">Colle le contenu de la page</span>
+                {t('Le site bloque l’analyse ?', 'Site blocking the analysis?')} <span className="font-medium text-accent">{t('Colle le contenu de la page', 'Paste the page content')}</span>
               </button>
             )}
           </Card>
           {pasteOpen && (
-            <Card title="Coller le contenu de la page" description="Ouvre la page produit, sélectionne tout (Ctrl+A ou appui long puis « Tout sélectionner »), copie et colle ici. L’IA retrouve le nom, le prix, la description et les variantes.">
+            <Card title={t('Coller le contenu de la page', 'Paste the page content')} description={t('Ouvre la page produit, sélectionne tout (Ctrl+A ou appui long puis « Tout sélectionner »), copie et colle ici. L’IA retrouve le nom, le prix, la description et les variantes.', 'Open the product page, select all (Ctrl+A, or long press then "Select all"), copy and paste here. The AI finds the name, price, description and variants.')}>
               <form onSubmit={analyseText} className="space-y-3" noValidate>
-                <Textarea aria-label="Contenu de la page produit" rows={8} value={pasted} onChange={(e) => setPasted(e.target.value)} error={pasteError ?? undefined} maxLength={60_000} placeholder="Colle ici le texte de la page produit…" />
-                <p className="text-[12px] text-muted">Pour les photos : colle aussi leurs liens (clic droit sur l’image, « Copier l’adresse de l’image »), ou ajoute-les ensuite dans la fiche.</p>
+                <Textarea aria-label={t('Contenu de la page produit', 'Product page content')} rows={8} value={pasted} onChange={(e) => setPasted(e.target.value)} error={pasteError ?? undefined} maxLength={60_000} placeholder={t('Colle ici le texte de la page produit…', 'Paste the product page text here…')} />
+                <p className="text-[12px] text-muted">{t('Pour les photos : colle aussi leurs liens (clic droit sur l’image, « Copier l’adresse de l’image »), ou ajoute-les ensuite dans la fiche.', 'For photos: also paste their links (right-click the image, "Copy image address"), or add them later in the listing.')}</p>
                 <Button type="submit" variant="primary" loading={loading}>
-                  Analyser le texte
+                  {t('Analyser le texte', 'Analyze the text')}
                 </Button>
               </form>
             </Card>
