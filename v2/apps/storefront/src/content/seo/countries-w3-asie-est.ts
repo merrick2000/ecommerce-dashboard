@@ -23,7 +23,7 @@ export const COUNTRIES_W3_ASIE_EST: CountryPage[] = [
     cities: ['Tokyo', 'Osaka', 'Yokohama', 'Nagoya', 'Fukuoka', 'Sapporo'],
     mobileMoney: [],
     zuriPsps: [],
-    codRare: true,
+    codRare: false,
     title: {
       fr: 'Vendre en ligne au Japon : boutique rapide en yens | Zuri',
       en: 'Sell online in Japan: a fast store in yen | Zuri',

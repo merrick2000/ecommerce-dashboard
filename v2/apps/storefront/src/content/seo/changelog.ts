@@ -13,6 +13,15 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-11-30',
+    title: { fr: '153 pays : Europe, Amériques, Asie, Océanie, et des pages pour vendre sur place', en: '153 countries: Europe, the Americas, Asia, Oceania, and pages to sell locally' },
+    items: [
+      { fr: '58 nouveaux pays : Europe de l’Ouest et du Nord, pays baltes et Balkans, Turquie, Caucase et Asie centrale, Israël, Liban et Irak, Brésil, Argentine, Amérique centrale et Caraïbes, Japon, Corée du Sud, Taïwan, Singapour, Hong Kong, Australie, Nouvelle-Zélande et plus.', en: '58 new countries: Western and Northern Europe, the Baltics and the Balkans, Turkey, the Caucasus and Central Asia, Israel, Lebanon and Iraq, Brazil, Argentina, Central America and the Caribbean, Japan, South Korea, Taiwan, Singapore, Hong Kong, Australia, New Zealand and more.' },
+      { fr: 'Pages pour vendre sur place en France, en Belgique, en Suisse, au Canada, aux États-Unis, au Royaume-Uni, en Italie et en Espagne, en plus des pages pour vendre vers l’Afrique depuis ces pays.', en: 'Pages to sell locally in France, Belgium, Switzerland, Canada, the United States, the United Kingdom, Italy and Spain, alongside the pages to sell to Africa from these countries.' },
+      { fr: '43 nouvelles devises, dont la livre sterling, le franc suisse, le yen, le won, le réal et le dollar australien.', en: '43 new currencies, including the pound sterling, Swiss franc, yen, won, real and Australian dollar.' },
+    ],
+  },
+  {
+    date: '2026-11-30',
     title: { fr: '29 nouveaux pays du paiement à la livraison et 25 devises', en: '29 new cash on delivery countries and 25 currencies' },
     items: [
       { fr: 'Zuri s’ouvre aux grands marchés du paiement à la livraison : Golfe (Émirats, Arabie saoudite, Koweït, Qatar, Oman, Bahreïn, Jordanie), Europe de l’Est et du Sud (Roumanie, Pologne, Tchéquie, Hongrie, Bulgarie, Grèce, Croatie, Serbie, Portugal), Amérique latine (Mexique, Colombie, Pérou, Équateur, Guatemala) et Asie (Philippines, Indonésie, Malaisie, Vietnam, Thaïlande, Inde, Pakistan, Bangladesh).', en: 'Zuri opens to the big cash on delivery markets: the Gulf (UAE, Saudi Arabia, Kuwait, Qatar, Oman, Bahrain, Jordan), Eastern and Southern Europe (Romania, Poland, Czechia, Hungary, Bulgaria, Greece, Croatia, Serbia, Portugal), Latin America (Mexico, Colombia, Peru, Ecuador, Guatemala) and Asia (Philippines, Indonesia, Malaysia, Vietnam, Thailand, India, Pakistan, Bangladesh).' },
