@@ -186,8 +186,8 @@ export const HELP: HelpArticle[] = [
   {
     slug: { fr: 'mobile-money-et-retraits', en: 'mobile-money-and-payouts' },
     topic: 'payments',
-    title: { fr: 'Mobile Money, carte et retraits de vos ventes', en: 'Mobile Money, card and payouts of your sales' },
-    description: { fr: 'Encaisser par Mobile Money ou carte avec FedaPay, FeexPay, PayDunya ou pawaPay, et retirer son argent le jour même ou sous 24 heures.', en: 'Collect payments by Mobile Money or card with FedaPay, FeexPay, PayDunya or pawaPay, and withdraw your money the same day or within 24 hours.' },
+    title: { fr: 'Mobile Money et retraits de vos ventes', en: 'Mobile Money and payouts of your sales' },
+    description: { fr: 'Encaisser par Mobile Money avec FedaPay, FeexPay, PayDunya ou pawaPay, et retirer son argent le jour même ou sous 24 heures.', en: 'Collect payments by Mobile Money with FedaPay, FeexPay, PayDunya or pawaPay, and withdraw your money the same day or within 24 hours.' },
     answer: {
       fr: 'Zuri connecte vos propres comptes FedaPay, FeexPay, PayDunya ou pawaPay (Orange Money, MTN MoMo, Moov, Wave, M-Pesa, Airtel… selon le pays) : l’argent arrive directement sur votre compte, Zuri ne le garde jamais et ne prend aucune commission, et vous retirez vos ventes le jour même ou sous 24 heures selon le statut de votre compte et votre formule.',
       en: 'Zuri connects your own FedaPay, FeexPay, PayDunya or pawaPay accounts (Orange Money, MTN MoMo, Moov, Wave, M-Pesa, Airtel… depending on the country): the money goes straight to your account, Zuri never holds it and takes no commission, and you withdraw your sales the same day or within 24 hours depending on your account status and plan.',
@@ -211,8 +211,8 @@ export const HELP: HelpArticle[] = [
     title: { fr: 'Vendre des produits digitaux : ebooks, formations, coaching', en: 'Sell digital products: ebooks, courses, coaching' },
     description: { fr: 'Livraison automatique du fichier ou du lien après paiement, page d’accès, retéléchargement, relances et traitement en lot des ventes.', en: 'Automatic delivery of the file or link after payment, access page, re-download, follow ups and bulk processing of sales.' },
     answer: {
-      fr: 'Avec une boutique digitale Zuri, le client paie par Mobile Money ou carte et reçoit aussitôt son accès par email (fichier téléchargeable ou lien vers votre formation), avec une page pour le retrouver à tout moment ; les paniers abandonnés et les paiements refusés sont relancés, et les ventes se traitent en lot.',
-      en: 'With a Zuri digital store, the customer pays by Mobile Money or card and immediately receives access by email (downloadable file or link to your course), with a page to find it at any time; abandoned carts and declined payments are followed up, and sales are processed in bulk.',
+      fr: 'Avec une boutique digitale Zuri, le client paie par Mobile Money et reçoit aussitôt son accès par email (fichier téléchargeable ou lien vers votre formation), avec une page pour le retrouver à tout moment ; les paniers abandonnés et les paiements refusés sont relancés, et les ventes se traitent en lot.',
+      en: 'With a Zuri digital store, the customer pays by Mobile Money and immediately receives access by email (downloadable file or link to your course), with a page to find it at any time; abandoned carts and declined payments are followed up, and sales are processed in bulk.',
     },
     blocks: [
       { type: 'list', items: [

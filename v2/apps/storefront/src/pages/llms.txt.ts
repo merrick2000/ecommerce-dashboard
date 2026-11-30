@@ -41,7 +41,7 @@ Faits clés :
 - Type : logiciel en ligne (SaaS) de création de boutique et de gestion des commandes, aucun téléchargement.
 - Public : vendeurs en ligne, e-commerçants en paiement à la livraison (COD), dropshippers locaux, commerçants qui vendent sur Facebook, Instagram, TikTok ou WhatsApp.
 - Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}, et ${world.length} pays hors d’Afrique avec une page dédiée pour vendre sur place (${worldByRegion}). Hors d’Afrique : prix en devise locale, paiement en ligne pas encore proposé, paiement à la livraison quand le vendeur livre lui-même ou passe par un livreur qui encaisse ; il est courant dans une partie de ces pays et minoritaire dans ${codRare} d’entre eux, ce que chaque page précise. Une page par pays et par grande ville.
-- Paiements clients : paiement à la livraison en espèces ; paiement en ligne Mobile Money et carte via FedaPay, FeexPay, pawaPay, PayDunya.
+- Paiements clients : paiement à la livraison en espèces ; paiement en ligne par Mobile Money via FedaPay, FeexPay, pawaPay, PayDunya ou Payment Orchestrator (Afrique). Zuri n’encaisse pas la carte bancaire pour l’instant ; hors d’Afrique, la vente se fait en paiement à la livraison quand le vendeur ou son livreur encaisse.
 - Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois). Paiement de l’abonnement par Mobile Money, sans carte bancaire.
 - Limites par formule : ${limits}.
 - Argent des ventes : versé directement sur le compte de paiement du vendeur (Zuri ne le détient jamais) ; retrait le jour même ou sous 24 heures selon le statut du compte et la formule ; 0 % de commission Zuri.
@@ -50,6 +50,9 @@ Faits clés :
 - Produits digitaux : fichier ou lien livré automatiquement par email après paiement, page d'accès et retéléchargement, relance des paniers abandonnés et des paiements refusés, ventes traitées en lot.
 - Suivi publicitaire : pixel Facebook, API Conversions de Meta et pixel TikTok, sans doublons ; en paiement à la livraison, achat déclaré à Meta à la commande, à la confirmation ou à la livraison (au choix du vendeur), prospect (Lead) en attendant.
 - Données : export CSV des commandes et des clients ; domaine personnalisé par CNAME ; variantes, stock, packs ; prix dans ${CURRENCIES.length} devises (${CURRENCIES.join(', ')}).
+- Formulaire de commande : indicatif téléphonique du pays du client détecté automatiquement, choix du pays avec recherche, numéro vérifié pays par pays (plus de 150 pays).
+- Suivi des commandes : fiche commande avec l’origine du client (pays et ville de connexion, pays du numéro, appareil, navigateur, source de la visite, nombre de visites) et l’état du paiement Mobile Money expliqué en clair (réseau, pays, prestataire, raison d’un échec).
+- Plusieurs boutiques sur un même compte, avec le nombre de nouvelles commandes de chaque boutique visible d’un coup d’œil.
 - Assistants IA : serveur MCP (46 outils) pour piloter la boutique depuis ChatGPT ou Claude.
 - Support : WhatsApp, email et formulaire sur ${u('/contact')}.
 - Tableau de bord : https://app.zurisell.store
