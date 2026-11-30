@@ -94,7 +94,7 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
 
         <Card collapsible title={t('Support client', 'Customer support')} description={t('Affiché aux clients sur les pages et dans les emails.', 'Shown to customers on your pages and in emails.')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label={t('Téléphone', 'Phone')} optional type="tel" inputMode="tel" value={form.supportPhone} onChange={(e) => set({ supportPhone: e.target.value })} error={errors.supportPhone} />
+            <Input label={t('Téléphone WhatsApp', 'WhatsApp number')} optional type="tel" inputMode="tel" placeholder="+229 01 97 00 00 00" value={form.supportPhone} onChange={(e) => set({ supportPhone: e.target.value })} error={errors.supportPhone} hint={t('Avec l’indicatif du pays. Vos clients peuvent vous écrire depuis la boutique, et depuis la page de paiement si un paiement échoue.', 'With the country code. Customers can message you from your store, and from the payment page if a payment fails.')} />
             <Input label={t('Email', 'Email')} optional type="email" value={form.supportEmail} onChange={(e) => set({ supportEmail: e.target.value })} error={errors.supportEmail} />
           </div>
         </Card>
