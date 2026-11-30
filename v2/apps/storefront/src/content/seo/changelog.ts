@@ -12,6 +12,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-30',
+    title: { fr: '29 nouveaux pays du paiement à la livraison et 25 devises', en: '29 new cash on delivery countries and 25 currencies' },
+    items: [
+      { fr: 'Zuri s’ouvre aux grands marchés du paiement à la livraison : Golfe (Émirats, Arabie saoudite, Koweït, Qatar, Oman, Bahreïn, Jordanie), Europe de l’Est et du Sud (Roumanie, Pologne, Tchéquie, Hongrie, Bulgarie, Grèce, Croatie, Serbie, Portugal), Amérique latine (Mexique, Colombie, Pérou, Équateur, Guatemala) et Asie (Philippines, Indonésie, Malaisie, Vietnam, Thaïlande, Inde, Pakistan, Bangladesh).', en: 'Zuri opens to the big cash on delivery markets: the Gulf (UAE, Saudi Arabia, Kuwait, Qatar, Oman, Bahrain, Jordan), Eastern and Southern Europe (Romania, Poland, Czechia, Hungary, Bulgaria, Greece, Croatia, Serbia, Portugal), Latin America (Mexico, Colombia, Peru, Ecuador, Guatemala) and Asia (Philippines, Indonesia, Malaysia, Vietnam, Thailand, India, Pakistan, Bangladesh).' },
+      { fr: '25 nouvelles devises : la boutique affiche ses prix dans la monnaie du pays, avec les bons arrondis.', en: '25 new currencies: stores show prices in the local currency, with the right rounding.' },
+      { fr: 'Formulaire de commande : indicatifs et longueurs de numéros contrôlés pays par pays.', en: 'Order form: dialling codes and phone number lengths checked country by country.' },
+      { fr: 'Domaines personnalisés : certificat HTTPS automatique, vérification toute seule, écran d’état avec l’enregistrement à copier.', en: 'Custom domains: automatic HTTPS certificate, automatic checks, status screen with the record to copy.' },
+    ],
+  },
+  {
     date: '2026-11-28',
     title: { fr: '50 pays d’Afrique et la diaspora, 9 nouvelles devises, menu Marketing complet', en: '50 African countries and the diaspora, 9 new currencies, full Marketing menu' },
     items: [
