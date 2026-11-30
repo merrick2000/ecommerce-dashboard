@@ -88,7 +88,7 @@ const norm = (s: string) => s.trim().toLowerCase()
 const hash = (s: string | null | undefined) => (s && s.trim() ? new Bun.CryptoHasher('sha256').update(norm(s)).digest('hex') : undefined)
 
 /** Indicatifs téléphoniques (pays des boutiques) : Meta attend le numéro international, sans + ni espaces. */
-const DIAL: Record<string, string> = {
+export const DIAL: Record<string, string> = {
   BJ: '229', CI: '225', SN: '221', TG: '228', BF: '226', ML: '223', NE: '227', GN: '224', CM: '237', GA: '241', CG: '242', CD: '243', TD: '235', CF: '236',
   MG: '261', RW: '250', BI: '257', KE: '254', UG: '256', TZ: '255', NG: '234', GH: '233', SL: '232', LR: '231', GM: '220', GW: '245', MA: '212', TN: '216',
   DZ: '213', EG: '20', ZA: '27', ZM: '260', ZW: '263', CV: '238', MR: '222', DJ: '253', KM: '269', GQ: '240', ET: '251', SD: '249', AO: '244', MZ: '258',

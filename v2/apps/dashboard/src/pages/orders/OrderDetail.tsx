@@ -14,7 +14,7 @@ import { useAssignees, useAssignOrder, useClaimOrder, useReleaseOrder } from '@/
 import { strOrNull } from '@/lib/form'
 import { dateTime, money, prettyPhone } from '@/lib/format'
 import { lmap, t } from '@/lib/i18n'
-import { FULFILLMENT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/labels'
+import { countryName, FULFILLMENT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/labels'
 import type { OrderDetail as Order, OrderEvent } from '@/lib/types'
 import { ContactButtons, PaymentBadge, StatusActions, StatusBadge, whatsappUrl } from './shared'
 
@@ -212,6 +212,7 @@ function CostsCard({ order, storeId }: { order: Order; storeId: string }) {
 
 const PO_STATUS_LABEL = lmap<string>({
   unpaid: ['Non payée', 'Unpaid'],
+  processing: ['Paiement en cours', 'Payment in progress'],
   paid: ['Payée', 'Paid'],
   failed: ['Échec', 'Failed'],
   expired: ['Expirée', 'Expired'],
@@ -234,6 +235,25 @@ const PO_FAILURE_LABEL = lmap<string>({
   network_error: ['erreur réseau du prestataire', 'network error at the provider'],
   cancelled: ['paiement annulé', 'payment cancelled'],
 })
+
+const flagOf = (cc: string) => String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)))
+const place = (cc: string | null | undefined) => (cc ? `${flagOf(cc)} ${countryName(cc)}` : '')
+
+/** Où en est le paiement en ligne, en une phrase. */
+function poSummary(order: Order): { text: string; tone: 'green' | 'red' | 'amber' | 'neutral' } {
+  const op = order.poOperator ? order.poOperator.toUpperCase() : null
+  const via = [op, order.poCountry ? countryName(order.poCountry) : null].filter(Boolean).join(', ')
+  const prov = order.poProvider ? ` ${t('via', 'via')} ${order.poProvider}` : ''
+  if (order.paymentStatus === 'paid' || order.poStatus === 'paid') return { text: via ? t(`Payé avec ${via}${prov}.`, `Paid with ${via}${prov}.`) : t('Paiement reçu.', 'Payment received.'), tone: 'green' }
+  if (order.poStatus === 'mismatch') return { text: t('Le montant payé ne correspond pas au total de la commande : vérifie avant de livrer.', 'The amount paid does not match the order total: check before delivering.'), tone: 'red' }
+  if (order.poStatus === 'failed') {
+    const reason = order.poFailure ? (PO_FAILURE_LABEL[order.poFailure.split(' : ')[0]!] ?? order.poFailure) : null
+    return { text: t(`Le paiement${via ? ` ${via}` : ''} a échoué${reason ? ` : ${reason}` : ''}. Le client peut réessayer avec le lien de paiement.`, `The payment${via ? ` with ${via}` : ''} failed${reason ? `: ${reason}` : ''}. The customer can retry with the payment link.`), tone: 'red' }
+  }
+  if (order.poStatus === 'processing') return { text: t(`Le client a lancé le paiement${via ? ` avec ${via}` : ''}${prov} : il doit le valider sur son téléphone (code ou notification).`, `The customer started the payment${via ? ` with ${via}` : ''}${prov}: they must confirm it on their phone (code or notification).`), tone: 'amber' }
+  if (order.poStatus === 'expired') return { text: t('La page de paiement a expiré sans paiement. Envoie le lien de paiement pour relancer le client.', 'The payment page expired without payment. Send the payment link to follow up with the customer.'), tone: 'neutral' }
+  return { text: t('Le client a ouvert la page de paiement mais n’a pas encore choisi de réseau ni lancé le paiement.', 'The customer opened the payment page but has not chosen a network or started the payment yet.'), tone: 'neutral' }
+}
 
 function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
   const pay = useOrderPayment(order.id)
@@ -259,6 +279,14 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
             {order.poLivemode === false && <Badge tone="amber">Test</Badge>}
             {order.poStatus && <Badge tone={order.poStatus === 'paid' ? 'green' : order.poStatus === 'failed' || order.poStatus === 'mismatch' ? 'red' : 'neutral'}>{PO_STATUS_LABEL[order.poStatus] ?? order.poStatus}</Badge>}
           </p>
+          {(() => {
+            const s = poSummary(order)
+            return (
+              <p className={cx('mb-3 rounded-md px-2.5 py-2 text-[13px]', s.tone === 'green' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : s.tone === 'red' ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300' : s.tone === 'amber' ? 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200' : 'bg-surface-2 text-fg')}>
+                {s.text}
+              </p>
+            )
+          })()}
           <dl className="grid grid-cols-2 gap-3 text-sm">
             {/* Identifiants longs : chacun sur toute la largeur, coupés n'importe où. */}
             <div className="col-span-2">
@@ -270,8 +298,10 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
               </div>
             )}
             {order.poProvider && <Stat label={t('Prestataire', 'Provider')} value={order.poProvider} />}
-            {order.poOperator && <Stat label={t('Opérateur', 'Operator')} value={`${order.poOperator.toUpperCase()}${order.poCountry ? ` · ${order.poCountry}` : ''}`} />}
+            {order.poOperator && <Stat label={t('Réseau', 'Network')} value={order.poOperator.toUpperCase()} />}
+            {order.poCountry && <Stat label={t('Pays du paiement', 'Payment country')} value={place(order.poCountry)} />}
           </dl>
+          {order.poCheckedAt && <p className="mt-2 text-[12px] text-subtle">{t('Vérifié auprès de Payment Orchestrator le', 'Checked with Payment Orchestrator on')} {dateTime(order.poCheckedAt)}</p>}
           {order.poFailure && (
             <p className="mt-2 text-[13px] text-red-600 dark:text-red-400">
               {t('Dernier échec :', 'Last failure:')} {PO_FAILURE_LABEL[order.poFailure.split(' : ')[0]!] ?? order.poFailure}
@@ -306,8 +336,10 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
                 <div className="min-w-0">
                   <p className="truncate font-medium">
                     {tx.provider}
-                    {tx.network ? ` · ${tx.network}` : ''}
+                    {tx.network ? ` · ${tx.network.toUpperCase()}` : ''}
+                    {tx.country ? ` · ${place(tx.country)}` : ''}
                   </p>
+                  {tx.phone && <p className="truncate text-[12px] text-muted">{prettyPhone(tx.phone)}</p>}
                   <p className="truncate text-[12px] text-subtle">
                     {dateTime(tx.createdAt)}
                     {tx.providerRef ? ` · ${tx.providerRef}` : ''}
@@ -612,8 +644,10 @@ export default function OrderDetail() {
 
           {canSeeCosts && physical && <CostsCard key={`${order.id}-${order.deliveryCost}-${order.returnCost}`} order={order} storeId={storeId} />}
 
+          <VisitorCard order={order} />
+
           {(order.utmSource || order.utmCampaign) && (
-            <Card title={t('Origine', 'Source')}>
+            <Card title={t('Campagne', 'Campaign')}>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {order.utmSource && <Stat label={t('Source', 'Source')} value={order.utmSource} />}
                 {order.utmMedium && <Stat label={t('Support', 'Medium')} value={order.utmMedium} />}
@@ -718,6 +752,56 @@ function DigitalActions({ order, canUpdate }: { order: Order; canUpdate: boolean
         </p>
         <Input label={t('Email du client', 'Customer email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Dialog>
+    </Card>
+  )
+}
+
+const DEVICE_LABEL = lmap<string>({ mobile: ['Téléphone', 'Phone'], tablet: ['Tablette', 'Tablet'], desktop: ['Ordinateur', 'Computer'] })
+const hostOf = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '')
+  } catch {
+    return u
+  }
+}
+
+/** D'où vient le client : pays et ville de la visite, appareil, pays du numéro, première visite, nombre de visites. */
+function VisitorCard({ order }: { order: Order }) {
+  const i = order.insights
+  if (!i) return null
+  const where = [i.city, i.region].filter(Boolean).join(', ')
+  const device = [i.device ? (DEVICE_LABEL[i.device] ?? i.device) : null, i.os, i.browser].filter(Boolean).join(' · ')
+  const source = i.firstUtm?.source ? [i.firstUtm.source, i.firstUtm.medium, i.firstUtm.campaign].filter(Boolean).join(' · ') : i.firstReferrer ? hostOf(i.firstReferrer) : null
+  const phoneElsewhere = i.phoneCountry && i.country && i.phoneCountry !== i.country
+  if (!i.country && !device && !i.phoneCountry && !i.firstSeenAt) return null
+  return (
+    <Card title={t('Origine du client', 'Customer origin')}>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        {i.country && (
+          <div className="col-span-2">
+            <Stat label={t('Pays (connexion)', 'Country (connection)')} value={place(i.country)} sub={where || undefined} />
+          </div>
+        )}
+        {i.phoneCountry && <Stat label={t('Pays du numéro', 'Phone country')} value={place(i.phoneCountry)} />}
+        {device && (
+          <div className="col-span-2">
+            <Stat label={t('Appareil', 'Device')} value={device} />
+          </div>
+        )}
+        {i.firstSeenAt && <Stat label={t('Première visite', 'First visit')} value={dateTime(i.firstSeenAt)} />}
+        <Stat label={t('Visites', 'Visits')} value={i.visits > 1 ? t(`${i.visits} visites, ${i.pageViews} pages vues`, `${i.visits} visits, ${i.pageViews} page views`) : t(`1 visite, ${i.pageViews} ${i.pageViews > 1 ? 'pages vues' : 'page vue'}`, `1 visit, ${i.pageViews} page view${i.pageViews > 1 ? 's' : ''}`)} />
+        {source && (
+          <div className="col-span-2">
+            <Stat label={t('Arrivé par', 'Came from')} value={source} />
+          </div>
+        )}
+      </dl>
+      {phoneElsewhere && (
+        <p className="mt-3 flex items-start gap-2 rounded-md bg-amber-50 px-2.5 py-2 text-[12.5px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {t(`Numéro de ${countryName(i.phoneCountry!)}, connexion depuis ${countryName(i.country!)} : client en voyage, VPN, ou numéro d’un proche. Vérifie à l’appel.`, `Number from ${countryName(i.phoneCountry!)}, connection from ${countryName(i.country!)}: travelling customer, VPN, or a relative's number. Check when you call.`)}
+        </p>
+      )}
     </Card>
   )
 }

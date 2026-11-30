@@ -286,6 +286,9 @@ export async function refreshPoOrder(order: Order): Promise<'paid' | 'pending' |
   }
   await db.update(orders).set({ poCheckedAt: new Date() }).where(eq(orders.id, order.id))
   if (s.payment_status === 'paid') return (await confirmFromSession(order, s)) ? 'paid' : 'pending'
+  // Paiement commencé (réseau choisi, en attente de validation sur le téléphone) : on garde ce que l'on sait déjà.
+  if (s.transaction && (s.transaction.status === 'pending' || s.transaction.status === 'processing'))
+    await db.update(orders).set({ poStatus: 'processing', poTransactionId: s.transaction.id, ...txFields(s.transaction) }).where(eq(orders.id, order.id))
   if (s.transaction?.status === 'failed') {
     await db.update(orders).set({ poStatus: 'failed', ...txFields(s.transaction) }).where(eq(orders.id, order.id))
     return 'failed'

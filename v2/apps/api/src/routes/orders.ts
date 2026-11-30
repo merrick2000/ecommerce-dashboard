@@ -25,6 +25,8 @@ import { orderNumber, randomToken } from '../lib/crypto'
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors'
 import { v } from '../lib/validate'
 import { normalizePhone, reserveLine, setPaymentStatus, transitionFulfillment } from '../services/orders'
+import { refreshPoOrder } from '../services/po'
+import { orderInsights } from '../services/order-insights'
 import { notify } from '../services/notifications'
 import { displayPrice, roundMoney, shippingFee } from '../services/pricing'
 
@@ -206,8 +208,13 @@ export const orderRoutes = new Hono<AppEnv>()
   .get('/:id', requirePermission('orders.view'), v('param', idParam), async (c) => {
     const store = c.get('store')
     const { id } = c.req.valid('param')
-    const order = await loadScopedOrder(c.get('access'), store.id, id)
-    const [items, events, transactions, customer, zone] = await Promise.all([
+    let order = await loadScopedOrder(c.get('access'), store.id, id)
+    // Paiement en ligne pas encore confirmé : état relu chez Payment Orchestrator (au plus une fois par minute).
+    if (order.poSessionId && order.paymentStatus !== 'paid' && (!order.poCheckedAt || Date.now() - order.poCheckedAt.getTime() > 60_000)) {
+      await Promise.race([refreshPoOrder(order).catch(() => 'pending'), new Promise((r) => setTimeout(r, 6000))])
+      order = await loadScopedOrder(c.get('access'), store.id, id)
+    }
+    const [items, events, transactions, customer, zone, insights] = await Promise.all([
       db.select().from(orderItems).where(eq(orderItems.orderId, id)),
       db
         .select({ event: orderEvents, userName: users.name })
@@ -222,6 +229,8 @@ export const orderRoutes = new Hono<AppEnv>()
           providerRef: paymentTransactions.providerRef,
           status: paymentTransactions.status,
           network: paymentTransactions.network,
+          country: paymentTransactions.country,
+          phone: paymentTransactions.phone,
           amount: paymentTransactions.amount,
           errorMessage: paymentTransactions.errorMessage,
           createdAt: paymentTransactions.createdAt,
@@ -231,6 +240,7 @@ export const orderRoutes = new Hono<AppEnv>()
         .orderBy(desc(paymentTransactions.createdAt)),
       order.customerId ? db.select().from(customers).where(eq(customers.id, order.customerId)).limit(1).then((r) => r[0] ?? null) : null,
       order.deliveryZoneId ? db.select().from(deliveryZones).where(eq(deliveryZones.id, order.deliveryZoneId)).limit(1).then((r) => r[0] ?? null) : null,
+      orderInsights(order, store.country),
     ])
     const assigneeName = order.assignedTo ? await userName(order.assignedTo) : null
     const { accessToken: _t, trackingContext: _tc, ...safe } = order
@@ -242,6 +252,7 @@ export const orderRoutes = new Hono<AppEnv>()
       items: seesCosts ? items : items.map((i) => ({ ...i, unitCost: null })),
       events: events.map(({ event, userName }) => ({ ...event, userName })),
       transactions,
+      insights,
       customer,
       zone: zone && !seesCosts ? { ...zone, courierCost: null, returnCost: null } : zone,
       assigneeName,

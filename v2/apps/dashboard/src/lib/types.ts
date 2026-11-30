@@ -163,6 +163,8 @@ export interface OrderBase {
   poOperator?: string | null
   poCountry?: string | null
   poFailure?: string | null
+  /** Dernière vérification auprès de Payment Orchestrator. */
+  poCheckedAt?: Iso | null
   /** Coûts réels (bénéfice) : livreur et retour. */
   deliveryCost?: number | null
   returnCost?: number | null
@@ -241,9 +243,27 @@ export interface PaymentTransaction {
   providerRef: string | null
   status: 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed'
   network: string | null
+  country?: string | null
+  phone?: string | null
   amount: number
   errorMessage: string | null
   createdAt: Iso
+}
+
+/** Ce que l'on sait du client d'une commande (visite de la page, appareil, numéro). */
+export interface OrderInsights {
+  country: string | null
+  city: string | null
+  region: string | null
+  device: string | null
+  os: string | null
+  browser: string | null
+  phoneCountry: string | null
+  firstSeenAt: Iso | null
+  firstReferrer: string | null
+  firstUtm: { source: string | null; medium: string | null; campaign: string | null } | null
+  visits: number
+  pageViews: number
 }
 
 export interface Customer {
@@ -284,6 +304,7 @@ export interface OrderDetail extends OrderBase {
   items: OrderItem[]
   events: OrderEvent[]
   transactions: PaymentTransaction[]
+  insights?: OrderInsights
   customer: Customer | null
   zone: DeliveryZone | null
   allowedTransitions: FulfillmentStatus[]
