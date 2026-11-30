@@ -44,20 +44,20 @@ export const COUNTRIES_W3_LOCALES: CountryPage[] = [
     },
     market: [
       {
-        fr: 'En France, on paie en ligne surtout par carte : le réseau Cartes Bancaires (CB) est le moyen de paiement dominant, et la plupart des cartes sont aussi Visa ou Mastercard. Le paiement à la livraison est rare chez les grands sites. Il reste possible quand tu livres toi-même dans ta ville, quand tu remets la commande en main propre ou quand le client vient la retirer chez toi, avec un paiement à la réception.',
-        en: 'In France, people mostly pay online by card: the Cartes Bancaires (CB) network is the dominant payment method, and most cards are also Visa or Mastercard. Cash on delivery is rare on large sites. It still works when you deliver yourself in your city, hand the order over in person or the customer picks it up from you, with payment on receipt.',
+        fr: 'En France, on paie en ligne surtout par carte : selon la Banque de France, la carte bancaire reste le moyen de paiement préféré des Français, et beaucoup de cartes portent à la fois le réseau CB et Visa ou Mastercard. Le paiement à la livraison est rare chez les grands sites. Il reste possible quand tu livres toi-même dans ta ville, quand tu remets la commande en main propre ou quand le client vient la retirer chez toi, avec un paiement à la réception.',
+        en: 'In France, people mostly pay online by card: according to the Banque de France, the bank card is still the favourite payment method in France, and many cards carry both the CB network and Visa or Mastercard. Cash on delivery is rare on large sites. It still works when you deliver yourself in your city, hand the order over in person or the customer picks it up from you, with payment on receipt.',
       },
       {
-        fr: 'Pour les colis, Colissimo (La Poste) est le transporteur le plus utilisé par les boutiques en ligne, et Mondial Relay et DPD comptent aussi parmi les principaux. Les points relais et les casiers progressent vite. Mondial Relay appartient depuis 2021 au groupe InPost, spécialiste des casiers automatiques, et réduit une partie de ses points relais au profit des casiers. L’encaissement du prix à la livraison n’est pas une option courante sur ces réseaux : vérifie avec ton transporteur avant de promettre un paiement à la réception.',
-        en: 'For parcels, Colissimo (La Poste) is the carrier online stores use most, and Mondial Relay and DPD are also among the main ones. Pickup points and lockers are growing fast. Mondial Relay has belonged to the InPost group, a parcel locker specialist, since 2021, and is cutting part of its pickup points in favour of lockers. Collecting the order price on delivery is not a common option on these networks: check with your carrier before promising payment on receipt.',
+        fr: 'Pour les colis, Colissimo (La Poste) livre à domicile, en bureau de poste et dans les relais et consignes Pickup, et Mondial Relay est l’autre grand réseau de points relais. Le retrait en point relais est une vraie habitude : selon une étude Geopost citée par l’AFP en février 2026, 57 % des Français retirent leurs colis en point relais, contre 24 % en moyenne en Europe. Mondial Relay, qui appartient depuis 2021 au groupe InPost, mise désormais sur les casiers automatiques : il en compte 10 000 en France et a fermé environ 3 500 points relais depuis 2021. L’encaissement du prix à la livraison n’est pas une option courante sur ces réseaux : vérifie avec ton transporteur avant de promettre un paiement à la réception.',
+        en: 'For parcels, Colissimo (La Poste) delivers to homes, post offices and Pickup shops and lockers, and Mondial Relay is the other large pickup point network. Collecting parcels from a pickup point is a real habit: according to a Geopost study quoted by AFP in February 2026, 57% of French consumers collect their parcels at a pickup point, against 24% on average in Europe. Mondial Relay, part of the InPost group since 2021, now focuses on parcel lockers: it has 10,000 in France and has closed about 3,500 pickup points since 2021. Collecting the order price on delivery is not a common option on these networks: check with your carrier before promising payment on receipt.',
       },
       {
         fr: 'Les réseaux sociaux ne servent plus seulement à se faire connaître : Instagram, TikTok et WhatsApp sont devenus des lieux d’achat, surtout pour les petites marques. La seconde main est entrée dans les habitudes avec Vinted, et Leboncoin reste le réflexe pour les ventes entre particuliers. Une boutique Zuri sert de lien unique à mettre dans ta bio et dans tes messages.',
         en: 'Social media is no longer only about awareness: Instagram, TikTok and WhatsApp have become places to buy, especially from small brands. Second hand shopping is now mainstream with Vinted, and Leboncoin is still the go-to for sales between individuals. A Zuri store gives you one link for your bio and your messages.',
       },
       {
-        fr: 'Les soldes sont encadrées par la loi : deux périodes par an, d’une durée maximale de quatre semaines depuis 2020, en janvier et en été, à des dates fixées par les pouvoirs publics. En dehors des soldes, les temps forts sont le Black Friday, Noël, la Saint-Valentin, la fête des mères (fin mai ou début juin) et la rentrée de septembre.',
-        en: 'Sales periods are set by law: two per year, lasting at most four weeks since 2020, in January and in summer, on dates set by the authorities. Outside the sales, key periods are Black Friday, Christmas, Valentine’s Day, Mother’s Day (late May or early June) and back to school in September.',
+        fr: 'Les soldes sont encadrées par la loi : deux périodes par an, en hiver et en été, de quatre semaines chacune, à des dates fixées par arrêté, et les ventes en ligne suivent les mêmes dates. En dehors des soldes, les temps forts sont le Black Friday, Noël, la Saint-Valentin, la fête des mères (fin mai ou début juin) et la rentrée de septembre.',
+        en: 'Sales periods are set by law: two per year, in winter and in summer, four weeks each, on dates set by ministerial order, and online sales follow the same dates. Outside the sales, key periods are Black Friday, Christmas, Valentine’s Day, Mother’s Day (late May or early June) and back to school in September.',
       },
     ],
     tips: [
@@ -136,10 +136,10 @@ export const COUNTRIES_W3_LOCALES: CountryPage[] = [
       },
     ],
     sources: [
-      { label: 'Adyen : guide des moyens de paiement en France (Cartes Bancaires)', url: 'https://www.adyen.com/fr_FR/guides-moyens-paiement/europe/france' },
-      { label: 'E-commerce Germany : panorama du e-commerce en France (avril 2026)', url: 'https://ecommercegermany.com/blog/european-ecommerce-overview-france/' },
-      { label: 'Wikipédia : Mondial Relay (rachat par InPost en 2021, réduction des points relais en 2025)', url: 'https://fr.wikipedia.org/wiki/Mondial_Relay' },
-      { label: 'Wikipédia : les soldes en France (deux périodes par an, quatre semaines au plus depuis 2020)', url: 'https://fr.wikipedia.org/wiki/Soldes' },
+      { label: 'Banque de France : en 2024, la carte bancaire reste l’instrument de paiement préféré des Français (décembre 2025)', url: 'https://www.banque-france.fr/fr/publications-et-statistiques/publications/en-2024-les-francais-ont-continue-dadopter-des-usages-innovants-dans-leurs-paiements' },
+      { label: 'Colissimo : réseau de points de retrait en France (bureaux de poste, relais et consignes Pickup)', url: 'https://www.colissimo.entreprise.laposte.fr/en/colissimo-about-us/our-network-deliver-across-france-and-internationally/our-network-contact-points' },
+      { label: 'FashionUnited (AFP) : Mondial Relay passe à 10 000 casiers, étude Geopost sur le retrait en point relais (février 2026)', url: 'https://fashionunited.fr/actualite/retail/avec-10-000-lockers-en-france-mondial-relay-fait-le-pari-de-la-consigne-a-tout-va/2026021240712' },
+      { label: 'Service-Public.fr : soldes, deux périodes de quatre semaines par an, mêmes dates en ligne', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F24037' },
     ],
   },
   {
@@ -173,20 +173,20 @@ export const COUNTRIES_W3_LOCALES: CountryPage[] = [
     },
     market: [
       {
-        fr: 'En Belgique, Bancontact est le système de paiement par carte de débit dominant, en magasin comme en ligne, porté par une vingtaine de banques partenaires. Le paiement à la livraison est rare dans le commerce en ligne belge. Il reste possible quand tu livres toi-même ou que le client paie au moment de la remise en main propre.',
-        en: 'In Belgium, Bancontact is the dominant debit card payment system, in stores and online, backed by around twenty partner banks. Cash on delivery is rare in Belgian online shopping. It still works when you deliver yourself or the customer pays when you hand the order over.',
+        fr: 'En Belgique, Bancontact est le grand moyen de paiement par carte du pays, en magasin comme en ligne : l’entreprise a compté plus de 2,5 milliards de paiements Bancontact et Payconiq en 2024, dont 382 millions en ligne, faits surtout sur smartphone. Le paiement à la livraison est rare dans le commerce en ligne belge. Il reste possible quand tu livres toi-même ou que le client paie au moment de la remise en main propre.',
+        en: 'In Belgium, Bancontact is the country’s main card payment method, in stores and online: the company counted more than 2.5 billion Bancontact and Payconiq payments in 2024, including 382 million online, mostly made on smartphones. Cash on delivery is rare in Belgian online shopping. It still works when you deliver yourself or the customer pays when you hand the order over.',
       },
       {
-        fr: 'Pour les colis, bpost, la poste belge, livre à domicile et en points d’enlèvement, et des réseaux comme Mondial Relay (groupe InPost), qui a une plateforme de tri en Belgique, proposent points relais et casiers. L’encaissement à la livraison n’y est pas une option courante : vérifie avec ton transporteur avant de promettre un paiement à la réception.',
-        en: 'For parcels, bpost, the Belgian postal service, delivers to homes and pickup points, and networks such as Mondial Relay (InPost group), which has a sorting platform in Belgium, offer pickup points and lockers. Collecting payment on delivery is not a common option there: check with your carrier before promising payment on receipt.',
+        fr: 'Pour les colis, bpost, la poste belge, livre à domicile et dans plus de 4 500 points d’enlèvement fin 2025 : bureaux de poste, points poste, points colis et 2 500 distributeurs bbox. Mondial Relay (groupe InPost) propose aussi des points relais et des casiers en Belgique. L’encaissement à la livraison n’y est pas une option courante : vérifie avec ton transporteur avant de promettre un paiement à la réception.',
+        en: 'For parcels, bpost, the Belgian postal service, delivers to homes and to more than 4,500 pickup points at the end of 2025: post offices, postal points, parcel points and 2,500 bbox lockers. Mondial Relay (InPost group) also offers pickup points and lockers in Belgium. Collecting payment on delivery is not a common option there: check with your carrier before promising payment on receipt.',
       },
       {
         fr: 'La langue compte : on parle néerlandais en Flandre, français en Wallonie, et Bruxelles est bilingue. Les Belges achètent aussi volontiers sur des sites étrangers, donc une petite boutique se distingue par la proximité : livraison rapide dans ta ville, réponse sur WhatsApp, échange simple.',
         en: 'Language matters: Dutch is spoken in Flanders, French in Wallonia, and Brussels is bilingual. Belgians also readily buy from foreign sites, so a small store stands out through proximity: fast delivery in your city, replies on WhatsApp, easy exchanges.',
       },
       {
-        fr: 'Instagram, TikTok et WhatsApp servent à découvrir et à commander, et les ventes entre particuliers passent aussi par des sites de petites annonces et par Vinted. Les temps forts : les soldes de janvier et de juillet, le Black Friday, la Saint-Nicolas début décembre, Noël et la fête des mères en mai.',
-        en: 'Instagram, TikTok and WhatsApp are used to discover and order, and sales between individuals also go through classified sites and Vinted. Key periods: the January and July sales, Black Friday, Saint Nicholas in early December, Christmas and Mother’s Day in May.',
+        fr: 'Instagram, TikTok et WhatsApp servent à découvrir et à commander, et les ventes entre particuliers passent aussi par des sites de petites annonces et par Vinted. Les temps forts : les soldes de janvier et de juillet (en 2026, le Conseil d’État a jugé les règles belges sur les soldes trop strictes, mais ces deux périodes restent bien ancrées dans les habitudes), le Black Friday, la Saint-Nicolas le 6 décembre, Noël et la fête des mères en mai.',
+        en: 'Instagram, TikTok and WhatsApp are used to discover and order, and sales between individuals also go through classified sites and Vinted. Key periods: the January and July sales (in 2026, the Council of State found the Belgian sales rules too strict, but these two periods remain firmly rooted in shopping habits), Black Friday, Saint Nicholas on 6 December, Christmas and Mother’s Day in May.',
       },
     ],
     tips: [
@@ -260,9 +260,9 @@ export const COUNTRIES_W3_LOCALES: CountryPage[] = [
       },
     ],
     sources: [
-      { label: 'Adyen : guide des moyens de paiement en Belgique (Bancontact)', url: 'https://www.adyen.com/fr_FR/guides-moyens-paiement/europe/belgique' },
-      { label: 'Wikipédia : Bancontact Company (Bancontact et Payconiq, 2019 à 2026)', url: 'https://en.wikipedia.org/wiki/Bancontact_Payconiq_Company' },
-      { label: 'Wikipédia : Mondial Relay (groupe InPost, plateforme de tri en Belgique)', url: 'https://fr.wikipedia.org/wiki/Mondial_Relay' },
+      { label: 'Bancontact : plus de 2,5 milliards de paiements Bancontact et Payconiq en 2024, dont 382 millions en ligne', url: 'https://www.bancontact.com/en/news/2-5-billion-payments-with-bancontact-and-payconiq-in-2024-2-5-billion-times-thank-you-for-your-trust-in-us' },
+      { label: 'bpost : plus de 4 500 points d’enlèvement, dont 2 500 distributeurs bbox (décembre 2025)', url: 'https://press.bpost.be/bpost-reaches-milestone-of-2500-bboxes-usage-has-doubled' },
+      { label: 'Test-Achats : les soldes en Belgique après la décision du Conseil d’État (juin 2026)', url: 'https://www.test-achats.be/famille-prive/soldes/news/soldes-belgique-toute-annee' },
     ],
   },
   {
@@ -420,20 +420,20 @@ export const COUNTRIES_W3_LOCALES: CountryPage[] = [
     },
     market: [
       {
-        fr: 'Au Royaume-Uni, les cartes Visa et Mastercard assurent la grande majorité des achats en ligne, Apple Pay et Google Pay sont presque partout et le paiement différé a beaucoup de succès. Le paiement à la livraison est très peu courant. Avec Zuri, il ne fonctionne que si tu livres toi-même ou remets la commande en main propre.',
-        en: 'In the UK, Visa and Mastercard cards handle the vast majority of online purchases, Apple Pay and Google Pay are nearly everywhere and buy now, pay later is very popular. Cash on delivery is very uncommon. With Zuri, it only works if you deliver yourself or hand the order over in person.',
+        fr: 'Au Royaume-Uni, la carte domine : selon UK Finance, 64 % de tous les paiements du pays se sont faits par carte en 2025, et la carte reste le principal moyen de payer en ligne, directement ou via un portefeuille comme Apple Pay ou Google Pay. PayPal et le paiement différé sont aussi courants : 22 % des adultes ont utilisé le paiement différé au moins une fois en 2025. Le paiement à la livraison est très peu courant. Avec Zuri, il ne fonctionne que si tu livres toi-même ou remets la commande en main propre.',
+        en: 'In the UK, cards dominate: according to UK Finance, 64% of all payments in the country were made by card in 2025, and cards remain the main way to pay online, directly or through a wallet such as Apple Pay or Google Pay. PayPal and buy now, pay later are common too: 22% of adults used buy now, pay later at least once in 2025. Cash on delivery is very uncommon. With Zuri, it only works if you deliver yourself or hand the order over in person.',
       },
       {
-        fr: 'Pour les colis, Royal Mail, Evri (ex-Hermes UK, qui a fusionné en 2025 avec les activités colis de DHL au Royaume-Uni) et DPD sont des noms connus, et InPost a installé des milliers de casiers dans le pays. Ne compte pas sur eux pour encaisser le prix de la commande à la livraison : vérifie les options de ton transporteur.',
-        en: 'For parcels, Royal Mail, Evri (formerly Hermes UK, which merged with DHL’s UK parcel business in 2025) and DPD are familiar names, and InPost has installed thousands of lockers across the country. Do not count on them to collect the order price on delivery: check your carrier’s options.',
+        fr: 'Pour les colis, Royal Mail, Evri (ex-Hermes UK, qui a racheté en 2025 les activités colis de DHL au Royaume-Uni) et DPD sont des noms connus, et InPost, qui a racheté Yodel en 2025, a installé des milliers de casiers dans le pays. Ne compte pas sur eux pour encaisser le prix de la commande à la livraison : vérifie les options de ton transporteur.',
+        en: 'For parcels, Royal Mail, Evri (formerly Hermes UK, which bought DHL’s UK parcel business in 2025) and DPD are familiar names, and InPost, which bought Yodel in 2025, has installed thousands of lockers across the country. Do not count on them to collect the order price on delivery: check your carrier’s options.',
       },
       {
         fr: 'Instagram, TikTok et WhatsApp servent à découvrir et à commander auprès de petites marques, et la seconde main passe par Vinted, Depop ou Facebook Marketplace. Une boutique Zuri donne un lien propre à mettre dans ta bio, avec un formulaire court plutôt qu’une longue conversation.',
         en: 'Instagram, TikTok and WhatsApp are used to discover and order from small brands, and second hand goes through Vinted, Depop or Facebook Marketplace. A Zuri store gives you a clean link for your bio, with a short form instead of a long chat.',
       },
       {
-        fr: 'Les temps forts : le Black Friday et le Cyber Monday, Noël et les soldes du Boxing Day, la Saint-Valentin, Mothering Sunday (la fête des mères, en mars) et la rentrée de septembre.',
-        en: 'Key periods: Black Friday and Cyber Monday, Christmas and the Boxing Day sales, Valentine’s Day, Mothering Sunday (in March) and back to school in September.',
+        fr: 'Les temps forts : le Black Friday et le Cyber Monday, Noël et les soldes du Boxing Day, la Saint-Valentin, Mothering Sunday (la fête des mères, en mars ou début avril) et la rentrée de septembre.',
+        en: 'Key periods: Black Friday and Cyber Monday, Christmas and the Boxing Day sales, Valentine’s Day, Mothering Sunday (in March or early April) and back to school in September.',
       },
     ],
     tips: [
@@ -507,9 +507,9 @@ export const COUNTRIES_W3_LOCALES: CountryPage[] = [
       },
     ],
     sources: [
-      { label: 'Adyen : guide des moyens de paiement au Royaume-Uni (cartes, portefeuilles, paiement différé)', url: 'https://www.adyen.com/fr_FR/guides-moyens-paiement/europe/royaume-uni' },
-      { label: 'Wikipédia : Evri (ex-Hermes UK, fusion avec DHL eCommerce UK en 2025)', url: 'https://en.wikipedia.org/wiki/Evri' },
-      { label: 'Wikipédia : InPost (casiers au Royaume-Uni, rachat de Yodel en 2025)', url: 'https://en.wikipedia.org/wiki/InPost' },
+      { label: 'UK Finance : UK Payment Markets 2026 (cartes, portefeuilles, paiement différé, données 2025)', url: 'https://www.ukfinance.org.uk/system/files/2026-08/PaymentMarketsReport_2026Summary.pdf' },
+      { label: 'CMA (autorité britannique de la concurrence) : rachat de DHL eCommerce UK par Evri, autorisé le 4 septembre 2025', url: 'https://www.gov.uk/cma-cases/evri-slash-dhl-merger-inquiry' },
+      { label: 'Retail Gazette : InPost rachète Yodel (avril 2025)', url: 'https://www.retailgazette.co.uk/blog/2025/04/inpost-acquires-yodel/' },
     ],
   },
   {

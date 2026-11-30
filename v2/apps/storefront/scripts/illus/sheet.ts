@@ -1,5 +1,5 @@
 // Planche contact : bun sheet.ts <dir> <out.png> [cols] [w]
-import sharp from '/home/merrick/Works/ecommerce-dashboard/v2/node_modules/.bun/sharp@0.35.5+524d27868019c7b5/node_modules/sharp/dist/index.cjs'
+import sharp from 'sharp'
 import { readdirSync } from 'node:fs'
 const [dir, out, colsS, wS] = process.argv.slice(2)
 const cols = +(colsS ?? 4), w = +(wS ?? 400)

@@ -287,12 +287,12 @@ export const COUNTRIES_W3_CARAIBES: CountryPage[] = [
     },
     market: [
       {
-        fr: 'Les espèces, les chèques et les virements bancaires sont les moyens de paiement préférés en Haïti, et peu d’entreprises proposent le paiement en ligne, selon une fiche du gouvernement américain (source ancienne, non datée). Le commerce en ligne y progresse lentement, freiné par l’infrastructure internet, et beaucoup d’entreprises et de vendeurs informels utilisent les réseaux sociaux pour se faire connaître.',
-        en: 'Cash, cheques and bank transfers are the preferred payment methods in Haiti, and few companies offer online payment, according to a US government fact sheet (older, undated source). Online commerce grows slowly, held back by internet infrastructure, and many companies and informal sellers use social media to promote themselves.',
+        fr: 'Les espèces restent le moyen de paiement le plus courant en Haïti, et les cartes sont surtout acceptées par les entreprises bien établies, selon le guide commercial du gouvernement américain. Ce guide décrit aussi un commerce en ligne qui progresse lentement, freiné par l’accès limité à internet et à l’électricité. Beaucoup d’entreprises et de vendeurs informels se font donc connaître sur les réseaux sociaux.',
+        en: 'Cash is still the most common payment method in Haiti, and cards are mostly accepted by well established businesses, according to the US government’s commercial guide. The guide also describes online commerce growing slowly, held back by limited internet access and power supply. Many companies and informal sellers therefore promote themselves on social media.',
       },
       {
-        fr: 'Les portefeuilles mobiles MonCash (Digicel) et NatCash (Natcom) sont utilisés pour payer en gourdes : un service de colis lancé à Cap-Haïtien en 2025 les accepte par exemple pour régler des achats faits aux États-Unis. Zuri n’encaisse ni MonCash ni NatCash. Si un vendeur se fait payer par ces portefeuilles, c’est sur son propre compte, en dehors de Zuri.',
-        en: 'The mobile wallets MonCash (Digicel) and NatCash (Natcom) are used to pay in gourdes: a parcel service launched in Cap-Haïtien in 2025, for example, accepts them to pay for purchases made in the United States. Zuri does not collect MonCash or NatCash. If a seller gets paid through these wallets, it goes to their own account, outside Zuri.',
+        fr: 'Les portefeuilles mobiles MonCash (Digicel) et NatCash (Natcom) servent à payer en gourdes. Selon le guide commercial du gouvernement américain, MonCash est le service qui compte le plus de clients actifs du pays, et un service de colis lancé à Cap-Haïtien en 2025 accepte les deux pour régler des achats faits aux États-Unis. Zuri n’encaisse ni MonCash ni NatCash. Si un vendeur se fait payer par ces portefeuilles, c’est sur son propre compte, en dehors de Zuri.',
+        en: 'The mobile wallets MonCash (Digicel) and NatCash (Natcom) are used to pay in gourdes. According to the US government’s commercial guide, MonCash has the most active customers in the country, and a parcel service launched in Cap-Haïtien in 2025 accepts both to pay for purchases made in the United States. Zuri does not collect MonCash or NatCash. If a seller gets paid through these wallets, it goes to their own account, outside Zuri.',
       },
       {
         fr: 'La situation sécuritaire complique la livraison, surtout autour de Port-au-Prince. Selon ONU Info (novembre 2026), plus de 1,5 million de personnes ont dû fuir leur domicile à cause des violences des gangs, l’insécurité désorganise les marchés et entrave l’acheminement des marchandises, et certaines routes sont impraticables ou menacées. Une boutique sérieuse ne promet donc que les zones qu’elle peut vraiment servir.',
@@ -303,8 +303,8 @@ export const COUNTRIES_W3_CARAIBES: CountryPage[] = [
         en: 'In this context, local selling works best: sellers deliver themselves in their city or offer pickup, customers pay on receipt, and everything is arranged by call or WhatsApp. Addresses are often given by neighbourhood, street and landmark.',
       },
       {
-        fr: 'Les temps forts : le carnaval, la fête des Mères fin mai, la rentrée scolaire, les fêtes de fin d’année et Noël. La rentrée pèse lourd dans les budgets des familles : fournitures, uniformes et chaussures sont attendus.',
-        en: 'Key periods: Carnival, Mother’s Day at the end of May, back to school, the year end holidays and Christmas. Back to school weighs heavily on family budgets: supplies, uniforms and shoes are expected.',
+        fr: 'Les temps forts : le carnaval, fêté en 2026 dans plusieurs villes de province faute de ville hôte nationale, la fête des Mères le dernier dimanche de mai, la rentrée scolaire, les fêtes de fin d’année et Noël. La rentrée pèse lourd dans les budgets des familles : fournitures, uniformes et chaussures sont attendus.',
+        en: 'Key periods: Carnival, held in 2026 in several provincial towns as there was no national host city, Mother’s Day on the last Sunday of May, back to school, the year end holidays and Christmas. Back to school weighs heavily on family budgets: supplies, uniforms and shoes are expected.',
       },
     ],
     tips: [
@@ -378,7 +378,9 @@ export const COUNTRIES_W3_CARAIBES: CountryPage[] = [
     sources: [
       { label: 'ONU Info : en Haïti, les agriculteurs pris au piège de la faim et de la violence (19 novembre 2026)', url: 'https://news.un.org/fr/story/2026/11/1159869' },
       { label: 'ONU Info : Haïti, un système de santé au bord de la rupture (26 novembre 2026)', url: 'https://news.un.org/fr/story/2026/11/1159910' },
-      { label: 'Gouvernement américain (Privacy Shield) : fiche e-commerce Haïti, moyens de paiement (non datée, ancienne)', url: 'https://www.privacyshield.gov/ps/article?id=Haiti-eCommerce' },
+      { label: 'International Trade Administration (États-Unis) : guide commercial Haïti, e-commerce et MonCash', url: 'https://www.trade.gov/country-commercial-guides/haiti-ecommerce' },
+      { label: 'Le Nouvelliste : le carnaval national 2026 de nouveau décentralisé, sans ville hôte', url: 'https://lenouvelliste.com/en/article/264297/le-carnaval-national-sera-encore-decentralise' },
+      { label: 'Timeanddate : fête des Mères en Haïti, le dernier dimanche de mai', url: 'https://www.timeanddate.com/holidays/haiti/mother-day' },
       { label: 'Haiti Wonderland : Smartcore Express, paiement en gourdes par MonCash ou NatCash (juillet 2025)', url: 'https://haitiwonderland.com/haiti/technologie/smartcore-express--une-solution-fiable-pour-recevoir-vos-colis-des-etats-unis-en-haiti/452' },
     ],
   },
