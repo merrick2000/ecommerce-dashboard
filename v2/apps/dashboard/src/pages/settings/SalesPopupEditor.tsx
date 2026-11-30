@@ -14,17 +14,18 @@ import { useProducts, useZones } from '@/hooks/resources'
 import { api } from '@/lib/api'
 import type { Errors } from '@/lib/form'
 import { NumberField } from '../products/editor/fields'
+import { t } from '@/lib/i18n'
 
 type Popup = CheckoutSettings['salesPopup']
 type Entry = NonNullable<Popup['entries']>[number]
 const MAX = 30
 
-const STYLES: { id: Popup['style']; label: string; hint: string }[] = [
-  { id: 'card', label: 'Carte', hint: 'Avec la photo du produit' },
-  { id: 'minimal', label: 'Discret', hint: 'Petit et léger' },
-  { id: 'pill', label: 'Pastille', hint: 'Une ligne arrondie' },
-  { id: 'notif', label: 'Notification', hint: 'En haut, comme sur un téléphone' },
-  { id: 'dark', label: 'Sombre', hint: 'Fond foncé, bien visible' },
+const STYLES: { id: Popup['style']; readonly label: string; readonly hint: string }[] = [
+  { id: 'card', get label() { return t('Carte', 'Card') }, get hint() { return t('Avec la photo du produit', 'With the product photo') } },
+  { id: 'minimal', get label() { return t('Discret', 'Subtle') }, get hint() { return t('Petit et léger', 'Small and light') } },
+  { id: 'pill', get label() { return t('Pastille', 'Pill') }, get hint() { return t('Une ligne arrondie', 'One rounded line') } },
+  { id: 'notif', get label() { return t('Notification', 'Notification') }, get hint() { return t('En haut, comme sur un téléphone', 'At the top, like on a phone') } },
+  { id: 'dark', get label() { return t('Sombre', 'Dark') }, get hint() { return t('Fond foncé, bien visible', 'Dark background, easy to see') } },
 ]
 
 const short = (s: string, n = 46) => (s.length > n ? `${s.slice(0, n - 2).trimEnd()}…` : s)
@@ -33,12 +34,12 @@ const short = (s: string, n = 46) => (s.length > n ? `${s.slice(0, n - 2).trimEn
 function Preview({ popup, entry, image }: { popup: Popup; entry?: Entry; image?: string | null }) {
   const name = entry?.firstName || 'Awa'
   const city = entry?.city || 'Cotonou'
-  const product = short(entry?.product || 'Votre produit')
+  const product = short(entry?.product || t('Votre produit', 'Your product'))
   const tpl = entry?.text || popup.template
   const msg = tpl ? tpl.replace(/\{prenom\}/gi, name).replace(/\{ville\}/gi, city).replace(/\{produit\}/gi, product) : null
   const style = popup.style ?? 'card'
-  const store = useCurrentStore().store?.name ?? 'Ma boutique'
-  const when = entry ? popup.recentLabel || 'il y a 12 min' : 'il y a 5 min'
+  const store = useCurrentStore().store?.name ?? t('Ma boutique', 'My store')
+  const when = entry ? popup.recentLabel || t('il y a 12 min', '12 min ago') : t('il y a 5 min', '5 min ago')
   if (style === 'notif')
     return (
       <div className="flex min-h-[110px] items-start justify-center rounded-xl bg-gradient-to-b from-gray-300 to-gray-100 p-2.5 dark:from-gray-700 dark:to-gray-900">
@@ -49,8 +50,8 @@ function Preview({ popup, entry, image }: { popup: Popup; entry?: Entry; image?:
               <span className="truncate font-semibold">{store}</span>
               <span className="shrink-0">{when}</span>
             </div>
-            <p className="font-bold">Nouvelle commande</p>
-            <p className="line-clamp-2 leading-snug">{msg ?? <><strong>{name}</strong> de {city} vient de commander « {product} »</>}</p>
+            <p className="font-bold">{t('Nouvelle commande', 'New order')}</p>
+            <p className="line-clamp-2 leading-snug">{msg ?? <><strong>{name}</strong> {t('de', 'from')} {city} {t('vient de commander', 'just ordered')} {t(`« ${product} »`, `"${product}"`)}</>}</p>
           </div>
           <span className="absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-black/15 dark:bg-white/20" />
         </div>
@@ -69,7 +70,7 @@ function Preview({ popup, entry, image }: { popup: Popup; entry?: Entry; image?:
       >
         {style === 'card' && (image ? <img src={image} alt="" className="size-11 shrink-0 rounded-lg object-cover" /> : <span className="size-11 shrink-0 rounded-lg bg-surface-2" />)}
         <div className="min-w-0">
-          <p className={cx('leading-snug', style === 'pill' ? 'line-clamp-1' : 'line-clamp-2')}>{msg ?? <><strong>{name}</strong> de {city} vient de commander « {product} »</>}</p>
+          <p className={cx('leading-snug', style === 'pill' ? 'line-clamp-1' : 'line-clamp-2')}>{msg ?? <><strong>{name}</strong> {t('de', 'from')} {city} {t('vient de commander', 'just ordered')} {t(`« ${product} »`, `"${product}"`)}</>}</p>
           {style !== 'pill' && <p className={cx('text-[11.5px]', style === 'dark' ? 'text-gray-300' : 'text-muted')}>{when}</p>}
         </div>
       </div>
@@ -103,10 +104,10 @@ export function SalesPopupEditor({ value, onChange, errors }: { value: Popup; on
 
   return (
     <div className="space-y-5">
-      <Switch checked={value.enabled} onChange={(enabled) => set({ enabled })} label="Afficher la popup sur les pages de vente" description="Vos vraies commandes récentes, puis les messages ci-dessous. Chaque produit peut aussi l’activer ou la masquer (onglet Page de vente)." />
+      <Switch checked={value.enabled} onChange={(enabled) => set({ enabled })} label={t('Afficher la popup sur les pages de vente', 'Show the popup on sales pages')} description={t('Vos vraies commandes récentes, puis les messages ci-dessous. Chaque produit peut aussi l’activer ou la masquer (onglet Page de vente).', 'Your real recent orders, then the messages below. Each product can also turn it on or hide it (Sales page tab).')} />
 
-      <Field label="Apparence">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label="Style de la popup">
+      <Field label={t('Apparence', 'Appearance')}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label={t('Style de la popup', 'Popup style')}>
           {STYLES.map((st) => (
             <button
               key={st.id}
@@ -123,38 +124,38 @@ export function SalesPopupEditor({ value, onChange, errors }: { value: Popup; on
         </div>
       </Field>
       <div className="flex flex-wrap items-end gap-4">
-        {value.style !== 'notif' && <Segmented showLabel label="Position" value={value.position ?? 'left'} onChange={(position) => set({ position })} options={[{ value: 'left', label: 'En bas à gauche' }, { value: 'right', label: 'En bas à droite' }]} />}
-        <NumberField label="Une popup toutes les" value={value.intervalSeconds} onChange={(v) => set({ intervalSeconds: v ?? 20 })} suffix="s" wrapClass="w-44" error={errors['salesPopup.intervalSeconds']} />
+        {value.style !== 'notif' && <Segmented showLabel label={t('Position', 'Position')} value={value.position ?? 'left'} onChange={(position) => set({ position })} options={[{ value: 'left', label: t('En bas à gauche', 'Bottom left') }, { value: 'right', label: t('En bas à droite', 'Bottom right') }]} />}
+        <NumberField label={t('Une popup toutes les', 'One popup every')} value={value.intervalSeconds} onChange={(v) => set({ intervalSeconds: v ?? 20 })} suffix="s" wrapClass="w-44" error={errors['salesPopup.intervalSeconds']} />
       </div>
       <Preview popup={value} entry={entries[0]} image={productImage(entries[0]?.productId) ?? firstProduct?.thumbnail} />
 
       <Input
-        label="Texte du message"
+        label={t('Texte du message', 'Message text')}
         optional
         value={value.template ?? ''}
         onChange={(e) => set({ template: e.target.value || undefined })}
         maxLength={160}
-        placeholder="{prenom} de {ville} vient de commander « {produit} »"
-        hint="Repères : {prenom}, {ville}, {produit}. Les noms de produits trop longs sont raccourcis automatiquement."
+        placeholder={t('{prenom} de {ville} vient de commander « {produit} »', '{prenom} from {ville} just ordered "{produit}"')}
+        hint={t('Repères : {prenom}, {ville}, {produit}. Les noms de produits trop longs sont raccourcis automatiquement.', 'Placeholders: {prenom} (first name), {ville} (city), {produit} (product). Product names that are too long are shortened automatically.')}
       />
 
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">
-            Messages <span className="text-muted">({entries.length}/{MAX})</span>
+            {t('Messages', 'Messages')} <span className="text-muted">({entries.length}/{MAX})</span>
           </p>
           <div className="flex flex-wrap gap-1.5">
             {me?.features.urlImport && (
               <Button size="sm" onClick={() => setAi(true)} disabled={entries.length >= MAX}>
-                <Sparkles className="size-4" /> Générer avec l’IA
+                <Sparkles className="size-4" /> {t('Générer avec l’IA', 'Generate with AI')}
               </Button>
             )}
             <Button size="sm" variant="secondary" onClick={() => setPaste(true)} disabled={entries.length >= MAX}>
-              <ClipboardList className="size-4" /> Coller une liste
+              <ClipboardList className="size-4" /> {t('Coller une liste', 'Paste a list')}
             </Button>
             {entries.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => window.confirm('Retirer tous les messages ?') && setEntries([])}>
-                Tout retirer
+              <Button size="sm" variant="ghost" onClick={() => window.confirm(t('Retirer tous les messages ?', 'Remove all messages?')) && setEntries([])}>
+                {t('Tout retirer', 'Remove all')}
               </Button>
             )}
           </div>
@@ -177,21 +178,21 @@ export function SalesPopupEditor({ value, onChange, errors }: { value: Popup; on
           </ul>
         )}
         <button type="button" onClick={() => add()} disabled={entries.length >= MAX} className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-accent/10 disabled:opacity-40">
-          <Plus className="size-4" /> Ajouter un message
+          <Plus className="size-4" /> {t('Ajouter un message', 'Add a message')}
         </button>
-        <p className="mt-1 text-[12px] text-muted">Astuce : Entrée passe au message suivant et en crée un nouveau à la fin.</p>
+        <p className="mt-1 text-[12px] text-muted">{t('Astuce : Entrée passe au message suivant et en crée un nouveau à la fin.', 'Tip: Enter moves to the next message and creates a new one at the end.')}</p>
       </div>
 
       {entries.length > 0 && (
         <Input
-          label="Moment affiché sous vos messages"
+          label={t('Moment affiché sous vos messages', 'Time shown under your messages')}
           optional
           value={value.recentLabel ?? ''}
           onChange={(e) => set({ recentLabel: e.target.value || undefined })}
           maxLength={40}
-          placeholder="Varié automatiquement"
+          placeholder={t('Varié automatiquement', 'Varied automatically')}
           wrapClass="sm:max-w-md"
-          hint="Vide (recommandé) : un moment différent pour chaque message, comme « il y a 4 min », « il y a 23 min » ou « il y a 2 h ». Rempli : ce texte sous tous vos messages."
+          hint={t('Vide (recommandé) : un moment différent pour chaque message, comme « il y a 4 min », « il y a 23 min » ou « il y a 2 h ». Rempli : ce texte sous tous vos messages.', 'Empty (recommended): a different time for each message, like "4 min ago", "23 min ago" or "2 h ago". Filled in: this text under all your messages.')}
         />
       )}
       <RecentSalesCount />
@@ -240,29 +241,29 @@ function EntryRow({ entry, index, products, errors, onChange, onRemove, onEnterL
   return (
     <li className="space-y-2 p-2">
       <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
-        <Input data-popup-first={index} aria-label={`Prénom du message ${index + 1}`} placeholder="Prénom" value={entry.firstName} onChange={(e) => onChange({ firstName: e.target.value })} onKeyDown={enter} error={errors[`salesPopup.entries.${index}.firstName`]} />
-        <Input aria-label="Ville" placeholder="Ville" list="popup-cities" value={entry.city ?? ''} onChange={(e) => onChange({ city: e.target.value || undefined })} onKeyDown={enter} />
+        <Input data-popup-first={index} aria-label={`${t('Prénom du message', 'First name for message')} ${index + 1}`} placeholder={t('Prénom', 'First name')} value={entry.firstName} onChange={(e) => onChange({ firstName: e.target.value })} onKeyDown={enter} error={errors[`salesPopup.entries.${index}.firstName`]} />
+        <Input aria-label={t('Ville', 'City')} placeholder={t('Ville', 'City')} list="popup-cities" value={entry.city ?? ''} onChange={(e) => onChange({ city: e.target.value || undefined })} onKeyDown={enter} />
         <div className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto" title={entry.product}>
           <Select
-            aria-label="Produit"
+            aria-label={t('Produit', 'Product')}
             value={current?.id ?? ''}
             onChange={(e) => {
               const p = products.find((x) => x.id === e.target.value)
               if (p) onChange({ productId: p.id, product: p.name })
             }}
-            options={[...(known ? [] : [{ value: '', label: entry.product ? short(entry.product, 40) : 'Choisir un produit' }]), ...options]}
+            options={[...(known ? [] : [{ value: '', label: entry.product ? short(entry.product, 40) : t('Choisir un produit', 'Choose a product') }]), ...options]}
           />
         </div>
         <div className="flex items-start gap-0.5">
-          <button type="button" onClick={() => setShowText((v) => !v)} className={cx('rounded-md p-2 hover:bg-surface-2', showText || entry.text ? 'text-accent' : 'text-muted')} aria-label="Texte libre" title="Texte libre pour ce message">
+          <button type="button" onClick={() => setShowText((v) => !v)} className={cx('rounded-md p-2 hover:bg-surface-2', showText || entry.text ? 'text-accent' : 'text-muted')} aria-label={t('Texte libre', 'Custom text')} title={t('Texte libre pour ce message', 'Custom text for this message')}>
             <Type className="size-4" />
           </button>
-          <button type="button" onClick={onRemove} className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-red-600" aria-label="Retirer ce message" title="Retirer">
+          <button type="button" onClick={onRemove} className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-red-600" aria-label={t('Retirer ce message', 'Remove this message')} title={t('Retirer', 'Remove')}>
             <Trash2 className="size-4" />
           </button>
         </div>
       </div>
-      {showText && <Input aria-label="Texte libre" placeholder="Texte libre, ex. {prenom} a pris 2 boîtes" value={entry.text ?? ''} onChange={(e) => onChange({ text: e.target.value || undefined })} maxLength={160} />}
+      {showText && <Input aria-label={t('Texte libre', 'Custom text')} placeholder={t('Texte libre, ex. {prenom} a pris 2 boîtes', 'Custom text, e.g. {prenom} took 2 boxes')} value={entry.text ?? ''} onChange={(e) => onChange({ text: e.target.value || undefined })} maxLength={160} />}
     </li>
   )
 }
@@ -287,21 +288,21 @@ function PasteDialog({ products, room, onClose, onAdd }: { products: ProductLite
     <Dialog
       open
       onClose={onClose}
-      title="Coller une liste"
+      title={t('Coller une liste', 'Paste a list')}
       size="sm"
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button variant="primary" disabled={!parsed.length} onClick={() => onAdd(parsed.filter((e) => e.firstName && e.product))}>
-            Ajouter {parsed.length || ''} message{parsed.length > 1 ? 's' : ''}
+            {t('Ajouter', 'Add')} {parsed.length || ''} {parsed.length > 1 ? t('messages', 'messages') : t('message', 'message')}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Textarea label="Une ligne par message : Prénom, Ville" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Awa, Cotonou\nKoffi, Abomey-Calavi\nFatou, Porto-Novo'} />
-        <Select label="Produit" value={productId} onChange={(e) => setProductId(e.target.value)} options={[...products.map((p) => ({ value: p.id, label: short(p.name, 48) })), { value: '', label: 'Tous les produits, à tour de rôle' }]} />
-        <p className="text-[12px] text-muted">{room < 30 ? `Encore ${room} message${room > 1 ? 's' : ''} possible${room > 1 ? 's' : ''}.` : 'Jusqu’à 30 messages.'}</p>
+        <Textarea label={t('Une ligne par message : Prénom, Ville', 'One line per message: First name, City')} rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Awa, Cotonou\nKoffi, Abomey-Calavi\nFatou, Porto-Novo'} />
+        <Select label={t('Produit', 'Product')} value={productId} onChange={(e) => setProductId(e.target.value)} options={[...products.map((p) => ({ value: p.id, label: short(p.name, 48) })), { value: '', label: t('Tous les produits, à tour de rôle', 'All products, in turn') }]} />
+        <p className="text-[12px] text-muted">{room < 30 ? t(`Encore ${room} message${room > 1 ? 's' : ''} possible${room > 1 ? 's' : ''}.`, `${room} more message${room > 1 ? 's' : ''} allowed.`) : t('Jusqu’à 30 messages.', 'Up to 30 messages.')}</p>
       </div>
     </Dialog>
   )
@@ -331,22 +332,22 @@ function AiDialog({ products, room, onClose, onAdd }: { products: ProductLite[];
     <Dialog
       open
       onClose={onClose}
-      title="Générer des messages avec l’IA"
+      title={t('Générer des messages avec l’IA', 'Generate messages with AI')}
       size="md"
       footer={
         result ? (
           <>
-            <Button onClick={() => setResult(null)}>Recommencer</Button>
-            <Button onClick={() => onAdd(result, true)}>Remplacer les messages</Button>
+            <Button onClick={() => setResult(null)}>{t('Recommencer', 'Start over')}</Button>
+            <Button onClick={() => onAdd(result, true)}>{t('Remplacer les messages', 'Replace messages')}</Button>
             <Button variant="primary" onClick={() => onAdd(result.slice(0, room), false)} disabled={room <= 0}>
-              Ajouter {Math.min(result.length, room)} message{result.length > 1 ? 's' : ''}
+              {t('Ajouter', 'Add')} {Math.min(result.length, room)} {result.length > 1 ? t('messages', 'messages') : t('message', 'message')}
             </Button>
           </>
         ) : (
           <>
-            <Button onClick={onClose}>Annuler</Button>
+            <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
             <Button variant="primary" loading={busy} onClick={() => void generate()}>
-              <Sparkles className="size-4" /> Générer
+              <Sparkles className="size-4" /> {t('Générer', 'Generate')}
             </Button>
           </>
         )
@@ -363,7 +364,7 @@ function AiDialog({ products, room, onClose, onAdd }: { products: ProductLite[];
                   {e.text || e.product}
                 </span>
               </span>
-              <button type="button" onClick={() => setResult(result.filter((_, k) => k !== i))} className="rounded-md p-1 text-muted hover:bg-surface-2" aria-label="Retirer">
+              <button type="button" onClick={() => setResult(result.filter((_, k) => k !== i))} className="rounded-md p-1 text-muted hover:bg-surface-2" aria-label={t('Retirer', 'Remove')}>
                 <X className="size-4" />
               </button>
             </li>
@@ -371,8 +372,8 @@ function AiDialog({ products, room, onClose, onAdd }: { products: ProductLite[];
         </ul>
       ) : (
         <div className="space-y-4">
-          <Select label="Nombre de messages" value={count} onChange={(e) => setCount(e.target.value)} options={['5', '10', '15', '20', '30'].map((n) => ({ value: n, label: n }))} />
-          <Field label="Produits" hint="Aucun choisi : tous les produits de la boutique.">
+          <Select label={t('Nombre de messages', 'Number of messages')} value={count} onChange={(e) => setCount(e.target.value)} options={['5', '10', '15', '20', '30'].map((n) => ({ value: n, label: n }))} />
+          <Field label={t('Produits', 'Products')} hint={t('Aucun choisi : tous les produits de la boutique.', 'None selected: all products in the store.')}>
             <div className="flex flex-wrap gap-1.5">
               {products.map((p) => (
                 <button key={p.id} type="button" onClick={() => toggle(p.id)} title={p.name} className={cx('max-w-full truncate rounded-full border px-3 py-1.5 text-[13px]', selected.includes(p.id) ? 'border-accent bg-accent/10 font-medium' : 'border-line text-muted hover:text-fg')}>
@@ -381,7 +382,7 @@ function AiDialog({ products, room, onClose, onAdd }: { products: ProductLite[];
               ))}
             </div>
           </Field>
-          <Textarea label="Consignes" optional rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={600} placeholder="Ex. prénoms du Bénin, surtout des femmes, villes : Cotonou, Calavi, Porto-Novo. Quelques messages du style « a pris 2 formations »." />
+          <Textarea label={t('Consignes', 'Instructions')} optional rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={600} placeholder={t('Ex. prénoms du Bénin, surtout des femmes, villes : Cotonou, Calavi, Porto-Novo. Quelques messages du style « a pris 2 formations ».', 'E.g. first names from Benin, mostly women, cities: Cotonou, Calavi, Porto-Novo. A few messages like "took 2 courses".')} />
         </div>
       )}
     </Dialog>
@@ -395,9 +396,9 @@ function RecentSalesCount() {
   if (!data) return null
   return data.length ? (
     <p className="text-[13px] text-muted">
-      <strong className="text-fg">{data.length}</strong> message{data.length > 1 ? 's' : ''} affichable{data.length > 1 ? 's' : ''} en ligne (commandes récentes et messages enregistrés).
+      <strong className="text-fg">{data.length}</strong> {data.length > 1 ? t('messages affichables', 'messages can be shown') : t('message affichable', 'message can be shown')} {t('en ligne (commandes récentes et messages enregistrés).', 'online (recent orders and saved messages).')}
     </p>
   ) : (
-    <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Rien d’affiché pour l’instant : ajoutez des messages et enregistrez, ou la popup montrera vos commandes confirmées, payées ou livrées des 14 derniers jours.</p>
+    <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Rien d’affiché pour l’instant : ajoutez des messages et enregistrez, ou la popup montrera vos commandes confirmées, payées ou livrées des 14 derniers jours.', 'Nothing shown yet: add messages and save, or the popup will show your confirmed, paid or delivered orders from the last 14 days.')}</p>
   )
 }

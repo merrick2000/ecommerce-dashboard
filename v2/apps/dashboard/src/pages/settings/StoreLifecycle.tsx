@@ -8,6 +8,7 @@ import { Badge, Button, Card, Input, Textarea } from '@/components/ui'
 import { meKey, useCurrentStore } from '@/hooks/auth'
 import { api } from '@/lib/api'
 import type { Store } from '@/lib/types'
+import { t } from '@/lib/i18n'
 
 /** Pause, réouverture et fermeture définitive de la boutique (propriétaire uniquement). */
 export function StoreLifecycle({ store }: { store: Store }) {
@@ -31,60 +32,60 @@ export function StoreLifecycle({ store }: { store: Store }) {
 
   const paused = store.status === 'paused'
   return (
-    <Card collapsible defaultOpen={false} title="Statut de la boutique" description="Mets ta boutique en pause pendant une rupture de stock ou des congés, ou ferme-la définitivement.">
+    <Card collapsible defaultOpen={false} title={t('Statut de la boutique', 'Store status')} description={t('Mets ta boutique en pause pendant une rupture de stock ou des congés, ou ferme-la définitivement.', 'Pause your store during a stock shortage or a vacation, or close it for good.')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm">
-          État actuel : {paused ? <Badge tone="amber">En pause</Badge> : <Badge tone="green">En ligne</Badge>}
+          {t('État actuel :', 'Current status:')} {paused ? <Badge tone="amber">{t('En pause', 'Paused')}</Badge> : <Badge tone="green">{t('En ligne', 'Online')}</Badge>}
         </div>
         <div className="flex flex-wrap gap-2">
           {paused ? (
-            <Button variant="success" loading={act.isPending} onClick={() => act.mutate({ action: 'resume' }, { onSuccess: () => (toast.success('Boutique rouverte : les commandes reprennent'), refresh()), onError: (e) => toast.error(e) })}>
-              <PlayCircle className="size-4" /> Rouvrir la boutique
+            <Button variant="success" loading={act.isPending} onClick={() => act.mutate({ action: 'resume' }, { onSuccess: () => (toast.success(t('Boutique rouverte : les commandes reprennent', 'Store reopened: orders are back on')), refresh()), onError: (e) => toast.error(e) })}>
+              <PlayCircle className="size-4" /> {t('Rouvrir la boutique', 'Reopen the store')}
             </Button>
           ) : (
             <Button onClick={() => setPauseOpen(true)}>
-              <PauseCircle className="size-4" /> Mettre en pause
+              <PauseCircle className="size-4" /> {t('Mettre en pause', 'Pause')}
             </Button>
           )}
           <Button variant="danger" onClick={() => setCloseOpen(true)}>
-            <XOctagon className="size-4" /> Fermer définitivement
+            <XOctagon className="size-4" /> {t('Fermer définitivement', 'Close for good')}
           </Button>
         </div>
       </div>
-      {paused && store.pauseMessage && <p className="mt-3 text-[13px] text-muted">Message affiché : « {store.pauseMessage} »</p>}
+      {paused && store.pauseMessage && <p className="mt-3 text-[13px] text-muted">{t('Message affiché :', 'Message shown:')} {t(`« ${store.pauseMessage} »`, `"${store.pauseMessage}"`)}</p>}
 
       <Dialog
         open={pauseOpen}
         onClose={() => setPauseOpen(false)}
-        title="Mettre la boutique en pause"
+        title={t('Mettre la boutique en pause', 'Pause the store')}
         size="sm"
         footer={
           <>
-            <Button onClick={() => setPauseOpen(false)}>Annuler</Button>
+            <Button onClick={() => setPauseOpen(false)}>{t('Annuler', 'Cancel')}</Button>
             <Button
               variant="primary"
               loading={act.isPending}
               onClick={() =>
-                act.mutate({ action: 'pause', body: { message: message.trim() || undefined } }, { onSuccess: () => (toast.success('Boutique en pause'), setPauseOpen(false), refresh()), onError: (e) => toast.error(e) })
+                act.mutate({ action: 'pause', body: { message: message.trim() || undefined } }, { onSuccess: () => (toast.success(t('Boutique en pause', 'Store paused')), setPauseOpen(false), refresh()), onError: (e) => toast.error(e) })
               }
             >
-              Mettre en pause
+              {t('Mettre en pause', 'Pause')}
             </Button>
           </>
         }
       >
-        <p className="mb-3 text-sm text-muted">Tes pages restent visibles avec ton message, mais personne ne peut commander. Tu rouvres en un clic.</p>
-        <Textarea label="Message pour tes clients" optional rows={3} maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Nous sommes en réapprovisionnement, retour lundi !" />
+        <p className="mb-3 text-sm text-muted">{t('Tes pages restent visibles avec ton message, mais personne ne peut commander. Tu rouvres en un clic.', 'Your pages stay visible with your message, but nobody can order. You can reopen in one click.')}</p>
+        <Textarea label={t('Message pour tes clients', 'Message for your customers')} optional rows={3} maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('Nous sommes en réapprovisionnement, retour lundi !', 'We are restocking, back on Monday!')} />
       </Dialog>
 
       <Dialog
         open={closeOpen}
         onClose={() => setCloseOpen(false)}
-        title="Fermer définitivement la boutique"
+        title={t('Fermer définitivement la boutique', 'Close the store for good')}
         size="sm"
         footer={
           <>
-            <Button onClick={() => setCloseOpen(false)}>Annuler</Button>
+            <Button onClick={() => setCloseOpen(false)}>{t('Annuler', 'Cancel')}</Button>
             <Button
               variant="danger"
               disabled={confirm !== store.name}
@@ -94,7 +95,7 @@ export function StoreLifecycle({ store }: { store: Store }) {
                   { action: 'close', body: { confirmName: confirm } },
                   {
                     onSuccess: () => {
-                      toast.success('Boutique fermée')
+                      toast.success(t('Boutique fermée', 'Store closed'))
                       refresh()
                       navigate('/', { replace: true })
                     },
@@ -103,17 +104,17 @@ export function StoreLifecycle({ store }: { store: Store }) {
                 )
               }
             >
-              Fermer pour toujours
+              {t('Fermer pour toujours', 'Close forever')}
             </Button>
           </>
         }
       >
         <div className="space-y-3 text-sm text-muted">
-          <p>Les pages de la boutique et ses liens ne fonctionneront plus, et elle disparaîtra de ton tableau de bord. Tu ne pourras pas la rouvrir toi-même.</p>
+          <p>{t('Les pages de la boutique et ses liens ne fonctionneront plus, et elle disparaîtra de ton tableau de bord. Tu ne pourras pas la rouvrir toi-même.', 'The store pages and links will stop working, and the store will disappear from your dashboard. You will not be able to reopen it yourself.')}</p>
           <p>
-            Pour confirmer, tape le nom de la boutique : <b className="text-fg">{store.name}</b>
+            {t('Pour confirmer, tape le nom de la boutique :', 'To confirm, type the store name:')} <b className="text-fg">{store.name}</b>
           </p>
-          <Input label="Nom de la boutique" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <Input label={t('Nom de la boutique', 'Store name')} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </div>
       </Dialog>
     </Card>

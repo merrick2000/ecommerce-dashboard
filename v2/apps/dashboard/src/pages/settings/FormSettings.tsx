@@ -7,6 +7,7 @@ import { useCheckoutSettings, useSaveCheckoutSettings } from '@/hooks/resources'
 import { serverErrors, validate } from '@/lib/form'
 import { SaveBar } from '@/components/SaveBar'
 import { normalizeForm, OrderFormBuilder } from './OrderFormBuilder'
+import { t } from '@/lib/i18n'
 
 /** Formulaire de commande de la boutique : s'applique à tous les produits (sauf formulaire propre au produit). */
 export function FormSettings({ canEdit }: { canEdit: boolean }) {
@@ -31,7 +32,7 @@ function Editor({ initial, canEdit }: { initial: OrderForm; canEdit: boolean }) 
     e.preventDefault()
     const v = validate(orderFormSchema, form)
     if (v.errors) {
-      toast.error(Object.values(v.errors)[0] ?? 'Certains champs sont à corriger')
+      toast.error(Object.values(v.errors)[0] ?? t('Certains champs sont à corriger', 'Some fields need fixing'))
       return
     }
     // Les autres réglages de la page de vente sont renvoyés tels quels (dernière version connue).
@@ -42,11 +43,11 @@ function Editor({ initial, canEdit }: { initial: OrderForm; canEdit: boolean }) 
       {
         onSuccess: () => {
           setBase(JSON.stringify(form))
-          toast.success('Formulaire de commande mis à jour')
+          toast.success(t('Formulaire de commande mis à jour', 'Order form updated'))
         },
         onError: (err) => {
           const fe = serverErrors(err)
-          toast.error(fe ? (Object.values(fe)[0] ?? 'Données invalides') : err)
+          toast.error(fe ? (Object.values(fe)[0] ?? t('Données invalides', 'Invalid data')) : err)
         },
       },
     )
@@ -54,8 +55,8 @@ function Editor({ initial, canEdit }: { initial: OrderForm; canEdit: boolean }) 
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <p className="text-sm text-muted">S’applique à tous vos produits. Un produit peut avoir son propre formulaire (éditeur produit, onglet Paiement).</p>
-      <OrderFormBuilder value={form} onChange={setForm} storeName={store?.name ?? 'Ma boutique'} currency={store?.currency ?? 'XOF'} disabled={!canEdit} />
+      <p className="text-sm text-muted">{t('S’applique à tous vos produits. Un produit peut avoir son propre formulaire (éditeur produit, onglet Paiement).', 'Applies to all your products. A product can have its own form (product editor, Payment tab).')}</p>
+      <OrderFormBuilder value={form} onChange={setForm} storeName={store?.name ?? t('Ma boutique', 'My store')} currency={store?.currency ?? 'XOF'} disabled={!canEdit} />
       {canEdit && <SaveBar submit dirty={dirty} saving={save.isPending} onDiscard={() => setForm(JSON.parse(base) as typeof form)} />}
     </form>
   )

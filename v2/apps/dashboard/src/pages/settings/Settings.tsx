@@ -6,13 +6,14 @@ import { FormSettings } from './FormSettings'
 import { IntegrationsSettings } from './IntegrationsSettings'
 import { PaymentsSettings } from './PaymentsSettings'
 import { StoreSettings } from './StoreSettings'
+import { t } from '@/lib/i18n'
 
 const TABS = [
-  { id: 'store', label: 'Boutique', perm: 'store.settings' },
-  { id: 'checkout', label: 'Page de vente', perm: 'store.settings' },
-  { id: 'form', label: 'Formulaire de commande', perm: 'store.settings' },
-  { id: 'payments', label: 'Paiements', perm: 'payments.manage' },
-  { id: 'integrations', label: 'Intégrations', perm: 'integrations.manage' },
+  { id: 'store', get label() { return t('Boutique', 'Store') }, perm: 'store.settings' },
+  { id: 'checkout', get label() { return t('Page de vente', 'Sales page') }, perm: 'store.settings' },
+  { id: 'form', get label() { return t('Formulaire de commande', 'Order form') }, perm: 'store.settings' },
+  { id: 'payments', get label() { return t('Paiements', 'Payments') }, perm: 'payments.manage' },
+  { id: 'integrations', get label() { return t('Intégrations', 'Integrations') }, perm: 'integrations.manage' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -28,8 +29,8 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Paramètres" />
-      <div className="scrollbar-none -mx-4 mb-5 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Sections des paramètres">
+      <PageHeader title={t('Paramètres', 'Settings')} />
+      <div className="scrollbar-none -mx-4 mb-5 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" role="tablist" aria-label={t('Sections des paramètres', 'Settings sections')}>
         <div className="flex w-max gap-1">
           {tabs.map((t) => (
             <button
@@ -46,7 +47,7 @@ export default function Settings() {
         </div>
       </div>
       {!canEdit && tab !== 'payments' && tab !== 'integrations' && (
-        <p className="mb-4 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">Lecture seule : seuls le propriétaire et les administrateurs peuvent modifier ces réglages.</p>
+        <p className="mb-4 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">{t('Lecture seule : seuls le propriétaire et les administrateurs peuvent modifier ces réglages.', 'Read only: only the owner and admins can change these settings.')}</p>
       )}
       <div role="tabpanel" className={tab === 'form' ? 'max-w-6xl' : 'max-w-3xl'}>
         {tab === 'store' && <StoreSettings canEdit={canEdit} />}

@@ -15,35 +15,36 @@ import { Badge, Button, Card, cx, Input, Segmented, Select, Switch, TagInput, Te
 import { useCurrentStore } from '@/hooks/auth'
 import { useProducts } from '@/hooks/resources'
 import { LiveFormPreview } from './LiveFormPreview'
+import { intlLocale, lmap, t } from '@/lib/i18n'
 
-export const BUILTIN_LABEL: Record<string, string> = {
-  variant: 'Choix (variante)',
-  quantity: 'Quantité / offres',
-  name: 'Nom complet',
-  phone: 'Téléphone',
-  email: 'Email',
-  city: 'Ville / zone de livraison',
-  address: 'Quartier, repère',
-  note: 'Note pour le livreur',
-}
+export const BUILTIN_LABEL: Record<string, string> = lmap({
+  variant: ['Choix (variante)', 'Choice (variant)'],
+  quantity: ['Quantité / offres', 'Quantity / offers'],
+  name: ['Nom complet', 'Full name'],
+  phone: ['Téléphone', 'Phone'],
+  email: ['Email', 'Email'],
+  city: ['Ville / zone de livraison', 'City / delivery area'],
+  address: ['Quartier, repère', 'Neighborhood, landmark'],
+  note: ['Note pour le livreur', 'Note for the delivery person'],
+})
 
-const TYPE_LABEL: Record<CustomFieldType, string> = {
-  text: 'Texte court',
-  textarea: 'Texte long',
-  number: 'Nombre',
-  select: 'Liste déroulante',
-  radio: 'Choix unique',
-  checkbox: 'Cases à cocher',
-  date: 'Date',
-}
+const TYPE_LABEL: Record<CustomFieldType, string> = lmap({
+  text: ['Texte court', 'Short text'],
+  textarea: ['Texte long', 'Long text'],
+  number: ['Nombre', 'Number'],
+  select: ['Liste déroulante', 'Dropdown list'],
+  radio: ['Choix unique', 'Single choice'],
+  checkbox: ['Cases à cocher', 'Checkboxes'],
+  date: ['Date', 'Date'],
+})
 
 /** Ce que le vendeur ne peut pas changer, et pourquoi. */
-const LOCKS: Record<string, string> = {
-  name: 'Toujours visible et obligatoire.',
-  phone: 'Toujours visible et obligatoire : c’est le numéro appelé pour confirmer.',
-  city: 'Toujours demandée pour un produit physique : elle fixe les frais de livraison.',
-  variant: 'Affiché seulement si le produit a des variantes.',
-}
+const LOCKS: Record<string, string> = lmap({
+  name: ['Toujours visible et obligatoire.', 'Always visible and required.'],
+  phone: ['Toujours visible et obligatoire : c’est le numéro appelé pour confirmer.', 'Always visible and required: this is the number called to confirm.'],
+  city: ['Toujours demandée pour un produit physique : elle fixe les frais de livraison.', 'Always asked for a physical product: it sets the delivery fee.'],
+  variant: ['Affiché seulement si le produit a des variantes.', 'Shown only if the product has variants.'],
+})
 const PHYSICAL_ONLY = new Set(['variant', 'quantity', 'city', 'address', 'note'])
 
 /** Liste complète et ordonnée (tous les champs intégrés présents), prête à être éditée. */
@@ -54,14 +55,14 @@ export function normalizeForm(form: OrderForm | null | undefined): OrderForm {
 
 const newKey = () => `cf_${Math.random().toString(36).slice(2, 8)}`
 
-const TEXT_FIELDS: { key: keyof Omit<OrderFormTexts, 'reassurance'>; label: string; hint?: string; long?: boolean }[] = [
-  { key: 'title', label: 'Titre du formulaire', hint: 'Vide : « Passer ma commande ».' },
-  { key: 'subtitle', label: 'Sous-titre', hint: 'Vide : nom du produit et prix.', long: true },
-  { key: 'submitCod', label: 'Bouton (paiement à la livraison)', hint: 'Vide : « Commander (paiement à la livraison) ».' },
-  { key: 'submitOnline', label: 'Bouton (paiement en ligne)', hint: 'Vide : texte du bouton de la page de vente | total.' },
-  { key: 'footnote', label: 'Texte sous le bouton', hint: 'Vide : texte par défaut selon le mode de paiement.', long: true },
-  { key: 'successTitle', label: 'Titre après commande', hint: 'Vide : « Merci {prenom} ! ».' },
-  { key: 'successMessage', label: 'Message après commande', hint: 'Vide : numéro de commande et « Nous vous appelons très vite… ».', long: true },
+const TEXT_FIELDS: { key: keyof Omit<OrderFormTexts, 'reassurance'>; readonly label: string; readonly hint?: string; long?: boolean }[] = [
+  { key: 'title', get label() { return t('Titre du formulaire', 'Form title') }, get hint() { return t('Vide : « Passer ma commande ».', 'Empty: "Place my order".') } },
+  { key: 'subtitle', get label() { return t('Sous-titre', 'Subtitle') }, get hint() { return t('Vide : nom du produit et prix.', 'Empty: product name and price.') }, long: true },
+  { key: 'submitCod', get label() { return t('Bouton (paiement à la livraison)', 'Button (cash on delivery)') }, get hint() { return t('Vide : « Commander (paiement à la livraison) ».', 'Empty: "Order (cash on delivery)".') } },
+  { key: 'submitOnline', get label() { return t('Bouton (paiement en ligne)', 'Button (online payment)') }, get hint() { return t('Vide : texte du bouton de la page de vente | total.', 'Empty: sales page button text | total.') } },
+  { key: 'footnote', get label() { return t('Texte sous le bouton', 'Text under the button') }, get hint() { return t('Vide : texte par défaut selon le mode de paiement.', 'Empty: default text based on the payment method.') }, long: true },
+  { key: 'successTitle', get label() { return t('Titre après commande', 'Title after ordering') }, get hint() { return t('Vide : « Merci {prenom} ! ».', 'Empty: "Thank you {prenom}!".') } },
+  { key: 'successMessage', get label() { return t('Message après commande', 'Message after ordering') }, get hint() { return t('Vide : numéro de commande et « Nous vous appelons très vite… ».', 'Empty: order number and "We will call you very soon…".') }, long: true },
 ]
 
 /**
@@ -189,7 +190,7 @@ export function OrderFormBuilder({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
-        <Card title="Champs" description="Glissez la poignée pour changer l’ordre. Les champs grisés ne s’appliquent pas au type de produit de l’aperçu.">
+        <Card title={t('Champs', 'Fields')} description={t('Glissez la poignée pour changer l’ordre. Les champs grisés ne s’appliquent pas au type de produit de l’aperçu.', 'Drag the handle to change the order. Grayed-out fields do not apply to the preview product type.')}>
           <ul ref={listRef} className={cx('divide-y divide-line', dragKey && 'select-none')}>
             {fields.map((f, i) => {
               const lock = LOCKS[f.key]
@@ -210,17 +211,17 @@ export function OrderFormBuilder({
                       className={cx('-ml-1 touch-none rounded-md p-1 text-subtle hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent', dragKey === f.key ? 'cursor-grabbing text-accent' : 'cursor-grab')}
                       onPointerDown={(e) => startDrag(e, f.key)}
                       onKeyDown={(e) => dragKeys(e, i, f.key)}
-                      aria-label={`Déplacer « ${title} » (flèches haut et bas)`}
-                      title="Glisser pour déplacer"
+                      aria-label={t(`Déplacer « ${title} » (flèches haut et bas)`, `Move "${title}" (up and down arrows)`)}
+                      title={t('Glisser pour déplacer', 'Drag to move')}
                     >
                       <GripVertical className="size-4" />
                     </button>
                     <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen(expanded ? null : f.key)} aria-expanded={expanded}>
                       <span className={cx('truncate text-sm font-medium', !f.visible && 'text-muted line-through')}>{title}</span>
                       {!f.builtin && <Badge>{TYPE_LABEL[f.type ?? 'text']}</Badge>}
-                      {f.builtin && PHYSICAL_ONLY.has(f.key) && <Badge>Physique</Badge>}
-                      {f.visible && f.required && <Badge tone="amber">Obligatoire</Badge>}
-                      {f.width === 'half' && <Badge>Demi-largeur</Badge>}
+                      {f.builtin && PHYSICAL_ONLY.has(f.key) && <Badge>{t('Physique', 'Physical')}</Badge>}
+                      {f.visible && f.required && <Badge tone="amber">{t('Obligatoire', 'Required')}</Badge>}
+                      {f.width === 'half' && <Badge>{t('Demi-largeur', 'Half width')}</Badge>}
                       <ChevronDown className={cx('ml-auto size-4 shrink-0 text-muted transition-transform', expanded && 'rotate-180')} />
                     </button>
                     {lockedVisible ? (
@@ -228,7 +229,7 @@ export function OrderFormBuilder({
                         <Lock className="size-4" />
                       </span>
                     ) : (
-                      <button type="button" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => patchField(f.key, { visible: !f.visible })} aria-label={f.visible ? `Masquer ${title}` : `Afficher ${title}`}>
+                      <button type="button" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => patchField(f.key, { visible: !f.visible })} aria-label={f.visible ? `${t('Masquer', 'Hide')} ${title}` : `${t('Afficher', 'Show')} ${title}`}>
                         {f.visible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
                       </button>
                     )}
@@ -236,44 +237,44 @@ export function OrderFormBuilder({
                   {expanded && (
                     <div className="mt-3 grid gap-3 rounded-lg bg-surface-2/60 p-3 sm:grid-cols-2">
                       {lock && <p className="text-[13px] text-muted sm:col-span-2">{lock}</p>}
-                      {f.key === 'email' && <p className="text-[13px] text-muted sm:col-span-2">Toujours obligatoire pour un produit digital (le client y reçoit son accès).</p>}
+                      {f.key === 'email' && <p className="text-[13px] text-muted sm:col-span-2">{t('Toujours obligatoire pour un produit digital (le client y reçoit son accès).', 'Always required for a digital product (the customer receives their access there).')}</p>}
                       {!f.builtin && (
-                        <Select label="Type" value={f.type ?? 'text'} onChange={(e) => patchField(f.key, { type: e.target.value as CustomFieldType })} options={CUSTOM_FIELD_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} />
+                        <Select label={t('Type', 'Type')} value={f.type ?? 'text'} onChange={(e) => patchField(f.key, { type: e.target.value as CustomFieldType })} options={CUSTOM_FIELD_TYPES.map((tp) => ({ value: tp, label: TYPE_LABEL[tp] }))} />
                       )}
-                      <Input label="Libellé" placeholder={f.builtin ? BUILTIN_LABEL[f.key] : ''} value={f.label} maxLength={80} onChange={(e) => patchField(f.key, { label: e.target.value })} />
+                      <Input label={t('Libellé', 'Label')} placeholder={f.builtin ? BUILTIN_LABEL[f.key] : ''} value={f.label} maxLength={80} onChange={(e) => patchField(f.key, { label: e.target.value })} />
                       {f.key !== 'variant' && f.key !== 'quantity' && f.type !== 'radio' && f.type !== 'checkbox' && (
-                        <Input label="Texte indicatif" optional value={f.placeholder} maxLength={120} onChange={(e) => patchField(f.key, { placeholder: e.target.value })} />
+                        <Input label={t('Texte indicatif', 'Placeholder text')} optional value={f.placeholder} maxLength={120} onChange={(e) => patchField(f.key, { placeholder: e.target.value })} />
                       )}
-                      <Input label="Aide sous le champ" optional value={f.help} maxLength={200} onChange={(e) => patchField(f.key, { help: e.target.value })} wrapClass="sm:col-span-2" />
+                      <Input label={t('Aide sous le champ', 'Help under the field')} optional value={f.help} maxLength={200} onChange={(e) => patchField(f.key, { help: e.target.value })} wrapClass="sm:col-span-2" />
                       {(f.type === 'select' || f.type === 'radio' || f.type === 'checkbox') && (
                         <div className="sm:col-span-2">
                           <TagInput
-                            label="Options"
-                            placeholder="Ajoutez une option puis Entrée"
+                            label={t('Options', 'Options')}
+                            placeholder={t('Ajoutez une option puis Entrée', 'Add an option then press Enter')}
                             value={f.options}
                             onChange={(options) => patchField(f.key, { options: options.slice(0, 30) })}
-                            hint={f.type === 'checkbox' ? 'Sans option : une seule case « Oui » (accord, consentement).' : 'Au moins une option.'}
+                            hint={f.type === 'checkbox' ? t('Sans option : une seule case « Oui » (accord, consentement).', 'No options: a single "Yes" box (agreement, consent).') : t('Au moins une option.', 'At least one option.')}
                           />
                         </div>
                       )}
                       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
                         {!lockedVisible && f.key !== 'quantity' && (
-                          <Switch checked={f.required} onChange={(required) => patchField(f.key, { required, visible: required ? true : f.visible })} label="Obligatoire" />
+                          <Switch checked={f.required} onChange={(required) => patchField(f.key, { required, visible: required ? true : f.visible })} label={t('Obligatoire', 'Required')} />
                         )}
                         {f.key !== 'variant' && (
                           <Segmented
-                            label="Largeur"
+                            label={t('Largeur', 'Width')}
                             value={f.width}
                             onChange={(width) => patchField(f.key, { width })}
                             options={[
-                              { value: 'full', label: 'Pleine largeur' },
-                              { value: 'half', label: 'Demi-largeur' },
+                              { value: 'full', label: t('Pleine largeur', 'Full width') },
+                              { value: 'half', label: t('Demi-largeur', 'Half width') },
                             ]}
                           />
                         )}
                         {!f.builtin && (
                           <Button size="sm" variant="ghost" className="ml-auto text-red-600" onClick={() => setFields(fields.filter((x) => x.key !== f.key))}>
-                            <Trash2 className="size-3.5" /> Supprimer
+                            <Trash2 className="size-3.5" /> {t('Supprimer', 'Delete')}
                           </Button>
                         )}
                       </div>
@@ -284,15 +285,15 @@ export function OrderFormBuilder({
             })}
           </ul>
           <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
-            <Select label="Ajouter un champ" value={addType} onChange={(e) => setAddType(e.target.value as CustomFieldType)} options={CUSTOM_FIELD_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} wrapClass="min-w-44" />
+            <Select label={t('Ajouter un champ', 'Add a field')} value={addType} onChange={(e) => setAddType(e.target.value as CustomFieldType)} options={CUSTOM_FIELD_TYPES.map((tp) => ({ value: tp, label: TYPE_LABEL[tp] }))} wrapClass="min-w-44" />
             <Button onClick={addField} disabled={fields.length >= 40}>
-              <Plus className="size-4" /> Ajouter
+              <Plus className="size-4" /> {t('Ajouter', 'Add')}
             </Button>
           </div>
         </Card>
 
-        <Card title="Textes" description="Cliquez dans un texte puis sur une variable pour l’insérer. Les valeurs se mettent à jour en direct chez le client.">
-          <div className="mb-4 flex flex-wrap gap-1.5" aria-label="Variables">
+        <Card title={t('Textes', 'Texts')} description={t('Cliquez dans un texte puis sur une variable pour l’insérer. Les valeurs se mettent à jour en direct chez le client.', 'Click in a text then on a variable to insert it. Values update live for the customer.')}>
+          <div className="mb-4 flex flex-wrap gap-1.5" aria-label={t('Variables', 'Variables')}>
             {FORM_VARIABLES.map((v) => (
               <button
                 key={v.key}
@@ -325,45 +326,45 @@ export function OrderFormBuilder({
             )}
           </div>
           <div className="mt-4 space-y-2">
-            <p className="text-sm font-medium">Mentions de réassurance (sous le bouton)</p>
+            <p className="text-sm font-medium">{t('Mentions de réassurance (sous le bouton)', 'Trust notes (under the button)')}</p>
             {value.texts.reassurance.map((r, i) => (
               <div key={i} className="flex gap-2">
                 <Input
-                  aria-label={`Mention ${i + 1}`}
+                  aria-label={`${t('Mention', 'Note')} ${i + 1}`}
                   value={r}
                   maxLength={120}
                   onFocus={(e) => (active.current = { key: `r${i}`, el: e.currentTarget })}
                   onChange={(e) => setTexts({ reassurance: value.texts.reassurance.map((x, k) => (k === i ? e.target.value : x)) })}
                   wrapClass="flex-1"
                 />
-                <Button variant="ghost" aria-label={`Retirer la mention ${i + 1}`} onClick={() => setTexts({ reassurance: value.texts.reassurance.filter((_, k) => k !== i) })}>
+                <Button variant="ghost" aria-label={`${t('Retirer la mention', 'Remove note')} ${i + 1}`} onClick={() => setTexts({ reassurance: value.texts.reassurance.filter((_, k) => k !== i) })}>
                   <Trash2 className="size-4" />
                 </Button>
               </div>
             ))}
             {value.texts.reassurance.length < 6 && (
-              <Button size="sm" onClick={() => setTexts({ reassurance: [...value.texts.reassurance, 'Livraison rapide à {ville}'] })}>
-                <Plus className="size-3.5" /> Ajouter une mention
+              <Button size="sm" onClick={() => setTexts({ reassurance: [...value.texts.reassurance, t('Livraison rapide à {ville}', 'Fast delivery to {ville}')] })}>
+                <Plus className="size-3.5" /> {t('Ajouter une mention', 'Add a note')}
               </Button>
             )}
           </div>
           <div className="mt-4 border-t border-line pt-4">
-            <Switch checked={value.showPromo} onChange={(showPromo) => onChange({ ...value, showPromo })} label="Proposer le champ « code promo »" description="Un lien ?promo=CODE continue de s’appliquer même si le champ est masqué." />
+            <Switch checked={value.showPromo} onChange={(showPromo) => onChange({ ...value, showPromo })} label={t('Proposer le champ « code promo »', 'Show the "promo code" field')} description={t('Un lien ?promo=CODE continue de s’appliquer même si le champ est masqué.', 'A ?promo=CODE link still applies even if the field is hidden.')} />
           </div>
         </Card>
       </fieldset>
 
       <div className="lg:sticky lg:top-4">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold">Aperçu</p>
+          <p className="text-sm font-semibold">{t('Aperçu', 'Preview')}</p>
           {!product && (
             <Segmented
-              label="Type de produit de l’aperçu"
+              label={t('Type de produit de l’aperçu', 'Preview product type')}
               value={previewType}
               onChange={setChosenType}
               options={[
-                { value: 'physical', label: 'Physique' },
-                { value: 'digital', label: 'Digital' },
+                { value: 'physical', label: t('Physique', 'Physical') },
+                { value: 'digital', label: t('Digital', 'Digital') },
               ]}
             />
           )}
@@ -376,9 +377,9 @@ export function OrderFormBuilder({
               <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] text-muted">
                 {product
                   ? product.id
-                    ? 'Activez et enregistrez ce produit pour voir l’aperçu réel. Voici une simulation.'
-                    : 'Enregistrez ce produit pour voir l’aperçu réel. Voici une simulation.'
-                  : `Créez un produit ${previewType === 'physical' ? 'physique' : 'digital'} actif pour voir l’aperçu réel. Voici une simulation.`}
+                    ? t('Activez et enregistrez ce produit pour voir l’aperçu réel. Voici une simulation.', 'Activate and save this product to see the live preview. Here is a simulation.')
+                    : t('Enregistrez ce produit pour voir l’aperçu réel. Voici une simulation.', 'Save this product to see the live preview. Here is a simulation.')
+                  : previewType === 'physical' ? t('Créez un produit physique actif pour voir l’aperçu réel. Voici une simulation.', 'Create an active physical product to see the live preview. Here is a simulation.') : t('Créez un produit digital actif pour voir l’aperçu réel. Voici une simulation.', 'Create an active digital product to see the live preview. Here is a simulation.')}
               </p>
             )}
             <OrderFormPreview form={value} productType={previewType} storeName={storeName} currency={currency} />
@@ -394,16 +395,16 @@ export function OrderFormPreview({ form, productType, storeName, currency }: { f
   const physical = productType === 'physical'
   const fields = resolveFormFields(form, productType)
   const devise = currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency
-  const fmt = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} ${devise}`
+  const fmt = (n: number) => `${new Intl.NumberFormat(intlLocale()).format(n)} ${devise}`
   const unit = physical ? 15000 : 9900
   const fee = physical ? 1000 : 0
   const vars = {
-    produit: physical ? 'Montre connectée X1' : 'Formation Excel',
+    produit: physical ? t('Montre connectée X1', 'X1 smartwatch') : t('Formation Excel', 'Excel course'),
     prix: fmt(unit),
     quantite: 1,
-    offre: '1 unité',
+    offre: t('1 unité', '1 unit'),
     sous_total: fmt(unit),
-    livraison: physical ? fmt(fee) : 'Gratuite',
+    livraison: physical ? fmt(fee) : t('Gratuite', 'Free'),
     total: fmt(unit + fee),
     devise,
     ville: physical ? 'Cotonou' : '',
@@ -412,23 +413,23 @@ export function OrderFormPreview({ form, productType, storeName, currency }: { f
     commande: 'ZR-AB12CD',
   }
   const tx = (s: string) => interpolate(s, vars)
-  const t = form.texts
+  const ft = form.texts
   const cod = physical
-  const submit = cod ? (t.submitCod ? tx(t.submitCod) : 'Commander (paiement à la livraison)') : t.submitOnline ? tx(t.submitOnline) : `Acheter maintenant | ${vars.total}`
-  const footnote = t.footnote ? tx(t.footnote) : cod ? 'Vous payez en espèces à la réception. Nous vous appelons pour confirmer.' : 'Paiement 100 % sécurisé par Mobile Money'
+  const submit = cod ? (ft.submitCod ? tx(ft.submitCod) : t('Commander (paiement à la livraison)', 'Order (cash on delivery)')) : ft.submitOnline ? tx(ft.submitOnline) : `${t('Acheter maintenant', 'Buy now')} | ${vars.total}`
+  const footnote = ft.footnote ? tx(ft.footnote) : cod ? t('Vous payez en espèces à la réception. Nous vous appelons pour confirmer.', 'You pay in cash on delivery. We will call you to confirm.') : t('Paiement 100 % sécurisé par Mobile Money', '100% secure payment by Mobile Money')
   const box = 'h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-[13px] text-subtle flex items-center'
 
   const render = (f: OrderFormField) => {
     if (!f.visible && !(f.builtin && (f.key === 'variant' || f.key === 'quantity'))) return null
     if (f.key === 'quantity' && !f.visible) return null
-    const label = f.label ? tx(f.label) : f.builtin ? BUILTIN_LABEL[f.key]!.replace(' (variante)', '').replace(' / offres', '') : f.key
-    const optional = !f.required && f.key !== 'variant' && f.key !== 'quantity' ? ' (facultatif)' : ''
+    const label = f.label ? tx(f.label) : f.builtin ? BUILTIN_LABEL[f.key]!.replace(' (variante)', '').replace(' / offres', '').replace(' (variant)', '').replace(' / offers', '') : f.key
+    const optional = !f.required && f.key !== 'variant' && f.key !== 'quantity' ? t(' (facultatif)', ' (optional)') : ''
     const span = f.width === 'half' ? 'col-span-1' : 'col-span-2'
     let control
     if (f.key === 'variant')
       control = (
         <div className="flex gap-1.5">
-          {['Noir', 'Argent'].map((x, i) => (
+          {[t('Noir', 'Black'), t('Argent', 'Silver')].map((x, i) => (
             <span key={x} className={cx('rounded-full border px-3 py-1 text-[12px]', i === 0 ? 'border-accent bg-accent/10' : 'border-line-strong')}>
               {x}
             </span>
@@ -444,14 +445,14 @@ export function OrderFormPreview({ form, productType, storeName, currency }: { f
     else if (f.type === 'radio' || f.type === 'checkbox')
       control = (
         <div className="flex flex-wrap gap-1.5">
-          {(f.options.length ? f.options : ['Oui']).map((o) => (
+          {(f.options.length ? f.options : [t('Oui', 'Yes')]).map((o) => (
             <span key={o} className="rounded-full border border-line-strong px-3 py-1 text-[12px]">
               {o}
             </span>
           ))}
         </div>
       )
-    else control = <div className={cx(box, f.type === 'textarea' || f.key === 'note' ? 'h-16 items-start pt-2' : '')}>{f.placeholder ? tx(f.placeholder) : f.type === 'select' || f.key === 'city' ? 'Choisissez…' : ''}</div>
+    else control = <div className={cx(box, f.type === 'textarea' || f.key === 'note' ? 'h-16 items-start pt-2' : '')}>{f.placeholder ? tx(f.placeholder) : f.type === 'select' || f.key === 'city' ? t('Choisissez…', 'Choose…') : ''}</div>
     return (
       <div key={f.key} className={cx(span, 'space-y-1')}>
         <p className="text-[13px] font-semibold">
@@ -467,30 +468,30 @@ export function OrderFormPreview({ form, productType, storeName, currency }: { f
   return (
     <div className="space-y-3">
       <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-        <p className="text-lg font-bold">{t.title ? tx(t.title) : 'Passer ma commande'}</p>
-        <p className="mb-3 text-[13px] whitespace-pre-line text-muted">{t.subtitle ? tx(t.subtitle) : `${vars.produit} · ${vars.prix}`}</p>
+        <p className="text-lg font-bold">{ft.title ? tx(ft.title) : t('Passer ma commande', 'Place my order')}</p>
+        <p className="mb-3 text-[13px] whitespace-pre-line text-muted">{ft.subtitle ? tx(ft.subtitle) : `${vars.produit} · ${vars.prix}`}</p>
         <div className="grid grid-cols-2 gap-3">{fields.map(render)}</div>
-        {form.showPromo && <p className="mt-3 text-[13px] text-muted underline">Vous avez un code promo ?</p>}
+        {form.showPromo && <p className="mt-3 text-[13px] text-muted underline">{t('Vous avez un code promo ?', 'Have a promo code?')}</p>}
         <dl className="mt-3 space-y-1 rounded-lg bg-surface-2 p-3 text-[13px]">
           <div className="flex justify-between">
-            <dt className="text-muted">Sous-total</dt>
+            <dt className="text-muted">{t('Sous-total', 'Subtotal')}</dt>
             <dd>{vars.sous_total}</dd>
           </div>
           {physical && (
             <div className="flex justify-between">
-              <dt className="text-muted">Livraison</dt>
+              <dt className="text-muted">{t('Livraison', 'Delivery')}</dt>
               <dd>{vars.livraison}</dd>
             </div>
           )}
           <div className="flex justify-between font-bold">
-            <dt>Total</dt>
+            <dt>{t('Total', 'Total')}</dt>
             <dd>{vars.total}</dd>
           </div>
         </dl>
         <div className="mt-3 rounded-xl bg-accent px-3 py-3 text-center text-sm font-bold text-white">{submit}</div>
-        {t.reassurance.length > 0 && (
+        {ft.reassurance.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-[12px] text-muted">
-            {t.reassurance.map((r, i) => (
+            {ft.reassurance.map((r, i) => (
               <li key={i}>
                 <span className="font-bold text-green-600">✓</span> {tx(r)}
               </li>
@@ -500,9 +501,9 @@ export function OrderFormPreview({ form, productType, storeName, currency }: { f
         {footnote && <p className="mt-2 text-center text-[12px] whitespace-pre-line text-muted">{footnote}</p>}
       </div>
       <div className="rounded-2xl border border-line bg-surface p-4 text-center">
-        <p className="text-[11px] font-medium tracking-wide text-subtle uppercase">Après la commande</p>
-        <p className="mt-1 font-bold">{t.successTitle ? tx(t.successTitle) : `Merci ${vars.prenom} !`}</p>
-        <p className="text-[13px] whitespace-pre-line text-muted">{t.successMessage ? tx(t.successMessage) : `Votre commande n° ${vars.commande} est bien reçue. Nous vous appelons très vite pour confirmer la livraison.`}</p>
+        <p className="text-[11px] font-medium tracking-wide text-subtle uppercase">{t('Après la commande', 'After ordering')}</p>
+        <p className="mt-1 font-bold">{ft.successTitle ? tx(ft.successTitle) : t(`Merci ${vars.prenom} !`, `Thank you ${vars.prenom}!`)}</p>
+        <p className="text-[13px] whitespace-pre-line text-muted">{ft.successMessage ? tx(ft.successMessage) : t(`Votre commande n° ${vars.commande} est bien reçue. Nous vous appelons très vite pour confirmer la livraison.`, `Your order no. ${vars.commande} has been received. We will call you very soon to confirm delivery.`)}</p>
       </div>
     </div>
   )

@@ -9,6 +9,7 @@ import type { Store } from '@/lib/types'
 import { SaveBar } from '@/components/SaveBar'
 import { StoreLifecycle } from './StoreLifecycle'
 import { CustomDomainPanel } from './CustomDomainPanel'
+import { t } from '@/lib/i18n'
 
 const toForm = (s: Store) => ({
   name: s.name,
@@ -45,12 +46,12 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
     update.mutate(v.data, {
       onSuccess: (s) => {
         setForm(toForm(s))
-        toast.success('Boutique mise à jour')
+        toast.success(t('Boutique mise à jour', 'Store updated'))
       },
       onError: (err) => {
         const fe = serverErrors(err)
         if (fe) setErrors(fe)
-        else if (err instanceof Error && 'code' in err && err.code === 'store_taken') setErrors({ slug: 'Déjà utilisé', subdomain: 'Déjà utilisé', customDomain: 'Déjà utilisé' })
+        else if (err instanceof Error && 'code' in err && err.code === 'store_taken') setErrors({ slug: t('Déjà utilisé', 'Already taken'), subdomain: t('Déjà utilisé', 'Already taken'), customDomain: t('Déjà utilisé', 'Already taken') })
         else toast.error(err)
       },
     })
@@ -59,39 +60,39 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <fieldset disabled={!canEdit} className="space-y-4">
-        <Card collapsible title="Identité">
+        <Card collapsible title={t('Identité', 'Identity')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Nom" value={form.name} onChange={(e) => set({ name: e.target.value })} error={errors.name} />
-            <Input label="Identifiant (slug)" value={form.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase() })} error={errors.slug} autoCapitalize="off" />
-            <Select label="Devise" value={form.currency} onChange={(e) => set({ currency: e.target.value })} options={CURRENCIES.map((c) => ({ value: c, label: `${c} | ${CURRENCY_NAME[c] ?? c}` }))} error={errors.currency} />
-            <Select label="Langue" value={form.locale} onChange={(e) => set({ locale: e.target.value })} options={LOCALES.map((l) => ({ value: l, label: l === 'fr' ? 'Français' : 'English' }))} />
-            <Select label="Pays" value={form.country} onChange={(e) => set({ country: e.target.value })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} />
+            <Input label={t('Nom', 'Name')} value={form.name} onChange={(e) => set({ name: e.target.value })} error={errors.name} />
+            <Input label={t('Identifiant (slug)', 'Handle (slug)')} value={form.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase() })} error={errors.slug} autoCapitalize="off" />
+            <Select label={t('Devise', 'Currency')} value={form.currency} onChange={(e) => set({ currency: e.target.value })} options={CURRENCIES.map((c) => ({ value: c, label: `${c} | ${CURRENCY_NAME[c] ?? c}` }))} error={errors.currency} />
+            <Select label={t('Langue', 'Language')} value={form.locale} onChange={(e) => set({ locale: e.target.value })} options={LOCALES.map((l) => ({ value: l, label: l === 'fr' ? 'Français' : 'English' }))} />
+            <Select label={t('Pays', 'Country')} value={form.country} onChange={(e) => set({ country: e.target.value })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} />
           </div>
         </Card>
 
-        <Card collapsible title="Adresse web">
+        <Card collapsible title={t('Adresse web', 'Web address')}>
           <div className="space-y-4">
-            <Input label="Sous-domaine" value={form.subdomain} onChange={(e) => set({ subdomain: e.target.value.toLowerCase() })} error={errors.subdomain} suffix=".zurisell.store" autoCapitalize="off" />
+            <Input label={t('Sous-domaine', 'Subdomain')} value={form.subdomain} onChange={(e) => set({ subdomain: e.target.value.toLowerCase() })} error={errors.subdomain} suffix=".zurisell.store" autoCapitalize="off" />
             <div>
               <Input
-                label="Domaine personnalisé"
+                label={t('Domaine personnalisé', 'Custom domain')}
                 optional
-                placeholder="www.maboutique.com"
+                placeholder={t('www.maboutique.com', 'www.mystore.com')}
                 value={form.customDomain}
                 onChange={(e) => set({ customDomain: e.target.value.toLowerCase() })}
                 error={errors.customDomain}
                 autoCapitalize="off"
-                hint="Un domaine que vous avez acheté (Namecheap, GoDaddy, Hostinger, OVH…). Enregistrez : Zuri vous indique le réglage à faire, puis s’occupe du reste, certificat HTTPS compris. Gratuit."
+                hint={t('Un domaine que vous avez acheté (Namecheap, GoDaddy, Hostinger, OVH…). Enregistrez : Zuri vous indique le réglage à faire, puis s’occupe du reste, certificat HTTPS compris. Gratuit.', 'A domain you bought (Namecheap, GoDaddy, Hostinger, OVH…). Save: Zuri shows you the setting to add, then handles the rest, HTTPS certificate included. Free.')}
               />
               <CustomDomainPanel store={store} canEdit={canEdit} />
             </div>
           </div>
         </Card>
 
-        <Card collapsible title="Support client" description="Affiché aux clients sur les pages et dans les emails.">
+        <Card collapsible title={t('Support client', 'Customer support')} description={t('Affiché aux clients sur les pages et dans les emails.', 'Shown to customers on your pages and in emails.')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Téléphone" optional type="tel" inputMode="tel" value={form.supportPhone} onChange={(e) => set({ supportPhone: e.target.value })} error={errors.supportPhone} />
-            <Input label="Email" optional type="email" value={form.supportEmail} onChange={(e) => set({ supportEmail: e.target.value })} error={errors.supportEmail} />
+            <Input label={t('Téléphone', 'Phone')} optional type="tel" inputMode="tel" value={form.supportPhone} onChange={(e) => set({ supportPhone: e.target.value })} error={errors.supportPhone} />
+            <Input label={t('Email', 'Email')} optional type="email" value={form.supportEmail} onChange={(e) => set({ supportEmail: e.target.value })} error={errors.supportEmail} />
           </div>
         </Card>
       </fieldset>
