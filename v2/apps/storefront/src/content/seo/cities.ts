@@ -14,6 +14,20 @@ import { CITIES_W2_EUROPE_SUD } from './countries-w2-europe-sud'
 import { CITIES_W2_LATAM } from './countries-w2-latam'
 import { CITIES_W2_ASIE_SUD_EST } from './countries-w2-asie-sud-est'
 import { CITIES_W2_ASIE_SUD } from './countries-w2-asie-sud'
+import { CITIES_W3_EUROPE_OUEST } from './countries-w3-europe-ouest'
+import { CITIES_W3_EUROPE_NORD } from './countries-w3-europe-nord'
+import { CITIES_W3_EUROPE_CENTRE } from './countries-w3-europe-centre'
+import { CITIES_W3_BALKANS } from './countries-w3-balkans'
+import { CITIES_W3_MOYEN_ORIENT } from './countries-w3-moyen-orient'
+import { CITIES_W3_CAUCASE } from './countries-w3-caucase'
+import { CITIES_W3_AMERIQUE_SUD } from './countries-w3-amerique-sud'
+import { CITIES_W3_AMERIQUE_CENTRALE } from './countries-w3-amerique-centrale'
+import { CITIES_W3_CARAIBES } from './countries-w3-caraibes'
+import { CITIES_W3_ASIE_EST } from './countries-w3-asie-est'
+import { CITIES_W3_ASIE_AUTRES } from './countries-w3-asie-autres'
+import { CITIES_W3_OCEANIE } from './countries-w3-oceanie'
+import { CITIES_W3_AMERIQUE_NORD } from './countries-w3-amerique-nord'
+import { CITIES_W3_LOCALES } from './countries-w3-locales'
 import { isCodWorld } from './types'
 import type { CityPage, L10n, Lang } from './types'
 
@@ -72,6 +86,11 @@ const SOCIAL: Record<string, L10n> = {
   europe: { fr: 'une publicité Facebook, Instagram ou TikTok', en: 'a Facebook, Instagram or TikTok ad' },
   'amerique-latine': { fr: 'une publicité Facebook, Instagram ou TikTok, ou un message WhatsApp', en: 'a Facebook, Instagram or TikTok ad, or a WhatsApp message' },
   asie: { fr: 'une publicité sur les réseaux sociaux ou un message sur la messagerie la plus utilisée du pays', en: 'a social media ad or a message on the country’s most used messaging app' },
+  // Vague 3.
+  'europe-ouest': { fr: 'une publicité Instagram, TikTok ou Facebook, ou un message WhatsApp', en: 'an Instagram, TikTok or Facebook ad, or a WhatsApp message' },
+  'caucase-asie-centrale': { fr: 'une publicité Instagram ou Facebook, ou un message sur Telegram ou WhatsApp', en: 'an Instagram or Facebook ad, or a message on Telegram or WhatsApp' },
+  'amerique-nord': { fr: 'une publicité Instagram, TikTok ou Facebook, ou un message direct', en: 'an Instagram, TikTok or Facebook ad, or a direct message' },
+  oceanie: { fr: 'une publicité Instagram, TikTok ou Facebook, ou un message direct', en: 'an Instagram, TikTok or Facebook ad, or a direct message' },
 }
 
 const build = (d: CityData): CityPage => {
@@ -107,8 +126,47 @@ const build = (d: CityData): CityPage => {
 
   // Grands marchés du paiement à la livraison hors d'Afrique (vague 2) : livraison par coursier ou société de livraison
   // qui encaisse à la porte, paiement à la livraison seulement (pas de paiement en ligne Zuri dans ces pays).
+  // Vague 3, pays où le paiement à la livraison est minoritaire : transporteurs, points relais et casiers, paiement en ligne
+  // dominant. Zuri y sert surtout au vendeur qui livre lui-même (ou avec un livreur qui encaisse) ou propose le retrait.
+  if (c.codRare) {
+    const social = SOCIAL[c.region] ?? SOCIAL.europe!
+    return {
+      ...base,
+      description: {
+        fr: `Crée ta boutique en ligne à ${d.name} : commandes en 30 secondes, confirmation par message, zones de livraison (${a3}…), livraison par toi-même ou retrait. Gratuit.`,
+        en: `Start an online store in ${nE}: 30 second orders, confirmation by message, delivery zones (${a3}…), your own delivery or pickup. Free.`,
+      },
+      intro: {
+        fr: `${d.note.fr} Voici comment lancer ta boutique en ligne à ${d.name}, organiser tes zones de livraison quartier par quartier et confirmer chaque commande avant de livrer.`,
+        en: `${d.note.en} Here is how to launch your online store in ${nE}, organise delivery zones area by area and confirm every order before delivering.`,
+      },
+      local: [
+        {
+          fr: `À ${d.name}, la plupart des achats en ligne se paient en ligne (carte, virement ou portefeuille) et arrivent par transporteur, en point relais ou en casier. Zuri convient surtout si tu livres toi-même dans la ville, si tu proposes le retrait ou la remise en main propre, et si tes ventes commencent par ${social.fr} : le client commande en 30 secondes, tu confirmes par appel ou par message, puis tu livres.`,
+          en: `In ${nE}, most online purchases are paid online (card, bank transfer or wallet) and arrive by carrier, at a pickup point or in a locker. Zuri fits best if you deliver yourself within the city, offer pickup or hand delivery, and if your sales start with ${social.en}: customers order in 30 seconds, you confirm by call or message, then you deliver.`,
+        },
+        {
+          fr: `${priceFr} Le paiement en ligne n’est pas encore proposé par Zuri ${c.inName}. Le paiement à la livraison est possible quand tu livres toi-même ou avec un livreur qui encaisse pour toi, mais il est minoritaire dans le pays : dis clairement sur ta page comment le client paie.`,
+          en: `${priceEn} Online payment is not offered by Zuri in ${c.name.en} yet. Cash on delivery works when you deliver yourself or use a courier who collects for you, but it is a minority choice in the country: state clearly on your page how customers pay.`,
+        },
+      ],
+      delivery: [
+        { fr: `Crée des zones de livraison par quartier ou secteur (${a5}…) avec un prix et un délai pour chacune, et une zone « retrait » gratuite si tu proposes le retrait.`, en: `Create delivery zones by district or area (${a5}…) with a price and a delay for each, and a free “pickup” zone if you offer pickup.` },
+        d.tip,
+        { fr: 'Confirme chaque commande par appel ou par message, et fixe avec le client un créneau de livraison ou de retrait.', en: 'Confirm every order by call or message, and agree on a delivery or pickup slot with the customer.' },
+        { fr: 'Demande une adresse complète dans le formulaire (numéro, étage, code d’accès ou nom sur l’interphone) et un numéro joignable.', en: 'Ask for a full address in the form (number, floor, door code or name on the intercom) and a reachable number.' },
+        { fr: 'Suis ton taux de livraison par zone : si une zone pose problème, renforce la confirmation ou ajuste le prix de cette zone.', en: 'Track your delivery rate by zone: if one zone causes trouble, strengthen confirmation or adjust that zone’s price.' },
+      ],
+      faqs: [
+        freeFaq,
+        { q: { fr: `Comment fixer mes frais de livraison à ${d.name} ?`, en: `How should I set delivery fees in ${nE}?` }, a: { fr: `Pars de ton coût réel par zone (temps, carburant ou tarif du transporteur, par exemple pour ${a3}) et ajoute une petite marge. Sur Zuri, chaque zone a son prix, affiché automatiquement au client, et tu peux offrir la livraison au-dessus d’un montant.`, en: `Start from your real cost per zone (time, fuel or carrier rate, for example for ${a3}) and add a small margin. On Zuri, each zone has its own price, shown automatically to customers, and you can offer free delivery above a set amount.` } },
+        { q: { fr: `Quels moyens de paiement proposer à ${d.name} ?`, en: `Which payment methods can I offer in ${nE}?` }, a: { fr: `Avec Zuri ${c.inName}, le client paie à la livraison ou au retrait. Le paiement en ligne n’y est pas encore proposé par Zuri. Si tu demandes un acompte ou un virement, c’est sur ton propre compte, en dehors de Zuri.`, en: `With Zuri in ${c.name.en}, customers pay on delivery or at pickup. Online payment is not offered by Zuri there yet. If you ask for a deposit or a transfer, it goes to your own account, outside Zuri.` } },
+        { q: { fr: `Je ne livre pas moi-même à ${d.name}, comment faire ?`, en: `I do not deliver myself in ${nE}, what can I do?` }, a: { fr: 'Demande aux transporteurs et coursiers locaux s’ils proposent un envoi contre remboursement : quand il existe, il est souvent payant et moins courant que l’envoi prépayé. Sinon, propose le retrait chez toi ou la remise en main propre.', en: 'Ask local carriers and couriers whether they offer cash on delivery shipping: when it exists, it often costs extra and is less common than prepaid shipping. Otherwise, offer pickup or hand delivery.' } },
+      ],
+    }
+  }
   if (isCodWorld(c)) {
-    const social = SOCIAL[c.region]!
+    const social = SOCIAL[c.region] ?? SOCIAL.europe!
     return {
       ...base,
       local: [
@@ -164,7 +222,8 @@ const build = (d: CityData): CityPage => {
   }
 }
 
-export const CITIES: CityPage[] = [...D, ...CITIES_W1_AUSTRALE, ...CITIES_W1_NORD_EST, ...CITIES_W1_PETITS, ...CITIES_W2_GOLFE, ...CITIES_W2_EUROPE_EST, ...CITIES_W2_EUROPE_SUD, ...CITIES_W2_LATAM, ...CITIES_W2_ASIE_SUD_EST, ...CITIES_W2_ASIE_SUD].map(build)
+export const CITIES: CityPage[] = [...D, ...CITIES_W1_AUSTRALE, ...CITIES_W1_NORD_EST, ...CITIES_W1_PETITS, ...CITIES_W2_GOLFE, ...CITIES_W2_EUROPE_EST, ...CITIES_W2_EUROPE_SUD, ...CITIES_W2_LATAM, ...CITIES_W2_ASIE_SUD_EST, ...CITIES_W2_ASIE_SUD,
+  ...CITIES_W3_EUROPE_OUEST, ...CITIES_W3_EUROPE_NORD, ...CITIES_W3_EUROPE_CENTRE, ...CITIES_W3_BALKANS, ...CITIES_W3_MOYEN_ORIENT, ...CITIES_W3_CAUCASE, ...CITIES_W3_AMERIQUE_SUD, ...CITIES_W3_AMERIQUE_CENTRALE, ...CITIES_W3_CARAIBES, ...CITIES_W3_ASIE_EST, ...CITIES_W3_ASIE_AUTRES, ...CITIES_W3_OCEANIE, ...CITIES_W3_AMERIQUE_NORD, ...CITIES_W3_LOCALES].map(build)
 export const findCity = (slug: string) => CITIES.find((c) => c.slug === slug)
 /** Nom de la ville dans la langue de la page (nom anglais s'il diffère). */
 export const cityName = (c: { name: string; nameEn?: string }, lang: Lang) => (lang === 'en' && c.nameEn ? c.nameEn : c.name)

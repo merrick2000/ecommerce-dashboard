@@ -2,7 +2,8 @@ const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
 const FCFA = new Set(['XOF', 'XAF'])
 /** Devises sans centimes usuels (comme le storefront) : pas de « ,00 » sur 150 000 IDR. */
-const ZERO_DECIMAL = new Set(['GNF', 'CDF', 'KES', 'NGN', 'UGX', 'RWF', 'TZS', 'MWK', 'CLP', 'COP', 'IDR', 'VND', 'HUF', 'PKR', 'BDT', 'RSD'])
+const ZERO_DECIMAL = new Set(['GNF', 'CDF', 'KES', 'NGN', 'UGX', 'RWF', 'TZS', 'MWK', 'CLP', 'COP', 'IDR', 'VND', 'HUF', 'PKR', 'BDT', 'RSD',
+  'JPY', 'KRW', 'ISK', 'TWD', 'PYG', 'ARS', 'UYU', 'CRC', 'DOP', 'JMD', 'HTG', 'KZT', 'UZS', 'AMD', 'ALL', 'MKD', 'IQD', 'LBP', 'NPR', 'LKR', 'KHR', 'LAK', 'MNT'])
 
 /** 15 000 FCFA, 12,50 €… */
 export function money(amount: number | null | undefined, currency = 'XOF'): string {

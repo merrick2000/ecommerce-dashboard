@@ -85,14 +85,31 @@ const TOOL_URLS: Record<Lang, Record<string, string>> = {
   },
 }
 
+/**
+ * Pages « vendre en ligne sur place » des pays qui ont déjà une page diaspora (vague 3) : la page diaspora garde son adresse
+ * (/pays/vendre-en-ligne-france, « vendre en Afrique depuis la France ») ; la page locale prend la requête naturelle
+ * avec la préposition (« vendre en ligne en France », « sell online in France »). Clé interne = slug de données (france-local…).
+ */
+const LOCAL_URLS: Record<string, L10n> = {
+  'france-local': { fr: 'vendre-en-ligne-en-france', en: 'sell-online-in-france' },
+  'belgique-local': { fr: 'vendre-en-ligne-en-belgique', en: 'sell-online-in-belgium' },
+  'suisse-local': { fr: 'vendre-en-ligne-en-suisse', en: 'sell-online-in-switzerland' },
+  'royaume-uni-local': { fr: 'vendre-en-ligne-au-royaume-uni', en: 'sell-online-in-the-uk' },
+  'italie-local': { fr: 'vendre-en-ligne-en-italie', en: 'sell-online-in-italy' },
+  'espagne-local': { fr: 'vendre-en-ligne-en-espagne', en: 'sell-online-in-spain' },
+  'etats-unis-local': { fr: 'vendre-en-ligne-aux-etats-unis', en: 'sell-online-in-the-us' },
+  'canada-local': { fr: 'vendre-en-ligne-au-canada', en: 'sell-online-in-canada' },
+}
+
 let urlCache: Record<Kind, Record<Lang, Map<string, string>>> | null = null
 function urlMaps() {
   if (urlCache) return urlCache
   const m = (): Record<Lang, Map<string, string>> => ({ fr: new Map(), en: new Map() })
   const u: Record<Kind, Record<Lang, Map<string, string>>> = { countries: m(), cities: m(), guides: m(), alternatives: m(), comparisons: m(), niches: m(), best: m(), tools: m(), combos: m() }
   for (const c of COUNTRIES) {
-    u.countries.fr.set(c.slug, `vendre-en-ligne-${c.slug}`)
-    u.countries.en.set(c.slug, `sell-online-${slugify(c.name.en)}`)
+    const local = LOCAL_URLS[c.slug]
+    u.countries.fr.set(c.slug, local?.fr ?? `vendre-en-ligne-${c.slug}`)
+    u.countries.en.set(c.slug, local?.en ?? `sell-online-${slugify(c.name.en)}`)
   }
   for (const c of _CITIES) {
     u.cities.fr.set(c.slug, `vendre-en-ligne-${c.slug}`)
@@ -156,12 +173,19 @@ export const REGION_LABEL: Record<string, L10n> = {
   'afrique-nord': { fr: 'Afrique du Nord', en: 'North Africa' },
   'afrique-australe': { fr: 'Afrique australe', en: 'Southern Africa' },
   'ocean-indien': { fr: 'Océan Indien', en: 'Indian Ocean' },
-  diaspora: { fr: 'Diaspora', en: 'Diaspora' },
-  'moyen-orient': { fr: 'Golfe et Moyen-Orient', en: 'Gulf and Middle East' },
-  europe: { fr: 'Europe de l’Est et du Sud', en: 'Eastern and Southern Europe' },
-  'amerique-latine': { fr: 'Amérique latine', en: 'Latin America' },
+  diaspora: { fr: 'Diaspora : vendre vers l’Afrique', en: 'Diaspora: selling to Africa' },
+  'europe-ouest': { fr: 'Europe de l’Ouest et du Nord', en: 'Western and Northern Europe' },
+  europe: { fr: 'Europe centrale, de l’Est et du Sud', en: 'Central, Eastern and Southern Europe' },
+  'moyen-orient': { fr: 'Golfe, Turquie et Moyen-Orient', en: 'Gulf, Turkey and Middle East' },
+  'caucase-asie-centrale': { fr: 'Caucase et Asie centrale', en: 'Caucasus and Central Asia' },
+  'amerique-nord': { fr: 'Amérique du Nord', en: 'North America' },
+  'amerique-latine': { fr: 'Amérique latine et Caraïbes', en: 'Latin America and the Caribbean' },
   asie: { fr: 'Asie', en: 'Asia' },
+  oceanie: { fr: 'Océanie', en: 'Oceania' },
 }
+/** Ordre d'affichage des régions sur l'index des pays. */
+export const REGION_ORDER = ['afrique-ouest', 'afrique-centrale', 'afrique-est', 'afrique-nord', 'afrique-australe', 'ocean-indien', 'diaspora', 'europe-ouest', 'europe',
+  'moyen-orient', 'caucase-asie-centrale', 'amerique-nord', 'amerique-latine', 'asie', 'oceanie']
 
 export const GUIDE_CATEGORY_LABEL: Record<string, L10n> = {
   vendre: { fr: 'Vendre en ligne', en: 'Selling online' },

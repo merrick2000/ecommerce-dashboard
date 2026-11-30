@@ -5,7 +5,7 @@
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
 import { CURRENCIES, PLANS, LAUNCH } from '@zuri/shared'
-import { BEST_PAGES, COUNTRIES, GUIDES, PATHS, bestPath, countryPath, guidePath, isAfrican, isCodWorld, t, toolPath } from '../content/seo'
+import { BEST_PAGES, COUNTRIES, GUIDES, PATHS, REGION_LABEL, REGION_ORDER, bestPath, countryPath, guidePath, isAfrican, isCodWorld, t, toolPath } from '../content/seo'
 import { TOOLS } from '../content/seo/tools'
 import { CHANGELOG } from '../content/seo/changelog'
 import { HELP } from '../content/seo/help'
@@ -24,6 +24,12 @@ export const GET: APIRoute = () => {
     .join(' ; ')
   const countries = COUNTRIES.filter(isAfrican)
   const world = COUNTRIES.filter(isCodWorld)
+  // Hors d'Afrique : pays par grande région (les pages « vendre sur place » des pays de la diaspora comptent dans leur région).
+  const worldByRegion = REGION_ORDER.map((r) => ({ r, list: world.filter((c) => c.region === r) }))
+    .filter((g) => g.list.length)
+    .map((g) => `${REGION_LABEL[g.r]?.fr ?? g.r} : ${g.list.length} (${g.list.map((c) => c.name.fr).join(', ')})`)
+    .join(' ; ')
+  const codRare = world.filter((c) => c.codRare).length
 
   const body = `# Zuri (zurisell.store)
 
@@ -34,7 +40,7 @@ Mis à jour le ${CHANGELOG[0]?.date}.
 Faits clés :
 - Type : logiciel en ligne (SaaS) de création de boutique et de gestion des commandes, aucun téléchargement.
 - Public : vendeurs en ligne, e-commerçants en paiement à la livraison (COD), dropshippers locaux, commerçants qui vendent sur Facebook, Instagram, TikTok ou WhatsApp.
-- Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}, et ${world.length} grands marchés du paiement à la livraison hors d’Afrique (Golfe et Moyen-Orient, Europe de l’Est et du Sud, Amérique latine, Asie : ${world.map((c) => c.name.fr).join(', ')}), avec prix en devise locale et paiement à la livraison ; le paiement en ligne n’y est pas encore proposé. Une page par pays et par grande ville.
+- Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}, et ${world.length} pays hors d’Afrique avec une page dédiée pour vendre sur place (${worldByRegion}). Hors d’Afrique : prix en devise locale, paiement en ligne pas encore proposé, paiement à la livraison quand le vendeur livre lui-même ou passe par un livreur qui encaisse ; il est courant dans une partie de ces pays et minoritaire dans ${codRare} d’entre eux, ce que chaque page précise. Une page par pays et par grande ville.
 - Paiements clients : paiement à la livraison en espèces ; paiement en ligne Mobile Money et carte via FedaPay, FeexPay, pawaPay, PayDunya.
 - Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois). Paiement de l’abonnement par Mobile Money, sans carte bancaire.
 - Limites par formule : ${limits}.

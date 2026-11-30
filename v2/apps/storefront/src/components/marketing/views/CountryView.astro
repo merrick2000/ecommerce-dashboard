@@ -16,11 +16,14 @@ interface Props {
 }
 const { country: c, lang } = Astro.props
 const L = {
-  fr: { countries: 'Vendre par pays', market: `Le e-commerce ${c.inName}`, tips: `Conseils pour vendre ${c.inName}`, ideas: 'Produits souvent demandés en ligne', pay: 'Encaisser tes clients', currency: 'Devise', cities: 'Grandes villes', mm: 'Mobile Money', psps: 'Prestataires intégrés à Zuri', cod: 'Paiement à la livraison', codText: 'Disponible partout : ton client paie en recevant son colis.', none: 'Paiement à la livraison et liens de paiement', world: 'Paiement à la livraison. Le paiement en ligne n’est pas encore proposé dans ce pays.', others: 'Autres pays', guides: 'Guides utiles', cityLinks: 'Vendre par ville', best: 'Comparer les plateformes', niches: 'Que vendre en ligne ?', tools: 'Outils gratuits' },
-  en: { countries: 'Sell by country', market: `E-commerce in ${c.name.en}`, tips: `Tips to sell in ${c.name.en}`, ideas: 'Products often in demand online', pay: 'Getting paid', currency: 'Currency', cities: 'Main cities', mm: 'Mobile Money', psps: 'Providers built into Zuri', cod: 'Cash on delivery', codText: 'Available everywhere: your customer pays when the parcel arrives.', none: 'Cash on delivery and payment links', world: 'Cash on delivery. Online payment is not offered in this country yet.', others: 'Other countries', guides: 'Useful guides', cityLinks: 'Sell by city', best: 'Compare platforms', niches: 'What to sell online?', tools: 'Free tools' },
+  fr: { countries: 'Vendre par pays', market: `Le e-commerce ${c.inName}`, tips: `Conseils pour vendre ${c.inName}`, ideas: 'Produits souvent demandés en ligne', pay: 'Encaisser tes clients', currency: 'Devise', cities: 'Grandes villes', mm: 'Mobile Money', psps: 'Prestataires intégrés à Zuri', cod: 'Paiement à la livraison', codText: 'Disponible partout : ton client paie en recevant son colis.', none: 'Paiement à la livraison et liens de paiement', world: 'Paiement à la livraison. Le paiement en ligne n’est pas encore proposé dans ce pays.', codRare: 'Possible si tu livres toi-même ou avec un livreur qui encaisse ; minoritaire dans ce pays.', localLink: `Vendre en ligne ${c.inName}, à des clients sur place`, diasporaLink: `Vendre en Afrique depuis ${c.inName.startsWith('aux ') ? 'les ' : c.inName.startsWith('au ') ? 'le ' : /^[AEIOUÉÈ]/i.test(c.name.fr) ? 'l’' : 'la '}${c.name.fr}`, related: 'Page liée', others: 'Autres pays', guides: 'Guides utiles', cityLinks: 'Vendre par ville', best: 'Comparer les plateformes', niches: 'Que vendre en ligne ?', tools: 'Outils gratuits' },
+  en: { countries: 'Sell by country', market: `E-commerce in ${c.name.en}`, tips: `Tips to sell in ${c.name.en}`, ideas: 'Products often in demand online', pay: 'Getting paid', currency: 'Currency', cities: 'Main cities', mm: 'Mobile Money', psps: 'Providers built into Zuri', cod: 'Cash on delivery', codText: 'Available everywhere: your customer pays when the parcel arrives.', none: 'Cash on delivery and payment links', world: 'Cash on delivery. Online payment is not offered in this country yet.', codRare: 'Possible if you deliver yourself or use a courier who collects; a minority choice in this country.', localLink: `Selling online in ${c.name.en}, to local customers`, diasporaLink: `Selling to Africa from ${c.name.en}`, related: 'Related page', others: 'Other countries', guides: 'Useful guides', cityLinks: 'Sell by city', best: 'Compare platforms', niches: 'What to sell online?', tools: 'Free tools' },
 }[lang]
 // Grands marchés du paiement à la livraison hors d'Afrique : pas de Mobile Money ni de paiement en ligne Zuri.
 const world = isCodWorld(c)
+// Pays de la diaspora : la page « vendre vers l'Afrique » et la page « vendre sur place » se lient l'une à l'autre.
+const localPage = COUNTRIES.find((x) => x.localOf === c.slug)
+const diasporaPage = c.localOf ? COUNTRIES.find((x) => x.slug === c.localOf) : undefined
 const others = COUNTRIES.filter((x) => x.slug !== c.slug && x.region === c.region).slice(0, 8)
 // Liens internes variés d'un pays à l'autre (répartition du maillage) plutôt que toujours les 4 mêmes guides.
 const idx = Math.max(0, COUNTRIES.findIndex((x) => x.slug === c.slug))
@@ -87,9 +90,23 @@ const jsonLd = [
           <dt>{L.psps}</dt>
           <dd>{c.zuriPsps.length ? c.zuriPsps.join(', ') : world ? L.world : L.none}</dd>
           <dt>{L.cod}</dt>
-          <dd>{L.codText}</dd>
+          <dd>{c.codRare ? L.codRare : L.codText}</dd>
         </dl>
       </div>
+      {
+        (localPage || diasporaPage) && (
+          <div class="mk-side-card">
+            <p class="mk-side-title">{L.related}</p>
+            <ul class="mk-side-links">
+              <li>
+                <a href={countryPath((localPage ?? diasporaPage)!.slug, lang)}>
+                  <Icon name="globe" size={16} /> {localPage ? L.localLink : L.diasporaLink}
+                </a>
+              </li>
+            </ul>
+          </div>
+        )
+      }
       {
         others.length > 0 && (
           <div class="mk-side-card">

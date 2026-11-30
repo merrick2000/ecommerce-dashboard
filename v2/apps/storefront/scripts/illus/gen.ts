@@ -31,9 +31,13 @@ const REGION: Record<string, { fr: string; en: string }> = {
   'ocean-indien': { fr: 'Océan Indien', en: 'Indian Ocean' },
   diaspora: { fr: 'Diaspora', en: 'Diaspora' },
   'moyen-orient': { fr: 'Golfe et Moyen-Orient', en: 'Gulf and Middle East' },
-  europe: { fr: 'Europe de l’Est et du Sud', en: 'Eastern and Southern Europe' },
-  'amerique-latine': { fr: 'Amérique latine', en: 'Latin America' },
+  europe: { fr: 'Europe centrale, de l’Est et du Sud', en: 'Central, Eastern and Southern Europe' },
+  'amerique-latine': { fr: 'Amérique latine et Caraïbes', en: 'Latin America and the Caribbean' },
   asie: { fr: 'Asie', en: 'Asia' },
+  'europe-ouest': { fr: 'Europe de l’Ouest et du Nord', en: 'Western and Northern Europe' },
+  'caucase-asie-centrale': { fr: 'Caucase et Asie centrale', en: 'Caucasus and Central Asia' },
+  'amerique-nord': { fr: 'Amérique du Nord', en: 'North America' },
+  oceanie: { fr: 'Océanie', en: 'Oceania' },
 }
 
 const sizes: Record<string, number[]> = {}

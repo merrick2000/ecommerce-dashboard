@@ -20,6 +20,20 @@ import { DELIVERY_W2_EUROPE_SUD } from './countries-w2-europe-sud'
 import { DELIVERY_W2_LATAM } from './countries-w2-latam'
 import { DELIVERY_W2_ASIE_SUD_EST } from './countries-w2-asie-sud-est'
 import { DELIVERY_W2_ASIE_SUD } from './countries-w2-asie-sud'
+import { DELIVERY_W3_EUROPE_OUEST } from './countries-w3-europe-ouest'
+import { DELIVERY_W3_EUROPE_NORD } from './countries-w3-europe-nord'
+import { DELIVERY_W3_EUROPE_CENTRE } from './countries-w3-europe-centre'
+import { DELIVERY_W3_BALKANS } from './countries-w3-balkans'
+import { DELIVERY_W3_MOYEN_ORIENT } from './countries-w3-moyen-orient'
+import { DELIVERY_W3_CAUCASE } from './countries-w3-caucase'
+import { DELIVERY_W3_AMERIQUE_SUD } from './countries-w3-amerique-sud'
+import { DELIVERY_W3_AMERIQUE_CENTRALE } from './countries-w3-amerique-centrale'
+import { DELIVERY_W3_CARAIBES } from './countries-w3-caraibes'
+import { DELIVERY_W3_ASIE_EST } from './countries-w3-asie-est'
+import { DELIVERY_W3_ASIE_AUTRES } from './countries-w3-asie-autres'
+import { DELIVERY_W3_OCEANIE } from './countries-w3-oceanie'
+import { DELIVERY_W3_AMERIQUE_NORD } from './countries-w3-amerique-nord'
+import { DELIVERY_W3_LOCALES } from './countries-w3-locales'
 import type { Faq, L10n } from './types'
 
 export interface ComboPage {
@@ -290,7 +304,8 @@ const BASE_DELIVERY: Record<string, L10n> = {
     'In Kenya, deliveries in Nairobi are done by boda boda (motorbike) or parcel services, and M-Pesa lets customers pay when the parcel arrives.',
   ),
 }
-export const COUNTRY_DELIVERY: Record<string, L10n> = { ...BASE_DELIVERY, ...DELIVERY_W1_AUSTRALE, ...DELIVERY_W1_NORD_EST, ...DELIVERY_W1_PETITS, ...DELIVERY_W2_GOLFE, ...DELIVERY_W2_EUROPE_EST, ...DELIVERY_W2_EUROPE_SUD, ...DELIVERY_W2_LATAM, ...DELIVERY_W2_ASIE_SUD_EST, ...DELIVERY_W2_ASIE_SUD }
+export const COUNTRY_DELIVERY: Record<string, L10n> = { ...BASE_DELIVERY, ...DELIVERY_W1_AUSTRALE, ...DELIVERY_W1_NORD_EST, ...DELIVERY_W1_PETITS, ...DELIVERY_W2_GOLFE, ...DELIVERY_W2_EUROPE_EST, ...DELIVERY_W2_EUROPE_SUD, ...DELIVERY_W2_LATAM, ...DELIVERY_W2_ASIE_SUD_EST, ...DELIVERY_W2_ASIE_SUD,
+  ...DELIVERY_W3_EUROPE_OUEST, ...DELIVERY_W3_EUROPE_NORD, ...DELIVERY_W3_EUROPE_CENTRE, ...DELIVERY_W3_BALKANS, ...DELIVERY_W3_MOYEN_ORIENT, ...DELIVERY_W3_CAUCASE, ...DELIVERY_W3_AMERIQUE_SUD, ...DELIVERY_W3_AMERIQUE_CENTRALE, ...DELIVERY_W3_CARAIBES, ...DELIVERY_W3_ASIE_EST, ...DELIVERY_W3_ASIE_AUTRES, ...DELIVERY_W3_OCEANIE, ...DELIVERY_W3_AMERIQUE_NORD, ...DELIVERY_W3_LOCALES }
 
 const c = (niche: string, city: string, price: number, cost: number, fr: string, en: string): ComboPage => ({ niche, city, price, cost, local: l(fr, en) })
 

@@ -12,7 +12,12 @@ export * from './form-runtime'
 export const CURRENCIES = ['XOF', 'XAF', 'GNF', 'CDF', 'NGN', 'GHS', 'KES', 'MAD', 'EUR', 'USD', 'CAD', 'TZS', 'UGX', 'RWF', 'ZMW', 'MWK', 'ETB', 'SLE', 'MZN', 'LSL',
   // Vague 2 : grands marchés du paiement à la livraison (Golfe, Europe de l'Est et du Sud, Amérique latine, Asie).
   'AED', 'SAR', 'KWD', 'QAR', 'OMR', 'BHD', 'JOD', 'RON', 'PLN', 'CZK', 'HUF', 'RSD', 'MXN', 'COP', 'CLP', 'PEN', 'GTQ',
-  'PHP', 'IDR', 'MYR', 'VND', 'THB', 'INR', 'PKR', 'BDT'] as const
+  'PHP', 'IDR', 'MYR', 'VND', 'THB', 'INR', 'PKR', 'BDT',
+  // Vague 3 : reste des marchés du commerce en ligne (Europe de l'Ouest et du Nord, Europe centrale et Balkans, Turquie,
+  // Caucase et Asie centrale, Moyen-Orient, Amérique latine et Caraïbes, Asie de l'Est et du Sud, Océanie).
+  'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'ISK', 'ALL', 'MKD', 'BAM', 'MDL', 'TRY', 'GEL', 'AMD', 'AZN', 'KZT', 'UZS',
+  'ILS', 'IQD', 'LBP', 'BRL', 'ARS', 'UYU', 'PYG', 'BOB', 'DOP', 'CRC', 'HNL', 'NIO', 'JMD', 'TTD', 'HTG',
+  'JPY', 'KRW', 'TWD', 'SGD', 'HKD', 'AUD', 'NZD', 'NPR', 'LKR', 'KHR', 'LAK', 'MNT'] as const
 /** Devise habituelle par pays (création de boutique) ; le vendeur peut en choisir une autre. */
 export const COUNTRY_CURRENCY: Record<string, (typeof CURRENCIES)[number]> = {
   BJ: 'XOF', CI: 'XOF', SN: 'XOF', TG: 'XOF', BF: 'XOF', ML: 'XOF', NE: 'XOF', GW: 'XOF',
@@ -24,6 +29,15 @@ export const COUNTRY_CURRENCY: Record<string, (typeof CURRENCIES)[number]> = {
   RO: 'RON', PL: 'PLN', CZ: 'CZK', HU: 'HUF', BG: 'EUR', GR: 'EUR', HR: 'EUR', RS: 'RSD', PT: 'EUR',
   MX: 'MXN', CO: 'COP', CL: 'CLP', PE: 'PEN', EC: 'USD', GT: 'GTQ',
   PH: 'PHP', ID: 'IDR', MY: 'MYR', VN: 'VND', TH: 'THB', IN: 'INR', PK: 'PKR', BD: 'BDT',
+  // Vague 3. Zone euro (dont le Monténégro, qui utilise l'euro) ; dollar au Panama, au Salvador, au Liban (économie
+  // très dollarisée) et au Cambodge (prix du commerce surtout en dollars ; le riel reste disponible).
+  US: 'USD', GB: 'GBP', CH: 'CHF', IT: 'EUR', ES: 'EUR',
+  DE: 'EUR', NL: 'EUR', AT: 'EUR', IE: 'EUR', LU: 'EUR', FI: 'EUR', SK: 'EUR', SI: 'EUR', LT: 'EUR', LV: 'EUR', EE: 'EUR', CY: 'EUR', MT: 'EUR', ME: 'EUR',
+  DK: 'DKK', SE: 'SEK', NO: 'NOK', IS: 'ISK', AL: 'ALL', MK: 'MKD', BA: 'BAM', MD: 'MDL',
+  TR: 'TRY', GE: 'GEL', AM: 'AMD', AZ: 'AZN', KZ: 'KZT', UZ: 'UZS', IL: 'ILS', LB: 'USD', IQ: 'IQD',
+  BR: 'BRL', AR: 'ARS', UY: 'UYU', PY: 'PYG', BO: 'BOB', DO: 'DOP', CR: 'CRC', PA: 'USD', HN: 'HNL', SV: 'USD', NI: 'NIO',
+  JM: 'JMD', TT: 'TTD', HT: 'HTG',
+  JP: 'JPY', KR: 'KRW', TW: 'TWD', SG: 'SGD', HK: 'HKD', AU: 'AUD', NZ: 'NZD', NP: 'NPR', LK: 'LKR', KH: 'USD', LA: 'LAK', MN: 'MNT',
 }
 export const currencySchema = z.enum(CURRENCIES)
 export type Currency = z.infer<typeof currencySchema>
@@ -39,6 +53,18 @@ export const COUNTRY_TIMEZONES: Record<string, string> = {
   HR: 'Europe/Zagreb', RS: 'Europe/Belgrade', PT: 'Europe/Lisbon', MX: 'America/Mexico_City', CO: 'America/Bogota', CL: 'America/Santiago',
   PE: 'America/Lima', EC: 'America/Guayaquil', GT: 'America/Guatemala', PH: 'Asia/Manila', ID: 'Asia/Jakarta', MY: 'Asia/Kuala_Lumpur',
   VN: 'Asia/Ho_Chi_Minh', TH: 'Asia/Bangkok', IN: 'Asia/Kolkata', PK: 'Asia/Karachi', BD: 'Asia/Dhaka',
+  // Vague 3.
+  GB: 'Europe/London', CH: 'Europe/Zurich', IT: 'Europe/Rome', ES: 'Europe/Madrid',
+  DE: 'Europe/Berlin', NL: 'Europe/Amsterdam', AT: 'Europe/Vienna', IE: 'Europe/Dublin', LU: 'Europe/Luxembourg', DK: 'Europe/Copenhagen',
+  SE: 'Europe/Stockholm', NO: 'Europe/Oslo', FI: 'Europe/Helsinki', IS: 'Atlantic/Reykjavik', SK: 'Europe/Bratislava', SI: 'Europe/Ljubljana',
+  LT: 'Europe/Vilnius', LV: 'Europe/Riga', EE: 'Europe/Tallinn', CY: 'Asia/Nicosia', MT: 'Europe/Malta', AL: 'Europe/Tirane',
+  MK: 'Europe/Skopje', BA: 'Europe/Sarajevo', ME: 'Europe/Podgorica', MD: 'Europe/Chisinau', TR: 'Europe/Istanbul', GE: 'Asia/Tbilisi',
+  AM: 'Asia/Yerevan', AZ: 'Asia/Baku', KZ: 'Asia/Almaty', UZ: 'Asia/Tashkent', IL: 'Asia/Jerusalem', LB: 'Asia/Beirut', IQ: 'Asia/Baghdad',
+  BR: 'America/Sao_Paulo', AR: 'America/Argentina/Buenos_Aires', UY: 'America/Montevideo', PY: 'America/Asuncion', BO: 'America/La_Paz',
+  DO: 'America/Santo_Domingo', CR: 'America/Costa_Rica', PA: 'America/Panama', HN: 'America/Tegucigalpa', SV: 'America/El_Salvador',
+  NI: 'America/Managua', JM: 'America/Jamaica', TT: 'America/Port_of_Spain', HT: 'America/Port-au-Prince', JP: 'Asia/Tokyo', KR: 'Asia/Seoul',
+  TW: 'Asia/Taipei', SG: 'Asia/Singapore', HK: 'Asia/Hong_Kong', AU: 'Australia/Sydney', NZ: 'Pacific/Auckland', NP: 'Asia/Kathmandu',
+  LK: 'Asia/Colombo', KH: 'Asia/Phnom_Penh', LA: 'Asia/Vientiane', MN: 'Asia/Ulaanbaatar',
 }
 export const timezoneForCountry = (country: string) => COUNTRY_TIMEZONES[country.toUpperCase()] ?? 'Africa/Lagos'
 export const timezoneSchema = z.string().refine((tz) => {

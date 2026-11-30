@@ -9,6 +9,20 @@ import { COUNTRIES_W2_EUROPE_SUD } from './countries-w2-europe-sud'
 import { COUNTRIES_W2_LATAM } from './countries-w2-latam'
 import { COUNTRIES_W2_ASIE_SUD_EST } from './countries-w2-asie-sud-est'
 import { COUNTRIES_W2_ASIE_SUD } from './countries-w2-asie-sud'
+import { COUNTRIES_W3_EUROPE_OUEST } from './countries-w3-europe-ouest'
+import { COUNTRIES_W3_EUROPE_NORD } from './countries-w3-europe-nord'
+import { COUNTRIES_W3_EUROPE_CENTRE } from './countries-w3-europe-centre'
+import { COUNTRIES_W3_BALKANS } from './countries-w3-balkans'
+import { COUNTRIES_W3_MOYEN_ORIENT } from './countries-w3-moyen-orient'
+import { COUNTRIES_W3_CAUCASE } from './countries-w3-caucase'
+import { COUNTRIES_W3_AMERIQUE_SUD } from './countries-w3-amerique-sud'
+import { COUNTRIES_W3_AMERIQUE_CENTRALE } from './countries-w3-amerique-centrale'
+import { COUNTRIES_W3_CARAIBES } from './countries-w3-caraibes'
+import { COUNTRIES_W3_ASIE_EST } from './countries-w3-asie-est'
+import { COUNTRIES_W3_ASIE_AUTRES } from './countries-w3-asie-autres'
+import { COUNTRIES_W3_OCEANIE } from './countries-w3-oceanie'
+import { COUNTRIES_W3_AMERIQUE_NORD } from './countries-w3-amerique-nord'
+import { COUNTRIES_W3_LOCALES } from './countries-w3-locales'
 import { isCodWorld } from './types'
 import type { CountryPage } from './types'
 
@@ -4102,6 +4116,9 @@ const managed = (code: string) => (CURRENCIES as readonly string[]).includes(cod
 export const COUNTRIES: CountryPage[] = [...BASE, ...COUNTRIES_W1_AUSTRALE, ...COUNTRIES_W1_NORD_EST, ...COUNTRIES_W1_PETITS, ...COUNTRIES_W1_DIASPORA,
   // Vague 2 (novembre 2026) : grands marchés du paiement à la livraison hors d'Afrique. Devise locale gérée,
   // paiement à la livraison seulement : aucun prestataire en ligne n'est annoncé (zuriPsps forcé à vide).
-  ...COUNTRIES_W2_GOLFE, ...COUNTRIES_W2_EUROPE_EST, ...COUNTRIES_W2_EUROPE_SUD, ...COUNTRIES_W2_LATAM, ...COUNTRIES_W2_ASIE_SUD_EST, ...COUNTRIES_W2_ASIE_SUD].map((c) =>
+  ...COUNTRIES_W2_GOLFE, ...COUNTRIES_W2_EUROPE_EST, ...COUNTRIES_W2_EUROPE_SUD, ...COUNTRIES_W2_LATAM, ...COUNTRIES_W2_ASIE_SUD_EST, ...COUNTRIES_W2_ASIE_SUD,
+  // Vague 3 (novembre 2026) : reste des marchés du commerce en ligne, dont ceux où le paiement à la livraison est rare (codRare),
+  // et pages « vendre sur place » des pays de la diaspora (localOf). Devise locale gérée, pas de paiement en ligne Zuri.
+  ...COUNTRIES_W3_EUROPE_OUEST, ...COUNTRIES_W3_EUROPE_NORD, ...COUNTRIES_W3_EUROPE_CENTRE, ...COUNTRIES_W3_BALKANS, ...COUNTRIES_W3_MOYEN_ORIENT, ...COUNTRIES_W3_CAUCASE, ...COUNTRIES_W3_AMERIQUE_SUD, ...COUNTRIES_W3_AMERIQUE_CENTRALE, ...COUNTRIES_W3_CARAIBES, ...COUNTRIES_W3_ASIE_EST, ...COUNTRIES_W3_ASIE_AUTRES, ...COUNTRIES_W3_OCEANIE, ...COUNTRIES_W3_AMERIQUE_NORD, ...COUNTRIES_W3_LOCALES].map((c) =>
   isCodWorld(c) ? { ...c, zuriPsps: [] } : c.region === 'diaspora' || managed(c.currency.code) ? c : { ...c, zuriPsps: [] },
 )

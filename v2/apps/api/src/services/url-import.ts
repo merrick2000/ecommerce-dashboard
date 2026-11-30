@@ -715,7 +715,8 @@ async function convertDraftCurrency(draft: ImportDraft, warnings: string[], stor
   if (!from || from === storeCurrency || draft.price == null) return
   const fx = await fxRate(from, storeCurrency)
   if (!fx) return
-  const noDecimals = ['XOF', 'XAF', 'NGN', 'GHS', 'KES', 'UGX', 'TZS', 'RWF', 'GNF', 'CDF', 'MAD', 'BIF', 'CLP', 'COP', 'IDR', 'VND', 'HUF', 'PKR', 'BDT', 'RSD'].includes(storeCurrency)
+  const noDecimals = ['XOF', 'XAF', 'NGN', 'GHS', 'KES', 'UGX', 'TZS', 'RWF', 'GNF', 'CDF', 'MAD', 'BIF', 'CLP', 'COP', 'IDR', 'VND', 'HUF', 'PKR', 'BDT', 'RSD',
+    'JPY', 'KRW', 'ISK', 'TWD', 'PYG', 'ARS', 'UYU', 'CRC', 'DOP', 'JMD', 'HTG', 'KZT', 'UZS', 'AMD', 'ALL', 'MKD', 'IQD', 'LBP', 'NPR', 'LKR', 'KHR', 'LAK', 'MNT'].includes(storeCurrency)
   const conv = (v: number | null) => (v == null ? null : noDecimals ? Math.max(5, Math.round((v * fx.rate) / 5) * 5) : Math.round(v * fx.rate * 100) / 100)
   const before = draft.price
   draft.price = conv(draft.price)

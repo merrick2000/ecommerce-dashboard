@@ -48,6 +48,6 @@ describe('devises de la vague 2', () => {
     expect(timezoneForCountry('mx')).toBe('America/Mexico_City')
 
     // Devise toujours refusée hors liste.
-    expect((await owner.post('/api/stores', { name: 'Faux', slug: 'faux-try', currency: 'TRY' })).status).toBe(422)
+    expect((await owner.post('/api/stores', { name: 'Faux', slug: 'faux-rub', currency: 'RUB' })).status).toBe(422)
   })
 })

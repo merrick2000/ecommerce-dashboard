@@ -96,10 +96,22 @@ const DIAL: Record<string, string> = {
   AE: '971', SA: '966', KW: '965', QA: '974', OM: '968', BH: '973', JO: '962', RO: '40', PL: '48', CZ: '420', HU: '36', BG: '359', GR: '30',
   HR: '385', RS: '381', PT: '351', MX: '52', CO: '57', CL: '56', PE: '51', EC: '593', GT: '502', PH: '63', ID: '62', MY: '60', VN: '84',
   TH: '66', IN: '91', PK: '92', BD: '880',
+  // Vague 3.
+  IT: '39', ES: '34', DE: '49', NL: '31', AT: '43', IE: '353', LU: '352', DK: '45', SE: '46', NO: '47', FI: '358', IS: '354', SK: '421', SI: '386',
+  LT: '370', LV: '371', EE: '372', CY: '357', MT: '356', AL: '355', MK: '389', BA: '387', ME: '382', MD: '373', TR: '90', GE: '995', AM: '374',
+  AZ: '994', KZ: '7', UZ: '998', IL: '972', LB: '961', IQ: '964', BR: '55', AR: '54', UY: '598', PY: '595', BO: '591', DO: '1', CR: '506',
+  PA: '507', HN: '504', SV: '503', NI: '505', JM: '1', TT: '1', HT: '509', JP: '81', KR: '82', TW: '886', SG: '65', HK: '852', AU: '61',
+  NZ: '64', NP: '977', LK: '94', KH: '855', LA: '856', MN: '976',
 }
+/** Jamaïque et Trinité-et-Tobago (plan nord-américain) : indicatif régional ajouté à un numéro local à 7 chiffres. */
+/** Longueur maximale d'un numéro national qui peut commencer par les chiffres de l'indicatif. */
+const NATIONAL_MAX: Record<string, number> = { IT: 10, BR: 11, KZ: 10 }
+const NANP_AREA: Record<string, string> = { JM: '876', TT: '868' }
 /** Pays où le 0 initial du numéro national disparaît dans le format international (ex. 0803… au Nigeria → 234803…). */
 const TRUNK_ZERO = new Set(['NG', 'GH', 'KE', 'UG', 'TZ', 'ZA', 'MA', 'TN', 'DZ', 'EG', 'FR', 'BE', 'CH', 'RW', 'ZM', 'ZW', 'MW', 'MZ', 'ET', 'SD', 'SL', 'LR', 'GB',
-  'AE', 'SA', 'JO', 'RO', 'BG', 'HR', 'RS', 'EC', 'PH', 'ID', 'MY', 'VN', 'TH', 'IN', 'PK', 'BD'])
+  'AE', 'SA', 'JO', 'RO', 'BG', 'HR', 'RS', 'EC', 'PH', 'ID', 'MY', 'VN', 'TH', 'IN', 'PK', 'BD',
+  'DE', 'NL', 'AT', 'IE', 'SE', 'FI', 'SK', 'SI', 'LT', 'AL', 'MK', 'BA', 'ME', 'MD', 'TR', 'GE', 'AM', 'AZ', 'IL', 'LB', 'IQ', 'BR', 'AR', 'UY', 'PY',
+  'JP', 'KR', 'TW', 'AU', 'NZ', 'NP', 'LK', 'KH', 'LA'])
 
 /** Numéro au format international sans + ni espaces (ex. 22997000000), à partir du numéro saisi et du pays. */
 export function phoneForMeta(phone: string | null | undefined, country: string | null | undefined): string | undefined {
@@ -111,6 +123,15 @@ export function phoneForMeta(phone: string | null | undefined, country: string |
   if (digits.startsWith('00')) return digits.slice(2)
   const cc = (country ?? '').toUpperCase()
   const dial = DIAL[cc]
+  // Plan nord-américain : 10 chiffres (indicatif régional compris), 7 en Jamaïque et à Trinité-et-Tobago.
+  if (dial === '1' && digits.length === 10) return `1${digits}`
+  if (NANP_AREA[cc] && digits.length === 7) return `1${NANP_AREA[cc]}${digits}`
+  // Numéro national qui peut commencer comme l'indicatif (mobile italien 393…, indicatif régional brésilien 55, mobile kazakh 7…) :
+  // jusqu'à cette longueur, c'est un numéro national (sans préfixe 0 ou 8).
+  const natMax = NATIONAL_MAX[cc]
+  if (natMax && digits.length <= natMax && !digits.startsWith('0') && !(cc === 'KZ' && digits.startsWith('8'))) return `${dial}${digits}`
+  // Kazakhstan : préfixe national 8 (8 701 … donne 7701…).
+  if (cc === 'KZ' && digits.length === 11 && digits.startsWith('8')) return `7${digits.slice(1)}`
   if (!dial || digits.startsWith(dial)) return digits
   if (TRUNK_ZERO.has(cc) && digits.startsWith('0')) digits = digits.slice(1)
   else if (cc === 'HU' && digits.startsWith('06')) digits = digits.slice(2)

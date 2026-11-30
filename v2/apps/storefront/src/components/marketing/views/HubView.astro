@@ -2,7 +2,7 @@
 /** Pages d'accueil des sections SEO : pays, guides, alternatives, comparatifs. */
 import MarketingLayout from '../MarketingLayout.astro'
 import CtaBand from '../CtaBand.astro'
-import { ALTERNATIVES, COMPARISONS, COUNTRIES, GUIDES, GUIDE_CATEGORY_LABEL, IMG, OG, PATHS, REGION_LABEL, alternativePath, comparisonPath, countryPath, guidePath, t } from '../../../content/seo'
+import { ALTERNATIVES, COMPARISONS, COUNTRIES, GUIDES, GUIDE_CATEGORY_LABEL, IMG, OG, PATHS, REGION_LABEL, REGION_ORDER, alternativePath, comparisonPath, countryPath, guidePath, t } from '../../../content/seo'
 import type { Lang } from '../../../content/seo'
 
 interface Props {
@@ -13,8 +13,8 @@ const { kind, lang } = Astro.props
 
 const META = {
   countries: {
-    fr: { label: 'Vendre par pays', title: 'Vendre en ligne en Afrique et ailleurs, pays par pays | Zuri', description: 'Boutique en ligne avec paiement à la livraison : conseils, moyens de paiement et produits demandés, en Afrique et dans les grands marchés du paiement à la livraison.', h1: 'Vendre en ligne, pays par pays', intro: 'Afrique, diaspora, Golfe, Europe de l’Est et du Sud, Amérique latine, Asie : devise, moyens de paiement, villes, habitudes d’achat et conseils concrets. Choisis ton pays.' },
-    en: { label: 'Sell by country', title: 'Selling online in Africa and beyond, country by country | Zuri', description: 'Online store with cash on delivery: tips, payment methods and products in demand, in Africa and in the major cash on delivery markets.', h1: 'Selling online, country by country', intro: 'Africa, the diaspora, the Gulf, Eastern and Southern Europe, Latin America, Asia: currency, payment methods, cities, buying habits and practical tips. Pick your country.' },
+    fr: { label: 'Vendre par pays', title: 'Vendre en ligne en Afrique et ailleurs, pays par pays | Zuri', description: 'Boutique en ligne rapide, commandes confirmées, paiement à la livraison : conseils, paiements et produits demandés, en Afrique, en Europe, aux Amériques, en Asie et en Océanie.', h1: 'Vendre en ligne, pays par pays', intro: 'Afrique, diaspora, Europe, Golfe et Moyen-Orient, Caucase et Asie centrale, Amériques, Asie, Océanie : devise, moyens de paiement, place réelle du paiement à la livraison, villes, habitudes d’achat et conseils concrets. Choisis ton pays.' },
+    en: { label: 'Sell by country', title: 'Selling online in Africa and beyond, country by country | Zuri', description: 'Fast online store, confirmed orders, cash on delivery: tips, payments and products in demand, in Africa, Europe, the Americas, Asia and Oceania.', h1: 'Selling online, country by country', intro: 'Africa, the diaspora, Europe, the Gulf and Middle East, the Caucasus and Central Asia, the Americas, Asia, Oceania: currency, payment methods, the real place of cash on delivery, cities, buying habits and practical tips. Pick your country.' },
   },
   guides: {
     fr: { label: 'Guides', title: 'Guides pour vendre en ligne en Afrique | Zuri', description: 'Black Friday, publicité Facebook et TikTok, paiement à la livraison, closers, produits gagnants : des guides concrets pour vendre plus.', h1: 'Guides pour vendre plus en ligne', intro: 'Des méthodes concrètes, testées sur le terrain, à appliquer dès aujourd’hui.' },
@@ -31,7 +31,8 @@ const META = {
 }[kind][lang]
 
 const HUB_KEY = ({ countries: 'pays', guides: 'guides', alternatives: 'alternatives', comparisons: 'comparatif' } as const)[kind]
-const regions = [...new Set(COUNTRIES.map((c) => c.region))]
+const present = new Set<string>(COUNTRIES.map((c) => c.region))
+const regions = [...REGION_ORDER.filter((r) => present.has(r)), ...[...present].filter((r) => !REGION_ORDER.includes(r))]
 const categories = [...new Set(GUIDES.map((g) => g.category))]
 const other: Lang = lang === 'fr' ? 'en' : 'fr'
 ---

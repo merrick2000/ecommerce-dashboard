@@ -73,8 +73,12 @@ export interface Faq {
 
 /** Régions d'Afrique (pages pays africaines). */
 export const AFRICAN_REGIONS = ['afrique-ouest', 'afrique-centrale', 'afrique-est', 'afrique-nord', 'afrique-australe', 'ocean-indien'] as const
-/** Grands marchés du paiement à la livraison hors d'Afrique (vague 2) : paiement à la livraison seulement, pas de paiement en ligne. */
-export const COD_WORLD_REGIONS = ['moyen-orient', 'europe', 'amerique-latine', 'asie'] as const
+/**
+ * Marchés hors d'Afrique (vagues 2 et 3) : prix en devise locale, pas de paiement en ligne Zuri (zuriPsps vide).
+ * Vague 2 : grands marchés du paiement à la livraison. Vague 3 : le reste des marchés du commerce en ligne,
+ * dont ceux où le paiement à la livraison est rare (voir `codRare`).
+ */
+export const COD_WORLD_REGIONS = ['moyen-orient', 'europe', 'amerique-latine', 'asie', 'europe-ouest', 'caucase-asie-centrale', 'amerique-nord', 'oceanie'] as const
 export type Region = (typeof AFRICAN_REGIONS)[number] | 'diaspora' | (typeof COD_WORLD_REGIONS)[number]
 export const isAfrican = (c: { region: string }) => (AFRICAN_REGIONS as readonly string[]).includes(c.region)
 export const isCodWorld = (c: { region: string }) => (COD_WORLD_REGIONS as readonly string[]).includes(c.region)
@@ -111,6 +115,17 @@ export interface CountryPage {
   productIdeas: L10n[]
   faqs: Faq[]
   sources: Source[]
+  /**
+   * Vague 3 : paiement à la livraison rare dans ce pays (carte, virement ou portefeuilles dominent). Les textes
+   * générés (ville, encadré paiement) disent alors que le paiement à la livraison n'est possible que si le vendeur
+   * livre lui-même ou passe par un livreur qui encaisse, et qu'il reste peu courant.
+   */
+  codRare?: boolean
+  /**
+   * Page « vendre en ligne sur place » d'un pays qui a déjà une page diaspora : slug de cette page diaspora.
+   * Les deux pages se lient l'une à l'autre ; l'adresse publique de la page locale est fixée dans index.ts (LOCAL_URLS).
+   */
+  localOf?: string
 }
 
 export interface GuidePage {

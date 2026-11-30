@@ -26,8 +26,8 @@ const cn = cityName(c, lang)
 const world = isCodWorld(country)
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
 const L = fr
-  ? { cities: 'Vendre par ville', local: `Le commerce en ligne à ${c.name}`, zones: `Tes zones de livraison à ${c.name}`, zonesText: 'Crée une zone par commune ou quartier, avec son prix et son délai. Exemples :', delivery: `Livrer à ${c.name} sans perdre de colis`, pay: 'Encaisser tes clients', cur: 'Devise', mm: 'Mobile Money', cod: 'Paiement à la livraison', codText: 'Ton client paie en recevant son colis.', country: `Tout sur la vente en ligne ${country.inName}`, others: 'Autres villes', guides: 'Guides utiles', cta: 'Créer ma boutique gratuitement', cta2: 'Voir comment ça marche' }
-  : { cities: 'Sell by city', local: `Online selling in ${cn}`, zones: `Your delivery zones in ${cn}`, zonesText: 'Create one zone per commune or area, with its own price and delay. Examples:', delivery: `Delivering in ${cn} without losing parcels`, pay: 'Getting paid', cur: 'Currency', mm: 'Mobile Money', cod: 'Cash on delivery', codText: 'Your customer pays when the parcel arrives.', country: `Everything about selling online in ${country.name.en}`, others: 'Other cities', guides: 'Useful guides', cta: 'Create my store for free', cta2: 'See how it works' }
+  ? { cities: 'Vendre par ville', local: `Le commerce en ligne à ${c.name}`, zones: `Tes zones de livraison à ${c.name}`, zonesText: 'Crée une zone par commune ou quartier, avec son prix et son délai. Exemples :', delivery: `Livrer à ${c.name} sans perdre de colis`, pay: 'Encaisser tes clients', cur: 'Devise', mm: 'Mobile Money', cod: 'Paiement à la livraison', codText: country.codRare ? 'Possible si tu livres toi-même ou avec un livreur qui encaisse ; minoritaire dans ce pays.' : 'Ton client paie en recevant son colis.', country: `Tout sur la vente en ligne ${country.inName}`, others: 'Autres villes', guides: 'Guides utiles', cta: 'Créer ma boutique gratuitement', cta2: 'Voir comment ça marche' }
+  : { cities: 'Sell by city', local: `Online selling in ${cn}`, zones: `Your delivery zones in ${cn}`, zonesText: 'Create one zone per commune or area, with its own price and delay. Examples:', delivery: `Delivering in ${cn} without losing parcels`, pay: 'Getting paid', cur: 'Currency', mm: 'Mobile Money', cod: 'Cash on delivery', codText: country.codRare ? 'Possible if you deliver yourself or use a courier who collects; a minority choice in this country.' : 'Your customer pays when the parcel arrives.', country: `Everything about selling online in ${country.name.en}`, others: 'Other cities', guides: 'Useful guides', cta: 'Create my store for free', cta2: 'See how it works' }
 const sameCountry = CITIES.filter((x) => x.slug !== c.slug && x.country === c.country)
 const others = [...sameCountry, ...CITIES.filter((x) => x.country !== c.country)].slice(0, 10)
 const guides = ['reduire-retours-paiement-livraison', 'script-confirmation-commande', 'publicite-facebook-paiement-livraison'].map((s) => GUIDES.find((g) => g.slug.fr === s)!).filter(Boolean)
@@ -68,7 +68,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEnti
       {!world && <Widget id="delivery-journey" lang={lang} />}
       <h2>{L.delivery}</h2>
       <ol>{c.delivery.map((d) => <li>{t(d, lang)}</li>)}</ol>
-      <Widget id="cod-funnel" lang={lang} />
+      {!country.codRare && <Widget id="cod-funnel" lang={lang} />}
       <p><a href={countryPath(country.slug, lang)}>{L.country}</a></p>
       <FaqList faqs={c.faqs} lang={lang} />
     </article>
