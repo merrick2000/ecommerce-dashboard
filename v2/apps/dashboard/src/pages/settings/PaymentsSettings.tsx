@@ -298,8 +298,46 @@ export function PaymentsSettings() {
       {data.map((a) => (
         <ProviderCard key={`${a.provider}-${a.enabled}-${a.mode}-${JSON.stringify(a.sandbox)}-${JSON.stringify(a.live)}`} account={a} report={report} />
       ))}
+      <ComingSoonProviders />
       {/* Une seule barre pour toute la page : elle enregistre tous les moyens de paiement modifiés. */}
       <SaveBar dirty={dirtyCards.length > 0} saving={saving} onSave={() => void saveAll()} onDiscard={discardAll} alwaysOnMobile={false} label={dirtyCards.length > 1 ? `Enregistrer (${dirtyCards.length})` : 'Enregistrer'} />
     </div>
+  )
+}
+
+/** Moyens de paiement prévus : affichés grisés, non activables, sans date annoncée. */
+const COMING_SOON: { name: string; text: string }[] = [
+  { name: 'Stripe', text: 'Cartes bancaires Visa et Mastercard, Apple Pay et Google Pay, pour vendre dans de nombreux pays.' },
+  { name: 'Dodo Payments', text: 'Paiement par carte dans le monde entier, taxes et factures gérées pour toi.' },
+  { name: 'PayPal', text: 'Le compte PayPal du client ou sa carte, très utilisé en Europe et en Amérique du Nord.' },
+  { name: 'Paystack', text: 'Cartes, virements et Mobile Money au Nigeria, au Ghana, au Kenya et en Afrique du Sud.' },
+  { name: 'Flutterwave', text: 'Cartes et Mobile Money dans de nombreux pays d’Afrique.' },
+]
+
+function ComingSoonProviders() {
+  return (
+    <section aria-labelledby="coming-soon-title" className="pt-2">
+      <h2 id="coming-soon-title" className="mb-1 text-[15px] font-semibold">
+        Bientôt disponible
+      </h2>
+      <p className="mb-3 text-[13px] text-muted">D’autres moyens de paiement arrivent sur Zuri. Ils ne peuvent pas encore être activés.</p>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {COMING_SOON.map((p) => (
+          <li key={p.name} aria-disabled="true" className="flex cursor-not-allowed items-start gap-3 rounded-xl border border-dashed border-line bg-surface-2/50 p-4 opacity-70 select-none">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-[15px] font-bold text-muted" aria-hidden>
+              {p.name.charAt(0)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{p.name}</span>
+                <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-line">Bientôt disponible</span>
+              </div>
+              <p className="mt-0.5 text-[12.5px] text-muted">{p.text}</p>
+            </div>
+            <span className="mt-1 inline-flex h-5 w-9 shrink-0 rounded-full bg-line" role="switch" aria-checked="false" aria-disabled="true" aria-label={`${p.name} : bientôt disponible`} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
