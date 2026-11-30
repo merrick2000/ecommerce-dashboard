@@ -1,4 +1,4 @@
-import { Camera, Copy, ExternalLink, MoreVertical, Package, Pencil, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react'
+import { Camera, Copy, ExternalLink, Link2, MoreVertical, Package, Pencil, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmDialog, useDialogState } from '@/components/Dialog'
@@ -7,7 +7,8 @@ import { Badge, Button, ButtonLink, cx, EmptyState, ErrorState, Input, ListSkele
 import { useCan, useCurrentStore, useMe } from '@/hooks/auth'
 import { ExportCatalog } from './ExportCatalog'
 import { PhotoNudge } from '@/components/PhotoNudge'
-import { useDeleteProduct, useDuplicateProduct, useProducts, useToggleProductActive } from '@/hooks/resources'
+import { useDeleteProduct, useDuplicateProduct, useProducts, useStoreInfo, useToggleProductActive } from '@/hooks/resources'
+import { publicProductUrl } from '@/lib/storefront'
 import { money, num } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import type { ProductListItem } from '@/lib/types'
@@ -43,7 +44,8 @@ const MENU_WIDTH = 208
  * Menu d'actions d'une ligne. Affiché en position fixe (au-dessus de la page) pour ne jamais
  * être coupé par le tableau ; s'ouvre vers le haut s'il n'y a pas la place en dessous.
  */
-function RowMenu({ editHref, viewHref, onDuplicate, onDelete, busy, canEdit = true }: { editHref: string; viewHref: string | null; onDuplicate: () => void; onDelete: () => void; busy?: boolean; canEdit?: boolean }) {
+function RowMenu({ editHref, viewHref, shareUrl, onDuplicate, onDelete, busy, canEdit = true }: { editHref: string; viewHref: string | null; shareUrl: string | null; onDuplicate: () => void; onDelete: () => void; busy?: boolean; canEdit?: boolean }) {
+  const toast = useToast()
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const close = () => setPos(null)
@@ -83,6 +85,21 @@ function RowMenu({ editHref, viewHref, onDuplicate, onDelete, busy, canEdit = tr
             <Link role="menuitem" to={editHref} className={item} onClick={close}>
               <Pencil className="size-4" /> {canEdit ? t('Modifier', 'Edit') : t('Voir', 'View')}
             </Link>
+            {shareUrl && (
+              <button
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  close()
+                  void navigator.clipboard
+                    ?.writeText(shareUrl)
+                    .then(() => toast.success(t('Lien du produit copié', 'Product link copied')))
+                    .catch(() => toast.error(t('Copie impossible : ouvrez la page de vente pour copier le lien', 'Could not copy: open the sales page to copy the link')))
+                }}
+              >
+                <Link2 className="size-4" /> {t('Copier le lien', 'Copy link')}
+              </button>
+            )}
             {viewHref && (
               <a role="menuitem" href={viewHref} target="_blank" rel="noreferrer" className={item} onClick={close}>
                 <ExternalLink className="size-4" /> {t('Voir la page de vente', 'View sales page')}
@@ -127,6 +144,8 @@ export default function ProductsList() {
   const navigate = useNavigate()
   const toast = useToast()
   const { data, error, isPending, refetch } = useProducts()
+  // Domaine personnalisé et sous-domaine : pour copier l'adresse officielle des produits.
+  const info = useStoreInfo()
   const toggle = useToggleProductActive()
   const duplicate = useDuplicateProduct()
   const del = useDeleteProduct()
@@ -243,7 +262,7 @@ export default function ProductsList() {
                 <div className="relative z-[1] flex items-center gap-1 md:contents">
                   <Switch size="sm" disabled={!canEdit} checked={p.isActive} onChange={(v) => toggle.mutate({ id: p.id, isActive: v }, { onError: (e) => toast.error(e) })} ariaLabel={p.isActive ? `${t('Désactiver', 'Turn off')} ${p.name}` : `${t('Activer', 'Turn on')} ${p.name}`} />
                   <div className="flex items-center">
-                    <RowMenu busy={duplicate.isPending && duplicate.variables === p.id} editHref={`/stores/${storeId}/products/${p.id}`} viewHref={store ? salesPageUrl(store.slug, p.id) : null} onDuplicate={() => onDuplicate(p)} onDelete={() => confirmDelete.show(p)} canEdit={canEdit} />
+                    <RowMenu busy={duplicate.isPending && duplicate.variables === p.id} editHref={`/stores/${storeId}/products/${p.id}`} viewHref={store ? salesPageUrl(store.slug, p.id) : null} shareUrl={store ? publicProductUrl({ ...store, ...(info.data ?? {}) }, p.id) : null} onDuplicate={() => onDuplicate(p)} onDelete={() => confirmDelete.show(p)} canEdit={canEdit} />
                   </div>
                 </div>
               </li>

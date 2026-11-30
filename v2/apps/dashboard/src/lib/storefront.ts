@@ -18,3 +18,13 @@ export const formPreviewUrl = (storeSlug: string, productId: string) => `${store
 
 /** Page d'accueil (catalogue) d'une boutique. */
 export const storefrontUrl = (storeSlug: string) => (DEV_BASE ? `${DEV_BASE}/${storeSlug}` : `https://${storeSlug}.zurisell.store`)
+
+/**
+ * Lien public d'un produit, à partager avec les clients (sans « notrack » : leurs visites sont comptées).
+ * Même adresse officielle que la boutique : domaine personnalisé actif, sinon sous-domaine.
+ */
+export function publicProductUrl(store: { slug: string; subdomain?: string | null; customDomain?: string | null; customDomainVerifiedAt?: string | null }, productId: string): string {
+  if (DEV_BASE) return `${DEV_BASE}/${store.slug}/p/${productId}`
+  const host = store.customDomain && store.customDomainVerifiedAt ? store.customDomain : `${store.subdomain || store.slug}.zurisell.store`
+  return `https://${host}/p/${productId}`
+}
