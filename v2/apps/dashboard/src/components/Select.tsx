@@ -10,6 +10,7 @@ import { Command } from 'cmdk'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type ChangeEvent, type ChangeEventHandler, type KeyboardEvent, type ReactNode } from 'react'
 import { cx, Field } from './ui'
+import { t } from '@/lib/i18n'
 
 /** meta : précision courte toujours visible (prix, stock, « inactif »), même quand le nom est coupé. */
 export type SelectOption = { value: string; label: string; meta?: string; title?: string; disabled?: boolean }
@@ -97,7 +98,7 @@ type Inner = {
 function TriggerLabel({ selected, placeholder }: { selected?: SelectOption; placeholder?: string }) {
   return (
     <>
-      <span className={cx('min-w-0 flex-1 truncate', !selected && 'text-subtle')}>{selected?.label ?? placeholder ?? 'Choisir…'}</span>
+      <span className={cx('min-w-0 flex-1 truncate', !selected && 'text-subtle')}>{selected?.label ?? placeholder ?? t('Choisir…', 'Choose…')}</span>
       {selected?.meta && <span className="shrink-0 text-[13px] text-muted">{selected.meta}</span>}
       <ChevronDown className="size-4 shrink-0 text-muted transition-transform duration-150 group-data-[state=open]:rotate-180" aria-hidden />
     </>
@@ -214,12 +215,12 @@ function SearchSelect({ sid, options, current, selected, emit, disabled, error, 
                   const first = n ? options.find((o) => !o.disabled && norm(o.label).includes(n)) : undefined
                   setHl(first ? first.value || EMPTY : current || EMPTY)
                 }}
-                placeholder="Rechercher…"
+                placeholder={t('Rechercher…', 'Search…')}
                 className="h-10 w-full bg-transparent text-[15px] sm:text-sm text-fg placeholder:text-subtle outline-none"
               />
             </div>
             <Command.List className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain p-1">
-              <Command.Empty className="px-3 py-6 text-center text-sm text-muted">Aucun résultat</Command.Empty>
+              <Command.Empty className="px-3 py-6 text-center text-sm text-muted">{t('Aucun résultat', 'No results')}</Command.Empty>
               {shown.map((o) => (
                 <Command.Item
                   key={o.value}

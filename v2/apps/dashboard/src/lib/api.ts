@@ -1,4 +1,4 @@
-import { getLang } from './i18n'
+import { getLang, t } from './i18n'
 /**
  * Client HTTP typé. Même origine (/api), session par cookie httpOnly :
  * aucun jeton n'est manipulé côté JS.
@@ -22,11 +22,11 @@ export class ApiError extends Error {
       firstIssue ??
       body?.error ??
         (status === 0
-          ? 'Connexion impossible. Vérifiez votre réseau.'
+          ? t('Connexion impossible. Vérifiez votre réseau.', 'Cannot connect. Check your internet connection.')
           : // Réponse du serveur d'hébergement (redémarrage, mise à jour) plutôt que de l'API elle-même.
             status === 502 || status === 503 || status === 504
-            ? 'Le serveur redémarre ou est momentanément indisponible. Réessayez dans un instant.'
-            : `Erreur ${status}`),
+            ? t('Le serveur redémarre ou est momentanément indisponible. Réessayez dans un instant.', 'The server is restarting or temporarily unavailable. Try again in a moment.')
+            : `${t('Erreur', 'Error')} ${status}`),
     )
     this.status = status
     this.code = body?.code
@@ -100,7 +100,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       signal,
     })
   } catch (e) {
-    if (timedOut() && !opts.signal?.aborted) throw new ApiError(0, { error: 'Le serveur met trop de temps à répondre. Réessayez dans un instant.', code: 'timeout' })
+    if (timedOut() && !opts.signal?.aborted) throw new ApiError(0, { error: t('Le serveur met trop de temps à répondre. Réessayez dans un instant.', 'The server is taking too long to respond. Try again in a moment.'), code: 'timeout' })
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, null)
   }
@@ -148,7 +148,7 @@ async function runTask<T>(path: string, body: unknown, storeId: string): Promise
     if (state.status === 'done') return state.result
     if (state.status === 'error') throw new ApiError(state.httpStatus, state.error)
   }
-  throw new ApiError(0, { error: 'L’opération prend trop de temps. Réessayez.', code: 'timeout' })
+  throw new ApiError(0, { error: t('L’opération prend trop de temps. Réessayez.', 'This is taking too long. Try again.'), code: 'timeout' })
 }
 
 export const api = {
@@ -172,6 +172,7 @@ function uploadWithProgress<T>(path: string, file: File, query?: Query, onProgre
     const xhr = new XMLHttpRequest()
     xhr.open('POST', withQuery(`/api${path}`, query))
     xhr.withCredentials = true
+    xhr.setRequestHeader('x-zuri-lang', getLang())
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total)
     }
@@ -195,11 +196,11 @@ function uploadWithProgress<T>(path: string, file: File, query?: Query, onProgre
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 403) return e.message || 'Vous n’avez pas les droits pour cette action.'
-    if (e.code === 'order_taken') return e.message || 'Cette commande est déjà prise par un autre membre de l’équipe.'
-    if (e.status === 503 && e.code === 's3_unconfigured') return 'Le stockage de fichiers n’est pas configuré sur le serveur.'
+    if (e.status === 403) return e.message || t('Vous n’avez pas les droits pour cette action.', 'You don’t have permission to do this.')
+    if (e.code === 'order_taken') return e.message || t('Cette commande est déjà prise par un autre membre de l’équipe.', 'Another team member is already handling this order.')
+    if (e.status === 503 && e.code === 's3_unconfigured') return t('Le stockage de fichiers n’est pas configuré sur le serveur.', 'File storage is not set up on the server.')
     return e.message
   }
   if (e instanceof Error) return e.message
-  return 'Une erreur est survenue'
+  return t('Une erreur est survenue', 'Something went wrong')
 }

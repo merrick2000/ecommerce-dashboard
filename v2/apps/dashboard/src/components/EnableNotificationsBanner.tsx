@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/api'
 import { enablePush, getPushState, type PushState } from '@/lib/push'
 import { playSound } from '@/lib/sound'
 import { readLocal, writeLocal } from '@/lib/storage'
+import { t } from '@/lib/i18n'
 
 const DISMISS_KEY = 'zuri:notif-banner-dismissed'
 const DISMISS_DAYS = 3
@@ -41,9 +42,9 @@ export function EnableNotificationsBanner({ settingsHref }: { settingsHref: stri
       const s = await enablePush()
       setState(s)
       if (s === 'on') {
-        toast.success('Notifications activées : tu seras prévenu à chaque vente')
+        toast.success(t('Notifications activées : tu seras prévenu à chaque vente', 'Notifications on: you will be alerted for every sale'))
         playSound()
-      } else if (s === 'denied') toast.error('Notifications bloquées par le navigateur. Autorise-les dans les réglages du site, puis réessaie.')
+      } else if (s === 'denied') toast.error(t('Notifications bloquées par le navigateur. Autorise-les dans les réglages du site, puis réessaie.', 'Notifications are blocked by your browser. Allow them in the site settings, then try again.'))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -57,24 +58,24 @@ export function EnableNotificationsBanner({ settingsHref }: { settingsHref: stri
         <BellRing className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">Active les notifications pour ne rater aucune vente</p>
+        <p className="text-sm font-semibold">{t('Active les notifications pour ne rater aucune vente', 'Turn on notifications so you never miss a sale')}</p>
         <p className="mt-0.5 text-[13px] text-muted">
           {state === 'ios-needs-install'
-            ? 'Sur iPhone : ajoute Zuri à l’écran d’accueil (Partager, puis Sur l’écran d’accueil), ouvre-le depuis l’icône et active ici.'
-            : 'Ton téléphone ou ton PC sonne dès qu’un client commande, même quand Zuri est fermé. Tu peux aussi recevoir les ventes par email ou Telegram.'}
+            ? t('Sur iPhone : ajoute Zuri à l’écran d’accueil (Partager, puis Sur l’écran d’accueil), ouvre-le depuis l’icône et active ici.', 'On iPhone: add Zuri to your Home Screen (Share, then Add to Home Screen), open it from the icon and turn them on here.')
+            : t('Ton téléphone ou ton PC sonne dès qu’un client commande, même quand Zuri est fermé. Tu peux aussi recevoir les ventes par email ou Telegram.', 'Your phone or computer rings as soon as a customer orders, even when Zuri is closed. You can also get sales by email or Telegram.')}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {state === 'off' && (
             <Button size="sm" variant="primary" onClick={enable} loading={busy}>
-              Activer sur cet appareil
+              {t('Activer sur cet appareil', 'Turn on for this device')}
             </Button>
           )}
           <NavLink to={settingsHref} className="text-[13px] font-medium text-accent hover:underline">
-            Tous les réglages
+            {t('Tous les réglages', 'All settings')}
           </NavLink>
         </div>
       </div>
-      <button type="button" onClick={dismiss} className="rounded-full p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Masquer">
+      <button type="button" onClick={dismiss} className="rounded-full p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('Masquer', 'Hide')}>
         <X className="size-4" />
       </button>
     </div>

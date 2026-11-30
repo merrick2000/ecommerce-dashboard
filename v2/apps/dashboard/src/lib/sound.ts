@@ -4,12 +4,24 @@
  * Réglages par appareil (localStorage) : son choisi et volume.
  */
 
+import { t } from './i18n'
+
+/** Son dont le nom et la description se lisent dans la langue courante (getters). */
+const sound = (label: [string, string], description: [string, string]) => ({
+  get label() {
+    return t(...label)
+  },
+  get description() {
+    return t(...description)
+  },
+})
+
 export const SOUNDS = {
-  cash: { label: 'Encaissement doux', description: 'Deux notes claires et une pluie de pièces légère.' },
-  bell: { label: 'Clochette', description: 'Une note de cloche ronde.' },
-  drop: { label: 'Goutte', description: 'Très discret, pour les bureaux calmes.' },
-  none: { label: 'Aucun son', description: 'Notification visuelle seulement.' },
-} as const
+  cash: sound(['Encaissement doux', 'Soft cash register'], ['Deux notes claires et une pluie de pièces légère.', 'Two clear notes and a light shower of coins.']),
+  bell: sound(['Clochette', 'Little bell'], ['Une note de cloche ronde.', 'One round bell note.']),
+  drop: sound(['Goutte', 'Drop'], ['Très discret, pour les bureaux calmes.', 'Very subtle, for quiet offices.']),
+  none: sound(['Aucun son', 'No sound'], ['Notification visuelle seulement.', 'Visual notification only.']),
+}
 export type SoundId = keyof typeof SOUNDS
 
 const KEY = 'zuri:sound'

@@ -6,6 +6,7 @@ import { Button, ButtonLink, Input } from '@/components/ui'
 import { useForgotPassword } from '@/hooks/auth'
 import { errorMessage } from '@/lib/api'
 import { validate, type Errors } from '@/lib/form'
+import { t } from '@/lib/i18n'
 import { AuthLayout } from './AuthLayout'
 
 export default function ForgotPassword() {
@@ -24,20 +25,20 @@ export default function ForgotPassword() {
 
   if (forgot.isSuccess)
     return (
-      <AuthLayout title="Vérifiez vos emails">
+      <AuthLayout title={t('Vérifiez vos emails', 'Check your email')}>
         <div className="flex flex-col items-center text-center">
           <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-accent/10">
             <MailCheck className="size-5 text-accent" />
           </div>
           <p className="text-sm text-muted">
-            Si un compte existe pour <strong className="text-fg">{email.trim().toLowerCase()}</strong>, vous allez recevoir un lien pour choisir un nouveau mot de passe. Il est valable 30 minutes.
+            {t('Si un compte existe pour', 'If an account exists for')} <strong className="text-fg">{email.trim().toLowerCase()}</strong>, {t('vous allez recevoir un lien pour choisir un nouveau mot de passe. Il est valable 30 minutes.', 'you will get a link to choose a new password. It is valid for 30 minutes.')}
           </p>
-          <p className="mt-3 text-xs text-muted">Rien reçu après quelques minutes ? Regardez dans les spams, ou réessayez.</p>
+          <p className="mt-3 text-xs text-muted">{t('Rien reçu après quelques minutes ? Regardez dans les spams, ou réessayez.', 'Nothing after a few minutes? Check your spam folder, or try again.')}</p>
           <ButtonLink to="/login" variant="primary" className="mt-5 w-full">
-            Retour à la connexion
+            {t('Retour à la connexion', 'Back to sign in')}
           </ButtonLink>
           <button type="button" onClick={() => forgot.reset()} className="mt-3 text-sm font-medium text-accent hover:underline">
-            Renvoyer un lien
+            {t('Renvoyer un lien', 'Send another link')}
           </button>
         </div>
       </AuthLayout>
@@ -45,11 +46,11 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout
-      title="Mot de passe oublié"
-      subtitle="Entrez l’email de votre compte : nous vous envoyons un lien pour en choisir un nouveau."
+      title={t('Mot de passe oublié', 'Forgot password')}
+      subtitle={t('Entrez l’email de votre compte : nous vous envoyons un lien pour en choisir un nouveau.', 'Enter your account email and we will send you a link to choose a new one.')}
       footer={
         <Link to="/login" className="font-medium text-accent hover:underline">
-          Retour à la connexion
+          {t('Retour à la connexion', 'Back to sign in')}
         </Link>
       }
     >
@@ -61,7 +62,7 @@ export default function ForgotPassword() {
           </p>
         )}
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={forgot.isPending}>
-          Envoyer le lien
+          {t('Envoyer le lien', 'Send the link')}
         </Button>
       </form>
     </AuthLayout>

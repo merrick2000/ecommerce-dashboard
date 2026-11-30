@@ -1,6 +1,15 @@
 /** Repères partagés par les pages Trafic et En direct : canaux d'acquisition et noms de pays. */
+import { getLang, t } from './i18n'
 
 export type Channel = 'facebook' | 'instagram' | 'tiktok' | 'whatsapp' | 'google' | 'youtube' | 'snapchat' | 'telegram' | 'x' | 'search' | 'email' | 'sms' | 'campaign' | 'referral' | 'direct'
+
+/** Canal dont le libellé se lit dans la langue courante (getter). */
+const ch = (fr: string, en: string, color: string) => ({
+  get label() {
+    return t(fr, en)
+  },
+  color,
+})
 
 export const CHANNEL: Record<Channel, { label: string; color: string }> = {
   facebook: { label: 'Facebook', color: '#1877F2' },
@@ -12,22 +21,26 @@ export const CHANNEL: Record<Channel, { label: string; color: string }> = {
   snapchat: { label: 'Snapchat', color: '#EAB308' },
   telegram: { label: 'Telegram', color: '#229ED9' },
   x: { label: 'X (Twitter)', color: 'var(--muted)' },
-  search: { label: 'Autres moteurs', color: '#8B5CF6' },
+  search: ch('Autres moteurs', 'Other search engines', '#8B5CF6'),
   email: { label: 'Email', color: '#0EA5E9' },
   sms: { label: 'SMS', color: '#14B8A6' },
-  campaign: { label: 'Autres campagnes', color: '#F59E0B' },
-  referral: { label: 'Sites référents', color: '#64748B' },
-  direct: { label: 'Accès direct', color: '#94A3B8' },
+  campaign: ch('Autres campagnes', 'Other campaigns', '#F59E0B'),
+  referral: ch('Sites référents', 'Referring sites', '#64748B'),
+  direct: ch('Accès direct', 'Direct', '#94A3B8'),
 }
 
-export const regionName = (() => {
-  try {
-    const dn = new Intl.DisplayNames(['fr'], { type: 'region' })
-    return (code: string) => (code === 'XX' ? 'Inconnu' : (dn.of(code) ?? code))
-  } catch {
-    return (code: string) => (code === 'XX' ? 'Inconnu' : code)
-  }
-})()
+const displayNames: Partial<Record<string, Intl.DisplayNames | null>> = {}
+export const regionName = (code: string): string => {
+  if (code === 'XX') return t('Inconnu', 'Unknown')
+  const lang = getLang()
+  if (displayNames[lang] === undefined)
+    try {
+      displayNames[lang] = new Intl.DisplayNames([lang], { type: 'region' })
+    } catch {
+      displayNames[lang] = null
+    }
+  return displayNames[lang]?.of(code) ?? code
+}
 
 /** Il y a combien de temps, en bref : « 12 s », « 4 min », « 2 h ». */
 export function ago(at: string) {

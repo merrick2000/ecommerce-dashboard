@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { registerServiceWorker } from '@/lib/push'
 import { playSound, unlockAudioOnFirstGesture } from '@/lib/sound'
 import { router } from '@/router'
+import { t } from '@/lib/i18n'
 
 interface Banner {
   id: number
@@ -95,7 +96,7 @@ export function PushBridge() {
             <p className="truncate text-sm font-semibold">{payload.title}</p>
             <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">{payload.body}</p>
           </button>
-          <button type="button" onClick={() => setBanners((list) => list.filter((b) => b.id !== id))} className="rounded-full p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Fermer">
+          <button type="button" onClick={() => setBanners((list) => list.filter((b) => b.id !== id))} className="rounded-full p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('Fermer', 'Close')}>
             <X className="size-4" />
           </button>
         </div>

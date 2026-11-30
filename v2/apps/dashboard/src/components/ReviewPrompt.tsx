@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useToast } from '@/components/Toast'
 import { Button, Checkbox, cx, Input, Textarea } from '@/components/ui'
 import { api } from '@/lib/api'
+import { t } from '@/lib/i18n'
 
 export function ReviewPrompt() {
   const qc = useQueryClient()
@@ -31,8 +32,8 @@ export function ReviewPrompt() {
   if (done)
     return (
       <div className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
-        <p className="font-semibold">Merci pour votre réponse.</p>
-        <p className="mt-0.5 text-muted">{score != null && score <= 6 ? 'Nous allons vous contacter pour comprendre ce qui ne va pas et le corriger.' : 'Elle nous aide énormément à faire connaître Zuri.'}</p>
+        <p className="font-semibold">{t('Merci pour votre réponse.', 'Thanks for your answer.')}</p>
+        <p className="mt-0.5 text-muted">{score != null && score <= 6 ? t('Nous allons vous contacter pour comprendre ce qui ne va pas et le corriger.', 'We will contact you to understand what is wrong and fix it.') : t('Elle nous aide énormément à faire connaître Zuri.', 'It really helps us spread the word about Zuri.')}</p>
       </div>
     )
   if (!data?.ask) return null
@@ -41,13 +42,13 @@ export function ReviewPrompt() {
     <div className="mb-4 rounded-xl border border-accent/30 bg-accent/5 p-4">
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <Heart className="size-4 text-accent" /> Recommanderiez-vous Zuri à un autre vendeur ?
+          <Heart className="size-4 text-accent" /> {t('Recommanderiez-vous Zuri à un autre vendeur ?', 'Would you recommend Zuri to another seller?')}
         </p>
-        <button type="button" onClick={() => dismiss.mutate()} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Plus tard" title="Plus tard">
+        <button type="button" onClick={() => dismiss.mutate()} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('Plus tard', 'Later')} title={t('Plus tard', 'Later')}>
           <X className="size-4" />
         </button>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Note de 0 à 10">
+      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Note de 0 à 10', 'Score from 0 to 10')}>
         {Array.from({ length: 11 }, (_, n) => (
           <button
             key={n}
@@ -62,30 +63,30 @@ export function ReviewPrompt() {
         ))}
       </div>
       <div className="mt-1.5 flex justify-between text-[12px] text-muted sm:max-w-[33rem]">
-        <span>Pas du tout</span>
-        <span>Oui, sans hésiter</span>
+        <span>{t('Pas du tout', 'Not at all')}</span>
+        <span>{t('Oui, sans hésiter', 'Yes, without a doubt')}</span>
       </div>
       {score != null && (
         <div className="mt-3 space-y-3">
           <Textarea
-            label={happy ? 'En une ou deux phrases, qu’est-ce que Zuri a changé pour vous ?' : 'Qu’est-ce qui vous manque ou vous gêne ?'}
+            label={happy ? t('En une ou deux phrases, qu’est-ce que Zuri a changé pour vous ?', 'In one or two sentences, what has Zuri changed for you?') : t('Qu’est-ce qui vous manque ou vous gêne ?', 'What is missing or bothering you?')}
             rows={3}
             maxLength={1000}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder={happy ? 'Ex. Je reçois mes commandes sur mon téléphone et mon équipe confirme tout de suite.' : 'Ex. Je n’arrive pas à configurer la livraison.'}
+            placeholder={happy ? t('Ex. Je reçois mes commandes sur mon téléphone et mon équipe confirme tout de suite.', 'E.g. I get my orders on my phone and my team confirms them right away.') : t('Ex. Je n’arrive pas à configurer la livraison.', 'E.g. I can’t set up delivery.')}
           />
           {happy && (
             <>
-              <Input label="Ce que vous vendez et votre ville" optional value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} placeholder="Ex. Boutique de perruques, Abidjan" />
+              <Input label={t('Ce que vous vendez et votre ville', 'What you sell and your city')} optional value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} placeholder={t('Ex. Boutique de perruques, Abidjan', 'E.g. Wig shop, Abidjan')} />
               <label className="flex cursor-pointer items-start gap-2 text-[13px]">
-                <Checkbox checked={consent} onChange={setConsent} label="Accord de publication" className="mt-0.5" />
-                <span>J’accepte que ce témoignage soit publié sur zurisell.store avec mon prénom et le lien de ma boutique.</span>
+                <Checkbox checked={consent} onChange={setConsent} label={t('Accord de publication', 'Permission to publish')} className="mt-0.5" />
+                <span>{t('J’accepte que ce témoignage soit publié sur zurisell.store avec mon prénom et le lien de ma boutique.', 'I agree that this testimonial may be published on zurisell.store with my first name and my store link.')}</span>
               </label>
             </>
           )}
           <Button variant="primary" onClick={() => send.mutate()} loading={send.isPending}>
-            Envoyer
+            {t('Envoyer', 'Send')}
           </Button>
         </div>
       )}

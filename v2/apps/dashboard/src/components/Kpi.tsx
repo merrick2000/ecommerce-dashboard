@@ -3,10 +3,11 @@ import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { cx } from './ui'
+import { t } from '@/lib/i18n'
 
 export function Delta({ current, previous, invert }: { current: number; previous: number; invert?: boolean }) {
   if (!previous && !current) return <span className="text-[12px] text-subtle">-</span>
-  if (!previous) return <span className="text-[12px] text-subtle">nouveau</span>
+  if (!previous) return <span className="text-[12px] text-subtle">{t('nouveau', 'new')}</span>
   const pct = Math.round(((current - previous) / previous) * 100)
   const up = pct >= 0
   const good = invert ? !up : up

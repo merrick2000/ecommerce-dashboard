@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/api'
 import { validate, type Errors } from '@/lib/form'
 import { AuthLayout } from './AuthLayout'
 import { GOOGLE_ERRORS, GoogleButton } from './GoogleButton'
+import { t } from '@/lib/i18n'
 
 /** N'accepte que des chemins internes pour ?next= (pas de redirection ouverte). */
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/')
@@ -33,13 +34,13 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Connexion"
-      subtitle="Accédez à votre espace vendeur."
+      title={t('Connexion', 'Sign in')}
+      subtitle={t('Accédez à votre espace vendeur.', 'Access your seller dashboard.')}
       footer={
         <>
-          Pas encore de compte ?{' '}
+          {t('Pas encore de compte ?', 'No account yet?')}{' '}
           <Link to="/register" className="font-medium text-accent hover:underline">
-            Créer ma boutique
+            {t('Créer ma boutique', 'Create my store')}
           </Link>
         </>
       }
@@ -52,10 +53,10 @@ export default function Login() {
         )}
         <GoogleButton next={next} />
         <Input label="Email" type="email" autoComplete="email" inputMode="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={errors.email} autoFocus />
-        <Input label="Mot de passe" type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} />
+        <Input label={t('Mot de passe', 'Password')} type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} />
         <div className="-mt-2 flex justify-end">
           <Link to={`/forgot-password${form.email ? `?email=${encodeURIComponent(form.email)}` : ''}`} className="text-sm font-medium text-accent hover:underline">
-            Mot de passe oublié ?
+            {t('Mot de passe oublié ?', 'Forgot password?')}
           </Link>
         </div>
         {login.error && (
@@ -64,7 +65,7 @@ export default function Login() {
           </p>
         )}
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={login.isPending}>
-          Se connecter
+          {t('Se connecter', 'Sign in')}
         </Button>
       </form>
     </AuthLayout>

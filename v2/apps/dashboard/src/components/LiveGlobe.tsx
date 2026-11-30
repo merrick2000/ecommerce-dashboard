@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react'
 import { feature } from 'topojson-client'
 import world from 'world-atlas/countries-110m.json'
 import { ago, regionName } from '@/lib/traffic'
+import { t } from '@/lib/i18n'
 
 export type GlobePoint = { lat: number; lon: number; city: string | null; country: string | null; visitors: number }
 export type GlobeOrder = { lat: number; lon: number; city: string | null; at: string }
@@ -182,15 +183,15 @@ export function LiveGlobe({ points, orders, country, focus }: Props) {
 
   return (
     <div className="relative size-full">
-      <div ref={wrap} className="absolute inset-0 cursor-grab active:cursor-grabbing" aria-label="Globe des visiteurs en direct" role="img" />
+      <div ref={wrap} className="absolute inset-0 cursor-grab active:cursor-grabbing" aria-label={t('Globe des visiteurs en direct', 'Live visitors globe')} role="img" />
       <div className="absolute bottom-3 right-3 hidden flex-col gap-1.5 sm:flex">
-        <GlobeButton label="Zoom avant" onClick={() => zoom(0.75)}>
+        <GlobeButton label={t('Zoom avant', 'Zoom in')} onClick={() => zoom(0.75)}>
           <Plus className="size-4" />
         </GlobeButton>
-        <GlobeButton label="Zoom arrière" onClick={() => zoom(1.33)}>
+        <GlobeButton label={t('Zoom arrière', 'Zoom out')} onClick={() => zoom(1.33)}>
           <Minus className="size-4" />
         </GlobeButton>
-        <GlobeButton label="Recentrer sur les visiteurs" onClick={recenter}>
+        <GlobeButton label={t('Recentrer sur les visiteurs', 'Center on visitors')} onClick={recenter}>
           <LocateFixed className="size-4" />
         </GlobeButton>
       </div>
@@ -207,6 +208,6 @@ function GlobeButton({ label, onClick, children }: { label: string; onClick: () 
 }
 
 function tip(city: string | null, country: string | null, line: string) {
-  const place = [city, country ? regionName(country) : null].filter(Boolean).join(', ') || 'Lieu inconnu'
+  const place = [city, country ? regionName(country) : null].filter(Boolean).join(', ') || t('Lieu inconnu', 'Unknown location')
   return `<div style="font: 500 12.5px/1.35 system-ui, sans-serif; padding: 6px 9px; border-radius: 8px; background: rgba(28,25,23,.92); color: #fafaf9; box-shadow: 0 6px 16px rgba(0,0,0,.25)"><div style="font-weight:600">${esc(place)}</div><div style="opacity:.8">${esc(line)}</div></div>`
 }

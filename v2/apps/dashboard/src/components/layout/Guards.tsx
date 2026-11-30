@@ -4,6 +4,7 @@ import { isStaleChunkError, reloadForNewVersion } from '@/lib/newVersion'
 import { useMe } from '@/hooks/auth'
 import { LAST_STORE_KEY, readLocal } from '@/lib/storage'
 import { ButtonLink, ErrorState, Spinner } from '../ui'
+import { t } from '@/lib/i18n'
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -54,10 +55,10 @@ export function NotFound() {
   return (
     <div className="flex min-h-[60dvh] flex-col items-center justify-center px-6 text-center">
       <p className="text-5xl font-semibold text-subtle">404</p>
-      <h1 className="mt-3 text-lg font-semibold">Page introuvable</h1>
-      <p className="mt-1 text-sm text-muted">Le lien est peut-être ancien ou incomplet.</p>
+      <h1 className="mt-3 text-lg font-semibold">{t('Page introuvable', 'Page not found')}</h1>
+      <p className="mt-1 text-sm text-muted">{t('Le lien est peut-être ancien ou incomplet.', 'The link may be old or incomplete.')}</p>
       <ButtonLink to="/" variant="primary" className="mt-6">
-        Retour à l’accueil
+        {t('Retour à l’accueil', 'Back to home')}
       </ButtonLink>
     </div>
   )
@@ -67,7 +68,7 @@ export function NotFound() {
 export function UpdatingNotice() {
   return (
     <div className="flex min-h-[60dvh] items-center justify-center gap-2 text-sm text-muted" role="status">
-      <span className="size-4 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden /> Mise à jour de Zuri…
+      <span className="size-4 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden /> {t('Mise à jour de Zuri…', 'Updating Zuri…')}
     </div>
   )
 }

@@ -12,6 +12,7 @@
 import { GripVertical } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { cx } from './ui'
+import { t } from '@/lib/i18n'
 
 export function moveItem<T>(list: T[], from: number, to: number): T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list
@@ -149,8 +150,8 @@ export function DragHandle({
       disabled={disabled}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
-      aria-label={`Déplacer ${label} (flèches du clavier)`}
-      title="Glisser pour déplacer"
+      aria-label={`${t('Déplacer', 'Move')} ${label} (${t('flèches du clavier', 'arrow keys')})`}
+      title={t('Glisser pour déplacer', 'Drag to move')}
       className={cx(
         'touch-none rounded-md p-1 text-subtle hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40',
         dragging ? 'cursor-grabbing text-accent' : 'cursor-grab',

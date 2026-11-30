@@ -1,4 +1,5 @@
 import { Button, cx } from './ui'
+import { t } from '@/lib/i18n'
 
 /**
  * Barre d'enregistrement qui suit le défilement (en bas de l'écran, alignée sur le contenu) :
@@ -12,7 +13,7 @@ export function SaveBar({
   saving,
   onSave,
   onDiscard,
-  label = 'Enregistrer',
+  label = t('Enregistrer', 'Save'),
   submit = false,
   alwaysOnMobile = true,
 }: {
@@ -38,16 +39,16 @@ export function SaveBar({
           {dirty ? (
             <>
               <span className="mr-2 inline-block size-2 rounded-full bg-amber-500 align-middle" aria-hidden />
-              <span className="sm:hidden">Non enregistré</span>
-              <span className="hidden sm:inline">Modifications non enregistrées</span>
+              <span className="sm:hidden">{t('Non enregistré', 'Not saved')}</span>
+              <span className="hidden sm:inline">{t('Modifications non enregistrées', 'Unsaved changes')}</span>
             </>
           ) : (
-            'Tout est enregistré'
+            t('Tout est enregistré', 'All changes saved')
           )}
         </span>
         {dirty && onDiscard && (
           <Button variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
-            Annuler
+            {t('Annuler', 'Cancel')}
           </Button>
         )}
         <Button type={submit ? 'submit' : 'button'} variant="primary" onClick={submit ? undefined : onSave} loading={saving} disabled={!dirty && !saving}>
@@ -55,7 +56,7 @@ export function SaveBar({
         </Button>
       </div>
       <span className="sr-only" aria-live="polite">
-        {dirty ? 'Modifications non enregistrées' : ''}
+        {dirty ? t('Modifications non enregistrées', 'Unsaved changes') : ''}
       </span>
     </div>
   )

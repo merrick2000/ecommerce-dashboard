@@ -10,6 +10,7 @@ import { useOrders } from '@/hooks/resources'
 import { useOrderAlerts } from '@/hooks/orderAlerts'
 import { EnableNotificationsBanner } from '@/components/EnableNotificationsBanner'
 import { syncPushSubscription } from '@/lib/push'
+import { intlLocale, t } from '@/lib/i18n'
 import { ROLE_LABEL } from '@/lib/labels'
 import { LAST_STORE_KEY, readLocal, THEME_KEY, writeLocal } from '@/lib/storage'
 
@@ -33,21 +34,21 @@ interface NavItem {
   digitalLabel?: string
 }
 
-const NAV: NavItem[] = [
-  { to: '', label: 'Tableau de bord', short: 'Accueil', icon: LayoutDashboard, end: true },
-  { to: 'orders', label: 'Commandes', digitalLabel: 'Ventes', icon: ShoppingBag, perm: 'orders.view' },
-  { to: 'products', label: 'Produits', icon: Package, perm: 'products.view' },
-  { to: 'customers', label: 'Clients', icon: Users, perm: 'customers.view' },
-  { to: 'traffic', label: 'Trafic', icon: ChartLine, perm: 'stats.view' },
-  { to: 'zones', label: 'Livraison', icon: Truck, perm: 'delivery.edit', kind: 'physical' },
-  { to: 'expenses', label: 'Dépenses', icon: Receipt, perm: 'stats.revenue' },
-  { to: 'finances', label: 'Finances', icon: Wallet, perm: 'payments.manage', kind: 'digital' },
-  { to: 'marketing', label: 'Marketing', icon: Megaphone },
-  { to: 'activity', label: 'Activité', icon: Activity, perm: 'activity.view' },
-  { to: 'team', label: 'Équipe', icon: UserPlus, perm: 'team.manage' },
-  { to: 'notifications', label: 'Notifications', icon: Bell },
-  { to: 'api', label: 'API et IA', icon: Bot },
-  { to: 'settings', label: 'Paramètres', icon: Settings },
+const navItems = (): NavItem[] => [
+  { to: '', label: t('Tableau de bord', 'Dashboard'), short: t('Accueil', 'Home'), icon: LayoutDashboard, end: true },
+  { to: 'orders', label: t('Commandes', 'Orders'), digitalLabel: t('Ventes', 'Sales'), icon: ShoppingBag, perm: 'orders.view' },
+  { to: 'products', label: t('Produits', 'Products'), icon: Package, perm: 'products.view' },
+  { to: 'customers', label: t('Clients', 'Customers'), icon: Users, perm: 'customers.view' },
+  { to: 'traffic', label: t('Trafic', 'Traffic'), icon: ChartLine, perm: 'stats.view' },
+  { to: 'zones', label: t('Livraison', 'Delivery'), icon: Truck, perm: 'delivery.edit', kind: 'physical' },
+  { to: 'expenses', label: t('Dépenses', 'Expenses'), icon: Receipt, perm: 'stats.revenue' },
+  { to: 'finances', label: t('Finances', 'Finances'), icon: Wallet, perm: 'payments.manage', kind: 'digital' },
+  { to: 'marketing', label: t('Marketing', 'Marketing'), icon: Megaphone },
+  { to: 'activity', label: t('Activité', 'Activity'), icon: Activity, perm: 'activity.view' },
+  { to: 'team', label: t('Équipe', 'Team'), icon: UserPlus, perm: 'team.manage' },
+  { to: 'notifications', label: t('Notifications', 'Notifications'), icon: Bell },
+  { to: 'api', label: t('API et IA', 'API and AI'), icon: Bot },
+  { to: 'settings', label: t('Paramètres', 'Settings'), icon: Settings },
 ]
 
 /** Les paramètres regroupent boutique, paiements et intégrations : visibles si au moins un onglet l'est. */
@@ -99,7 +100,7 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={collapsed ? `${store.name} : changer de boutique` : undefined}
+        title={collapsed ? `${store.name} : ${t('changer de boutique', 'switch store')}` : undefined}
         className={cx('flex w-full min-w-0 items-center gap-2.5 rounded-lg text-left hover:bg-surface-2', compact ? 'px-1 py-1' : 'p-1.5', collapsed && 'justify-center')}
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-sm font-bold text-accent">{initial(store.name)}</span>
@@ -115,7 +116,7 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
       </button>
       {open && (
         <div role="menu" className={cx('absolute z-50 mt-1.5 w-64 overflow-hidden rounded-xl border border-line bg-surface p-1.5 shadow-lg', collapsed ? 'left-0' : 'inset-x-0 w-auto min-w-56')}>
-          <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">Mes boutiques</p>
+          <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">{t('Mes boutiques', 'My stores')}</p>
           <div className="max-h-72 overflow-y-auto">
             {me.stores.map((s) => (
               <button key={s.id} type="button" role="menuitem" onClick={() => go(`/stores/${s.id}`)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-surface-2">
@@ -124,7 +125,7 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
                   <span className="block truncate font-medium">{s.name}</span>
                   <span className="block truncate text-[12px] text-muted">{ROLE_LABEL[s.role]}</span>
                 </span>
-                {s.id === store.id && <Check className="size-4 shrink-0 text-accent" aria-label="Boutique actuelle" />}
+                {s.id === store.id && <Check className="size-4 shrink-0 text-accent" aria-label={t('Boutique actuelle', 'Current store')} />}
               </button>
             ))}
           </div>
@@ -133,7 +134,7 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
               <span className="flex size-7 items-center justify-center rounded-md border border-dashed border-line-strong">
                 <Plus className="size-4" />
               </span>
-              Nouvelle boutique
+              {t('Nouvelle boutique', 'New store')}
             </button>
           </div>
         </div>
@@ -164,7 +165,7 @@ export function AppShell() {
     })
   }
   const permissions = usePermissions()
-  const nav = NAV.filter((i) => (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
+  const nav = navItems().filter((i) => (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
     .map((i) => (store?.kind === 'digital' && i.digitalLabel ? { ...i, label: i.digitalLabel } : i))
   const primaryMobile = nav.slice(0, 4)
   const moreMobile = nav.slice(4)
@@ -200,20 +201,20 @@ export function AppShell() {
 
   return (
     <div className={cx('min-h-dvh transition-[padding] duration-200', collapsed ? 'lg:pl-[72px]' : 'lg:pl-64')}>
-      {navigation.state === 'loading' && <div className="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-accent" role="progressbar" aria-label="Chargement" />}
+      {navigation.state === 'loading' && <div className="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-accent" role="progressbar" aria-label={t('Chargement', 'Loading')} />}
 
       {/* Barre latérale desktop (repliable) */}
       <aside className={cx('fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface transition-[width] duration-200 lg:flex', collapsed ? 'w-[72px]' : 'w-64')}>
         <div className={cx('flex h-14 items-center', collapsed ? 'justify-center' : 'justify-between pr-2 pl-5')}>
           {!collapsed && <Logo />}
-          <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={collapsed ? 'Déplier le menu' : 'Replier le menu'} title={collapsed ? 'Déplier le menu' : 'Replier le menu'}>
+          <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={collapsed ? t('Déplier le menu', 'Expand menu') : t('Replier le menu', 'Collapse menu')} title={collapsed ? t('Déplier le menu', 'Expand menu') : t('Replier le menu', 'Collapse menu')}>
             {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
           </Button>
         </div>
         <div className={cx('mb-2 rounded-lg border border-line', collapsed ? 'mx-2 p-1' : 'mx-3 p-1')}>
           <StoreSwitcher collapsed={collapsed} />
         </div>
-        <nav className={cx('flex-1 space-y-0.5 overflow-y-auto py-2', collapsed ? 'px-2' : 'px-3')} aria-label="Navigation principale">
+        <nav className={cx('flex-1 space-y-0.5 overflow-y-auto py-2', collapsed ? 'px-2' : 'px-3')} aria-label={t('Navigation principale', 'Main navigation')}>
           {nav.map((item) => (
             <NavLink
               key={item.to}
@@ -234,7 +235,7 @@ export function AppShell() {
                   {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
                   {item.to === 'orders' &&
                     (collapsed ? (
-                      !!newCount && <span className="absolute top-1 right-2 size-2 rounded-full bg-accent" aria-label={`${newCount} nouvelles`} />
+                      !!newCount && <span className="absolute top-1 right-2 size-2 rounded-full bg-accent" aria-label={`${newCount} ${newCount > 1 ? t('nouvelles', 'new') : t('nouvelle', 'new')}`} />
                     ) : (
                       <NavBadge count={newCount} />
                     ))}
@@ -244,13 +245,13 @@ export function AppShell() {
           ))}
         </nav>
         <div className={cx('space-y-0.5 border-t border-line py-2', collapsed ? 'px-2' : 'px-3')}>
-          <NavLink to="/billing" title={collapsed ? 'Abonnement' : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
+          <NavLink to="/billing" title={collapsed ? t('Abonnement', 'Subscription') : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
             <Crown className="size-[18px] shrink-0" aria-hidden />
-            {collapsed ? <span className="sr-only">Abonnement</span> : 'Abonnement'}
+            {collapsed ? <span className="sr-only">{t('Abonnement', 'Subscription')}</span> : t('Abonnement', 'Subscription')}
           </NavLink>
-          <NavLink to="/referrals" title={collapsed ? 'Parrainage' : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
+          <NavLink to="/referrals" title={collapsed ? t('Parrainage', 'Referrals') : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
             <Gift className="size-[18px] shrink-0" aria-hidden />
-            {collapsed ? <span className="sr-only">Parrainage</span> : 'Parrainage'}
+            {collapsed ? <span className="sr-only">{t('Parrainage', 'Referrals')}</span> : t('Parrainage', 'Referrals')}
           </NavLink>
           {me?.isPlatformAdmin && (
             <NavLink to="/admin" title={collapsed ? 'Super admin' : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
@@ -268,10 +269,10 @@ export function AppShell() {
               </div>
             )}
             <LangSwitch compact />
-            <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? 'Mode clair' : 'Mode sombre'} title={theme.dark ? 'Mode clair' : 'Mode sombre'}>
+            <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? t('Mode clair', 'Light mode') : t('Mode sombre', 'Dark mode')} title={theme.dark ? t('Mode clair', 'Light mode') : t('Mode sombre', 'Dark mode')}>
               {theme.dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
             </Button>
-            <Button variant="ghost" size="icon" onClick={doLogout} aria-label="Se déconnecter" title="Se déconnecter" loading={logout.isPending}>
+            <Button variant="ghost" size="icon" onClick={doLogout} aria-label={t('Se déconnecter', 'Sign out')} title={t('Se déconnecter', 'Sign out')} loading={logout.isPending}>
               {!logout.isPending && <LogOut className="size-[18px]" />}
             </Button>
           </div>
@@ -284,7 +285,7 @@ export function AppShell() {
           <StoreSwitcher compact />
         </div>
         <LangSwitch compact />
-        <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? 'Mode clair' : 'Mode sombre'}>
+        <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? t('Mode clair', 'Light mode') : t('Mode sombre', 'Dark mode')}>
           {theme.dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
         </Button>
       </header>
@@ -293,18 +294,18 @@ export function AppShell() {
         <Announcements />
         {store?.status === 'paused' && (
           <NavLink to={href('settings')} className="mb-4 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            <PauseCircle className="size-4 shrink-0" /> Ta boutique est en pause : personne ne peut commander. <span className="font-semibold underline">Rouvrir</span>
+            <PauseCircle className="size-4 shrink-0" /> {t('Ta boutique est en pause : personne ne peut commander.', 'Your store is paused: nobody can order.')} <span className="font-semibold underline">{t('Rouvrir', 'Reopen')}</span>
           </NavLink>
         )}
         {me?.plan && ['early', 'free', 'expired'].includes(me.plan.reason) && (
           <NavLink to="/billing" className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm hover:border-accent">
             <Crown className="size-4 shrink-0 text-accent" />
             <span className="flex-1">
-              {me.plan.reason === 'early' && <>Ton mois offert en Pro se termine le {new Date(me.plan.until!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
-              {me.plan.reason === 'free' && <>Tu es sur l’offre gratuite (limitée) jusqu’au {new Date(me.plan.until!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
-              {me.plan.reason === 'expired' && <>L’offre gratuite est terminée : choisis une formule pour continuer.</>}
+              {me.plan.reason === 'early' && <>{t('Ton mois offert en Pro se termine le', 'Your free month of Pro ends on')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
+              {me.plan.reason === 'free' && <>{t('Tu es sur l’offre gratuite (limitée) jusqu’au', 'You are on the free plan (limited) until')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
+              {me.plan.reason === 'expired' && <>{t('L’offre gratuite est terminée : choisis une formule pour continuer.', 'Your free plan has ended: choose a plan to continue.')}</>}
             </span>
-            <span className="font-semibold text-accent">Voir les formules</span>
+            <span className="font-semibold text-accent">{t('Voir les formules', 'See plans')}</span>
           </NavLink>
         )}
         <EnableNotificationsBanner settingsHref={`/stores/${storeId}/notifications`} />
@@ -312,7 +313,7 @@ export function AppShell() {
       </main>
 
       {/* Navigation basse mobile */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Navigation principale">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label={t('Navigation principale', 'Main navigation')}>
         <div className="grid grid-cols-5">
           {primaryMobile.map((item) => (
             <NavLink key={item.to} to={href(item.to)} end={item.end} className={({ isActive }) => cx('relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-accent' : 'text-muted')}>
@@ -325,7 +326,7 @@ export function AppShell() {
           ))}
           <button type="button" onClick={() => setMoreOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted" aria-haspopup="dialog">
             <Menu className="size-[22px]" aria-hidden />
-            Plus
+            {t('Plus', 'More')}
           </button>
         </div>
       </nav>
@@ -340,11 +341,11 @@ export function AppShell() {
           ))}
           <NavLink to="/billing" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Crown className="size-5 text-muted" aria-hidden />
-            Abonnement
+            {t('Abonnement', 'Subscription')}
           </NavLink>
           <NavLink to="/referrals" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Gift className="size-5 text-muted" aria-hidden />
-            Parrainage
+            {t('Parrainage', 'Referrals')}
           </NavLink>
           {me?.isPlatformAdmin && (
             <NavLink to="/admin" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
@@ -354,7 +355,7 @@ export function AppShell() {
           )}
           <NavLink to="/onboarding" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Plus className="size-5 text-muted" aria-hidden />
-            Nouvelle boutique
+            {t('Nouvelle boutique', 'New store')}
           </NavLink>
         </div>
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
@@ -363,7 +364,7 @@ export function AppShell() {
             <p className="truncate text-[12px] text-muted">{me?.email}</p>
           </div>
           <Button onClick={doLogout} loading={logout.isPending}>
-            <LogOut className="size-4" /> Déconnexion
+            <LogOut className="size-4" /> {t('Déconnexion', 'Sign out')}
           </Button>
         </div>
       </Dialog>

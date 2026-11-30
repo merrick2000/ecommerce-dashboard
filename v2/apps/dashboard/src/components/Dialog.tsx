@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, cx } from './ui'
+import { t } from '@/lib/i18n'
 
 /**
  * Dialogue natif <dialog> (focus piégé, Échap, top-layer) : feuille en bas
@@ -49,7 +50,7 @@ export function Dialog({
         <div className="flex max-h-[90dvh] flex-col">
           <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <h2 className="text-base font-semibold">{title}</h2>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer" className="-mr-2">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('Fermer', 'Close')} className="-mr-2">
               <X className="size-5" />
             </Button>
           </header>
@@ -67,7 +68,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   message,
-  confirmLabel = 'Confirmer',
+  confirmLabel = t('Confirmer', 'Confirm'),
   danger,
   loading,
 }: {
@@ -88,7 +89,7 @@ export function ConfirmDialog({
       size="sm"
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
             {confirmLabel}
           </Button>

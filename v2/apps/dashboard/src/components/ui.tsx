@@ -18,6 +18,7 @@ import {
 } from 'react'
 import { Link } from 'react-router'
 import type { Tone } from '@/lib/labels'
+import { t } from '@/lib/i18n'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -101,7 +102,7 @@ export function Field({
       {label && (
         <label htmlFor={htmlFor} className="text-[13px] font-medium text-fg">
           {label}
-          {optional && <span className="ml-1 font-normal text-subtle">(facultatif)</span>}
+          {optional && <span className="ml-1 font-normal text-subtle">({t('facultatif', 'optional')})</span>}
         </label>
       )}
       {children}
@@ -294,10 +295,10 @@ export function TagInput({ value, onChange, placeholder, label, hint, error }: {
   return (
     <Field label={label} hint={hint} error={error} htmlFor={id}>
       <div className={cx('flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border bg-surface px-2 py-1.5 focus-within:ring-2 focus-within:ring-accent/40', error ? 'border-red-500' : 'border-line-strong')}>
-        {value.map((t) => (
-          <span key={t} className="inline-flex items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1 pl-2 text-[13px]">
-            {t}
-            <button type="button" aria-label={`Retirer ${t}`} onClick={() => onChange(value.filter((x) => x !== t))} className="rounded p-0.5 text-muted hover:text-fg">
+        {value.map((tag) => (
+          <span key={tag} className="inline-flex items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1 pl-2 text-[13px]">
+            {tag}
+            <button type="button" aria-label={`${t('Retirer', 'Remove')} ${tag}`} onClick={() => onChange(value.filter((x) => x !== tag))} className="rounded p-0.5 text-muted hover:text-fg">
               <X className="size-3.5" />
             </button>
           </span>
@@ -426,10 +427,10 @@ export function CollapseAll({ className }: { className?: string }) {
   return (
     <div className={cx('flex justify-end gap-1 text-[12.5px]', className)}>
       <button type="button" onClick={() => fire(false)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-muted hover:bg-surface-2 hover:text-fg">
-        <ChevronsDownUp className="size-3.5" /> Tout replier
+        <ChevronsDownUp className="size-3.5" /> {t('Tout replier', 'Collapse all')}
       </button>
       <button type="button" onClick={() => fire(true)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-muted hover:bg-surface-2 hover:text-fg">
-        <ChevronsUpDown className="size-3.5" /> Tout déplier
+        <ChevronsUpDown className="size-3.5" /> {t('Tout déplier', 'Expand all')}
       </button>
     </div>
   )
@@ -441,7 +442,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="space-y-2" aria-busy="true" aria-label="Chargement">
+    <div className="space-y-2" aria-busy="true" aria-label={t('Chargement', 'Loading')}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4">
           <Skeleton className="size-10 rounded-lg" />
@@ -457,7 +458,7 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cx('size-5 animate-spin text-muted', className)} aria-label="Chargement" />
+  return <Loader2 className={cx('size-5 animate-spin text-muted', className)} aria-label={t('Chargement', 'Loading')} />
 }
 
 export function EmptyState({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode }) {
@@ -472,16 +473,16 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const msg = error instanceof Error ? error.message : 'Une erreur est survenue'
+  const msg = error instanceof Error ? error.message : t('Une erreur est survenue', 'Something went wrong')
   const forbidden = typeof error === 'object' && error !== null && 'status' in error && (error as { status: number }).status === 403
   return (
     <div role="alert" className="flex flex-col items-center rounded-xl border border-red-200 bg-red-50/60 px-6 py-10 text-center dark:border-red-900/60 dark:bg-red-950/20">
       <AlertTriangle className="mb-2 size-6 text-red-600 dark:text-red-400" />
-      <p className="font-medium">{forbidden ? 'Accès réservé' : 'Chargement impossible'}</p>
-      <p className="mt-1 max-w-sm text-sm text-muted">{forbidden ? 'Cette section est réservée au propriétaire ou aux administrateurs de la boutique.' : msg}</p>
+      <p className="font-medium">{forbidden ? t('Accès réservé', 'Restricted access') : t('Chargement impossible', 'Could not load')}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted">{forbidden ? t('Cette section est réservée au propriétaire ou aux administrateurs de la boutique.', 'This section is only for the store owner or admins.') : msg}</p>
       {onRetry && !forbidden && (
         <Button className="mt-4" onClick={onRetry}>
-          Réessayer
+          {t('Réessayer', 'Try again')}
         </Button>
       )}
     </div>

@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { showInAppAlert } from '@/components/PushBridge'
 import { api } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import type { OrderList } from '@/lib/types'
 
 const POLL_MS = 20_000
@@ -48,7 +49,7 @@ export function useOrderAlerts(storeId: string, enabled: boolean) {
       const who = [o.customerName, o.city].filter(Boolean).join(', ')
       const what = o.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}`).join(', ')
       showInAppAlert({
-        title: o.paymentMethod === 'cod' ? `Nouvelle commande ${o.orderNumber}` : `Paiement reçu ${o.orderNumber}`,
+        title: o.paymentMethod === 'cod' ? `${t('Nouvelle commande', 'New order')} ${o.orderNumber}` : `${t('Paiement reçu', 'Payment received')} ${o.orderNumber}`,
         body: [who, what].filter(Boolean).join(' · '),
         url: `/stores/${storeId}/orders/${o.id}`,
         tag: `order-${o.id}`,

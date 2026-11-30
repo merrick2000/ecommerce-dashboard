@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { lmap, t } from '@/lib/i18n'
 
 /** Messages pour les retours d'erreur du flux Google (?error=…). */
-export const GOOGLE_ERRORS: Record<string, string> = {
-  google_disabled: 'La connexion Google n’est pas encore configurée.',
-  google_cancelled: 'Connexion Google annulée.',
-  google_expired: 'La connexion a expiré, réessayez.',
-  google_state: 'La connexion n’a pas pu être vérifiée, réessayez.',
-  google_token: 'Google n’a pas répondu correctement, réessayez.',
-  google_unverified: 'Votre adresse Google doit être vérifiée.',
-  google_failed: 'Connexion Google impossible, réessayez.',
-  registration_closed: 'Aucun compte n’existe pour cette adresse Google et les inscriptions sont fermées.',
-}
+export const GOOGLE_ERRORS: Record<string, string> = lmap({
+  google_disabled: ['La connexion Google n’est pas encore configurée.', 'Google sign-in is not set up yet.'],
+  google_cancelled: ['Connexion Google annulée.', 'Google sign-in cancelled.'],
+  google_expired: ['La connexion a expiré, réessayez.', 'Sign-in expired, please try again.'],
+  google_state: ['La connexion n’a pas pu être vérifiée, réessayez.', 'We could not verify your sign-in, please try again.'],
+  google_token: ['Google n’a pas répondu correctement, réessayez.', 'Google did not respond correctly, please try again.'],
+  google_unverified: ['Votre adresse Google doit être vérifiée.', 'Your Google address must be verified.'],
+  google_failed: ['Connexion Google impossible, réessayez.', 'Google sign-in failed, please try again.'],
+  registration_closed: ['Aucun compte n’existe pour cette adresse Google et les inscriptions sont fermées.', 'No account exists for this Google address and sign-ups are closed.'],
+})
 
 export function useAuthProviders() {
   return useQuery({
@@ -22,7 +23,7 @@ export function useAuthProviders() {
 }
 
 /** Navigation pleine page vers l'API : Google renvoie ensuite sur le dashboard, session ouverte. */
-export function GoogleButton({ next = '/', label = 'Continuer avec Google' }: { next?: string; label?: string }) {
+export function GoogleButton({ next = '/', label = t('Continuer avec Google', 'Continue with Google') }: { next?: string; label?: string }) {
   const { data } = useAuthProviders()
   if (!data?.google) return null
   return (
@@ -41,7 +42,7 @@ export function GoogleButton({ next = '/', label = 'Continuer avec Google' }: { 
       </a>
       <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
         <span className="h-px flex-1 bg-border" />
-        ou
+        {t('ou', 'or')}
         <span className="h-px flex-1 bg-border" />
       </div>
     </>
