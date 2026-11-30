@@ -25,10 +25,11 @@ import { orderNumber, randomToken } from '../lib/crypto'
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors'
 import { v } from '../lib/validate'
 import { normalizePhone, reserveLine, setPaymentStatus, transitionFulfillment } from '../services/orders'
-import { refreshPoOrder } from '../services/po'
+import { backfillPoCharged, refreshPoOrder } from '../services/po'
 import { orderInsights } from '../services/order-insights'
 import { notify } from '../services/notifications'
 import { displayPrice, roundMoney, shippingFee } from '../services/pricing'
+import { orderFx, rateBetween, rates } from '../services/fx'
 
 const idParam = z.object({ id: orderIdSchema })
 
@@ -167,10 +168,13 @@ export const orderRoutes = new Hono<AppEnv>()
       })
       .from(orders)
       .where(listFilters(store.id, { ...q, paymentState: undefined, paymentStatus: undefined }, access))
+    // Commandes dans une autre devise : équivalent dans la devise de la boutique (taux figé, sinon du jour).
+    const fxr = rows.some((r) => r.order.currency !== store.currency) ? await rates() : null
     return c.json({
       data: rows.map(({ order, ...rest }) => {
         const { accessToken: _t, trackingContext: _tc, ...safe } = order
-        return { ...safe, ...rest }
+        const fx = order.currency === store.currency ? null : (order.fxRate ?? rateBetween(fxr!, order.currency, store.currency))
+        return { ...safe, ...rest, storeTotal: fx == null ? null : roundMoney(Number(order.total) * fx, store.currency) }
       }),
       total,
       page: q.page,
@@ -213,6 +217,10 @@ export const orderRoutes = new Hono<AppEnv>()
     if (order.poSessionId && order.paymentStatus !== 'paid' && (!order.poCheckedAt || Date.now() - order.poCheckedAt.getTime() > 60_000)) {
       await Promise.race([refreshPoOrder(order).catch(() => 'pending'), new Promise((r) => setTimeout(r, 6000))])
       order = await loadScopedOrder(c.get('access'), store.id, id)
+    } else if (order.poSessionId && order.paymentStatus === 'paid' && order.poChargedAmount == null && order.currency !== store.currency) {
+      // Payée dans une autre devise avant l'enregistrement du montant réellement débité : relu une fois.
+      await Promise.race([backfillPoCharged(order).catch(() => 0), new Promise((r) => setTimeout(r, 4000))])
+      order = await loadScopedOrder(c.get('access'), store.id, id)
     }
     const [items, events, transactions, customer, zone, insights] = await Promise.all([
       db.select().from(orderItems).where(eq(orderItems.orderId, id)),
@@ -232,6 +240,7 @@ export const orderRoutes = new Hono<AppEnv>()
           country: paymentTransactions.country,
           phone: paymentTransactions.phone,
           amount: paymentTransactions.amount,
+          currency: paymentTransactions.currency,
           errorMessage: paymentTransactions.errorMessage,
           createdAt: paymentTransactions.createdAt,
         })
@@ -247,8 +256,12 @@ export const orderRoutes = new Hono<AppEnv>()
     const { accessToken: _t, trackingContext: _tc, ...safe } = order
     // Coûts (prix d'achat, livreur, retour) : seulement pour ceux qui voient le chiffre d'affaires.
     const seesCosts = can(c.get('access'), 'stats.revenue')
+    // Commande dans une autre devise que la boutique : équivalent dans la devise de la boutique.
+    const fx = order.currency === store.currency ? null : await orderFx(order, store.currency)
     return c.json({
       ...safe,
+      storeCurrency: store.currency,
+      storeTotal: fx == null ? null : roundMoney(Number(order.total) * fx, store.currency),
       ...(seesCosts ? {} : { deliveryCost: null, returnCost: null }),
       items: seesCosts ? items : items.map((i) => ({ ...i, unitCost: null })),
       events: events.map(({ event, userName }) => ({ ...event, userName })),
@@ -441,11 +454,14 @@ export const orderRoutes = new Hono<AppEnv>()
     const prods = await db.select().from(products).where(and(eq(products.storeId, store.id), inArray(products.id, productIds)))
     const variantIds = input.items.map((i) => i.variantId).filter((x): x is number => !!x)
     const vars = variantIds.length ? await db.select().from(productVariants).where(inArray(productVariants.id, variantIds)) : []
+    const fx = await rates()
     const lines = input.items.map((i) => {
       const p = prods.find((x) => x.id === i.productId)
       if (!p) throw badRequest(`Produit ${i.productId} introuvable`)
       const variant = i.variantId ? vars.find((x) => x.id === i.variantId && x.productId === p.id) : undefined
-      const unit = i.unitPrice ?? displayPrice(p, store.currency, variant ?? null).effective
+      // Prix d'un produit vendu dans une autre devise : converti dans celle de la boutique (devise de la commande).
+      const dp = displayPrice(p, store.currency, variant ?? null)
+      const unit = i.unitPrice ?? roundMoney(dp.effective * rateBetween(fx, dp.currency, store.currency), store.currency)
       return { p, variant, quantity: i.quantity, unit, total: roundMoney(unit * i.quantity, store.currency) }
     })
     const subtotal = lines.reduce((s, l) => s + l.total, 0)

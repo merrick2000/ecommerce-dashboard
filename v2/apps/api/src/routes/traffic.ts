@@ -4,6 +4,7 @@
  * Source : page_events (collecte de la boutique) + commandes (conversion, chiffre).
  * Respecte le périmètre du membre (produits) et la visibilité du chiffre d'affaires.
  */
+import { fxFactor, rates } from '../services/fx'
 import { sql as dsql, type SQL } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -60,6 +61,8 @@ const rate = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 
 
 export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission('stats.view'), v('query', querySchema), async (c) => {
   const store = c.get('store')
+  // Montants ramenés dans la devise de la boutique.
+  const fxo = fxFactor('o', store.currency, await rates())
   const access = c.get('access')
   const revenueVisible = can(access, 'stats.revenue')
   const { from, to, productId } = c.req.valid('query')
@@ -113,7 +116,7 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
       journey: { orders: number; tracked: number; multi_visit: number; switched: number; avg_visits: number | null; avg_hours: number | null }
     }>(dsql`
       with o as materialized (
-        select o.id, o.total, (${paid}) as is_paid, o.created_at, o.session_id,
+        select o.id, o.total * ${fxo} as total, (${paid}) as is_paid, o.created_at, o.session_id,
                coalesce(o.visitor_id, (select e.visitor_id from page_events e where e.store_id = ${store.id} and e.session_id = o.session_id and e.visitor_id is not null limit 1)) as vid,
                ${orderChannel} as own_channel, o.utm_source as own_source, o.utm_campaign as own_campaign
         from orders o where ${ordIn(start, end)}
@@ -171,7 +174,7 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
         from page_events e where ${evIn(s, e)}`)
       .then((r) => r[0]!)
   const orderTotals = (s: Date, e: Date) =>
-    db.execute<OrderTotals>(dsql`select count(*)::int as orders, count(*) filter (where ${paid})::int as paid, coalesce(sum(o.total) filter (where ${paid}), 0)::float as revenue from orders o where ${ordIn(s, e)}`).then((r) => r[0]!)
+    db.execute<OrderTotals>(dsql`select count(*)::int as orders, count(*) filter (where ${paid})::int as paid, coalesce(sum(o.total * ${fxo}) filter (where ${paid}), 0)::float as revenue from orders o where ${ordIn(s, e)}`).then((r) => r[0]!)
 
   const [cur, prev, curOrders, prevOrders, returning, daily, funnel, bySession, attr, productRows, hours, live] = await Promise.all([
     totals(start, end),
@@ -239,7 +242,7 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
                count(distinct e.session_id) filter (where e.event_type in ('form_focus', 'checkout_initiate'))::int as started
         from page_events e where ${evIn(start, end)} and e.product_id is not null group by 1
       ), od as (
-        select oi.product_id as id, count(distinct o.id)::int as orders, coalesce(sum(oi.total) filter (where ${paid}), 0)::float as revenue
+        select oi.product_id as id, count(distinct o.id)::int as orders, coalesce(sum(oi.total * ${fxo}) filter (where ${paid}), 0)::float as revenue
         from orders o join order_items oi on oi.order_id = o.id
         where ${ordIn(start, end)} and oi.product_id is not null ${products ? dsql`and oi.product_id in (${list(products)})` : dsql``}
         group by 1

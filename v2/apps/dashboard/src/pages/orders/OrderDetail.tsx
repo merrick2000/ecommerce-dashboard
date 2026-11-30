@@ -12,7 +12,7 @@ import { api } from '@/lib/api'
 import { NumberField } from '../products/editor/fields'
 import { useAssignees, useAssignOrder, useClaimOrder, useReleaseOrder } from '@/hooks/team'
 import { strOrNull } from '@/lib/form'
-import { dateTime, money, prettyPhone } from '@/lib/format'
+import { currencyLabel, dateTime, money, prettyPhone } from '@/lib/format'
 import { lmap, t } from '@/lib/i18n'
 import { countryName, FULFILLMENT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/labels'
 import type { OrderDetail as Order, OrderEvent } from '@/lib/types'
@@ -347,7 +347,7 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
                   {tx.errorMessage && <p className="text-[12px] text-red-600">{tx.errorMessage}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="tabular">{money(tx.amount, order.currency)}</p>
+                  <p className="tabular">{money(tx.amount, tx.currency ?? order.currency)}</p>
                   <Badge tone={tx.status === 'paid' ? 'green' : tx.status === 'failed' ? 'red' : 'neutral'}>{tx.status}</Badge>
                 </div>
               </li>
@@ -542,6 +542,31 @@ export default function OrderDetail() {
                 <dt>{t('Total', 'Total')}</dt>
                 <dd>{money(order.total, order.currency)}</dd>
               </div>
+              {order.poChargedAmount != null && order.poChargedCurrency && order.poChargedCurrency !== order.currency && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">{t('Payé par le client', 'Paid by the customer')}</dt>
+                  <dd className="tabular">{money(order.poChargedAmount, order.poChargedCurrency)}</dd>
+                </div>
+              )}
+              {order.storeTotal != null && order.storeCurrency && order.poChargedCurrency !== order.storeCurrency && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">{t(`Équivalent en ${currencyLabel(order.storeCurrency)} (devise de la boutique)`, `Equivalent in ${currencyLabel(order.storeCurrency)} (store currency)`)}</dt>
+                  <dd className="tabular">≈ {money(order.storeTotal, order.storeCurrency)}</dd>
+                </div>
+              )}
+              {order.storeTotal != null && (
+                <p className="pt-1 text-[12px] whitespace-normal text-muted">
+                  {order.poChargedCurrency === order.storeCurrency
+                    ? t(
+                        `Ce produit est vendu en ${currencyLabel(order.currency)}. Le client a payé en ${currencyLabel(order.storeCurrency ?? '')} : c'est ce montant qui compte dans tes statistiques et ton portefeuille.`,
+                        `This product is sold in ${currencyLabel(order.currency)}. The customer paid in ${currencyLabel(order.storeCurrency ?? '')}: this amount counts in your stats and wallet.`,
+                      )
+                    : t(
+                        `Ce produit est vendu en ${currencyLabel(order.currency)}. Dans tes statistiques et ton portefeuille, cette vente est comptée en ${currencyLabel(order.storeCurrency ?? '')} au taux du jour de la commande.`,
+                        `This product is sold in ${currencyLabel(order.currency)}. In your stats and wallet, this sale is counted in ${currencyLabel(order.storeCurrency ?? '')} at the exchange rate of the order day.`,
+                      )}
+                </p>
+              )}
             </dl>
           </Card>
 

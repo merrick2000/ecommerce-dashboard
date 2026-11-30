@@ -1,3 +1,4 @@
+import { fxFactor, rates } from '../services/fx'
 import { productIdSchema, productInputSchema, type ProductInput } from '@zuri/shared'
 import { and, asc, desc, eq, inArray, notInArray, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -60,7 +61,7 @@ export const productRoutes = new Hono<AppEnv>()
       .select({
         product: products,
         sales: dsql<number>`coalesce(sum(${orderItems.quantity}) filter (where ${orders.paymentStatus} = 'paid' or ${orders.fulfillmentStatus} = 'delivered'), 0)::int`,
-        revenue: dsql<number>`coalesce(sum(${orderItems.total}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float`,
+        revenue: dsql<number>`coalesce(sum(${orderItems.total} * ${fxFactor('"orders"', store.currency, await rates())}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float`,
         pending: dsql<number>`count(${orders.id}) filter (where ${orders.fulfillmentStatus} in ('new','unreachable'))::int`,
         variantStock: dsql<number | null>`(select sum(${productVariants.stock})::int from ${productVariants} where "product_variants"."product_id" = "products"."id" and "product_variants"."is_active")`,
         variantCount: dsql<number>`(select count(*)::int from ${productVariants} where "product_variants"."product_id" = "products"."id")`,

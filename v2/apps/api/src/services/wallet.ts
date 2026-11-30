@@ -13,6 +13,7 @@ import { and, desc, eq, sql as dsql } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
 import { orders, stores, walletEntries, withdrawals, type Order, type Store, type Withdrawal } from '../db/schema'
 import { badRequest, conflict, notFound } from '../lib/errors'
+import { orderFx, rateBetween, rates } from './fx'
 import { roundMoney } from './pricing'
 import { getSetting, planForStore, setSetting } from './platform'
 
@@ -47,14 +48,17 @@ export async function creditSale(tx: Tx, order: Order) {
   if (!store) return
   const cfg = await walletConfig()
   const { pct, plan } = await commissionFor(store)
-  const total = Number(order.total)
-  const fee = roundMoney((total * pct) / 100, order.currency)
+  // Le portefeuille est tenu dans la devise de la boutique (celle des retraits) : vente dans une autre devise convertie.
+  const same = order.currency === store.currency
+  const total = roundMoney(Number(order.total) * (await orderFx(order, store.currency)), store.currency)
+  const fee = roundMoney((total * pct) / 100, store.currency)
   const availableAt = new Date(Date.now() + cfg.holdDays * 86400_000)
-  const base = { storeId: order.storeId, currency: order.currency, orderId: order.id, availableAt }
+  const base = { storeId: order.storeId, currency: store.currency, orderId: order.id, availableAt }
+  const origin = same ? '' : ` (${Number(order.total).toLocaleString('fr-FR')} ${order.currency} convertis)`
   await tx
     .insert(walletEntries)
     .values([
-      { ...base, type: 'sale', amount: total, note: `Commande ${order.orderNumber}` },
+      { ...base, type: 'sale', amount: total, note: `Commande ${order.orderNumber}${origin}` },
       ...(fee > 0 ? [{ ...base, type: 'commission' as const, amount: -fee, note: `Commission ${pct} % (formule ${PLANS[plan].name})` }] : []),
     ])
     .onConflictDoNothing()
@@ -62,11 +66,11 @@ export async function creditSale(tx: Tx, order: Order) {
 
 /** Commande remboursée : le net de la vente est retiré du portefeuille (une seule fois). */
 export async function debitRefund(tx: Tx, order: Order) {
-  const rows = await tx.select({ amount: walletEntries.amount, type: walletEntries.type }).from(walletEntries).where(eq(walletEntries.orderId, order.id))
+  const rows = await tx.select({ amount: walletEntries.amount, type: walletEntries.type, currency: walletEntries.currency }).from(walletEntries).where(eq(walletEntries.orderId, order.id))
   if (!rows.some((r) => r.type === 'sale') || rows.some((r) => r.type === 'refund')) return
   const net = rows.filter((r) => r.type === 'sale' || r.type === 'commission').reduce((s, r) => s + Number(r.amount), 0)
   if (net <= 0) return
-  await tx.insert(walletEntries).values({ storeId: order.storeId, type: 'refund', amount: -net, currency: order.currency, orderId: order.id, note: `Remboursement commande ${order.orderNumber}` }).onConflictDoNothing()
+  await tx.insert(walletEntries).values({ storeId: order.storeId, type: 'refund', amount: -net, currency: rows[0]!.currency, orderId: order.id, note: `Remboursement commande ${order.orderNumber}` }).onConflictDoNothing()
 }
 
 /** Soldes : disponible (retirable maintenant), en attente (délai de sécurité), total gagné, total retiré. */
@@ -175,4 +179,26 @@ export async function notifyWithdrawal(w: Withdrawal) {
       ? `<p>Bonne nouvelle : votre retrait de <strong>${escapeHtml(amount)}</strong> a été envoyé sur ${escapeHtml(w.network)} ${escapeHtml(w.phone)}.</p>${w.reference ? `<p>Référence : ${escapeHtml(w.reference)}</p>` : ''}`
       : `<p>Votre retrait de <strong>${escapeHtml(amount)}</strong> n’a pas pu être versé${w.reason ? ` : ${escapeHtml(w.reason)}` : ''}.</p><p>Le montant est revenu dans votre portefeuille : vous pouvez refaire une demande.</p>`
   await sendEmail(owner.email, subject, layout(owner.store, body))
+}
+
+/**
+ * Écritures passées dans une autre devise que la boutique (ventes antérieures à la conversion) :
+ * converties une fois dans la devise de la boutique, au taux de la commande sinon du jour. Idempotent.
+ */
+export async function normalizeWalletCurrencies(): Promise<number> {
+  const rows = await db
+    .select({ id: walletEntries.id, amount: walletEntries.amount, currency: walletEntries.currency, note: walletEntries.note, storeCurrency: stores.currency, fxRate: orders.fxRate, orderCurrency: orders.currency })
+    .from(walletEntries)
+    .innerJoin(stores, eq(stores.id, walletEntries.storeId))
+    .leftJoin(orders, eq(orders.id, walletEntries.orderId))
+    .where(dsql`${walletEntries.currency} <> ${stores.currency}`)
+  if (!rows.length) return 0
+  const r = await rates()
+  for (const e of rows) {
+    const k = e.fxRate != null && e.orderCurrency === e.currency ? Number(e.fxRate) : rateBetween(r, e.currency, e.storeCurrency)
+    const amount = roundMoney(Number(e.amount) * k, e.storeCurrency)
+    const note = `${e.note ?? ''} (${Number(e.amount).toLocaleString('fr-FR')} ${e.currency} convertis)`.trim().slice(0, 255)
+    await db.update(walletEntries).set({ amount, currency: e.storeCurrency, note }).where(eq(walletEntries.id, e.id))
+  }
+  return rows.length
 }

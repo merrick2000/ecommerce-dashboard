@@ -2,6 +2,7 @@
  * Super admin : vue d'ensemble de la plateforme (comptes, inscriptions, provenance, boutiques, commandes,
  * abonnements) et réglages globaux. Réservé aux comptes isPlatformAdmin.
  */
+import { fxFactor, fxFactorToColumn, rates } from '../services/fx'
 import { effectivePlan, PLAN_IDS, type PlanId } from '@zuri/shared'
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql as dsql, type SQL } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -79,6 +80,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .use(requireAuth)
   .use(requirePlatformAdmin)
   .get('/overview', async (c) => {
+    const fxr = await rates()
     const [u] = await db.select({ total: dsql`count(*)`, d7: dsql`count(*) filter (where created_at > now() - interval '7 days')`, d30: dsql`count(*) filter (where created_at > now() - interval '30 days')`, today: dsql`count(*) filter (where created_at::date = now()::date)`, active7: dsql`count(*) filter (where last_login_at > now() - interval '7 days')` }).from(users)
     const [s] = await db.select({ total: dsql`count(*)`, active: dsql`count(*) filter (where status = 'active')`, paused: dsql`count(*) filter (where status = 'paused')`, closed: dsql`count(*) filter (where status = 'closed')` }).from(stores)
     const [o] = await db
@@ -86,7 +88,7 @@ export const adminRoutes = new Hono<AppEnv>()
         total: dsql`count(*)`,
         d30: dsql`count(*) filter (where created_at > now() - interval '30 days')`,
         today: dsql`count(*) filter (where created_at::date = now()::date)`,
-        delivered30: dsql`coalesce(sum(total) filter (where fulfillment_status = 'delivered' and created_at > now() - interval '30 days'), 0)`,
+        delivered30: dsql`coalesce(sum(total * ${fxFactor('"orders"', 'XOF', fxr, { snapshot: false })}) filter (where fulfillment_status = 'delivered' and created_at > now() - interval '30 days'), 0)`,
         storesWithOrders: dsql`count(distinct store_id)`,
       })
       .from(orders)
@@ -211,6 +213,7 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   .get('/stores', v('query', page.extend({ status: z.enum(['active', 'paused', 'closed']).optional() })), async (c) => {
+    const fxr = await rates()
     const q = c.req.valid('query')
     const conds: SQL[] = []
     if (q.q) conds.push(or(ilike(stores.name, like(q.q)), ilike(stores.slug, like(q.q)))!)
@@ -223,7 +226,7 @@ export const adminRoutes = new Hono<AppEnv>()
         owner: dsql<string>`(select u.email from ${storeMembers} m join ${users} u on u.id = m.user_id where m.store_id = "stores"."id" and m.role = 'owner' limit 1)`,
         orders: dsql<number>`(select count(*)::int from ${orders} o where o.store_id = "stores"."id")`,
         orders30: dsql<number>`(select count(*)::int from ${orders} o where o.store_id = "stores"."id" and o.created_at > now() - interval '30 days')`,
-        delivered: dsql<number>`(select coalesce(sum(o.total), 0)::float from ${orders} o where o.store_id = "stores"."id" and o.fulfillment_status = 'delivered')`,
+        delivered: dsql<number>`(select coalesce(sum(o.total * ${fxFactorToColumn('o', '"stores".currency', fxr)}), 0)::float from ${orders} o where o.store_id = "stores"."id" and o.fulfillment_status = 'delivered')`,
         lastOrderAt: dsql<string>`(select max(o.created_at) from ${orders} o where o.store_id = "stores"."id")`,
         products: dsql<number>`(select count(*)::int from products p where p.store_id = "stores"."id")`,
         payments: dsql<string>`(select string_agg(pa.provider, ', ') from ${paymentAccounts} pa where pa.store_id = "stores"."id" and pa.enabled)`,

@@ -7,3 +7,5 @@ console.log(`🚀 API Zuri sur http://localhost:${server.port}`)
 
 // Bot Telegram (si configuré) : déclare le webhook, sans bloquer le démarrage.
 if (env.NODE_ENV !== 'test') void import('./services/notifications').then((m) => m.ensureTelegramWebhook())
+// Portefeuilles : anciennes écritures dans une autre devise que la boutique, converties une fois.
+if (env.NODE_ENV !== 'test') void import('./services/wallet').then((m) => m.normalizeWalletCurrencies()).then((n) => n && console.log(`[portefeuille] ${n} écriture(s) convertie(s) dans la devise de la boutique`)).catch((e) => console.warn('[portefeuille]', (e as Error).message))

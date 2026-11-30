@@ -77,6 +77,22 @@ export default function OrderForm(p: OrderFormProps) {
   const [name, setName] = useState('')
   // Pays de l'indicatif : celui de la boutique au départ, puis celui du visiteur (détecté) ou son dernier choix.
   const [cc, setCc] = useState(p.country)
+  // Prix indicatif dans la devise du pays choisi (détecté à l'arrivée, puis celui que le client choisit) :
+  // la page de paiement convertit avec les mêmes taux et le même arrondi, le montant débité est fixé par elle.
+  const [fx, setFx] = useState<{ rates: Record<string, number>; countryCurrency: Record<string, string> } | null>(null)
+  useEffect(() => {
+    if (p.method !== 'native') return
+    let alive = true
+    fetch(`/api/v1/fx?from=${encodeURIComponent(p.currency)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => alive && j && setFx(j))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [p.currency, p.method])
+  const localCurrency = fx?.countryCurrency[cc]
+  const localRate = localCurrency && localCurrency !== p.currency ? fx?.rates[localCurrency] : undefined
   const [geo, setGeo] = useState<string | null>(null)
   const dial = dialFor(cc)
   const [phone, setPhone] = useState('')
@@ -597,6 +613,11 @@ export default function OrderForm(p: OrderFormProps) {
           <dt>{t.total}</dt>
           <dd>{fmtMoney(total)}</dd>
         </div>
+        {localRate && localCurrency && total > 0 && (
+          <div class="fx-approx">
+            <dd>{t.fxApprox.replace('{amount}', money(Math.ceil(total * localRate), localCurrency, p.locale))}</dd>
+          </div>
+        )}
       </dl>
     )
   }

@@ -33,6 +33,7 @@ import { badRequest, conflict, notFound } from '../lib/errors'
 import { ValidationError } from '../lib/validate'
 import { enqueue } from '../jobs/queue'
 import { displayPrice, quote, roundMoney, shippingFee } from './pricing'
+import { fxRate, orderFx } from './fx'
 
 /** Normalise un numéro pour en faire une clé client stable (+229 97 00 00 00 → +22997000000). */
 export function normalizePhone(phone: string): string {
@@ -256,6 +257,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         shippingFee: shipping,
         total: roundMoney(q.total - q.shippingFee + shipping + bumpAmount + extraAmount, q.currency),
         currency: q.currency,
+        fxRate: q.currency === store.currency ? null : await fxRate(q.currency, store.currency),
         paymentMethod,
         promoCodeId: q.discount > 0 && promo ? promo.id : null,
         promoCode: q.discount > 0 && promo ? promo.code : null,
@@ -487,7 +489,7 @@ export async function transitionFulfillment(
       if (to === 'delivered') {
         await tx
           .update(customers)
-          .set({ deliveredCount: dsql`${customers.deliveredCount} + 1`, totalSpent: dsql`${customers.totalSpent} + ${order.total}` })
+          .set({ deliveredCount: dsql`${customers.deliveredCount} + 1`, totalSpent: dsql`${customers.totalSpent} + ${roundMoney(Number(order.total) * (await orderFx(order)), 'USD')}` })
           .where(eq(customers.id, order.customerId))
       }
       if (to === 'returned') {

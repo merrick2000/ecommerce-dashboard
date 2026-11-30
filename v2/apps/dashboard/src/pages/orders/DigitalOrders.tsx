@@ -3,6 +3,7 @@
  * Ce qui compte : le paiement (payées, en attente, refusées, remboursées), les paniers abandonnés,
  * et les actions utiles (renvoyer l'accès, copier le lien, relancer un paiement, relancer un panier).
  */
+import { FxHint } from '@/components/FxHint'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, BellOff, CheckCheck, ChevronLeft, ChevronRight, Copy, Download, LayoutGrid, List, Mail, MessageCircle, RotateCcw, Search, ShoppingBag, Table2, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -207,7 +208,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
         </td>
         <td className={cx(cell, 'whitespace-nowrap text-muted')}>{order.customerPhone ? prettyPhone(order.customerPhone) : '-'}</td>
         <td className={cx(cell, 'max-w-44 truncate')}>{items}</td>
-        <td className={cx(cell, 'tabular text-right font-medium whitespace-nowrap')}>{money(order.total, order.currency)}</td>
+        <td className={cx(cell, 'tabular text-right font-medium whitespace-nowrap')}>{money(order.total, order.currency)}<FxHint order={order} /></td>
         <td className={cell}>
           <Badge tone={st.tone}>{st.label}</Badge>
         </td>
@@ -236,7 +237,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
             {order.orderNumber} · {items} · {relative(order.createdAt)}
           </p>
         </div>
-        <span className="tabular text-sm font-semibold whitespace-nowrap">{money(order.total, order.currency)}</span>
+        <span className="tabular text-sm font-semibold whitespace-nowrap">{money(order.total, order.currency)}<FxHint order={order} /></span>
         <div className="flex gap-0.5" onClick={(e) => e.stopPropagation()}>
           {actions}
         </div>
@@ -258,7 +259,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
           <p className="mt-1 truncate text-sm">{items}</p>
         </button>
         <div className="text-right">
-          <p className="tabular font-semibold">{money(order.total, order.currency)}</p>
+          <p className="tabular font-semibold">{money(order.total, order.currency)}<FxHint order={order} /></p>
           <p className="text-[12px] text-muted">
             {order.orderNumber} · {relative(order.createdAt)}
           </p>

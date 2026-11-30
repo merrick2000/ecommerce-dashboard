@@ -163,6 +163,12 @@ export interface OrderBase {
   poOperator?: string | null
   poCountry?: string | null
   poFailure?: string | null
+  /** Montant réellement débité au client (s'il a payé dans une autre devise, ex. 1 100 FCFA pour 2 500 NGN). */
+  poChargedAmount?: number | null
+  poChargedCurrency?: string | null
+  /** Commande dans une autre devise que la boutique : équivalent dans la devise de la boutique. */
+  storeTotal?: number | null
+  storeCurrency?: string
   /** Dernière vérification auprès de Payment Orchestrator. */
   poCheckedAt?: Iso | null
   /** Coûts réels (bénéfice) : livreur et retour. */
@@ -246,6 +252,7 @@ export interface PaymentTransaction {
   country?: string | null
   phone?: string | null
   amount: number
+  currency?: string
   errorMessage: string | null
   createdAt: Iso
 }

@@ -25,6 +25,8 @@ export interface ProfitContext {
   startDay: string
   endDay: string
   access: StoreAccess
+  /** Multiplicateur SQL devise de la commande vers devise de la boutique (fxFactor sur "orders"). */
+  fx: SQL
 }
 
 export interface ProfitTotals {
@@ -55,12 +57,12 @@ const LINE_COST = dsql`coalesce(oi.unit_cost, pv.cost_price, p.cost_price, case 
 function perOrderCte(ctx: ProfitContext): SQL {
   const scope = orderScope(ctx.access)
   return dsql`
-    select ${orders.id} as id, ${orders.total} as total, ${orders.paymentStatus} as payment_status, ${orders.fulfillmentStatus} as fulfillment_status,
+    select ${orders.id} as id, ${orders.total} * ${ctx.fx} as total, ${orders.paymentStatus} as payment_status, ${orders.fulfillmentStatus} as fulfillment_status,
            ${orders.deliveryCost} as delivery_cost, ${orders.returnCost} as return_cost, ${orders.kind} as kind,
            (${orders.createdAt} at time zone ${ctx.timezone}) as local_at,
            (select coalesce(sum(oi.quantity * ${LINE_COST}), 0) from order_items oi
               left join product_variants pv on pv.id = oi.variant_id left join products p on p.id = oi.product_id
-              where oi.order_id = ${orders.id}) as product_cost,
+              where oi.order_id = ${orders.id}) * ${ctx.fx} as product_cost,
            (select coalesce(sum(oi.quantity) filter (where ${LINE_COST} is null), 0) from order_items oi
               left join product_variants pv on pv.id = oi.variant_id left join products p on p.id = oi.product_id
               where oi.order_id = ${orders.id}) as units_without_cost
@@ -145,8 +147,8 @@ export async function productProfit(ctx: ProfitContext): Promise<Map<string, { r
   const [lines, exp] = await Promise.all([
     db.execute<{ product_id: string; revenue: number; cost: number; missing: number }>(dsql`
       select oi.product_id,
-             coalesce(sum(oi.total) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as revenue,
-             coalesce(sum(oi.quantity * ${LINE_COST}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as cost,
+             coalesce(sum(oi.total * ${ctx.fx}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as revenue,
+             coalesce(sum(oi.quantity * ${LINE_COST} * ${ctx.fx}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as cost,
              coalesce(sum(oi.quantity) filter (where ${orders.paymentStatus} = 'paid' and ${LINE_COST} is null), 0)::int as missing
       from order_items oi
       join ${orders} on ${orders.id} = oi.order_id

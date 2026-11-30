@@ -1,4 +1,5 @@
 import { FULFILLMENT_STATUSES, FULFILLMENT_TRANSITIONS, PAYMENT_STATUSES, type FulfillmentStatus } from '@zuri/shared'
+import { FxHint } from '@/components/FxHint'
 import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Download, Filter, Plus, Search, ShoppingBag, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -49,7 +50,7 @@ function OrderCard({ order, selected, onSelect, storeName, canUpdate }: { order:
               <p className="tabular text-[13px] text-muted">{prettyPhone(order.customerPhone)}</p>
             </div>
             <div className="text-right">
-              <p className="tabular font-semibold">{money(order.total, order.currency)}</p>
+              <p className="tabular font-semibold">{money(order.total, order.currency)}<FxHint order={order} /></p>
               <p className="text-[12px] text-subtle">{relative(order.createdAt)}</p>
             </div>
           </div>

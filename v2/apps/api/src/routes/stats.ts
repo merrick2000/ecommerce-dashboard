@@ -7,6 +7,7 @@ import type { AppEnv } from '../lib/context'
 import { can, requirePermission } from '../lib/auth'
 import { orderScope } from '../lib/scope'
 import { v } from '../lib/validate'
+import { fxFactor, rates } from '../services/fx'
 import { productProfit, profitSeries, profitTotals, type ProfitContext } from '../services/profit'
 
 const rangeSchema = z.object({
@@ -33,6 +34,10 @@ export function localMidnight(ymd: string, tz: string): Date {
 
 export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission('stats.view'), v('query', rangeSchema), async (c) => {
   const store = c.get('store')
+  // Montants ramenés dans la devise de la boutique (commandes passées dans une autre devise).
+  const fxr = await rates()
+  const fx = fxFactor('"orders"', store.currency, fxr)
+  const fxo = fxFactor('o', store.currency, fxr)
   const access = c.get('access')
   const scope = orderScope(access)
   const revenueVisible = can(access, 'stats.revenue')
@@ -51,11 +56,11 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
     db
       .select({
         orders: dsql<number>`count(*)::int`,
-        revenue: dsql<number>`coalesce(sum(${orders.total}) filter (where ${collected}), 0)::float`,
+        revenue: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${collected}), 0)::float`,
         paidOrders: dsql<number>`count(*) filter (where ${collected})::int`,
         codPending: dsql<number>`count(*) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} in ('new','unreachable'))::int`,
         codToShip: dsql<number>`count(*) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} = 'confirmed')::int`,
-        codInTransit: dsql<number>`coalesce(sum(${orders.total}) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} = 'shipped'), 0)::float`,
+        codInTransit: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} = 'shipped'), 0)::float`,
         delivered: dsql<number>`count(*) filter (where ${orders.fulfillmentStatus} = 'delivered' and ${orders.kind} <> 'digital')::int`,
         returned: dsql<number>`count(*) filter (where ${orders.fulfillmentStatus} = 'returned')::int`,
         confirmedOrBeyond: dsql<number>`count(*) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} in ('confirmed','shipped','delivered','returned'))::int`,
@@ -72,7 +77,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
     db.execute<{ day: string; orders: number; revenue: number }>(dsql`
       select to_char(d.day, 'YYYY-MM-DD') as day,
              count(o.id)::int as orders,
-             coalesce(sum(o.total) filter (where o.payment_status = 'paid'), 0)::float as revenue
+             coalesce(sum(o.total * ${fxo}) filter (where o.payment_status = 'paid'), 0)::float as revenue
       from generate_series(${startDay}::date, ${endDay}::date, interval '1 day') as d(day)
       left join orders o on o.store_id = ${store.id} and (o.created_at at time zone ${tz})::date = d.day::date
         and ${access.productIds ? dsql`exists (select 1 from order_items oi where oi.order_id = o.id and oi.product_id in (${dsql.join(access.productIds.length ? access.productIds.map((id) => dsql`${id}`) : [dsql`null`], dsql`, `)}))` : dsql`true`}
@@ -92,7 +97,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
         name: orderItems.name,
         orders: dsql<number>`count(distinct ${orders.id})::int`,
         units: dsql<number>`sum(${orderItems.quantity})::int`,
-        revenue: dsql<number>`coalesce(sum(${orderItems.total}) filter (where ${collected}), 0)::float`,
+        revenue: dsql<number>`coalesce(sum(${orderItems.total} * ${fx}) filter (where ${collected}), 0)::float`,
       })
       .from(orderItems)
       .innerJoin(orders, eq(orders.id, orderItems.orderId))
@@ -101,7 +106,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
       .orderBy(dsql`4 desc`)
       .limit(8),
     db
-      .select({ source: dsql<string>`coalesce(nullif(${orders.utmSource}, ''), 'direct')`, orders: dsql<number>`count(*)::int`, revenue: dsql<number>`coalesce(sum(${orders.total}) filter (where ${collected}), 0)::float` })
+      .select({ source: dsql<string>`coalesce(nullif(${orders.utmSource}, ''), 'direct')`, orders: dsql<number>`count(*)::int`, revenue: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${collected}), 0)::float` })
       .from(orders)
       .where(inRange(start, end))
       .groupBy(dsql`1`)
@@ -128,7 +133,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
   // Bénéfice réel (période et période précédente) : seulement pour ceux qui voient le chiffre d'affaires.
   const prevStartDay = new Date(Date.parse(`${startDay}T00:00:00Z`) - span).toISOString().slice(0, 10)
   const prevEndDay = addDays(startDay, -1)
-  const pctx = (s: Date, e: Date, sd: string, ed: string): ProfitContext => ({ storeId: store.id, timezone: tz, start: s, end: e, startDay: sd, endDay: ed, access })
+  const pctx = (s: Date, e: Date, sd: string, ed: string): ProfitContext => ({ storeId: store.id, timezone: tz, start: s, end: e, startDay: sd, endDay: ed, access, fx })
   const profit = revenueVisible ? await Promise.all([profitTotals(pctx(start, end, startDay, endDay)), profitTotals(pctx(prevStart, start, prevStartDay, prevEndDay))]).then(([current, previous]) => ({ current, previous })) : null
   return c.json({
     range: { from: start, to: new Date(end.getTime() - 1) },
@@ -167,6 +172,10 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
     ),
     async (c) => {
       const store = c.get('store')
+      // Montants ramenés dans la devise de la boutique (commandes passées dans une autre devise).
+      const fxr = await rates()
+      const fx = fxFactor('"orders"', store.currency, fxr)
+      const fxo = fxFactor('o', store.currency, fxr)
       const access = c.get('access')
       const revenueVisible = can(access, 'stats.revenue')
       const { from, to, groupBy, breakdown, limit } = c.req.valid('query')
@@ -185,9 +194,9 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
         cancelled: dsql<number>`count(distinct ${orders.id}) filter (where ${orders.fulfillmentStatus} = 'cancelled')::int`,
         pending: dsql<number>`count(distinct ${orders.id}) filter (where ${orders.fulfillmentStatus} in ('new','unreachable'))::int`,
         /** Encaissé : payé en ligne ou COD livré. */
-        revenueCollected: dsql<number>`coalesce(sum(${orders.total}) filter (where ${collected}), 0)::float`,
+        revenueCollected: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${collected}), 0)::float`,
         /** Commandé (hors annulées et retours) : chiffre « en jeu ». */
-        revenueBooked: dsql<number>`coalesce(sum(${orders.total}) filter (where ${orders.fulfillmentStatus} not in ('cancelled','returned')), 0)::float`,
+        revenueBooked: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${orders.fulfillmentStatus} not in ('cancelled','returned')), 0)::float`,
       }
       const period = dsql<string>`to_char(date_trunc(${groupBy}, ${orders.createdAt} at time zone ${tz}), 'YYYY-MM-DD')`
       const series = await db.select({ period, ...metrics }).from(orders).where(where).groupBy(dsql`1`).orderBy(dsql`1`)
@@ -201,8 +210,8 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
             label: dsql<string>`max(${orderItems.name})`,
             ...metrics,
             units: dsql<number>`sum(${orderItems.quantity})::int`,
-            revenueCollected: dsql<number>`coalesce(sum(${orderItems.total}) filter (where ${collected}), 0)::float`,
-            revenueBooked: dsql<number>`coalesce(sum(${orderItems.total}) filter (where ${orders.fulfillmentStatus} not in ('cancelled','returned')), 0)::float`,
+            revenueCollected: dsql<number>`coalesce(sum(${orderItems.total} * ${fx}) filter (where ${collected}), 0)::float`,
+            revenueBooked: dsql<number>`coalesce(sum(${orderItems.total} * ${fx}) filter (where ${orders.fulfillmentStatus} not in ('cancelled','returned')), 0)::float`,
           })
           .from(orderItems)
           .innerJoin(orders, eq(orders.id, orderItems.orderId))
@@ -255,7 +264,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
       )
       let profit = null
       if (revenueVisible) {
-        const pctx: ProfitContext = { storeId: store.id, timezone: tz, start, end, startDay, endDay, access }
+        const pctx: ProfitContext = { storeId: store.id, timezone: tz, start, end, startDay, endDay, access, fx }
         const [pTotals, pSeries, pProducts] = await Promise.all([profitTotals(pctx), profitSeries(pctx, groupBy), breakdown === 'product' ? productProfit(pctx) : Promise.resolve(null)])
         if (pProducts) rows = rows.map((r) => ({ ...r, profit: pProducts.get(String(r.key)) ?? null }))
         profit = { totals: pTotals, series: pSeries }
@@ -283,6 +292,10 @@ export const funnelStatsRoute = new Hono<AppEnv>().get(
   v('query', rangeSchema.extend({ productId: z.string().max(40).optional() })),
   async (c) => {
     const store = c.get('store')
+    // Montants ramenés dans la devise de la boutique (commandes passées dans une autre devise).
+    const fxr = await rates()
+    const fx = fxFactor('"orders"', store.currency, fxr)
+    const fxo = fxFactor('o', store.currency, fxr)
     const access = c.get('access')
     const revenueVisible = can(access, 'stats.revenue')
     const { from, to, productId } = c.req.valid('query')
@@ -308,8 +321,8 @@ export const funnelStatsRoute = new Hono<AppEnv>().get(
         where ${where} group by 1, 2`),
       db.execute<{ role: string; lines: number; booked: number; collected: number }>(dsql`
         select oi.role, count(*)::int as lines,
-               coalesce(sum(oi.total) filter (where ${orders.fulfillmentStatus} not in ('cancelled', 'returned')), 0)::float as booked,
-               coalesce(sum(oi.total) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as collected
+               coalesce(sum(oi.total * ${fx}) filter (where ${orders.fulfillmentStatus} not in ('cancelled', 'returned')), 0)::float as booked,
+               coalesce(sum(oi.total * ${fx}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as collected
         from order_items oi join ${orders} on ${orders.id} = oi.order_id
         where oi.role <> 'main' and ${where} group by oi.role`),
       db.select({ id: products.id, name: products.name, funnel: products.funnel }).from(products).where(and(eq(products.storeId, store.id), productId ? eq(products.id, productId) : dsql`${products.funnel} is not null`)),
@@ -350,6 +363,10 @@ export const funnelStatsRoute = new Hono<AppEnv>().get(
  */
 export const digitalStatsRoute = new Hono<AppEnv>().get('/digital', requirePermission('stats.view'), v('query', rangeSchema), async (c) => {
   const store = c.get('store')
+  // Montants ramenés dans la devise de la boutique (commandes passées dans une autre devise).
+  const fxr = await rates()
+  const fx = fxFactor('"orders"', store.currency, fxr)
+  const fxo = fxFactor('o', store.currency, fxr)
   const access = c.get('access')
   const revenueVisible = can(access, 'stats.revenue')
   const { from, to } = c.req.valid('query')
@@ -370,20 +387,20 @@ export const digitalStatsRoute = new Hono<AppEnv>().get('/digital', requirePermi
              count(*) filter (where ${orders.paymentStatus} = 'pending' and not ${failed})::int as pending,
              count(*) filter (where ${failed})::int as failed,
              count(*) filter (where ${orders.paymentStatus} = 'refunded')::int as refunded,
-             coalesce(sum(${orders.total}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as revenue
+             coalesce(sum(${orders.total} * ${fx}) filter (where ${orders.paymentStatus} = 'paid'), 0)::float as revenue
       from ${orders} where ${inRange}`),
     db.execute<{ reason: string; n: number }>(dsql`
       select split_part(${orders.poFailure}, ' : ', 1) as reason, count(*)::int as n
       from ${orders} where ${inRange} and ${orders.poFailure} is not null and ${orders.paymentStatus} <> 'paid'
       group by 1 order by 2 desc limit 8`),
     db.execute<{ operator: string; n: number; revenue: number }>(dsql`
-      select ${orders.poOperator} as operator, count(*)::int as n, coalesce(sum(${orders.total}), 0)::float as revenue
+      select ${orders.poOperator} as operator, count(*)::int as n, coalesce(sum(${orders.total} * ${fx}), 0)::float as revenue
       from ${orders} where ${inRange} and ${orders.paymentStatus} = 'paid' and ${orders.poOperator} is not null
       group by 1 order by 2 desc limit 8`),
     db.execute<{ open: number; recovered: number; recovered_revenue: number }>(dsql`
       select count(*) filter (where l.converted_at is null and l.ignored_at is null)::int as open,
              count(*) filter (where l.converted_at is not null)::int as recovered,
-             coalesce(sum(o.total) filter (where l.converted_at is not null), 0)::float as recovered_revenue
+             coalesce(sum(o.total * ${fxo}) filter (where l.converted_at is not null), 0)::float as recovered_revenue
       from leads l left join orders o on o.id = l.converted_order_id
       where l.store_id = ${store.id} and l.created_at >= ${start.toISOString()}::timestamptz and l.created_at < ${end.toISOString()}::timestamptz ${leadScope}`),
     db.execute<{ downloads: number; never: number }>(dsql`

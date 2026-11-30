@@ -1,4 +1,5 @@
 import { FULFILLMENT_STATUSES } from '@zuri/shared'
+import { FxHint } from '@/components/FxHint'
 import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -68,7 +69,7 @@ export function OrdersTable({
       case 'items':
         return <span className="block min-w-40 max-w-64 truncate" title={itemsText(o)}>{itemsText(o)}</span>
       case 'total':
-        return <span className="tabular font-semibold whitespace-nowrap">{money(o.total, o.currency)}</span>
+        return <span className="tabular font-semibold whitespace-nowrap">{money(o.total, o.currency)}<FxHint order={o} /></span>
       case 'payment':
         return (
           <div className="flex flex-col items-start gap-1">

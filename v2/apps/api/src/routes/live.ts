@@ -4,6 +4,7 @@
  * Pensée pour être rafraîchie toutes les quelques secondes : requêtes bornées aux dernières minutes / au jour.
  * Respecte le périmètre du membre (produits) et la visibilité du chiffre d'affaires.
  */
+import { fxFactor, rates } from '../services/fx'
 import { sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -26,6 +27,7 @@ type FeedRow = { kind: 'visit' | 'form' | 'payment' | 'order'; at: string; city:
 
 export const liveRoute = new Hono<AppEnv>().get('/live', requirePermission('stats.view'), v('query', z.object({ productId: z.string().max(40).optional() })), async (c) => {
   const store = c.get('store')
+  const fxo = fxFactor('o', store.currency, await rates())
   const access = c.get('access')
   const revenueVisible = can(access, 'stats.revenue')
   const { productId } = c.req.valid('query')
@@ -101,11 +103,11 @@ export const liveRoute = new Hono<AppEnv>().get('/live', requirePermission('stat
           (select count(distinct ${vid})::int from page_events e where e.store_id = ${store.id} and e.created_at >= ${iso(dayStart)} ${evScope}) as visitors,
           (select count(distinct e.session_id)::int from page_events e where e.store_id = ${store.id} and e.created_at >= ${iso(dayStart)} and e.event_type = 'page_view' ${evScope}) as sessions,
           (select count(*)::int from orders o where ${ordToday}) as orders,
-          (select coalesce(sum(o.total), 0)::bigint from orders o where ${ordToday} and o.payment_status = 'paid') as revenue`)
+          (select coalesce(round(sum(o.total * ${fxo})), 0)::bigint from orders o where ${ordToday} and o.payment_status = 'paid') as revenue`)
       .then((r) => ({ ...r[0]!, revenue: Number(r[0]!.revenue) })),
     // Courbes du jour, heure par heure (pour les mini-graphiques).
     db.execute<{ hour: number; sessions: number; orders: number; revenue: number }>(dsql`
-      select h.hour, coalesce(ev.sessions, 0)::int as sessions, coalesce(od.orders, 0)::int as orders, coalesce(od.revenue, 0)::bigint as revenue
+      select h.hour, coalesce(ev.sessions, 0)::int as sessions, coalesce(od.orders, 0)::int as orders, coalesce(round(od.revenue), 0)::bigint as revenue
       from generate_series(0, 23) as h(hour)
       left join (
         select extract(hour from e.created_at at time zone ${tz})::int as hour, count(distinct e.session_id)::int as sessions
@@ -113,7 +115,7 @@ export const liveRoute = new Hono<AppEnv>().get('/live', requirePermission('stat
       ) ev on ev.hour = h.hour
       left join (
         select extract(hour from o.created_at at time zone ${tz})::int as hour, count(*)::int as orders,
-               sum(case when o.payment_status = 'paid' then o.total else 0 end) as revenue
+               sum(case when o.payment_status = 'paid' then o.total * ${fxo} else 0 end) as revenue
         from orders o where ${ordToday} group by 1
       ) od on od.hour = h.hour
       order by 1`),
@@ -140,7 +142,7 @@ export const liveRoute = new Hono<AppEnv>().get('/live', requirePermission('stat
          order by e.created_at desc limit 25)
         union all
         (select 'order', o.created_at, o.city, null, (select oi.name from order_items oi where oi.order_id = o.id order by oi.id limit 1), null,
-                nullif(split_part(trim(coalesce(o.customer_name, '')), ' ', 1), ''), o.total
+                nullif(split_part(trim(coalesce(o.customer_name, '')), ' ', 1), ''), round((o.total * ${fxo})::numeric, 2)
          from orders o where o.store_id = ${store.id} and o.created_at >= now() - interval '${dsql.raw(String(FEED_MIN))} minutes' and o.source <> 'manual' ${orderScope}
          order by o.created_at desc limit 10)
       ) f order by at desc limit 25`),

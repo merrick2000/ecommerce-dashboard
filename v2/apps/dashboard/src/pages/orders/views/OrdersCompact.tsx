@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react'
+import { FxHint } from '@/components/FxHint'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge, Checkbox, cx } from '@/components/ui'
@@ -38,7 +39,7 @@ export function OrdersCompact({ rows, selected, onSelect, canUpdate }: { rows: O
                 <div className="flex items-baseline gap-2">
                   <p className="truncate font-medium">{o.customerName ?? t('Client', 'Customer')}</p>
                   <span className="tabular hidden text-[13px] text-muted sm:inline">{prettyPhone(o.customerPhone)}</span>
-                  <span className="tabular ml-auto shrink-0 font-semibold">{money(o.total, o.currency)}</span>
+                  <span className="tabular ml-auto shrink-0 font-semibold">{money(o.total, o.currency)}<FxHint order={o} /></span>
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 text-[13px] text-muted">
                   <span className="min-w-0 truncate">

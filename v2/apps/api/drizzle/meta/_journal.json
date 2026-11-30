@@ -218,6 +218,13 @@
       "when": 1796006670584,
       "tag": "0030_hide_branding",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796045933062,
+      "tag": "0031_fx_rate",
+      "breakpoints": true
     }
   ]
 }

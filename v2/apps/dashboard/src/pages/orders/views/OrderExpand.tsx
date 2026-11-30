@@ -1,4 +1,5 @@
 import { useCan, useCurrentStore } from '@/hooks/auth'
+import { FxHint } from '@/components/FxHint'
 import { money } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { PAYMENT_METHOD_LABEL } from '@/lib/labels'
@@ -28,6 +29,7 @@ export function OrderExpand({ order, canUpdate }: { order: OrderListItem; canUpd
           </ul>
           <p className="mt-1 text-[13px] text-muted">
             {t('Total', 'Total')} <span className="tabular font-medium text-fg">{money(order.total, order.currency)}</span>
+            <FxHint order={order} className="ml-1 text-[11px] text-muted" />
             {order.shippingFee > 0 && <> {t('dont livraison', 'incl. delivery')} {money(order.shippingFee, order.currency)}</>}
             {' · '}
             {PAYMENT_METHOD_LABEL[order.paymentMethod]}

@@ -588,6 +588,9 @@ export const orders = pgTable(
     poOperator: varchar('po_operator', { length: 30 }),
     poCountry: varchar('po_country', { length: 2 }),
     poFailure: varchar('po_failure', { length: 300 }),
+    /** Montant réellement débité au client (Payment Orchestrator convertit si le client paie dans une autre devise). */
+    poChargedAmount: money('po_charged_amount'),
+    poChargedCurrency: varchar('po_charged_currency', { length: 5 }),
     /** Dernière vérification serveur de la session (réconciliation toutes les 15 min). */
     poCheckedAt: ts('po_checked_at'),
     /** Coût réel du livreur pour cette commande (copié de la zone à la création, modifiable). */
@@ -595,6 +598,8 @@ export const orders = pgTable(
     /** Coût du retour si la commande est refusée (copié de la zone, modifiable). */
     returnCost: money('return_cost'),
     currency: varchar('currency', { length: 5 }).notNull(),
+    /** Taux figé à la commande : devise de la commande vers celle de la boutique (null si identiques). */
+    fxRate: numeric('fx_rate', { precision: 20, scale: 10, mode: 'number' }),
     paymentMethod: varchar('payment_method', { length: 20 }).$type<PaymentMethod>().notNull(),
     paymentStatus: varchar('payment_status', { length: 12 }).$type<PaymentStatus>().notNull().default('pending'),
     paymentProvider: varchar('payment_provider', { length: 20 }),

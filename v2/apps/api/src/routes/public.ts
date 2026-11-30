@@ -2,7 +2,7 @@
  * API publique consommée par le storefront (/api/v1). Aucune authentification :
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
-import { funnelAnswerSchema, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
+import { COUNTRY_CURRENCY, funnelAnswerSchema, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -18,6 +18,7 @@ import { answerFunnelOffer, createPublicOrder, normalizePhone } from '../service
 import { arrivalEvent } from '../jobs/handlers'
 import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
+import { rateBetween, rates } from '../services/fx'
 import { planForStore, storeCartAllowed, storeOnlinePayments, storeOwner } from '../services/platform'
 import { referralCodeFor } from '../services/referrals'
 import { displayPrice, evaluatePromoCode } from '../services/pricing'
@@ -149,6 +150,16 @@ async function publicLinks(store: typeof stores.$inferSelect, product: typeof pr
 
 export const publicRoutes = new Hono<AppEnv>()
   /** Résolution sous-domaine / domaine perso → slug (appelé par le Worker/middleware). */
+  // Taux du jour depuis une devise vers celles des pays servis : prix indicatif dans la devise du visiteur
+  // sur le formulaire de commande (même source que Payment Orchestrator, qui fixe le montant débité).
+  .get('/fx', v('query', z.object({ from: z.string().regex(/^[A-Z]{3}$/) })), async (c) => {
+    const { from } = c.req.valid('query')
+    const r = await rates()
+    if (!r[from]) return c.json({ from, rates: {}, countryCurrency: COUNTRY_CURRENCY })
+    const targets = [...new Set(Object.values(COUNTRY_CURRENCY))].filter((x) => x !== from && r[x])
+    c.header('Cache-Control', 'public, max-age=3600')
+    return c.json({ from, rates: Object.fromEntries(targets.map((x) => [x, Number(rateBetween(r, from, x).toPrecision(8))])), countryCurrency: COUNTRY_CURRENCY })
+  })
   .get('/stores/resolve', v('query', z.object({ host: z.string().max(255) })), async (c) => {
     const host = c.req.valid('query').host.toLowerCase().split(':')[0]!
     const suffix = `.${env.BASE_DOMAIN}`

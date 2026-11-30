@@ -1297,6 +1297,15 @@ textarea.input {
   font-weight: 800;
   font-size: 1.15rem;
 }
+.summary .fx-approx {
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+.summary .fx-approx dd {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

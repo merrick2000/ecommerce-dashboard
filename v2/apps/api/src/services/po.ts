@@ -19,6 +19,7 @@ import { getSetting, resolveFeatures } from './platform'
 import { env } from '../lib/env'
 import { badRequest, conflict, HttpError, notFound } from '../lib/errors'
 import { markOrderPaid } from './orders'
+import { phoneCountry } from './order-insights'
 
 export interface PoAccount {
   secretKey: string
@@ -49,6 +50,9 @@ interface PoTransaction {
   provider: string | null
   country: string | null
   operator: string | null
+  /** Réellement débité (ex. 1100 XOF pour une commande de 2500 NGN) ; absent sur les anciennes versions. */
+  charged_amount?: number | string | null
+  charged_currency?: string | null
   failure_code: string | null
   failure_message: string | null
   checkout_session: string | null
@@ -176,7 +180,11 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
   const seq = order.poSessionSeq + 1
   const s = acc.settings
   const allowed = s.allowedCountries
-  const defaultCountry = s.defaultCountry ?? (allowed.length === 0 || allowed.includes(store.country) ? store.country : null)
+  // Pays du client (celui choisi dans le formulaire, lu dans l'indicatif) : la page de paiement s'ouvre dessus
+  // et affiche directement le montant converti dans sa devise. Sinon réglage du marchand, sinon pays de la boutique.
+  const served = (cc: string | null | undefined) => !!cc && (allowed.length === 0 || allowed.includes(cc))
+  const buyer = phoneCountry(order.customerPhone, store.country)
+  const defaultCountry = served(buyer) ? buyer : (s.defaultCountry ?? (served(store.country) ? store.country : null))
   let session: PoSession
   try {
     session = await po<PoSession>(acc.secretKey, '/checkout/sessions', {
@@ -249,6 +257,7 @@ const txFields = (tx: PoTransaction | null) =>
         poProvider: tx.provider?.slice(0, 30) ?? null,
         poOperator: tx.operator?.slice(0, 30) ?? null,
         poCountry: tx.country?.slice(0, 2) ?? null,
+        ...(tx.charged_amount != null && tx.charged_currency ? { poChargedAmount: Number(tx.charged_amount), poChargedCurrency: tx.charged_currency.slice(0, 5) } : {}),
         poFailure: tx.status === 'failed' ? `${tx.failure_code ?? 'unknown'}${tx.failure_message ? ` : ${tx.failure_message}` : ''}`.slice(0, 300) : null,
       }
     : {}
@@ -260,7 +269,14 @@ async function confirmPaid(order: Order, tx: { id: string; amount: number; curre
     await db.insert(orderEvents).values({ orderId: order.id, type: 'payment_amount_mismatch', message: `Montant payé (${tx.amount} ${tx.currency}) différent du total (${order.total} ${order.currency})`, data: { transactionId: tx.id, source } })
     return false
   }
-  await db.update(orders).set({ poStatus: 'paid', poTransactionId: tx.id, poLivemode: tx.livemode, poFailure: null, ...txFields(details) }).where(eq(orders.id, order.id))
+  // Client payé dans la devise de la boutique après conversion (commande en NGN payée en FCFA…) : le taux réel
+  // remplace le taux estimé, pour que statistiques et portefeuille comptent exactement ce qui a été encaissé.
+  let realFx: { fxRate: number } | Record<string, never> = {}
+  if (details?.charged_amount != null && details.charged_currency && details.charged_currency !== order.currency && Number(order.total) > 0) {
+    const [st] = await db.select({ currency: stores.currency }).from(stores).where(eq(stores.id, order.storeId)).limit(1)
+    if (st?.currency === details.charged_currency) realFx = { fxRate: Number(details.charged_amount) / Number(order.total) }
+  }
+  await db.update(orders).set({ poStatus: 'paid', poTransactionId: tx.id, poLivemode: tx.livemode, poFailure: null, ...txFields(details), ...realFx }).where(eq(orders.id, order.id))
   return markOrderPaid(order.id, { provider: 'orchestrator', ref: tx.id, note: `Paiement confirmé${details?.operator ? ` (${details.operator.toUpperCase()}${details.provider ? ` via ${details.provider}` : ''})` : ''}${tx.livemode ? '' : ' [test]'}` })
 }
 
@@ -435,4 +451,17 @@ export async function reconcilePoOrders() {
   for (const o of rows) if ((await refreshPoOrder(o)) === 'paid') paid++
   const billing = await (await import('./billing')).reconcilePoBilling()
   return { checked: rows.length + billing.checked, paid: paid + billing.paid }
+}
+
+/** Commande payée avant l'enregistrement du montant réellement débité : relu une fois auprès de Payment Orchestrator. */
+export async function backfillPoCharged(order: Order): Promise<void> {
+  if (order.paymentStatus !== 'paid' || !order.poSessionId || order.poChargedAmount != null) return
+  if (order.poCheckedAt && Date.now() - order.poCheckedAt.getTime() < 600_000) return
+  const acc = await poAccount(order.storeId)
+  if (!acc) return
+  const s = await po<PoSession>(acc.secretKey, `/checkout/sessions/${order.poSessionId}`).catch(() => null)
+  const t = s?.transaction
+  const [st] = t?.charged_currency ? await db.select({ currency: stores.currency }).from(stores).where(eq(stores.id, order.storeId)).limit(1) : []
+  const real = t?.charged_amount != null && st?.currency === t.charged_currency && Number(order.total) > 0 ? { fxRate: Number(t.charged_amount) / Number(order.total) } : {}
+  await db.update(orders).set({ poCheckedAt: new Date(), ...(t ? txFields(t) : {}), ...real }).where(eq(orders.id, order.id))
 }
