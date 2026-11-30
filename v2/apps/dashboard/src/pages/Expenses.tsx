@@ -2,7 +2,7 @@
  * Dépenses : pub, emballage, achats de stock, salaires… Déduites du chiffre encaissé pour le bénéfice réel.
  * Une dépense peut être rattachée à un produit (ex. la pub Facebook d'un produit) : bénéfice par produit.
  */
-import { EXPENSE_CATEGORIES, EXPENSE_LABELS, expenseInputSchema, type ExpenseCategory } from '@zuri/shared'
+import { EXPENSE_CATEGORIES, expenseInputSchema, type ExpenseCategory } from '@zuri/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Receipt, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
@@ -14,7 +14,20 @@ import { useProducts } from '@/hooks/resources'
 import { api } from '@/lib/api'
 import { serverErrors, validate, type Errors } from '@/lib/form'
 import { isoDay, money } from '@/lib/format'
+import { intlLocale, lmap, t } from '@/lib/i18n'
 import { NumberField } from './products/editor/fields'
+
+// Types de dépense (ceux de @zuri/shared sont en français uniquement).
+const EXPENSE_LABELS = lmap<ExpenseCategory>({
+  ads: ['Publicité', 'Ads'],
+  delivery: ['Livraison (hors commandes)', 'Delivery (outside orders)'],
+  packaging: ['Emballage', 'Packaging'],
+  stock: ['Achat de stock', 'Stock purchase'],
+  salary: ['Salaires, closers', 'Salaries, closers'],
+  tools: ['Outils, abonnements', 'Tools, subscriptions'],
+  fees: ['Frais (Mobile Money, banque)', 'Fees (Mobile Money, bank)'],
+  other: ['Autre', 'Other'],
+})
 
 interface ExpenseRow {
   id: number
@@ -34,9 +47,9 @@ interface ExpenseList {
 }
 
 const PERIODS = [
-  { value: 'month', label: 'Ce mois' },
-  { value: 'last', label: 'Mois dernier' },
-  { value: '90', label: '90 jours' },
+  { value: 'month', get label() { return t('Ce mois', 'This month') } },
+  { value: 'last', get label() { return t('Mois dernier', 'Last month') } },
+  { value: '90', get label() { return t('90 jours', '90 days') } },
 ] as const
 type Period = (typeof PERIODS)[number]['value']
 
@@ -49,7 +62,7 @@ function rangeOf(p: Period) {
   return { from: isoDay(from), to: isoDay(now) }
 }
 
-const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' })
 
 export default function Expenses() {
   const storeId = useStoreId()
@@ -72,7 +85,7 @@ export default function Expenses() {
   const add = useMutation({
     mutationFn: (body: unknown) => api.post(`/stores/${storeId}/expenses`, body),
     onSuccess: () => {
-      toast.success('Dépense ajoutée')
+      toast.success(t('Dépense ajoutée', 'Expense added'))
       setForm((f) => ({ ...f, amount: null, label: '' }))
       refresh()
     },
@@ -85,7 +98,7 @@ export default function Expenses() {
   const remove = useMutation({
     mutationFn: (id: number) => api.del(`/stores/${storeId}/expenses/${id}`),
     onSuccess: () => {
-      toast.success('Dépense supprimée')
+      toast.success(t('Dépense supprimée', 'Expense deleted'))
       del.close()
       refresh()
     },
@@ -103,47 +116,57 @@ export default function Expenses() {
   return (
     <div>
       <PageHeader
-        title="Dépenses"
-        description="Pub, emballage, stock, salaires des closers… Chaque dépense est déduite de ton chiffre encaissé pour calculer ton bénéfice réel."
-        actions={<Segmented label="Période" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.value, label: p.label }))} />}
+        title={t('Dépenses', 'Expenses')}
+        description={t(
+          'Pub, emballage, stock, salaires des closers… Chaque dépense est déduite de ton chiffre encaissé pour calculer ton bénéfice réel.',
+          'Ads, packaging, stock, closer salaries… Each expense is deducted from the money you collected to work out your real profit.',
+        )}
+        actions={<Segmented label={t('Période', 'Period')} value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.value, label: p.label }))} />}
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <div className="space-y-4">
-          <Card title="Ajouter une dépense">
+          <Card title={t('Ajouter une dépense', 'Add an expense')}>
             <form onSubmit={submit} className="space-y-3" noValidate>
               <Select
-                label="Type"
+                label={t('Type', 'Type')}
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value as ExpenseCategory })}
                 options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: EXPENSE_LABELS[c] }))}
               />
-              <NumberField label="Montant" value={form.amount} onChange={(amount) => setForm({ ...form, amount })} suffix={currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} error={errors.amount} />
-              <Input label="Date" type="date" value={form.spentOn} max={isoDay(new Date())} onChange={(e) => setForm({ ...form, spentOn: e.target.value })} error={errors.spentOn} />
-              <Input label="Détail" optional placeholder="Ex. Pub Facebook perruques" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={160} />
+              <NumberField label={t('Montant', 'Amount')} value={form.amount} onChange={(amount) => setForm({ ...form, amount })} suffix={currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} error={errors.amount} />
+              <Input label={t('Date', 'Date')} type="date" value={form.spentOn} max={isoDay(new Date())} onChange={(e) => setForm({ ...form, spentOn: e.target.value })} error={errors.spentOn} />
+              <Input
+                label={t('Détail', 'Details')}
+                optional
+                placeholder={t('Ex. Pub Facebook perruques', 'E.g. Facebook ad for wigs')}
+                value={form.label}
+                onChange={(e) => setForm({ ...form, label: e.target.value })}
+                maxLength={160}
+              />
               <Select
-                label="Produit concerné"
-                hint="Optionnel : pour voir le bénéfice par produit."
+                label={t('Produit concerné', 'Related product')}
+                hint={t('Optionnel : pour voir le bénéfice par produit.', 'Optional: to see profit per product.')}
                 value={form.productId}
                 onChange={(e) => setForm({ ...form, productId: e.target.value })}
-                options={[{ value: '', label: 'Toute la boutique' }, ...(products.data ?? []).map((p) => ({ value: p.id, title: p.name, label: p.name }))]}
+                options={[{ value: '', label: t('Toute la boutique', 'Whole store') }, ...(products.data ?? []).map((p) => ({ value: p.id, title: p.name, label: p.name }))]}
               />
               <Button type="submit" variant="primary" loading={add.isPending} className="w-full">
-                Ajouter
+                {t('Ajouter', 'Add')}
               </Button>
             </form>
           </Card>
           {list.data && list.data.byCategory.length > 0 && (
-            <Card title="Par type">
+            <Card title={t('Par type', 'By type')}>
               <ul className="space-y-2">
                 {list.data.byCategory.map((c) => (
                   <li key={c.category} className="flex items-center justify-between text-sm">
-                    <span className="text-muted">{c.label}</span>
+                    <span className="text-muted">{EXPENSE_LABELS[c.category as ExpenseCategory] ?? c.label}</span>
                     <span className="tabular font-medium">{money(c.amount, currency)}</span>
                   </li>
                 ))}
                 <li className="flex items-center justify-between border-t border-line pt-2 text-sm font-semibold">
-                  <span>Total</span>
+                  <span>{t('Total', 'Total')}</span>
                   <span className="tabular">{money(list.data.total, currency)}</span>
                 </li>
               </ul>
@@ -151,13 +174,20 @@ export default function Expenses() {
           )}
         </div>
 
-        <Card title="Dépenses de la période">
+        <Card title={t('Dépenses de la période', 'Expenses for the period')}>
           {list.isPending ? (
             <ListSkeleton rows={4} />
           ) : list.error ? (
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : !list.data.data.length ? (
-            <EmptyState icon={<Receipt className="size-5" />} title="Aucune dépense sur la période" description="Ajoute ta pub du jour, tes emballages ou tes salaires pour connaître ton vrai bénéfice." />
+            <EmptyState
+              icon={<Receipt className="size-5" />}
+              title={t('Aucune dépense sur la période', 'No expenses for this period')}
+              description={t(
+                'Ajoute ta pub du jour, tes emballages ou tes salaires pour connaître ton vrai bénéfice.',
+                'Add today’s ads, your packaging or your salaries to know your real profit.',
+              )}
+            />
           ) : (
             <ul className="divide-y divide-line">
               {list.data.data.map((e) => (
@@ -172,7 +202,7 @@ export default function Expenses() {
                     </p>
                   </div>
                   <span className="tabular text-sm font-medium">{money(e.amount, currency)}</span>
-                  <Button variant="ghost" size="icon" onClick={() => del.show(e)} aria-label="Supprimer la dépense">
+                  <Button variant="ghost" size="icon" onClick={() => del.show(e)} aria-label={t('Supprimer la dépense', 'Delete expense')}>
                     <Trash2 className="size-4" />
                   </Button>
                 </li>
@@ -186,9 +216,9 @@ export default function Expenses() {
         open={del.open}
         onClose={del.close}
         onConfirm={() => del.value && remove.mutate(del.value.id)}
-        title="Supprimer cette dépense ?"
-        message={`${del.value?.label || (del.value ? EXPENSE_LABELS[del.value.category] : '')} : ${del.value ? money(del.value.amount, currency) : ''}`}
-        confirmLabel="Supprimer"
+        title={t('Supprimer cette dépense ?', 'Delete this expense?')}
+        message={`${del.value?.label || (del.value ? EXPENSE_LABELS[del.value.category] : '')}${t(' : ', ': ')}${del.value ? money(del.value.amount, currency) : ''}`}
+        confirmLabel={t('Supprimer', 'Delete')}
         danger
         loading={remove.isPending}
       />

@@ -5,16 +5,18 @@ import { Link } from 'react-router'
 import { Button, Card, cx, EmptyState, ErrorState, ListSkeleton, PageHeader, Select } from '@/components/ui'
 import { useCan, useCurrentStore } from '@/hooks/auth'
 import { useActivity, usePeople } from '@/hooks/team'
+import { intlLocale, t } from '@/lib/i18n'
 
-const TYPES: { value: string; label: string }[] = [
-  { value: '', label: 'Tout' },
-  { value: 'order', label: 'Commandes' },
-  { value: 'product', label: 'Produits' },
-  { value: 'promo', label: 'Codes promo' },
-  { value: 'zone', label: 'Livraison' },
-  { value: 'store', label: 'Boutique' },
-  { value: 'team', label: 'Équipe' },
-  { value: 'payment_account', label: 'Paiements' },
+// Fonction (et non tableau figé) : les libellés suivent la langue de l'interface.
+const types = (): { value: string; label: string }[] => [
+  { value: '', label: t('Tout', 'All') },
+  { value: 'order', label: t('Commandes', 'Orders') },
+  { value: 'product', label: t('Produits', 'Products') },
+  { value: 'promo', label: t('Codes promo', 'Promo codes') },
+  { value: 'zone', label: t('Livraison', 'Delivery') },
+  { value: 'store', label: t('Boutique', 'Store') },
+  { value: 'team', label: t('Équipe', 'Team') },
+  { value: 'payment_account', label: t('Paiements', 'Payments') },
 ]
 
 const ICONS: Record<string, ReactNode> = {
@@ -27,8 +29,8 @@ const ICONS: Record<string, ReactNode> = {
   payment_account: <CreditCard className="size-4" />,
 }
 
-const timeFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
-const dayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+const timeFmt = () => new Intl.DateTimeFormat(intlLocale(), { hour: '2-digit', minute: '2-digit' })
+const dayFmt = () => new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
 
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
@@ -38,16 +40,16 @@ function dayLabel(d: Date) {
   const today = new Date()
   const yesterday = new Date()
   yesterday.setDate(today.getDate() - 1)
-  if (dayKey(d) === dayKey(today)) return 'Aujourd’hui'
-  if (dayKey(d) === dayKey(yesterday)) return 'Hier'
-  const s = dayFmt.format(d)
+  if (dayKey(d) === dayKey(today)) return t('Aujourd’hui', 'Today')
+  if (dayKey(d) === dayKey(yesterday)) return t('Hier', 'Yesterday')
+  const s = dayFmt().format(d)
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 /** Acteur lisible : un membre, le client (commande passée en ligne) ou le système (paiement, relance). */
 function actorLabel(item: ActivityItem) {
   if (item.actor) return item.actor.name
-  return item.entityType === 'order' && (item.action === 'created' || item.action === 'order.created') ? 'Client' : 'Système'
+  return item.entityType === 'order' && (item.action === 'created' || item.action === 'order.created') ? t('Client', 'Customer') : t('Système', 'System')
 }
 
 function Row({ item, base }: { item: ActivityItem; base: string }) {
@@ -61,10 +63,10 @@ function Row({ item, base }: { item: ActivityItem; base: string }) {
       <div className="min-w-0 flex-1">
         <p className="text-sm">
           <span className="font-medium">{actor}</span> <span className="text-muted">{item.message}</span>
-          {item.via === 'api' && <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">via API</span>}
+          {item.via === 'api' && <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">{t('via API', 'via API')}</span>}
         </p>
         <p className="mt-0.5 text-[12px] text-subtle">
-          {timeFmt.format(new Date(item.at))}
+          {timeFmt().format(new Date(item.at))}
           {item.entityLabel && <> · {item.entityLabel}</>}
         </p>
       </div>
@@ -110,7 +112,14 @@ export default function Activity() {
     setItems([])
   }
 
-  if (!can) return <EmptyState icon={<Lock className="size-5" />} title="Accès réservé" description="Le journal d’activité est réservé aux responsables de la boutique." />
+  if (!can)
+    return (
+      <EmptyState
+        icon={<Lock className="size-5" />}
+        title={t('Accès réservé', 'Restricted access')}
+        description={t('Le journal d’activité est réservé aux responsables de la boutique.', 'The activity log is only for store managers.')}
+      />
+    )
 
   const base = `/stores/${storeId}`
   const groups: { label: string; items: ActivityItem[] }[] = []
@@ -124,16 +133,16 @@ export default function Activity() {
 
   return (
     <>
-      <PageHeader title="Activité" description="Qui a fait quoi, et quand : commandes, appels, notes, produits, équipe." />
+      <PageHeader title={t('Activité', 'Activity')} description={t('Qui a fait quoi, et quand : commandes, appels, notes, produits, équipe.', 'Who did what, and when: orders, calls, notes, products, team.')} />
 
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:max-w-xl">
         <Select
-          aria-label="Membre"
+          aria-label={t('Membre', 'Member')}
           value={userId}
           onChange={(e) => changeFilter(() => setUserId(e.target.value))}
-          options={[{ value: '', label: 'Tous les membres' }, ...(assignees.data ?? []).map((a) => ({ value: String(a.userId), label: a.name }))]}
+          options={[{ value: '', label: t('Tous les membres', 'All members') }, ...(assignees.data ?? []).map((a) => ({ value: String(a.userId), label: a.name }))]}
         />
-        <Select aria-label="Type" value={entityType} onChange={(e) => changeFilter(() => setEntityType(e.target.value))} options={TYPES} />
+        <Select aria-label={t('Type', 'Type')} value={entityType} onChange={(e) => changeFilter(() => setEntityType(e.target.value))} options={types()} />
       </div>
 
       {error && !data ? (
@@ -141,7 +150,11 @@ export default function Activity() {
       ) : isPending && !items.length ? (
         <ListSkeleton rows={6} />
       ) : !items.length ? (
-        <EmptyState icon={<ActivityIcon className="size-5" />} title="Aucune activité" description={userId || entityType ? 'Rien ne correspond à ces filtres.' : 'Les actions de l’équipe et les nouvelles commandes apparaîtront ici.'} />
+        <EmptyState
+          icon={<ActivityIcon className="size-5" />}
+          title={t('Aucune activité', 'No activity')}
+          description={userId || entityType ? t('Rien ne correspond à ces filtres.', 'Nothing matches these filters.') : t('Les actions de l’équipe et les nouvelles commandes apparaîtront ici.', 'Team actions and new orders will show up here.')}
+        />
       ) : (
         <div className="max-w-3xl space-y-4">
           {groups.map((g) => (
@@ -156,7 +169,7 @@ export default function Activity() {
           {hasMore && (
             <div className="flex justify-center">
               <Button onClick={() => setPage((p) => p + 1)} loading={isFetching}>
-                Voir plus
+                {t('Voir plus', 'Show more')}
               </Button>
             </div>
           )}

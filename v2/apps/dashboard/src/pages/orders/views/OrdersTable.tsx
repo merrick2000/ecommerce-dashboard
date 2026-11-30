@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge, Checkbox, cx } from '@/components/ui'
 import { dateTime, money, prettyPhone } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { PAYMENT_METHOD_LABEL } from '@/lib/labels'
 import type { OrderListItem } from '@/lib/types'
 import { PaymentBadge, StatusBadge } from '../shared'
@@ -56,7 +57,7 @@ export function OrdersTable({
       case 'customer':
         return (
           <div className="min-w-0">
-            <p className="max-w-44 truncate font-medium whitespace-nowrap">{o.customerName ?? 'Client'}</p>
+            <p className="max-w-44 truncate font-medium whitespace-nowrap">{o.customerName ?? t('Client', 'Customer')}</p>
             <CustomerFlags order={o} />
           </div>
         )
@@ -71,7 +72,7 @@ export function OrdersTable({
       case 'payment':
         return (
           <div className="flex flex-col items-start gap-1">
-            <span className="text-[13px] whitespace-nowrap">{o.paymentMethod === 'cod' ? 'À la livraison' : PAYMENT_METHOD_LABEL[o.paymentMethod]}</span>
+            <span className="text-[13px] whitespace-nowrap">{o.paymentMethod === 'cod' ? t('À la livraison', 'On delivery') : PAYMENT_METHOD_LABEL[o.paymentMethod]}</span>
             {o.paymentMethod !== 'cod' && <PaymentBadge status={o.paymentStatus} />}
           </div>
         )
@@ -79,7 +80,7 @@ export function OrdersTable({
         return (
           <div className="flex flex-col items-start gap-1">
             <StatusBadge status={o.fulfillmentStatus} />
-            {o.callAttempts > 0 && <Badge tone="orange">{o.callAttempts} appel{o.callAttempts > 1 ? 's' : ''}</Badge>}
+            {o.callAttempts > 0 && <Badge tone="orange">{o.callAttempts} {o.callAttempts > 1 ? t('appels', 'calls') : t('appel', 'call')}</Badge>}
           </div>
         )
       case 'assignee':
@@ -89,7 +90,7 @@ export function OrdersTable({
           </div>
         )
       case 'source':
-        return <span className="text-[13px] text-muted">{o.utmSource || (o.source === 'manual' ? 'Saisie' : 'Direct')}</span>
+        return <span className="text-[13px] text-muted">{o.utmSource || (o.source === 'manual' ? t('Saisie', 'Manual') : t('Direct', 'Direct'))}</span>
     }
   }
 
@@ -100,7 +101,7 @@ export function OrdersTable({
           <tr>
             {canUpdate && (
               <th className={cx(cell, 'w-10')}>
-                <Checkbox checked={rows.length > 0 && selected.length === rows.length} onChange={onSelectAll} label="Tout sélectionner" />
+                <Checkbox checked={rows.length > 0 && selected.length === rows.length} onChange={onSelectAll} label={t('Tout sélectionner', 'Select all')} />
               </th>
             )}
             {columns.map((c) => {
@@ -119,7 +120,7 @@ export function OrdersTable({
               )
             })}
             <th className={cx(cell, 'w-10')}>
-              <span className="sr-only">Détails</span>
+              <span className="sr-only">{t('Détails', 'Details')}</span>
             </th>
           </tr>
         </thead>
@@ -132,7 +133,7 @@ export function OrdersTable({
                 <tr className={cx('cursor-pointer align-top hover:bg-surface-2/60', isSelected && 'bg-accent-soft/40')} onClick={() => navigate(String(o.id))}>
                   {canUpdate && (
                     <td className={cell} onClick={(e) => e.stopPropagation()}>
-                      <Checkbox checked={isSelected} onChange={(v) => onSelect(o.id, v)} label={`Sélectionner ${o.orderNumber}`} />
+                      <Checkbox checked={isSelected} onChange={(v) => onSelect(o.id, v)} label={`${t('Sélectionner', 'Select')} ${o.orderNumber}`} />
                     </td>
                   )}
                   {columns.map((c) => (
@@ -149,7 +150,7 @@ export function OrdersTable({
                       }}
                       className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg"
                       aria-expanded={expanded}
-                      aria-label={expanded ? 'Masquer les détails' : 'Voir les détails'}
+                      aria-label={expanded ? t('Masquer les détails', 'Hide details') : t('Voir les détails', 'Show details')}
                     >
                       <ChevronDown className={cx('size-4 transition-transform', expanded && 'rotate-180')} />
                     </button>

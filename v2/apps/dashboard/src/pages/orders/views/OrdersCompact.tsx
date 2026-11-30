@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge, Checkbox, cx } from '@/components/ui'
 import { money, prettyPhone, relative } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import type { OrderListItem } from '@/lib/types'
 import { PaymentBadge, StatusBadge } from '../shared'
 import { AssigneeBadge, CustomerFlags, itemsText } from './common'
@@ -26,16 +27,16 @@ export function OrdersCompact({ rows, selected, onSelect, canUpdate }: { rows: O
               onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && navigate(String(o.id))}
               tabIndex={0}
               role="link"
-              aria-label={`Commande ${o.orderNumber}`}
+              aria-label={`${t('Commande', 'Order')} ${o.orderNumber}`}
             >
               {canUpdate && (
                 <span onClick={(e) => e.stopPropagation()}>
-                  <Checkbox checked={isSelected} onChange={(v) => onSelect(o.id, v)} label={`Sélectionner ${o.orderNumber}`} />
+                  <Checkbox checked={isSelected} onChange={(v) => onSelect(o.id, v)} label={`${t('Sélectionner', 'Select')} ${o.orderNumber}`} />
                 </span>
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2">
-                  <p className="truncate font-medium">{o.customerName ?? 'Client'}</p>
+                  <p className="truncate font-medium">{o.customerName ?? t('Client', 'Customer')}</p>
                   <span className="tabular hidden text-[13px] text-muted sm:inline">{prettyPhone(o.customerPhone)}</span>
                   <span className="tabular ml-auto shrink-0 font-semibold">{money(o.total, o.currency)}</span>
                 </div>
@@ -49,7 +50,7 @@ export function OrdersCompact({ rows, selected, onSelect, canUpdate }: { rows: O
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={o.fulfillmentStatus} />
                   {o.paymentMethod === 'cod' ? <Badge>COD</Badge> : <PaymentBadge status={o.paymentStatus} />}
-                  {o.callAttempts > 0 && <Badge tone="orange">{o.callAttempts} appel{o.callAttempts > 1 ? 's' : ''}</Badge>}
+                  {o.callAttempts > 0 && <Badge tone="orange">{o.callAttempts} {o.callAttempts > 1 ? t('appels', 'calls') : t('appel', 'call')}</Badge>}
                   <CustomerFlags order={o} />
                   <AssigneeBadge order={o} canUpdate={canUpdate} />
                 </div>
@@ -62,7 +63,7 @@ export function OrdersCompact({ rows, selected, onSelect, canUpdate }: { rows: O
                 }}
                 className="shrink-0 rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
                 aria-expanded={expanded}
-                aria-label={expanded ? 'Masquer les détails' : 'Voir les détails'}
+                aria-label={expanded ? t('Masquer les détails', 'Hide details') : t('Voir les détails', 'Show details')}
               >
                 <ChevronDown className={cx('size-4 transition-transform', expanded && 'rotate-180')} />
               </button>

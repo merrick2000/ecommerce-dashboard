@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Button, cx, Input, Textarea } from '@/components/ui'
 import { useOrderStatus } from '@/hooks/resources'
 import { money, phoneDigits } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { FULFILLMENT_LABEL, FULFILLMENT_TONE, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, TRANSITION_ACTION } from '@/lib/labels'
 import { readLocal, writeLocal } from '@/lib/storage'
 import type { OrderBase } from '@/lib/types'
@@ -35,13 +36,19 @@ export function whatsappUrl(order: Pick<OrderBase, 'customerPhone' | 'customerNa
   const lines = items.map((i) => `• ${i.quantity} × ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`)
   const address = [order.address, order.city].filter(Boolean).join(', ')
   const text = [
-    `Bonjour${firstName ? ` ${firstName}` : ''},`,
-    `Merci pour votre commande n° ${order.orderNumber}${storeName ? ` chez ${storeName}` : ''} :`,
+    `${t('Bonjour', 'Hello')}${firstName ? ` ${firstName}` : ''},`,
+    t(
+      `Merci pour votre commande n° ${order.orderNumber}${storeName ? ` chez ${storeName}` : ''} :`,
+      `Thank you for your order #${order.orderNumber}${storeName ? ` from ${storeName}` : ''}:`,
+    ),
     ...lines,
-    `Total : ${money(order.total, order.currency)}${order.paymentMethod === 'cod' ? ' (à payer à la livraison)' : ''}`,
-    address ? `Adresse de livraison : ${address}` : null,
+    `${t('Total :', 'Total:')} ${money(order.total, order.currency)}${order.paymentMethod === 'cod' ? t(' (à payer à la livraison)', ' (to pay on delivery)') : ''}`,
+    address ? `${t('Adresse de livraison :', 'Delivery address:')} ${address}` : null,
     '',
-    'Pouvez-vous nous confirmer votre commande et votre disponibilité pour la livraison ? Merci !',
+    t(
+      'Pouvez-vous nous confirmer votre commande et votre disponibilité pour la livraison ? Merci !',
+      'Can you confirm your order and when you are available for delivery? Thank you!',
+    ),
   ]
     .filter((l) => l !== null)
     .join('\n')
@@ -56,8 +63,8 @@ export function ContactButtons({ phone, waUrl, size = 'md', className }: { phone
   )
   return (
     <div className={cx('flex gap-2', className)}>
-      <a href={`tel:${phone}`} onClick={(e) => e.stopPropagation()} className={cx(cls, 'border-line-strong bg-surface hover:bg-surface-2')} aria-label={`Appeler ${phone}`}>
-        <Phone className="size-4" /> Appeler
+      <a href={`tel:${phone}`} onClick={(e) => e.stopPropagation()} className={cx(cls, 'border-line-strong bg-surface hover:bg-surface-2')} aria-label={`${t('Appeler', 'Call')} ${phone}`}>
+        <Phone className="size-4" /> {t('Appeler', 'Call')}
       </a>
       <a
         href={waUrl}
@@ -65,7 +72,7 @@ export function ContactButtons({ phone, waUrl, size = 'md', className }: { phone
         rel="noreferrer"
         onClick={(e) => e.stopPropagation()}
         className={cx(cls, 'border-emerald-600/30 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70')}
-        aria-label="Écrire sur WhatsApp"
+        aria-label={t('Écrire sur WhatsApp', 'Message on WhatsApp')}
       >
         <MessageCircle className="size-4" /> WhatsApp
       </a>
@@ -137,18 +144,18 @@ export function ShipDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={count > 1 ? `Expédier ${count} commandes` : 'Expédier la commande'}
+      title={count > 1 ? t(`Expédier ${count} commandes`, `Ship ${count} orders`) : t('Expédier la commande', 'Ship the order')}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button variant="primary" type="submit" form="ship-form" loading={loading}>
-            <Truck className="size-4" /> Marquer expédiée
+            <Truck className="size-4" /> {t('Marquer expédiée', 'Mark as shipped')}
           </Button>
         </>
       }
     >
       <form id="ship-form" onSubmit={submit} className="space-y-4">
-        <Input label="Livreur" placeholder="Ex. Gozem, Yango, livreur interne…" value={courier} onChange={(e) => setCourier(e.target.value)} list="couriers-list" autoFocus />
+        <Input label={t('Livreur', 'Courier')} placeholder={t('Ex. Gozem, Yango, livreur interne…', 'E.g. Gozem, Yango, your own driver…')} value={courier} onChange={(e) => setCourier(e.target.value)} list="couriers-list" autoFocus />
         <datalist id="couriers-list">
           {couriers.map((c) => (
             <option key={c} value={c} />
@@ -163,8 +170,8 @@ export function ShipDialog({
             ))}
           </div>
         )}
-        {count === 1 && <Input label="Numéro de suivi" optional value={tracking} onChange={(e) => setTracking(e.target.value)} />}
-        <Textarea label="Note" optional rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        {count === 1 && <Input label={t('Numéro de suivi', 'Tracking number')} optional value={tracking} onChange={(e) => setTracking(e.target.value)} />}
+        <Textarea label={t('Note', 'Note')} optional rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </form>
     </Dialog>
   )
@@ -223,7 +230,7 @@ export function StatusActions({
               className={to === 'cancelled' ? 'text-red-600 dark:text-red-400' : undefined}
             >
               <Icon className="size-4" aria-hidden />
-              {to === 'unreachable' && order.fulfillmentStatus === 'unreachable' ? 'Encore injoignable' : TRANSITION_ACTION[to]}
+              {to === 'unreachable' && order.fulfillmentStatus === 'unreachable' ? t('Encore injoignable', 'Still unreachable') : TRANSITION_ACTION[to]}
             </Button>
           )
         })}
@@ -232,13 +239,16 @@ export function StatusActions({
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         onConfirm={() => confirm && run(confirm)}
-        title={confirm === 'cancelled' ? 'Annuler la commande ?' : 'Marquer comme retournée ?'}
+        title={confirm === 'cancelled' ? t('Annuler la commande ?', 'Cancel the order?') : t('Marquer comme retournée ?', 'Mark as returned?')}
         message={
           confirm === 'cancelled'
-            ? `La commande ${order.orderNumber} sera annulée et le stock remis en vente.`
-            : `La commande ${order.orderNumber} sera marquée retournée : le stock est rendu et le retour compté sur la fiche client.`
+            ? t(`La commande ${order.orderNumber} sera annulée et le stock remis en vente.`, `Order ${order.orderNumber} will be cancelled and the stock put back on sale.`)
+            : t(
+                `La commande ${order.orderNumber} sera marquée retournée : le stock est rendu et le retour compté sur la fiche client.`,
+                `Order ${order.orderNumber} will be marked as returned: the stock is restored and the return is counted on the customer's profile.`,
+              )
         }
-        confirmLabel={confirm === 'cancelled' ? 'Annuler la commande' : 'Confirmer le retour'}
+        confirmLabel={confirm === 'cancelled' ? t('Annuler la commande', 'Cancel order') : t('Confirmer le retour', 'Confirm return')}
         danger
         loading={mutation.isPending}
       />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '@/lib/i18n'
 
 /** Préférences d'affichage par utilisateur et par boutique (navigateur local, jamais bloquant). */
 function read<T>(key: string, fallback: T): T {
@@ -39,18 +40,19 @@ export function useMediaQuery(query: string): boolean {
 export type OrdersView = 'cards' | 'compact' | 'table'
 export type Density = 'comfortable' | 'compact'
 
+// Libellés relus à chaque affichage (getter) : ils suivent la langue de l'interface.
 export const TABLE_COLUMNS = [
-  { key: 'number', label: 'N°' },
-  { key: 'date', label: 'Date' },
-  { key: 'customer', label: 'Client' },
-  { key: 'phone', label: 'Téléphone' },
-  { key: 'city', label: 'Ville' },
-  { key: 'items', label: 'Produits' },
-  { key: 'total', label: 'Total' },
-  { key: 'payment', label: 'Paiement' },
-  { key: 'status', label: 'Livraison' },
-  { key: 'assignee', label: 'Pris par' },
-  { key: 'source', label: 'Source' },
+  { key: 'number', get label() { return t('N°', 'No.') } },
+  { key: 'date', get label() { return t('Date', 'Date') } },
+  { key: 'customer', get label() { return t('Client', 'Customer') } },
+  { key: 'phone', get label() { return t('Téléphone', 'Phone') } },
+  { key: 'city', get label() { return t('Ville', 'City') } },
+  { key: 'items', get label() { return t('Produits', 'Products') } },
+  { key: 'total', get label() { return t('Total', 'Total') } },
+  { key: 'payment', get label() { return t('Paiement', 'Payment') } },
+  { key: 'status', get label() { return t('Livraison', 'Delivery') } },
+  { key: 'assignee', get label() { return t('Pris par', 'Handled by') } },
+  { key: 'source', get label() { return t('Source', 'Source') } },
 ] as const
 export type ColumnKey = (typeof TABLE_COLUMNS)[number]['key']
 

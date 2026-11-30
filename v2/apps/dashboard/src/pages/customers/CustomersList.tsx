@@ -6,6 +6,7 @@ import { useCan, useCurrency, useStoreId } from '@/hooks/auth'
 import { useCustomers } from '@/hooks/resources'
 import { useDebounced } from '@/hooks/useDebounced'
 import { money, num, prettyPhone } from '@/lib/format'
+import { t } from '@/lib/i18n'
 
 export default function CustomersList() {
   const storeId = useStoreId()
@@ -21,12 +22,12 @@ export default function CustomersList() {
   return (
     <>
       <PageHeader
-        title="Clients"
-        description="Un client = un numéro de téléphone."
+        title={t('Clients', 'Customers')}
+        description={t('Un client = un numéro de téléphone.', 'One customer = one phone number.')}
         actions={
           canExport ? (
             <a href={`/api/stores/${storeId}/customers/export.csv`} className={buttonClass('secondary', 'md')} download>
-              <Download className="size-4" /> <span className="hidden sm:inline">Exporter CSV</span>
+              <Download className="size-4" /> <span className="hidden sm:inline">{t('Exporter CSV', 'Export CSV')}</span>
             </a>
           ) : undefined
         }
@@ -35,14 +36,14 @@ export default function CustomersList() {
         <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-subtle" />
         <Input
           type="search"
-          placeholder="Nom, téléphone, email, ville…"
+          placeholder={t('Nom, téléphone, email, ville…', 'Name, phone, email, city…')}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value)
             setPage(1)
           }}
           className="pl-9"
-          aria-label="Rechercher un client"
+          aria-label={t('Rechercher un client', 'Search customers')}
         />
       </div>
 
@@ -51,16 +52,20 @@ export default function CustomersList() {
       ) : isPending ? (
         <ListSkeleton />
       ) : data.length === 0 ? (
-        <EmptyState icon={<Users className="size-5" />} title={q ? 'Aucun client trouvé' : 'Pas encore de clients'} description={q ? 'Vérifiez l’orthographe ou cherchez par numéro.' : 'Chaque commande crée ou met à jour la fiche du client.'} />
+        <EmptyState
+          icon={<Users className="size-5" />}
+          title={q ? t('Aucun client trouvé', 'No customers found') : t('Pas encore de clients', 'No customers yet')}
+          description={q ? t('Vérifiez l’orthographe ou cherchez par numéro.', 'Check the spelling or search by phone number.') : t('Chaque commande crée ou met à jour la fiche du client.', 'Each order creates or updates the customer profile.')}
+        />
       ) : (
         <div className={`overflow-hidden rounded-xl border border-line bg-surface transition-opacity ${isFetching ? 'opacity-70' : ''}`}>
           <div className="hidden grid-cols-[1.5fr_1fr_80px_80px_80px_120px] gap-4 border-b border-line px-4 py-2.5 text-[12px] font-medium text-muted md:grid">
-            <span>Client</span>
-            <span>Ville</span>
-            <span className="text-right">Cmd</span>
-            <span className="text-right">Livrées</span>
-            <span className="text-right">Retours</span>
-            <span className="text-right">Dépensé</span>
+            <span>{t('Client', 'Customer')}</span>
+            <span>{t('Ville', 'City')}</span>
+            <span className="text-right">{t('Cmd', 'Orders')}</span>
+            <span className="text-right">{t('Livrées', 'Delivered')}</span>
+            <span className="text-right">{t('Retours', 'Returns')}</span>
+            <span className="text-right">{t('Dépensé', 'Spent')}</span>
           </div>
           <ul className="divide-y divide-line">
             {data.map((c) => (
@@ -68,15 +73,16 @@ export default function CustomersList() {
                 <Link to={String(c.id)} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2/60 md:grid-cols-[1.5fr_1fr_80px_80px_80px_120px] md:items-center md:gap-4">
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 truncate font-medium">
-                      {c.name ?? 'Sans nom'}
-                      {c.isBlocked && <Badge tone="red">Bloqué</Badge>}
+                      {c.name ?? t('Sans nom', 'No name')}
+                      {c.isBlocked && <Badge tone="red">{t('Bloqué', 'Blocked')}</Badge>}
                     </p>
                     <p className="tabular text-[13px] text-muted">{prettyPhone(c.phone)}</p>
                   </div>
                   <p className="tabular text-right font-medium md:hidden">{money(c.totalSpent, currency)}</p>
                   <p className="truncate text-[13px] text-muted md:text-sm md:text-fg">{c.city ?? '-'}</p>
                   <p className="text-right text-[12px] text-subtle md:hidden">
-                    {num(c.ordersCount)} cmd · {num(c.deliveredCount)} livrées{c.returnedCount ? ` · ${num(c.returnedCount)} retours` : ''}
+                    {num(c.ordersCount)} {t('cmd', c.ordersCount > 1 ? 'orders' : 'order')} · {num(c.deliveredCount)} {t('livrées', 'delivered')}
+                    {c.returnedCount ? ` · ${num(c.returnedCount)} ${c.returnedCount > 1 ? t('retours', 'returns') : t('retour', 'return')}` : ''}
                   </p>
                   <span className="tabular hidden text-right text-sm md:block">{num(c.ordersCount)}</span>
                   <span className="tabular hidden text-right text-sm md:block">{num(c.deliveredCount)}</span>
@@ -90,12 +96,14 @@ export default function CustomersList() {
       )}
 
       {result && totalPages > 1 && (
-        <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Pagination">
-          <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Page précédente">
+        <nav className="mt-4 flex items-center justify-center gap-3" aria-label={t('Pagination', 'Pagination')}>
+          <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={t('Page précédente', 'Previous page')}>
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="text-sm text-muted">Page {page} / {totalPages} · {result.total} clients</span>
-          <Button size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)} aria-label="Page suivante">
+          <span className="text-sm text-muted">
+            {t('Page', 'Page')} {page} / {totalPages} · {result.total} {result.total > 1 ? t('clients', 'customers') : t('client', 'customer')}
+          </span>
+          <Button size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)} aria-label={t('Page suivante', 'Next page')}>
             <ChevronRight className="size-4" />
           </Button>
         </nav>

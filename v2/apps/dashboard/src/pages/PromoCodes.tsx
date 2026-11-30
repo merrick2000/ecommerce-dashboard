@@ -8,6 +8,7 @@ import { useCurrentStore } from '@/hooks/auth'
 import { useProducts, usePromoCodes } from '@/hooks/resources'
 import { serverErrors, validate, type Errors } from '@/lib/form'
 import { currencyLabel, date, money, num } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import type { PromoCode } from '@/lib/types'
 import { NumberField } from './products/editor/fields'
 
@@ -31,11 +32,11 @@ const toForm = (p: PromoCode | null): PromoForm =>
 
 function status(p: PromoCode): { label: string; tone: 'green' | 'neutral' | 'red' | 'amber' } {
   const now = Date.now()
-  if (!p.isActive) return { label: 'Inactif', tone: 'neutral' }
-  if (p.endsAt && new Date(p.endsAt).getTime() < now) return { label: 'Expiré', tone: 'red' }
-  if (p.maxUses != null && p.usedCount >= p.maxUses) return { label: 'Épuisé', tone: 'red' }
-  if (p.startsAt && new Date(p.startsAt).getTime() > now) return { label: 'Programmé', tone: 'amber' }
-  return { label: 'Actif', tone: 'green' }
+  if (!p.isActive) return { label: t('Inactif', 'Inactive'), tone: 'neutral' }
+  if (p.endsAt && new Date(p.endsAt).getTime() < now) return { label: t('Expiré', 'Expired'), tone: 'red' }
+  if (p.maxUses != null && p.usedCount >= p.maxUses) return { label: t('Épuisé', 'Used up'), tone: 'red' }
+  if (p.startsAt && new Date(p.startsAt).getTime() > now) return { label: t('Programmé', 'Scheduled'), tone: 'amber' }
+  return { label: t('Actif', 'Active'), tone: 'green' }
 }
 
 function PromoDialog({ promo, open, onClose }: { promo: PromoCode | null; open: boolean; onClose: () => void }) {
@@ -65,18 +66,18 @@ function PromoDialog({ promo, open, onClose }: { promo: PromoCode | null; open: 
       endsAt: form.endsAt ? `${form.endsAt}T23:59:59` : null,
     })
     if (v.errors) return setErrors(v.errors)
-    if (v.data.type === 'percentage' && v.data.value > 100) return setErrors({ value: '100 % maximum' })
+    if (v.data.type === 'percentage' && v.data.value > 100) return setErrors({ value: t('100 % maximum', '100% maximum') })
     save.mutate(
       { id: promo?.id ?? null, body: v.data },
       {
         onSuccess: () => {
-          toast.success(promo ? 'Code mis à jour' : 'Code créé')
+          toast.success(promo ? t('Code mis à jour', 'Code updated') : t('Code créé', 'Code created'))
           onClose()
         },
         onError: (err) => {
           const fe = serverErrors(err)
           if (fe) setErrors(fe)
-          else if (err instanceof Error && 'code' in err && err.code === 'code_taken') setErrors({ code: 'Ce code existe déjà' })
+          else if (err instanceof Error && 'code' in err && err.code === 'code_taken') setErrors({ code: t('Ce code existe déjà', 'This code already exists') })
           else toast.error(err)
         },
       },
@@ -89,35 +90,52 @@ function PromoDialog({ promo, open, onClose }: { promo: PromoCode | null; open: 
     <Dialog
       open={open}
       onClose={onClose}
-      title={promo ? 'Modifier le code' : 'Nouveau code promo'}
+      title={promo ? t('Modifier le code', 'Edit code') : t('Nouveau code promo', 'New promo code')}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button type="submit" form="promo-form" variant="primary" loading={save.isPending}>
-            Enregistrer
+            {t('Enregistrer', 'Save')}
           </Button>
         </>
       }
     >
       <form id="promo-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
-        <Input label="Code" placeholder="BIENVENUE10" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/\s/g, '') })} error={errors.code} hint="3 à 30 caractères : lettres, chiffres, - et _" autoCapitalize="characters" wrapClass="sm:col-span-2" />
-        <Field label="Type de remise">
+        <Input
+          label={t('Code', 'Code')}
+          placeholder={t('BIENVENUE10', 'WELCOME10')}
+          value={form.code}
+          onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/\s/g, '') })}
+          error={errors.code}
+          hint={t('3 à 30 caractères : lettres, chiffres, - et _', '3 to 30 characters: letters, numbers, - and _')}
+          autoCapitalize="characters"
+          wrapClass="sm:col-span-2"
+        />
+        <Field label={t('Type de remise', 'Discount type')}>
           <Segmented
-            label="Type de remise"
+            label={t('Type de remise', 'Discount type')}
             value={form.type}
             onChange={(type) => setForm({ ...form, type })}
             options={[
-              { value: 'percentage', label: 'Pourcentage' },
-              { value: 'fixed', label: 'Montant' },
+              { value: 'percentage', label: t('Pourcentage', 'Percentage') },
+              { value: 'fixed', label: t('Montant', 'Amount') },
             ]}
           />
         </Field>
-        <NumberField label="Valeur" value={form.value} onChange={(value) => setForm({ ...form, value })} suffix={form.type === 'percentage' ? '%' : cur} error={errors.value} />
-        <NumberField label="Utilisations max." optional value={form.maxUses} onChange={(maxUses) => setForm({ ...form, maxUses })} error={errors.maxUses} />
-        <NumberField label="Montant minimum" optional value={form.minSubtotal} onChange={(minSubtotal) => setForm({ ...form, minSubtotal })} suffix={cur} error={errors.minSubtotal} />
-        <Input label="Début" optional type="date" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} error={errors.startsAt} />
-        <Input label="Fin" optional type="date" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} error={errors.endsAt} />
-        <Field label="Produits concernés" hint={form.productIds.length ? `${form.productIds.length} produit(s) sélectionné(s)` : 'Aucun sélectionné = tous les produits'} className="sm:col-span-2">
+        <NumberField label={t('Valeur', 'Value')} value={form.value} onChange={(value) => setForm({ ...form, value })} suffix={form.type === 'percentage' ? '%' : cur} error={errors.value} />
+        <NumberField label={t('Utilisations max.', 'Max uses')} optional value={form.maxUses} onChange={(maxUses) => setForm({ ...form, maxUses })} error={errors.maxUses} />
+        <NumberField label={t('Montant minimum', 'Minimum amount')} optional value={form.minSubtotal} onChange={(minSubtotal) => setForm({ ...form, minSubtotal })} suffix={cur} error={errors.minSubtotal} />
+        <Input label={t('Début', 'Start')} optional type="date" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} error={errors.startsAt} />
+        <Input label={t('Fin', 'End')} optional type="date" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} error={errors.endsAt} />
+        <Field
+          label={t('Produits concernés', 'Products included')}
+          hint={
+            form.productIds.length
+              ? t(`${form.productIds.length} produit(s) sélectionné(s)`, `${form.productIds.length} ${form.productIds.length > 1 ? 'products' : 'product'} selected`)
+              : t('Aucun sélectionné = tous les produits', 'None selected = all products')
+          }
+          className="sm:col-span-2"
+        >
           <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-line-strong p-1.5">
             {(products.data ?? []).map((p) => (
               <label key={p.id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2">
@@ -125,11 +143,11 @@ function PromoDialog({ promo, open, onClose }: { promo: PromoCode | null; open: 
                 <span className="truncate">{p.name}</span>
               </label>
             ))}
-            {products.data?.length === 0 && <p className="px-2 py-1.5 text-sm text-muted">Aucun produit.</p>}
+            {products.data?.length === 0 && <p className="px-2 py-1.5 text-sm text-muted">{t('Aucun produit.', 'No products.')}</p>}
           </div>
         </Field>
         <div className="sm:col-span-2">
-          <Switch checked={form.isActive} onChange={(isActive) => setForm({ ...form, isActive })} label="Code actif" />
+          <Switch checked={form.isActive} onChange={(isActive) => setForm({ ...form, isActive })} label={t('Code actif', 'Code active')} />
         </div>
       </form>
     </Dialog>
@@ -154,15 +172,15 @@ export function PromoCodesPanel({ embedded = false }: { embedded?: boolean }) {
       {embedded ? (
         <div className="mb-4 flex justify-end">
           <Button variant="primary" onClick={() => setEditing({ promo: null })}>
-            <Plus className="size-4" /> Nouveau code
+            <Plus className="size-4" /> {t('Nouveau code', 'New code')}
           </Button>
         </div>
       ) : (
         <PageHeader
-          title="Codes promo"
+          title={t('Codes promo', 'Promo codes')}
           actions={
             <Button variant="primary" onClick={() => setEditing({ promo: null })}>
-              <Plus className="size-4" /> Nouveau code
+              <Plus className="size-4" /> {t('Nouveau code', 'New code')}
             </Button>
           }
         />
@@ -174,11 +192,14 @@ export function PromoCodesPanel({ embedded = false }: { embedded?: boolean }) {
       ) : list.data.length === 0 ? (
         <EmptyState
           icon={<Tag className="size-5" />}
-          title="Aucun code promo"
-          description="Offrez une remise à vos clients (bienvenue, relance de panier abandonné, influenceurs…)."
+          title={t('Aucun code promo', 'No promo codes')}
+          description={t(
+            'Offrez une remise à vos clients (bienvenue, relance de panier abandonné, influenceurs…).',
+            'Give your customers a discount (welcome offer, abandoned cart reminder, influencers…).',
+          )}
           action={
             <Button variant="primary" onClick={() => setEditing({ promo: null })}>
-              <Plus className="size-4" /> Créer un code
+              <Plus className="size-4" /> {t('Créer un code', 'Create a code')}
             </Button>
           }
         />
@@ -197,20 +218,21 @@ export function PromoCodesPanel({ embedded = false }: { embedded?: boolean }) {
                     <p className="mt-1.5 text-sm font-medium">{p.type === 'percentage' ? `−${num(p.value)} %` : `−${money(p.value, currency)}`}</p>
                   </div>
                   <div className="flex shrink-0">
-                    <Button variant="ghost" size="icon" onClick={() => setEditing({ promo: p })} aria-label={`Modifier ${p.code}`}>
+                    <Button variant="ghost" size="icon" onClick={() => setEditing({ promo: p })} aria-label={`${t('Modifier', 'Edit')} ${p.code}`}>
                       <Pencil className="size-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => del.show(p)} aria-label={`Supprimer ${p.code}`} className="text-red-600 dark:text-red-400">
+                    <Button variant="ghost" size="icon" onClick={() => del.show(p)} aria-label={`${t('Supprimer', 'Delete')} ${p.code}`} className="text-red-600 dark:text-red-400">
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
                 </div>
                 <p className="mt-2 text-[13px] text-muted">
                   {num(p.usedCount)}
-                  {p.maxUses != null ? ` / ${num(p.maxUses)}` : ''} utilisation(s)
-                  {p.minSubtotal != null && ` · dès ${money(p.minSubtotal, currency)}`}
-                  {p.productIds.length > 0 && ` · ${p.productIds.length} produit(s)`}
-                  {(p.startsAt || p.endsAt) && ` · ${p.startsAt ? `du ${date(p.startsAt)} ` : ''}${p.endsAt ? `au ${date(p.endsAt)}` : ''}`}
+                  {p.maxUses != null ? ` / ${num(p.maxUses)}` : ''} {t('utilisation(s)', (p.maxUses ?? p.usedCount) === 1 ? 'use' : 'uses')}
+                  {p.minSubtotal != null && ` · ${t('dès', 'from')} ${money(p.minSubtotal, currency)}`}
+                  {p.productIds.length > 0 && ` · ${p.productIds.length} ${t('produit(s)', p.productIds.length > 1 ? 'products' : 'product')}`}
+                  {(p.startsAt || p.endsAt) &&
+                    ` · ${p.startsAt ? `${t('du', 'from')} ${date(p.startsAt)} ` : ''}${p.endsAt ? `${t('au', p.startsAt ? 'to' : 'until')} ${date(p.endsAt)}` : ''}`}
                 </p>
               </li>
             )
@@ -222,16 +244,16 @@ export function PromoCodesPanel({ embedded = false }: { embedded?: boolean }) {
       <ConfirmDialog
         open={del.open}
         onClose={del.close}
-        title="Supprimer le code ?"
-        message={`Le code ${del.value?.code ?? ''} ne sera plus utilisable.`}
-        confirmLabel="Supprimer"
+        title={t('Supprimer le code ?', 'Delete the code?')}
+        message={t(`Le code ${del.value?.code ?? ''} ne sera plus utilisable.`, `The code ${del.value?.code ?? ''} will no longer work.`)}
+        confirmLabel={t('Supprimer', 'Delete')}
         danger
         loading={remove.isPending}
         onConfirm={() =>
           del.value &&
           remove.mutate(del.value.id, {
             onSuccess: () => {
-              toast.success('Code supprimé')
+              toast.success(t('Code supprimé', 'Code deleted'))
               del.close()
             },
             onError: (e) => toast.error(e),

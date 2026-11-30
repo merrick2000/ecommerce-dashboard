@@ -11,6 +11,7 @@ import { useCurrentStore, useStoreId } from '@/hooks/auth'
 import { useStoreInfo, useZones } from '@/hooks/resources'
 import { serverErrors, strOrNull, validate, type Errors } from '@/lib/form'
 import { currencyLabel, money } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { COUNTRIES, countryName } from '@/lib/labels'
 import type { DeliveryZone } from '@/lib/types'
 import { NumberField } from './products/editor/fields'
@@ -60,7 +61,7 @@ function ZoneDialog({ zone, open, onClose, nextPosition }: { zone: DeliveryZone 
       { id: zone?.id ?? null, body: v.data },
       {
         onSuccess: () => {
-          toast.success(zone ? 'Zone mise à jour' : 'Zone créée')
+          toast.success(zone ? t('Zone mise à jour', 'Zone updated') : t('Zone créée', 'Zone created'))
           onClose()
         },
         onError: (err) => {
@@ -76,30 +77,60 @@ function ZoneDialog({ zone, open, onClose, nextPosition }: { zone: DeliveryZone 
     <Dialog
       open={open}
       onClose={onClose}
-      title={zone ? 'Modifier la zone' : 'Nouvelle zone de livraison'}
+      title={zone ? t('Modifier la zone', 'Edit zone') : t('Nouvelle zone de livraison', 'New delivery zone')}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button type="submit" form="zone-form" variant="primary" loading={save.isPending}>
-            Enregistrer
+            {t('Enregistrer', 'Save')}
           </Button>
         </>
       }
     >
       <form id="zone-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
-        <Input label="Nom de la zone" placeholder="Ex. Cotonou et environs" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} wrapClass="sm:col-span-2" />
-        <Select label="Pays" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} error={errors.country} />
-        <Input label="Délai affiché" optional placeholder="Ex. 24 à 48 h" value={form.etaLabel} onChange={(e) => setForm({ ...form, etaLabel: e.target.value })} error={errors.etaLabel} />
+        <Input
+          label={t('Nom de la zone', 'Zone name')}
+          placeholder={t('Ex. Cotonou et environs', 'E.g. Cotonou and nearby')}
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          error={errors.name}
+          wrapClass="sm:col-span-2"
+        />
+        <Select label={t('Pays', 'Country')} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} error={errors.country} />
+        <Input label={t('Délai affiché', 'Delivery time shown')} optional placeholder={t('Ex. 24 à 48 h', 'E.g. 24 to 48 h')} value={form.etaLabel} onChange={(e) => setForm({ ...form, etaLabel: e.target.value })} error={errors.etaLabel} />
         <div className="sm:col-span-2">
-          <TagInput label="Villes" placeholder="Tapez une ville puis Entrée" value={form.cities} onChange={(cities) => setForm({ ...form, cities })} hint="Le client choisit la zone ; les villes l’aident à se repérer." error={errors.cities} />
+          <TagInput
+            label={t('Villes', 'Cities')}
+            placeholder={t('Tapez une ville puis Entrée', 'Type a city, then press Enter')}
+            value={form.cities}
+            onChange={(cities) => setForm({ ...form, cities })}
+            hint={t('Le client choisit la zone ; les villes l’aident à se repérer.', 'The customer picks the zone; the cities help them find the right one.')}
+            error={errors.cities}
+          />
         </div>
-        <NumberField label="Frais de livraison" value={form.fee} onChange={(fee) => setForm({ ...form, fee })} suffix={currencyLabel(currency)} error={errors.fee} />
-        <NumberField label="Gratuite à partir de" optional value={form.freeAbove} onChange={(freeAbove) => setForm({ ...form, freeAbove })} suffix={currencyLabel(currency)} error={errors.freeAbove} />
-        <NumberField label="Ce que te coûte le livreur" optional value={form.courierCost} onChange={(courierCost) => setForm({ ...form, courierCost })} suffix={currencyLabel(currency)} error={errors.courierCost} hint="Par livraison. Pour ton bénéfice réel, jamais affiché au client." />
-        <NumberField label="Coût d’un retour" optional value={form.returnCost} onChange={(returnCost) => setForm({ ...form, returnCost })} suffix={currencyLabel(currency)} error={errors.returnCost} hint="Colis refusé : ce que tu paies quand même (en plus de la livraison)." />
+        <NumberField label={t('Frais de livraison', 'Delivery fee')} value={form.fee} onChange={(fee) => setForm({ ...form, fee })} suffix={currencyLabel(currency)} error={errors.fee} />
+        <NumberField label={t('Gratuite à partir de', 'Free from')} optional value={form.freeAbove} onChange={(freeAbove) => setForm({ ...form, freeAbove })} suffix={currencyLabel(currency)} error={errors.freeAbove} />
+        <NumberField
+          label={t('Ce que te coûte le livreur', 'What the courier costs you')}
+          optional
+          value={form.courierCost}
+          onChange={(courierCost) => setForm({ ...form, courierCost })}
+          suffix={currencyLabel(currency)}
+          error={errors.courierCost}
+          hint={t('Par livraison. Pour ton bénéfice réel, jamais affiché au client.', 'Per delivery. For your real profit, never shown to the customer.')}
+        />
+        <NumberField
+          label={t('Coût d’un retour', 'Return cost')}
+          optional
+          value={form.returnCost}
+          onChange={(returnCost) => setForm({ ...form, returnCost })}
+          suffix={currencyLabel(currency)}
+          error={errors.returnCost}
+          hint={t('Colis refusé : ce que tu paies quand même (en plus de la livraison).', 'Refused parcel: what you still pay (on top of delivery).')}
+        />
         <div className="space-y-4 sm:col-span-2">
-          <Switch checked={form.codAllowed} onChange={(codAllowed) => setForm({ ...form, codAllowed })} label="Paiement à la livraison accepté" />
-          <Switch checked={form.isActive} onChange={(isActive) => setForm({ ...form, isActive })} label="Zone active" description="Visible sur les pages de vente." />
+          <Switch checked={form.codAllowed} onChange={(codAllowed) => setForm({ ...form, codAllowed })} label={t('Paiement à la livraison accepté', 'Cash on delivery accepted')} />
+          <Switch checked={form.isActive} onChange={(isActive) => setForm({ ...form, isActive })} label={t('Zone active', 'Zone active')} description={t('Visible sur les pages de vente.', 'Shown on your sales pages.')} />
         </div>
       </form>
     </Dialog>
@@ -135,11 +166,14 @@ export default function Zones() {
   return (
     <>
       <PageHeader
-        title="Livraison"
-        description="Zones, frais et délais proposés au client. Glissez une zone pour changer l’ordre dans le formulaire."
+        title={t('Livraison', 'Delivery')}
+        description={t(
+          'Zones, frais et délais proposés au client. Glissez une zone pour changer l’ordre dans le formulaire.',
+          'Zones, fees and delivery times offered to the customer. Drag a zone to change its order in the form.',
+        )}
         actions={
           <Button variant="primary" onClick={() => setEditing({ zone: null })}>
-            <Plus className="size-4" /> Nouvelle zone
+            <Plus className="size-4" /> {t('Nouvelle zone', 'New zone')}
           </Button>
         }
       />
@@ -150,11 +184,14 @@ export default function Zones() {
       ) : list.data.length === 0 ? (
         <EmptyState
           icon={<Truck className="size-5" />}
-          title="Aucune zone de livraison"
-          description="Créez au moins une zone (ex. votre ville) pour que les clients puissent commander vos produits physiques."
+          title={t('Aucune zone de livraison', 'No delivery zones')}
+          description={t(
+            'Créez au moins une zone (ex. votre ville) pour que les clients puissent commander vos produits physiques.',
+            'Create at least one zone (e.g. your city) so customers can order your physical products.',
+          )}
           action={
             <Button variant="primary" onClick={() => setEditing({ zone: null })}>
-              <Plus className="size-4" /> Créer une zone
+              <Plus className="size-4" /> {t('Créer une zone', 'Create a zone')}
             </Button>
           }
         />
@@ -167,7 +204,7 @@ export default function Zones() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 font-semibold">
                     {z.name}
-                    {!z.isActive && <Badge>Inactive</Badge>}
+                    {!z.isActive && <Badge>{t('Inactive', 'Inactive')}</Badge>}
                   </p>
                   <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted">
                     <MapPin className="size-3.5" /> {countryName(z.country)}
@@ -175,19 +212,27 @@ export default function Zones() {
                   </p>
                 </div>
                 <div className="flex shrink-0">
-                  <Button variant="ghost" size="icon" onClick={() => setEditing({ zone: z })} aria-label={`Modifier ${z.name}`}>
+                  <Button variant="ghost" size="icon" onClick={() => setEditing({ zone: z })} aria-label={`${t('Modifier', 'Edit')} ${z.name}`}>
                     <Pencil className="size-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => del.show(z)} aria-label={`Supprimer ${z.name}`} className="text-red-600 dark:text-red-400">
+                  <Button variant="ghost" size="icon" onClick={() => del.show(z)} aria-label={`${t('Supprimer', 'Delete')} ${z.name}`} className="text-red-600 dark:text-red-400">
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <Badge tone="amber">{z.fee > 0 ? money(z.fee, currency) : 'Gratuite'}</Badge>
-                {z.freeAbove != null && <Badge tone="green">Offerte dès {money(z.freeAbove, currency)}</Badge>}
-                {z.courierCost != null && <Badge>Livreur {money(z.courierCost, currency)}</Badge>}
-                <Badge tone={z.codAllowed ? 'blue' : 'neutral'}>{z.codAllowed ? 'COD accepté' : 'Sans COD'}</Badge>
+                <Badge tone="amber">{z.fee > 0 ? money(z.fee, currency) : t('Gratuite', 'Free')}</Badge>
+                {z.freeAbove != null && (
+                  <Badge tone="green">
+                    {t('Offerte dès', 'Free from')} {money(z.freeAbove, currency)}
+                  </Badge>
+                )}
+                {z.courierCost != null && (
+                  <Badge>
+                    {t('Livreur', 'Courier')} {money(z.courierCost, currency)}
+                  </Badge>
+                )}
+                <Badge tone={z.codAllowed ? 'blue' : 'neutral'}>{z.codAllowed ? t('COD accepté', 'COD accepted') : t('Sans COD', 'No COD')}</Badge>
               </div>
               {z.cities.length > 0 && <p className="mt-2 line-clamp-2 text-[13px] text-muted">{z.cities.join(', ')}</p>}
             </li>
@@ -199,16 +244,19 @@ export default function Zones() {
       <ConfirmDialog
         open={del.open}
         onClose={del.close}
-        title="Supprimer la zone ?"
-        message={`« ${del.value?.name ?? ''} » ne sera plus proposée. Les commandes existantes ne changent pas.`}
-        confirmLabel="Supprimer"
+        title={t('Supprimer la zone ?', 'Delete the zone?')}
+        message={t(
+          `« ${del.value?.name ?? ''} » ne sera plus proposée. Les commandes existantes ne changent pas.`,
+          `"${del.value?.name ?? ''}" will no longer be offered. Existing orders do not change.`,
+        )}
+        confirmLabel={t('Supprimer', 'Delete')}
         danger
         loading={remove.isPending}
         onConfirm={() =>
           del.value &&
           remove.mutate(del.value.id, {
             onSuccess: () => {
-              toast.success('Zone supprimée')
+              toast.success(t('Zone supprimée', 'Zone deleted'))
               del.close()
             },
             onError: (e) => toast.error(e),

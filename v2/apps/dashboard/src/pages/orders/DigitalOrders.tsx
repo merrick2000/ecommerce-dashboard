@@ -16,32 +16,39 @@ import { ordersCsvUrl, useArchiveOrders, useBulkOrderStatus, useOrders } from '@
 import { useDebounced } from '@/hooks/useDebounced'
 import { api, errorMessage } from '@/lib/api'
 import { money, prettyPhone, relative } from '@/lib/format'
+import { lmap, t } from '@/lib/i18n'
 import type { OrderListItem } from '@/lib/types'
 
 type Tab = '' | 'paid' | 'pending' | 'failed' | 'carts' | 'refunded'
-const TABS: { key: Tab; label: string }[] = [
-  { key: '', label: 'Toutes' },
-  { key: 'paid', label: 'Payées' },
-  { key: 'pending', label: 'En attente' },
-  { key: 'failed', label: 'Paiement refusé' },
-  { key: 'carts', label: 'Paniers abandonnés' },
-  { key: 'refunded', label: 'Remboursées' },
-]
+const TAB_LABEL = lmap<Tab>({
+  '': ['Toutes', 'All'],
+  paid: ['Payées', 'Paid'],
+  pending: ['En attente', 'Pending'],
+  failed: ['Paiement refusé', 'Payment declined'],
+  carts: ['Paniers abandonnés', 'Abandoned carts'],
+  refunded: ['Remboursées', 'Refunded'],
+})
+const TABS: { key: Tab; readonly label: string }[] = (['', 'paid', 'pending', 'failed', 'carts', 'refunded'] as const).map((key) => ({
+  key,
+  get label() {
+    return TAB_LABEL[key]
+  },
+}))
 
 /** Raisons de refus Payment Orchestrator, en clair. */
-const FAILURE: Record<string, string> = {
-  customer_declined: 'Refusé par le client',
-  customer_timeout: 'Pas validé à temps',
-  customer_unreachable: 'Téléphone injoignable',
-  insufficient_balance: 'Solde insuffisant',
-  payer_limit_reached: 'Plafond atteint',
-  invalid_phone: 'Numéro invalide',
-  not_on_operator: 'Mauvais opérateur',
-  wallet_locked: 'Portefeuille bloqué',
-  mno_unavailable: 'Opérateur indisponible',
-  cancelled: 'Annulé',
-}
-const failureLabel = (f: string | null | undefined) => (f ? (FAILURE[f.split(' : ')[0]!] ?? 'Paiement refusé') : 'Paiement refusé')
+const FAILURE = lmap<string>({
+  customer_declined: ['Refusé par le client', 'Declined by the customer'],
+  customer_timeout: ['Pas validé à temps', 'Not confirmed in time'],
+  customer_unreachable: ['Téléphone injoignable', 'Phone unreachable'],
+  insufficient_balance: ['Solde insuffisant', 'Insufficient balance'],
+  payer_limit_reached: ['Plafond atteint', 'Limit reached'],
+  invalid_phone: ['Numéro invalide', 'Invalid number'],
+  not_on_operator: ['Mauvais opérateur', 'Wrong operator'],
+  wallet_locked: ['Portefeuille bloqué', 'Wallet locked'],
+  mno_unavailable: ['Opérateur indisponible', 'Operator unavailable'],
+  cancelled: ['Annulé', 'Cancelled'],
+})
+const failureLabel = (f: string | null | undefined) => (f ? (FAILURE[f.split(' : ')[0]!] ?? t('Paiement refusé', 'Payment declined')) : t('Paiement refusé', 'Payment declined'))
 
 interface Lead {
   id: number
@@ -61,10 +68,10 @@ type Layout = 'card' | 'compact' | 'table'
 const wa = (phone: string | null | undefined, text: string) => (phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` : null)
 
 function stateOf(o: OrderListItem & { paymentFailed?: boolean }) {
-  if (o.paymentStatus === 'paid') return { label: 'Payée', tone: 'green' as const }
-  if (o.paymentStatus === 'refunded') return { label: 'Remboursée', tone: 'neutral' as const }
+  if (o.paymentStatus === 'paid') return { label: t('Payée', 'Paid'), tone: 'green' as const }
+  if (o.paymentStatus === 'refunded') return { label: t('Remboursée', 'Refunded'), tone: 'neutral' as const }
   if (o.paymentFailed || o.paymentStatus === 'failed') return { label: failureLabel(o.poFailure), tone: 'red' as const }
-  return { label: 'En attente de paiement', tone: 'amber' as const }
+  return { label: t('En attente de paiement', 'Awaiting payment'), tone: 'amber' as const }
 }
 
 type Row = OrderListItem & { paymentFailed?: boolean; downloads?: number }
@@ -84,7 +91,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
   const resendAccess = useMutation({
     mutationFn: () => api.post<{ email: string }>(`/stores/${storeId}/orders/${order.id}/resend-access`, { email: email.trim() || undefined }),
     onSuccess: (r) => {
-      toast.success(`Accès renvoyé à ${r.email}`)
+      toast.success(t(`Accès renvoyé à ${r.email}`, `Access resent to ${r.email}`))
       setResend(false)
       void qc.invalidateQueries({ queryKey: ['store', storeId, 'orders'] })
     },
@@ -93,7 +100,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
   const payLink = async (sendEmail: boolean) => {
     try {
       const r = await api.post<{ url: string; emailed: boolean }>(`/stores/${storeId}/orders/${order.id}/send-payment-link`, { email: sendEmail })
-      if (sendEmail) toast.success(r.emailed ? 'Lien de paiement envoyé par email' : 'Pas d’email pour ce client')
+      if (sendEmail) toast.success(r.emailed ? t('Lien de paiement envoyé par email', 'Payment link sent by email') : t('Pas d’email pour ce client', 'No email for this customer'))
       return r.url
     } catch (e) {
       toast.error(errorMessage(e))
@@ -103,12 +110,19 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
   const copyAccess = async () => {
     const r = await api.get<{ customerUrl: string }>(`/stores/${storeId}/orders/${order.id}`)
     await navigator.clipboard?.writeText(r.customerUrl)
-    toast.success(paid ? 'Lien d’accès copié' : 'Lien de paiement copié')
+    toast.success(paid ? t('Lien d’accès copié', 'Access link copied') : t('Lien de paiement copié', 'Payment link copied'))
   }
   const whatsappPay = async () => {
     const url = await payLink(false)
     if (!url) return
-    const link = wa(order.customerPhone, `Bonjour ${order.customerName?.split(' ')[0] ?? ''}, votre commande ${order.orderNumber} chez ${storeName} vous attend (${money(order.total, order.currency)}). Vous pouvez finaliser votre paiement ici : ${url}`)
+    const first = order.customerName?.split(' ')[0] ?? ''
+    const link = wa(
+      order.customerPhone,
+      t(
+        `Bonjour ${first}, votre commande ${order.orderNumber} chez ${storeName} vous attend (${money(order.total, order.currency)}). Vous pouvez finaliser votre paiement ici : ${url}`,
+        `Hello ${first}, your order ${order.orderNumber} from ${storeName} is waiting for you (${money(order.total, order.currency)}). You can complete your payment here: ${url}`,
+      ),
+    )
     if (link) window.open(link, '_blank', 'noopener')
   }
 
@@ -128,45 +142,53 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
   const actions = !canUpdate
     ? []
     : paid
-      ? [act(<RotateCcw className="size-3.5" />, 'Renvoyer l’accès', () => setResend(true)), act(<Copy className="size-3.5" />, 'Copier le lien d’accès', () => void copyAccess(), 'ghost')]
+      ? [
+          act(<RotateCcw className="size-3.5" />, t('Renvoyer l’accès', 'Resend access'), () => setResend(true)),
+          act(<Copy className="size-3.5" />, t('Copier le lien d’accès', 'Copy access link'), () => void copyAccess(), 'ghost'),
+        ]
       : unpaid
         ? [
-            order.customerEmail ? act(<Mail className="size-3.5" />, 'Relancer par email', () => void payLink(true)) : null,
+            order.customerEmail ? act(<Mail className="size-3.5" />, t('Relancer par email', 'Remind by email'), () => void payLink(true)) : null,
             order.customerPhone ? act(<MessageCircle className="size-3.5" />, 'WhatsApp', () => void whatsappPay()) : null,
-            act(<Copy className="size-3.5" />, 'Copier le lien de paiement', () => void copyAccess(), 'ghost'),
+            act(<Copy className="size-3.5" />, t('Copier le lien de paiement', 'Copy payment link'), () => void copyAccess(), 'ghost'),
           ].filter(Boolean)
         : []
   const dl =
     (order.downloads ?? 0) > 0 ? (
-      <span className="inline-flex items-center gap-1 text-[12px] text-muted" title="Téléchargements">
+      <span className="inline-flex items-center gap-1 text-[12px] text-muted" title={t('Téléchargements', 'Downloads')}>
         <Download className="size-3.5" /> {order.downloads}
       </span>
     ) : paid ? (
-      <span className="text-[12px] whitespace-nowrap text-amber-700 dark:text-amber-400">Pas encore téléchargé</span>
+      <span className="text-[12px] whitespace-nowrap text-amber-700 dark:text-amber-400">{t('Pas encore téléchargé', 'Not downloaded yet')}</span>
     ) : null
   const dialog = (
     <Dialog
       open={resend}
       onClose={() => setResend(false)}
-      title="Renvoyer l’accès au produit"
+      title={t('Renvoyer l’accès au produit', 'Resend product access')}
       size="sm"
       footer={
         <>
-          <Button onClick={() => setResend(false)}>Annuler</Button>
+          <Button onClick={() => setResend(false)}>{t('Annuler', 'Cancel')}</Button>
           <Button variant="primary" loading={resendAccess.isPending} onClick={() => resendAccess.mutate()}>
-            Renvoyer
+            {t('Renvoyer', 'Resend')}
           </Button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">Le client reçoit à nouveau l’email avec le bouton d’accès. Corrige l’adresse s’il s’était trompé.</p>
-      <Input label="Email du client" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <p className="mb-3 text-sm text-muted">
+        {t(
+          'Le client reçoit à nouveau l’email avec le bouton d’accès. Corrige l’adresse s’il s’était trompé.',
+          'The customer gets the email with the access button again. Fix the address if they made a mistake.',
+        )}
+      </p>
+      <Input label={t('Email du client', 'Customer email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
     </Dialog>
   )
   const open = () => navigate(String(order.id))
   const check = onSelect ? (
     <span onClick={(e) => e.stopPropagation()} className="flex shrink-0">
-      <Checkbox checked={selected} onChange={onSelect} label={`Sélectionner ${order.orderNumber}`} />
+      <Checkbox checked={selected} onChange={onSelect} label={`${t('Sélectionner', 'Select')} ${order.orderNumber}`} />
     </span>
   ) : null
 
@@ -180,7 +202,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
           <p className="text-[12px] text-muted">{relative(order.createdAt)}</p>
         </td>
         <td className={cell}>
-          <p className="font-medium whitespace-nowrap">{order.customerName || 'Client'}</p>
+          <p className="font-medium whitespace-nowrap">{order.customerName || t('Client', 'Customer')}</p>
           {order.customerEmail && <p className="max-w-52 truncate text-[12px] text-muted">{order.customerEmail}</p>}
         </td>
         <td className={cx(cell, 'whitespace-nowrap text-muted')}>{order.customerPhone ? prettyPhone(order.customerPhone) : '-'}</td>
@@ -190,7 +212,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
           <Badge tone={st.tone}>{st.label}</Badge>
         </td>
         <td className={cx(cell, 'tabular')}>
-          {(order.downloads ?? 0) > 0 ? order.downloads : paid ? <span className="text-amber-700 dark:text-amber-400" title="Pas encore téléchargé">0</span> : ''}
+          {(order.downloads ?? 0) > 0 ? order.downloads : paid ? <span className="text-amber-700 dark:text-amber-400" title={t('Pas encore téléchargé', 'Not downloaded yet')}>0</span> : ''}
         </td>
         <td className={cx(cell, 'text-right')} onClick={(e) => e.stopPropagation()}>
           <div className="flex justify-end gap-0.5">{actions}</div>
@@ -206,7 +228,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
         {check}
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium">{order.customerName || 'Client'}</span>
+            <span className="font-medium">{order.customerName || t('Client', 'Customer')}</span>
             <Badge tone={st.tone}>{st.label}</Badge>
             {dl}
           </p>
@@ -228,7 +250,7 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
         {check && <span className="mt-0.5">{check}</span>}
         <button type="button" onClick={open} className="min-w-0 flex-1 text-left">
           <p className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">{order.customerName || 'Client'}</span>
+            <span className="font-semibold">{order.customerName || t('Client', 'Customer')}</span>
             <Badge tone={st.tone}>{st.label}</Badge>
             {dl}
           </p>
@@ -262,24 +284,31 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
   const refresh = () => void qc.invalidateQueries({ queryKey: ['store', storeId, 'leads'] })
   const remind = useMutation({
     mutationFn: (id: number) => api.post(`/stores/${storeId}/leads/${id}/remind`),
-    onSuccess: () => (toast.success('Relance envoyée par email'), refresh()),
+    onSuccess: () => (toast.success(t('Relance envoyée par email', 'Reminder sent by email')), refresh()),
     onError: (e) => toast.error(errorMessage(e)),
   })
   // « Ne plus relancer » : réversible depuis l'onglet Ignorés, donc pas de confirmation.
   const ignore = useMutation({
     mutationFn: ({ id, restore }: { id: number; restore?: boolean }) => api.post(`/stores/${storeId}/leads/${id}/${restore ? 'restore' : 'ignore'}`),
-    onSuccess: (_r, v) => (toast.success(v.restore ? 'Panier remis dans la liste à relancer' : 'Ce panier ne sera plus relancé. Retrouvez-le dans Ignorés.'), refresh()),
+    onSuccess: (_r, v) => (
+      toast.success(
+        v.restore
+          ? t('Panier remis dans la liste à relancer', 'Cart moved back to the reminder list')
+          : t('Ce panier ne sera plus relancé. Retrouvez-le dans Ignorés.', 'This cart will no longer get reminders. Find it in Ignored.'),
+      ),
+      refresh()
+    ),
     onError: (e) => toast.error(errorMessage(e)),
   })
   const switcher = (
     <div className="mb-3">
       <Segmented
-        label="Paniers"
+        label={t('Paniers', 'Carts')}
         value={ignoredView ? 'ignored' : 'open'}
         onChange={(v) => setIgnoredView(v === 'ignored')}
         options={[
-          { value: 'open', label: `À relancer${list.data ? ` (${list.data.counts.open})` : ''}` },
-          { value: 'ignored', label: `Ignorés${list.data ? ` (${list.data.counts.ignored})` : ''}` },
+          { value: 'open', label: `${t('À relancer', 'To remind')}${list.data ? ` (${list.data.counts.open})` : ''}` },
+          { value: 'ignored', label: `${t('Ignorés', 'Ignored')}${list.data ? ` (${list.data.counts.ignored})` : ''}` },
         ]}
       />
     </div>
@@ -291,20 +320,49 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
       <>
         {switcher}
         {ignoredView ? (
-          <EmptyState icon={<ShoppingBag className="size-5" />} title="Aucun panier ignoré" description="Les paniers que vous ne voulez plus relancer (client déjà contacté, pas intéressé, fausses coordonnées) apparaissent ici." />
+          <EmptyState
+            icon={<ShoppingBag className="size-5" />}
+            title={t('Aucun panier ignoré', 'No ignored carts')}
+            description={t(
+              'Les paniers que vous ne voulez plus relancer (client déjà contacté, pas intéressé, fausses coordonnées) apparaissent ici.',
+              'Carts you no longer want to remind (customer already contacted, not interested, fake details) show up here.',
+            )}
+          />
         ) : (
-          <EmptyState icon={<ShoppingBag className="size-5" />} title="Aucun panier à relancer" description="Les visiteurs qui laissent leur email ou leur numéro sans payer apparaissent ici. Zuri les relance aussi automatiquement par email si c’est activé dans Paramètres." />
+          <EmptyState
+            icon={<ShoppingBag className="size-5" />}
+            title={t('Aucun panier à relancer', 'No carts to remind')}
+            description={t(
+              'Les visiteurs qui laissent leur email ou leur numéro sans payer apparaissent ici. Zuri les relance aussi automatiquement par email si c’est activé dans Paramètres.',
+              'Visitors who leave their email or phone number without paying show up here. Zuri also reminds them by email automatically if it is turned on in Settings.',
+            )}
+          />
         )}
       </>
     )
   const pages = Math.max(1, Math.ceil(list.data.total / list.data.pageSize))
-  const stopLabel = ignoredView ? 'Remettre à relancer' : 'Ne plus relancer'
+  const stopLabel = ignoredView ? t('Remettre à relancer', 'Move back to remind') : t('Ne plus relancer', 'Stop reminding')
   const stop = (l: Lead) => ignore.mutate({ id: l.id, restore: ignoredView })
+  const total = list.data.total
+  const cartText = (l: Lead) => {
+    const first = l.name?.split(' ')[0] ?? ''
+    return t(
+      `Bonjour ${first}, vous étiez sur le point de commander « ${l.productName ?? 'notre produit'} » chez ${store?.name ?? 'nous'}. Il est toujours disponible ici : ${l.productUrl ?? ''}`,
+      `Hello ${first}, you were about to order "${l.productName ?? 'our product'}" from ${store?.name ?? 'us'}. It is still available here: ${l.productUrl ?? ''}`,
+    )
+  }
   return (
     <>
       {switcher}
       <p className="mb-2 px-1 text-[13px] text-muted">
-        {list.data.total} panier{list.data.total > 1 ? 's' : ''} {ignoredView ? (list.data.total > 1 ? 'ignorés' : 'ignoré') : 'à relancer'}
+        {total}{' '}
+        {ignoredView
+          ? total > 1
+            ? t('paniers ignorés', 'ignored carts')
+            : t('panier ignoré', 'ignored cart')
+          : total > 1
+            ? t('paniers à relancer', 'carts to remind')
+            : t('panier à relancer', 'cart to remind')}
       </p>
       {(() => {
         const iconBtn = (icon: ReactNode, label: string, onClick?: () => void, href?: string) =>
@@ -317,10 +375,10 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
               {icon}
             </button>
           )
-        const waFor = (l: Lead) => wa(l.phone, `Bonjour ${l.name?.split(' ')[0] ?? ''}, vous étiez sur le point de commander « ${l.productName ?? 'notre produit'} » chez ${store?.name ?? 'nous'}. Il est toujours disponible ici : ${l.productUrl ?? ''}`)
+        const waFor = (l: Lead) => wa(l.phone, cartText(l))
         const icons = (l: Lead) =>
           canUpdate
-            ? [!ignoredView && l.email ? iconBtn(<Mail className="size-3.5" />, 'Relancer par email', () => remind.mutate(l.id)) : null, waFor(l) ? iconBtn(<MessageCircle className="size-3.5" />, 'WhatsApp', undefined, waFor(l)!) : null, iconBtn(ignoredView ? <RotateCcw className="size-3.5" /> : <BellOff className="size-3.5" />, stopLabel, () => stop(l))].filter(Boolean)
+            ? [!ignoredView && l.email ? iconBtn(<Mail className="size-3.5" />, t('Relancer par email', 'Remind by email'), () => remind.mutate(l.id)) : null, waFor(l) ? iconBtn(<MessageCircle className="size-3.5" />, 'WhatsApp', undefined, waFor(l)!) : null, iconBtn(ignoredView ? <RotateCcw className="size-3.5" /> : <BellOff className="size-3.5" />, stopLabel, () => stop(l))].filter(Boolean)
             : []
         const price = (l: Lead) => (l.price != null ? money(l.price, store?.currency ?? 'XOF') : '')
         if (view === 'table')
@@ -329,8 +387,8 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
               <table className="w-full text-left text-sm">
                 <thead className="bg-surface-2 text-[12px] font-medium text-muted uppercase">
                   <tr>
-                    {['Date', 'Nom', 'Email', 'Téléphone', 'Produit', 'Prix', 'Relances', ''].map((h, i) => (
-                      <th key={i} className={cx('px-3 py-2 font-medium whitespace-nowrap', h === 'Prix' && 'text-right')}>
+                    {[t('Date', 'Date'), t('Nom', 'Name'), t('Email', 'Email'), t('Téléphone', 'Phone'), t('Produit', 'Product'), t('Prix', 'Price'), t('Relances', 'Reminders'), ''].map((h, i) => (
+                      <th key={i} className={cx('px-3 py-2 font-medium whitespace-nowrap', i === 5 && 'text-right')}>
                         {h}
                       </th>
                     ))}
@@ -340,10 +398,10 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
                   {list.data.data.map((l) => (
                     <tr key={l.id} className="border-t border-line">
                       <td className="px-3 py-2.5 whitespace-nowrap text-muted">{relative(l.createdAt)}</td>
-                      <td className="px-3 py-2.5 font-medium">{l.name || 'Visiteur'}</td>
+                      <td className="px-3 py-2.5 font-medium">{l.name || t('Visiteur', 'Visitor')}</td>
                       <td className="max-w-48 truncate px-3 py-2.5 text-muted">{l.email ?? '-'}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-muted">{l.phone ? prettyPhone(l.phone) : '-'}</td>
-                      <td className="max-w-56 truncate px-3 py-2.5">{l.productName ?? 'Produit supprimé'}</td>
+                      <td className="max-w-56 truncate px-3 py-2.5">{l.productName ?? t('Produit supprimé', 'Deleted product')}</td>
                       <td className="tabular px-3 py-2.5 text-right whitespace-nowrap">{price(l)}</td>
                       <td className="tabular px-3 py-2.5 text-muted">{l.reminderCount}</td>
                       <td className="px-3 py-2.5">
@@ -362,8 +420,12 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
                 <li key={l.id} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">
-                      {l.name || 'Visiteur'}
-                      {l.reminderCount > 0 && <span className="ml-2 text-[12px] font-normal text-muted">{l.reminderCount} relance{l.reminderCount > 1 ? 's' : ''}</span>}
+                      {l.name || t('Visiteur', 'Visitor')}
+                      {l.reminderCount > 0 && (
+                        <span className="ml-2 text-[12px] font-normal text-muted">
+                          {l.reminderCount} {l.reminderCount > 1 ? t('relances', 'reminders') : t('relance', 'reminder')}
+                        </span>
+                      )}
                     </p>
                     <p className="truncate text-[12px] text-muted">{[l.productName, l.email, l.phone ? prettyPhone(l.phone) : null, relative(l.createdAt)].filter(Boolean).join(' · ')}</p>
                   </div>
@@ -376,18 +438,22 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
         return (
       <ul className="grid gap-2.5 xl:grid-cols-2">
           {list.data.data.map((l) => {
-            const waLink = wa(l.phone, `Bonjour ${l.name?.split(' ')[0] ?? ''}, vous étiez sur le point de commander « ${l.productName ?? 'notre produit'} » chez ${store?.name ?? 'nous'}. Il est toujours disponible ici : ${l.productUrl ?? ''}`)
+            const waLink = wa(l.phone, cartText(l))
             return (
               <li key={l.id} className="rounded-xl border border-line bg-surface p-3 sm:p-4">
                 <div className="flex flex-wrap items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">{l.name || 'Visiteur'}</span>
-                      <Badge tone="amber">Panier abandonné</Badge>
-                      {l.reminderCount > 0 && <span className="text-[12px] text-muted">{l.reminderCount} relance{l.reminderCount > 1 ? 's' : ''}</span>}
+                      <span className="font-semibold">{l.name || t('Visiteur', 'Visitor')}</span>
+                      <Badge tone="amber">{t('Panier abandonné', 'Abandoned cart')}</Badge>
+                      {l.reminderCount > 0 && (
+                        <span className="text-[12px] text-muted">
+                          {l.reminderCount} {l.reminderCount > 1 ? t('relances', 'reminders') : t('relance', 'reminder')}
+                        </span>
+                      )}
                     </p>
                     <p className="mt-0.5 truncate text-[13px] text-muted">{[l.email, l.phone ? prettyPhone(l.phone) : null].filter(Boolean).join(' · ')}</p>
-                    <p className="mt-1 truncate text-sm">{l.productName ?? 'Produit supprimé'}</p>
+                    <p className="mt-1 truncate text-sm">{l.productName ?? t('Produit supprimé', 'Deleted product')}</p>
                   </div>
                   <div className="text-right">
                     {l.price != null && <p className="tabular font-semibold">{money(l.price, store?.currency ?? 'XOF')}</p>}
@@ -398,7 +464,7 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                     {!ignoredView && l.email && (
                       <Button size="sm" onClick={() => remind.mutate(l.id)} loading={remind.isPending && remind.variables === l.id}>
-                        <Mail className="size-3.5" /> Relancer par email
+                        <Mail className="size-3.5" /> {t('Relancer par email', 'Remind by email')}
                       </Button>
                     )}
                     {waLink && (
@@ -418,14 +484,14 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
         )
       })()}
       {pages > 1 && (
-        <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Pagination">
-          <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Page précédente">
+        <nav className="mt-4 flex items-center justify-center gap-3" aria-label={t('Pagination', 'Pagination')}>
+          <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={t('Page précédente', 'Previous page')}>
             <ChevronLeft className="size-4" />
           </Button>
           <span className="tabular text-sm text-muted">
             {page} / {pages}
           </span>
-          <Button size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Page suivante">
+          <Button size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label={t('Page suivante', 'Next page')}>
             <ChevronRight className="size-4" />
           </Button>
         </nav>
@@ -458,21 +524,58 @@ function BulkBar({ rows, onDone, archivedView }: { rows: Row[]; onDone: () => vo
       n += res.filter((r) => r.status === 'fulfilled').length
     }
     setBusy(null)
-    if (n < list.length) toast.error(`${list.length - n} vente(s) n’ont pas pu être traitées`)
+    if (n < list.length) toast.error(t(`${list.length - n} vente(s) n’ont pas pu être traitées`, `${list.length - n} ${list.length - n > 1 ? 'sales' : 'sale'} could not be processed`))
     if (n) toast.success(ok(n))
     refresh()
     onDone()
   }
   const markPaid = () => {
-    if (!window.confirm(`Marquer ${unpaid.length} vente(s) comme payée(s) ? À faire seulement si vous avez bien reçu l’argent : chaque client reçoit aussitôt son accès.`)) return
-    void each('paid', unpaid, (o) => api.post(`/stores/${storeId}/orders/${o.id}/payment`, { paymentStatus: 'paid', note: 'Paiement confirmé à la main' }), (n) => `${n} vente${n > 1 ? 's' : ''} payée${n > 1 ? 's' : ''}, accès envoyé${n > 1 ? 's' : ''}`)
+    if (
+      !window.confirm(
+        t(
+          `Marquer ${unpaid.length} vente(s) comme payée(s) ? À faire seulement si vous avez bien reçu l’argent : chaque client reçoit aussitôt son accès.`,
+          `Mark ${unpaid.length} ${unpaid.length > 1 ? 'sales' : 'sale'} as paid? Only do this if you really received the money: each customer gets their access right away.`,
+        ),
+      )
+    )
+      return
+    void each(
+      'paid',
+      unpaid,
+      (o) => api.post(`/stores/${storeId}/orders/${o.id}/payment`, { paymentStatus: 'paid', note: 'Paiement confirmé à la main' }),
+      (n) => t(`${n} vente${n > 1 ? 's' : ''} payée${n > 1 ? 's' : ''}, accès envoyé${n > 1 ? 's' : ''}`, `${n} ${n > 1 ? 'sales' : 'sale'} paid, access sent`),
+    )
   }
   const cancel = () => {
-    if (!window.confirm(`Annuler ${cancellable.length} vente(s) non payée(s) ? Leur lien de paiement ne fonctionnera plus.`)) return
-    status.mutate({ ids: cancellable.map((o) => o.id), fulfillmentStatus: 'cancelled', note: 'Annulée (non payée)' }, { onSuccess: () => (toast.success('Ventes annulées'), onDone()), onError: (e) => toast.error(e) })
+    if (
+      !window.confirm(
+        t(
+          `Annuler ${cancellable.length} vente(s) non payée(s) ? Leur lien de paiement ne fonctionnera plus.`,
+          `Cancel ${cancellable.length} unpaid ${cancellable.length > 1 ? 'sales' : 'sale'}? Their payment link will stop working.`,
+        ),
+      )
+    )
+      return
+    status.mutate(
+      { ids: cancellable.map((o) => o.id), fulfillmentStatus: 'cancelled', note: 'Annulée (non payée)' },
+      { onSuccess: () => (toast.success(t('Ventes annulées', 'Sales cancelled')), onDone()), onError: (e) => toast.error(e) },
+    )
   }
   const doArchive = () =>
-    archive.mutate({ ids: rows.map((o) => o.id), archived: !archivedView }, { onSuccess: (r) => (toast.success(archivedView ? `${r.updated} vente(s) remise(s) dans la liste` : `${r.updated} vente(s) archivée(s)`), onDone()), onError: (e) => toast.error(e) })
+    archive.mutate(
+      { ids: rows.map((o) => o.id), archived: !archivedView },
+      {
+        onSuccess: (r) => (
+          toast.success(
+            archivedView
+              ? t(`${r.updated} vente(s) remise(s) dans la liste`, `${r.updated} ${r.updated > 1 ? 'sales' : 'sale'} moved back to the list`)
+              : t(`${r.updated} vente(s) archivée(s)`, `${r.updated} ${r.updated > 1 ? 'sales' : 'sale'} archived`),
+          ),
+          onDone()
+        ),
+        onError: (e) => toast.error(e),
+      },
+    )
 
   const act = (key: string, label: string, icon: ReactNode, count: number, onClick: () => void, variant: 'primary' | 'secondary' = 'secondary') =>
     count > 0 ? (
@@ -485,19 +588,31 @@ function BulkBar({ rows, onDone, archivedView }: { rows: Row[]; onDone: () => vo
     <div className="sticky bottom-20 z-20 mt-4 rounded-xl border border-line bg-surface/95 px-3 py-2.5 shadow-lg backdrop-blur lg:bottom-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-sm font-medium">
-          {rows.length} sélectionnée{rows.length > 1 ? 's' : ''}
+          {rows.length} {rows.length > 1 ? t('sélectionnées', 'selected') : t('sélectionnée', 'selected')}
         </span>
-        {canPay && act('paid', 'Marquer payées', <CheckCheck className="size-3.5" />, unpaid.length, markPaid, 'primary')}
-        {act('access', 'Renvoyer l’accès', <RotateCcw className="size-3.5" />, paid.length, () =>
-          void each('access', paid, (o) => api.post(`/stores/${storeId}/orders/${o.id}/resend-access`, {}), (n) => `Accès renvoyé à ${n} client${n > 1 ? 's' : ''}`),
+        {canPay && act('paid', t('Marquer payées', 'Mark as paid'), <CheckCheck className="size-3.5" />, unpaid.length, markPaid, 'primary')}
+        {act('access', t('Renvoyer l’accès', 'Resend access'), <RotateCcw className="size-3.5" />, paid.length, () =>
+          void each(
+            'access',
+            paid,
+            (o) => api.post(`/stores/${storeId}/orders/${o.id}/resend-access`, {}),
+            (n) => t(`Accès renvoyé à ${n} client${n > 1 ? 's' : ''}`, `Access resent to ${n} ${n > 1 ? 'customers' : 'customer'}`),
+          ),
         )}
-        {act('remind', 'Relancer le paiement', <Mail className="size-3.5" />, remindable.length, () =>
-          void each('remind', remindable, (o) => api.post(`/stores/${storeId}/orders/${o.id}/send-payment-link`, { email: true }), (n) => `Relance envoyée à ${n} client${n > 1 ? 's' : ''}`),
+        {act('remind', t('Relancer le paiement', 'Send payment reminder'), <Mail className="size-3.5" />, remindable.length, () =>
+          void each(
+            'remind',
+            remindable,
+            (o) => api.post(`/stores/${storeId}/orders/${o.id}/send-payment-link`, { email: true }),
+            (n) => t(`Relance envoyée à ${n} client${n > 1 ? 's' : ''}`, `Reminder sent to ${n} ${n > 1 ? 'customers' : 'customer'}`),
+          ),
         )}
-        {act('cancel', 'Annuler', <X className="size-3.5" />, cancellable.length, cancel)}
-        {archivedView ? act('archive', 'Désarchiver', <ArchiveRestore className="size-3.5" />, rows.length, doArchive) : act('archive', 'Archiver', <Archive className="size-3.5" />, rows.length, doArchive)}
+        {act('cancel', t('Annuler', 'Cancel'), <X className="size-3.5" />, cancellable.length, cancel)}
+        {archivedView
+          ? act('archive', t('Désarchiver', 'Unarchive'), <ArchiveRestore className="size-3.5" />, rows.length, doArchive)
+          : act('archive', t('Archiver', 'Archive'), <Archive className="size-3.5" />, rows.length, doArchive)}
         <Button size="sm" variant="ghost" className="ml-auto" onClick={onDone}>
-          Désélectionner
+          {t('Désélectionner', 'Clear selection')}
         </Button>
       </div>
     </div>
@@ -543,31 +658,34 @@ export default function DigitalOrders() {
   return (
     <>
       <PageHeader
-        title="Ventes"
-        description="Paiements, accès aux produits et paniers à relancer. Pas d’appel ni de livraison : tout est automatique."
+        title={t('Ventes', 'Sales')}
+        description={t(
+          'Paiements, accès aux produits et paniers à relancer. Pas d’appel ni de livraison : tout est automatique.',
+          'Payments, product access and carts to remind. No calls or delivery: everything is automatic.',
+        )}
         actions={
           canExport && tab !== 'carts' ? (
             <a href={ordersCsvUrl(storeId, query)} className={buttonClass('secondary', 'md')} download>
-              <Download className="size-4" /> <span className="hidden sm:inline">Exporter CSV</span>
+              <Download className="size-4" /> <span className="hidden sm:inline">{t('Exporter CSV', 'Export CSV')}</span>
             </a>
           ) : undefined
         }
       />
-      <div className="scrollbar-none -mx-4 mb-3 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="État">
+      <div className="scrollbar-none -mx-4 mb-3 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label={t('État', 'Status')}>
         <div className="flex w-max gap-1.5">
-          {TABS.filter((t) => !(archivedView && t.key === 'carts')).map((t) => (
+          {TABS.filter((tb) => !(archivedView && tb.key === 'carts')).map((tb) => (
             <button
-              key={t.key || 'all'}
+              key={tb.key || 'all'}
               role="tab"
-              aria-selected={tab === t.key}
-              onClick={() => set({ etat: t.key })}
+              aria-selected={tab === tb.key}
+              onClick={() => set({ etat: tb.key })}
               className={cx(
                 'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors',
-                tab === t.key ? 'border-fg bg-fg text-bg' : 'border-line-strong bg-surface text-muted hover:text-fg',
+                tab === tb.key ? 'border-fg bg-fg text-bg' : 'border-line-strong bg-surface text-muted hover:text-fg',
               )}
             >
-              {t.label}
-              <span className={cx('tabular rounded-full px-1.5 text-[11px]', tab === t.key ? 'bg-bg/20' : 'bg-surface-2')}>{n(t.key)}</span>
+              {tb.label}
+              <span className={cx('tabular rounded-full px-1.5 text-[11px]', tab === tb.key ? 'bg-bg/20' : 'bg-surface-2')}>{n(tb.key)}</span>
             </button>
           ))}
           <button
@@ -579,25 +697,32 @@ export default function DigitalOrders() {
               archivedView ? 'border-fg bg-fg text-bg' : 'border-dashed border-line-strong bg-surface text-muted hover:text-fg',
             )}
           >
-            <Archive className="size-3.5" /> Archivées
+            <Archive className="size-3.5" /> {t('Archivées', 'Archived')}
           </button>
         </div>
       </div>
       <div className="mb-3 flex justify-end">
         <Segmented
-          label="Affichage"
+          label={t('Affichage', 'View')}
           value={view}
           onChange={(v) => setPrefs({ ...prefs, view: v })}
           options={[
-            { value: 'cards' as const, label: <span className="inline-flex items-center gap-1.5" title="Cartes"><LayoutGrid className="size-4" /><span className="hidden md:inline">Cartes</span></span> },
-            { value: 'compact' as const, label: <span className="inline-flex items-center gap-1.5" title="Liste compacte"><List className="size-4" /><span className="hidden md:inline">Liste compacte</span></span> },
-            ...(wide ? [{ value: 'table' as const, label: <span className="inline-flex items-center gap-1.5" title="Tableau"><Table2 className="size-4" /><span className="hidden md:inline">Tableau</span></span> }] : []),
+            { value: 'cards' as const, label: <span className="inline-flex items-center gap-1.5" title={t('Cartes', 'Cards')}><LayoutGrid className="size-4" /><span className="hidden md:inline">{t('Cartes', 'Cards')}</span></span> },
+            { value: 'compact' as const, label: <span className="inline-flex items-center gap-1.5" title={t('Liste compacte', 'Compact list')}><List className="size-4" /><span className="hidden md:inline">{t('Liste compacte', 'Compact list')}</span></span> },
+            ...(wide ? [{ value: 'table' as const, label: <span className="inline-flex items-center gap-1.5" title={t('Tableau', 'Table')}><Table2 className="size-4" /><span className="hidden md:inline">{t('Tableau', 'Table')}</span></span> }] : []),
           ]}
         />
       </div>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-subtle" />
-        <Input type="search" placeholder="Nom, email, téléphone, n° de commande…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" aria-label="Rechercher" />
+        <Input
+          type="search"
+          placeholder={t('Nom, email, téléphone, n° de commande…', 'Name, email, phone, order number…')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9"
+          aria-label={t('Rechercher', 'Search')}
+        />
       </div>
 
       {tab === 'carts' ? (
@@ -607,13 +732,27 @@ export default function DigitalOrders() {
       ) : orders.isPending ? (
         <ListSkeleton rows={6} />
       ) : !rows.length ? (
-        <EmptyState icon={<ShoppingBag className="size-5" />} title={archivedView && !q ? 'Aucune vente archivée' : q || tab ? 'Aucune vente ne correspond' : 'Aucune vente pour le moment'} description={archivedView && !q ? 'Les ventes que vous archivez sont rangées ici, toujours comptées dans vos statistiques.' : q || tab ? 'Essayez un autre onglet ou une autre recherche.' : 'Les ventes de vos pages arrivent ici dès qu’un client commande.'} />
+        <EmptyState
+          icon={<ShoppingBag className="size-5" />}
+          title={archivedView && !q ? t('Aucune vente archivée', 'No archived sales') : q || tab ? t('Aucune vente ne correspond', 'No matching sales') : t('Aucune vente pour le moment', 'No sales yet')}
+          description={
+            archivedView && !q
+              ? t('Les ventes que vous archivez sont rangées ici, toujours comptées dans vos statistiques.', 'Sales you archive are kept here and still count in your stats.')
+              : q || tab
+                ? t('Essayez un autre onglet ou une autre recherche.', 'Try another tab or another search.')
+                : t('Les ventes de vos pages arrivent ici dès qu’un client commande.', 'Sales from your pages show up here as soon as a customer orders.')
+          }
+        />
       ) : (
         <>
           {canUpdate && view !== 'table' && (
             <div className="mb-2 flex items-center gap-2 px-1">
-              <Checkbox checked={allOn} onChange={(v) => setSelected(v ? rows.map((r) => r.id) : [])} label="Tout sélectionner" />
-              <span className="text-[13px] text-muted">{selected.length ? `${selected.length} sélectionnée${selected.length > 1 ? 's' : ''}` : 'Tout sélectionner'}</span>
+              <Checkbox checked={allOn} onChange={(v) => setSelected(v ? rows.map((r) => r.id) : [])} label={t('Tout sélectionner', 'Select all')} />
+              <span className="text-[13px] text-muted">
+                {selected.length
+                  ? `${selected.length} ${selected.length > 1 ? t('sélectionnées', 'selected') : t('sélectionnée', 'selected')}`
+                  : t('Tout sélectionner', 'Select all')}
+              </span>
             </div>
           )}
           {view === 'cards' && (
@@ -637,11 +776,11 @@ export default function DigitalOrders() {
                   <tr>
                     {canUpdate && (
                       <th className="w-8 px-3 py-2">
-                        <Checkbox checked={allOn} onChange={(v) => setSelected(v ? rows.map((r) => r.id) : [])} label="Tout sélectionner" />
+                        <Checkbox checked={allOn} onChange={(v) => setSelected(v ? rows.map((r) => r.id) : [])} label={t('Tout sélectionner', 'Select all')} />
                       </th>
                     )}
-                    {['Commande', 'Client', 'Téléphone', 'Produits', 'Total', 'Paiement', 'Téléch.', ''].map((h, i) => (
-                      <th key={i} className={cx('px-3 py-2 font-medium whitespace-nowrap', h === 'Total' && 'text-right')}>
+                    {[t('Commande', 'Order'), t('Client', 'Customer'), t('Téléphone', 'Phone'), t('Produits', 'Products'), t('Total', 'Total'), t('Paiement', 'Payment'), t('Téléch.', 'Downl.'), ''].map((h, i) => (
+                      <th key={i} className={cx('px-3 py-2 font-medium whitespace-nowrap', i === 4 && 'text-right')}>
                         {h}
                       </th>
                     ))}
@@ -657,14 +796,14 @@ export default function DigitalOrders() {
           )}
           {canUpdate && selected.length > 0 && <BulkBar rows={rows.filter((r) => selected.includes(r.id))} archivedView={archivedView} onDone={() => setSelected([])} />}
           {pages > 1 && (
-            <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Pagination">
-              <Button size="sm" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })} aria-label="Page précédente">
+            <nav className="mt-4 flex items-center justify-center gap-3" aria-label={t('Pagination', 'Pagination')}>
+              <Button size="sm" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })} aria-label={t('Page précédente', 'Previous page')}>
                 <ChevronLeft className="size-4" />
               </Button>
               <span className="tabular text-sm text-muted">
                 {page} / {pages}
               </span>
-              <Button size="sm" disabled={page >= pages} onClick={() => set({ page: String(page + 1) })} aria-label="Page suivante">
+              <Button size="sm" disabled={page >= pages} onClick={() => set({ page: String(page + 1) })} aria-label={t('Page suivante', 'Next page')}>
                 <ChevronRight className="size-4" />
               </Button>
             </nav>

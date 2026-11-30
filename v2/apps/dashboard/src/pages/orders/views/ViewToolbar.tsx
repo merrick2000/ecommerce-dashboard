@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { Columns3, LayoutGrid, List, Rows3, Table2 } from 'lucide-react'
 import { Checkbox, cx, Segmented } from '@/components/ui'
+import { t } from '@/lib/i18n'
 import { TABLE_COLUMNS, type ColumnKey, type OrdersPrefs, type OrdersView } from './prefs'
 
 const VIEW_OPTIONS: { value: OrdersView; label: ReactNode; title: string }[] = [
-  { value: 'cards', title: 'Cartes', label: <LayoutGrid className="size-4" /> },
-  { value: 'compact', title: 'Liste compacte', label: <List className="size-4" /> },
-  { value: 'table', title: 'Tableau', label: <Table2 className="size-4" /> },
+  { value: 'cards', get title() { return t('Cartes', 'Cards') }, label: <LayoutGrid className="size-4" /> },
+  { value: 'compact', get title() { return t('Liste compacte', 'Compact list') }, label: <List className="size-4" /> },
+  { value: 'table', get title() { return t('Tableau', 'Table') }, label: <Table2 className="size-4" /> },
 ]
 
 /** Choix de la vue (Cartes / Liste / Tableau) et, pour le tableau, colonnes et densité. */
@@ -29,12 +30,12 @@ export function ViewToolbar({ prefs, setPrefs, tableAvailable }: { prefs: Orders
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Segmented label="Affichage" value={effective} onChange={(view) => setPrefs({ ...prefs, view })} options={options} />
+      <Segmented label={t('Affichage', 'View')} value={effective} onChange={(view) => setPrefs({ ...prefs, view })} options={options} />
       {effective === 'table' && (
         <>
           <details className="relative">
             <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
-              <Columns3 className="size-4" /> Colonnes
+              <Columns3 className="size-4" /> {t('Colonnes', 'Columns')}
             </summary>
             <div className="absolute right-0 z-20 mt-1 w-56 space-y-1.5 rounded-xl border border-line-strong bg-surface p-3 shadow-xl">
               {TABLE_COLUMNS.map((c) => (
@@ -50,9 +51,9 @@ export function ViewToolbar({ prefs, setPrefs, tableAvailable }: { prefs: Orders
             onClick={() => setPrefs({ ...prefs, density: prefs.density === 'compact' ? 'comfortable' : 'compact' })}
             className={cx('flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2')}
             aria-pressed={prefs.density === 'compact'}
-            title="Densité des lignes"
+            title={t('Densité des lignes', 'Row density')}
           >
-            <Rows3 className="size-4" /> {prefs.density === 'compact' ? 'Compacte' : 'Confortable'}
+            <Rows3 className="size-4" /> {prefs.density === 'compact' ? t('Compacte', 'Compact') : t('Confortable', 'Comfortable')}
           </button>
         </>
       )}

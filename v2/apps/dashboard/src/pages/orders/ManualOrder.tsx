@@ -8,6 +8,7 @@ import { useCurrency, useStoreId } from '@/hooks/auth'
 import { useCreateManualOrder, useProduct, useProducts, useZones } from '@/hooks/resources'
 import { numOrNull, serverErrors, strOrNull, validate, type Errors } from '@/lib/form'
 import { currencyLabel, money } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { PAYMENT_METHOD_LABEL } from '@/lib/labels'
 import type { ProductListItem } from '@/lib/types'
 
@@ -50,15 +51,18 @@ function LineRow({
     <li className="rounded-xl border border-line p-3">
       <div className="flex items-start gap-2">
         <Select
-          aria-label={`Produit ${index + 1}`}
+          aria-label={`${t('Produit', 'Product')} ${index + 1}`}
           wrapClass="flex-1"
           value={line.productId ?? ''}
           onChange={(e) => onChange({ ...line, productId: e.target.value || null, variantId: null, unitPrice: '' })}
-          options={[{ value: '', label: 'Choisir un produit…' }, ...products.map((p) => ({ value: String(p.id), title: p.name, label: p.name, meta: p.isActive ? undefined : 'Inactif' }))]}
+          options={[
+            { value: '', label: t('Choisir un produit…', 'Choose a product…') },
+            ...products.map((p) => ({ value: String(p.id), title: p.name, label: p.name, meta: p.isActive ? undefined : t('Inactif', 'Inactive') })),
+          ]}
           error={errors[`items.${index}.productId`]}
           hint={listItem && listItem.name.length > 52 ? listItem.name : undefined}
         />
-        <Button variant="ghost" size="icon" onClick={onRemove} aria-label="Retirer la ligne">
+        <Button variant="ghost" size="icon" onClick={onRemove} aria-label={t('Retirer la ligne', 'Remove line')}>
           <Trash2 className="size-4" />
         </Button>
       </div>
@@ -66,7 +70,7 @@ function LineRow({
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[1fr_auto_160px]">
           {variants.length > 0 ? (
             <Select
-              label={product?.variantLabel ?? 'Variante'}
+              label={product?.variantLabel ?? t('Variante', 'Variant')}
               wrapClass="col-span-2 sm:col-span-1"
               value={line.variantId ?? ''}
               onChange={(e) => onChange({ ...line, variantId: e.target.value ? Number(e.target.value) : null })}
@@ -76,23 +80,35 @@ function LineRow({
             <div className="hidden sm:block" />
           )}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium">Quantité</span>
+            <span className="text-[13px] font-medium">{t('Quantité', 'Quantity')}</span>
             <div className="flex h-10 items-center rounded-lg border border-line-strong">
-              <button type="button" className="flex h-full w-10 items-center justify-center text-muted hover:text-fg" onClick={() => onChange({ ...line, quantity: Math.max(1, line.quantity - 1) })} aria-label="Moins">
+              <button type="button" className="flex h-full w-10 items-center justify-center text-muted hover:text-fg" onClick={() => onChange({ ...line, quantity: Math.max(1, line.quantity - 1) })} aria-label={t('Moins', 'Less')}>
                 <Minus className="size-4" />
               </button>
               <span className="tabular w-8 text-center font-medium" aria-live="polite">
                 {line.quantity}
               </span>
-              <button type="button" className="flex h-full w-10 items-center justify-center text-muted hover:text-fg" onClick={() => onChange({ ...line, quantity: Math.min(500, line.quantity + 1) })} aria-label="Plus">
+              <button type="button" className="flex h-full w-10 items-center justify-center text-muted hover:text-fg" onClick={() => onChange({ ...line, quantity: Math.min(500, line.quantity + 1) })} aria-label={t('Plus', 'More')}>
                 <Plus className="size-4" />
               </button>
             </div>
           </div>
-          <Input label="Prix unitaire" inputMode="decimal" placeholder={String(catalog)} value={line.unitPrice} onChange={(e) => onChange({ ...line, unitPrice: e.target.value })} suffix={currencyLabel(currency)} hint="Vide = prix catalogue" />
+          <Input
+            label={t('Prix unitaire', 'Unit price')}
+            inputMode="decimal"
+            placeholder={String(catalog)}
+            value={line.unitPrice}
+            onChange={(e) => onChange({ ...line, unitPrice: e.target.value })}
+            suffix={currencyLabel(currency)}
+            hint={t('Vide = prix catalogue', 'Empty = catalog price')}
+          />
         </div>
       )}
-      {line.productId && <p className="tabular mt-2 text-right text-sm text-muted">Sous-total : {money(unit * line.quantity, currency)}</p>}
+      {line.productId && (
+        <p className="tabular mt-2 text-right text-sm text-muted">
+          {t('Sous-total :', 'Subtotal:')} {money(unit * line.quantity, currency)}
+        </p>
+      )}
     </li>
   )
 }
@@ -135,13 +151,13 @@ export default function ManualOrder() {
     const v = validate(manualOrderCreateSchema, payload)
     if (v.errors) {
       setErrors(v.errors)
-      if (v.errors.items) toast.error('Ajoutez au moins un produit')
+      if (v.errors.items) toast.error(t('Ajoutez au moins un produit', 'Add at least one product'))
       return
     }
     setErrors({})
     create.mutate(v.data, {
       onSuccess: (o) => {
-        toast.success(`Commande ${o.orderNumber} créée`)
+        toast.success(t(`Commande ${o.orderNumber} créée`, `Order ${o.orderNumber} created`))
         navigate(`/stores/${storeId}/orders/${o.id}`, { replace: true })
       },
       onError: (err) => {
@@ -154,7 +170,7 @@ export default function ManualOrder() {
 
   const back = (
     <Link to={`/stores/${storeId}/orders`} className="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-      <ArrowLeft className="size-4" /> Commandes
+      <ArrowLeft className="size-4" /> {t('Commandes', 'Orders')}
     </Link>
   )
 
@@ -162,17 +178,26 @@ export default function ManualOrder() {
   if (products.data && products.data.length === 0)
     return (
       <>
-        <PageHeader back={back} title="Nouvelle commande" />
-        <EmptyState icon={<Package className="size-5" />} title="Aucun produit" description="Créez d’abord un produit pour pouvoir saisir une commande." action={<ButtonLink to={`/stores/${storeId}/products/new`} variant="primary">Créer un produit</ButtonLink>} />
+        <PageHeader back={back} title={t('Nouvelle commande', 'New order')} />
+        <EmptyState
+          icon={<Package className="size-5" />}
+          title={t('Aucun produit', 'No products')}
+          description={t('Créez d’abord un produit pour pouvoir saisir une commande.', 'Create a product first so you can add an order.')}
+          action={
+            <ButtonLink to={`/stores/${storeId}/products/new`} variant="primary">
+              {t('Créer un produit', 'Create a product')}
+            </ButtonLink>
+          }
+        />
       </>
     )
 
   return (
     <form onSubmit={submit} noValidate>
-      <PageHeader back={back} title="Nouvelle commande" description="Commande reçue par téléphone, WhatsApp ou en boutique." />
+      <PageHeader back={back} title={t('Nouvelle commande', 'New order')} description={t('Commande reçue par téléphone, WhatsApp ou en boutique.', 'An order received by phone, WhatsApp or in store.')} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
-          <Card title="Produits">
+          <Card title={t('Produits', 'Products')}>
             <ul className="space-y-3">
               {lines.map((l, i) => (
                 <LineRow
@@ -183,7 +208,7 @@ export default function ManualOrder() {
                   errors={errors}
                   onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))}
                   onRemove={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [{ ...ls[0]!, productId: null, variantId: null, quantity: 1, unitPrice: '' }]))}
-                  onPrice={(t) => setTotals((m) => (m[l.key] === t ? m : { ...m, [l.key]: t }))}
+                  onPrice={(sum) => setTotals((m) => (m[l.key] === sum ? m : { ...m, [l.key]: sum }))}
                 />
               ))}
             </ul>
@@ -194,53 +219,62 @@ export default function ManualOrder() {
                 setSeq(seq + 1)
               }}
             >
-              <Plus className="size-4" /> Ajouter un produit
+              <Plus className="size-4" /> {t('Ajouter un produit', 'Add a product')}
             </Button>
           </Card>
 
-          <Card title="Client">
+          <Card title={t('Client', 'Customer')}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Nom" value={c.customerName} onChange={(e) => setC({ ...c, customerName: e.target.value })} error={errors.customerName} autoComplete="off" />
-              <Input label="Téléphone" type="tel" inputMode="tel" placeholder="+229 97 00 00 00" value={c.customerPhone} onChange={(e) => setC({ ...c, customerPhone: e.target.value })} error={errors.customerPhone} />
-              <Input label="Email" optional type="email" value={c.customerEmail} onChange={(e) => setC({ ...c, customerEmail: e.target.value })} error={errors.customerEmail} wrapClass="sm:col-span-2" />
-              <Input label="Ville" value={c.city} onChange={(e) => setC({ ...c, city: e.target.value })} error={errors.city} />
-              <Input label="Adresse" value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} error={errors.address} />
-              <Textarea label="Note" optional rows={2} value={c.note} onChange={(e) => setC({ ...c, note: e.target.value })} wrapClass="sm:col-span-2" />
+              <Input label={t('Nom', 'Name')} value={c.customerName} onChange={(e) => setC({ ...c, customerName: e.target.value })} error={errors.customerName} autoComplete="off" />
+              <Input label={t('Téléphone', 'Phone')} type="tel" inputMode="tel" placeholder="+229 97 00 00 00" value={c.customerPhone} onChange={(e) => setC({ ...c, customerPhone: e.target.value })} error={errors.customerPhone} />
+              <Input label={t('Email', 'Email')} optional type="email" value={c.customerEmail} onChange={(e) => setC({ ...c, customerEmail: e.target.value })} error={errors.customerEmail} wrapClass="sm:col-span-2" />
+              <Input label={t('Ville', 'City')} value={c.city} onChange={(e) => setC({ ...c, city: e.target.value })} error={errors.city} />
+              <Input label={t('Adresse', 'Address')} value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} error={errors.address} />
+              <Textarea label={t('Note', 'Note')} optional rows={2} value={c.note} onChange={(e) => setC({ ...c, note: e.target.value })} wrapClass="sm:col-span-2" />
             </div>
           </Card>
         </div>
 
         <div className="space-y-4">
-          <Card title="Livraison et paiement">
+          <Card title={t('Livraison et paiement', 'Delivery and payment')}>
             <div className="space-y-4">
               <Select
-                label="Zone de livraison"
+                label={t('Zone de livraison', 'Delivery zone')}
                 value={c.deliveryZoneId}
                 onChange={(e) => setC({ ...c, deliveryZoneId: e.target.value })}
-                options={[{ value: '', label: 'Aucune' }, ...(zones.data ?? []).map((z) => ({ value: String(z.id), label: `${z.name} | ${money(z.fee, currency)}` }))]}
+                options={[{ value: '', label: t('Aucune', 'None') }, ...(zones.data ?? []).map((z) => ({ value: String(z.id), label: `${z.name} | ${money(z.fee, currency)}` }))]}
               />
-              <Input label="Frais de livraison" inputMode="decimal" placeholder={String(autoFee)} value={c.shippingFee} onChange={(e) => setC({ ...c, shippingFee: e.target.value })} suffix={currencyLabel(currency)} hint="Vide = tarif de la zone" error={errors.shippingFee} />
-              <Select label="Paiement" value={c.paymentMethod} onChange={(e) => setC({ ...c, paymentMethod: e.target.value as PaymentMethod })} options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))} />
+              <Input
+                label={t('Frais de livraison', 'Delivery fee')}
+                inputMode="decimal"
+                placeholder={String(autoFee)}
+                value={c.shippingFee}
+                onChange={(e) => setC({ ...c, shippingFee: e.target.value })}
+                suffix={currencyLabel(currency)}
+                hint={t('Vide = tarif de la zone', 'Empty = zone rate')}
+                error={errors.shippingFee}
+              />
+              <Select label={t('Paiement', 'Payment')} value={c.paymentMethod} onChange={(e) => setC({ ...c, paymentMethod: e.target.value as PaymentMethod })} options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))} />
             </div>
           </Card>
           <Card>
             <dl className="tabular space-y-1.5 p-4 text-sm">
               <div className="flex justify-between">
-                <dt className="text-muted">Sous-total estimé</dt>
+                <dt className="text-muted">{t('Sous-total estimé', 'Estimated subtotal')}</dt>
                 <dd>{money(subtotal, currency)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-muted">Livraison</dt>
+                <dt className="text-muted">{t('Livraison', 'Delivery')}</dt>
                 <dd>{money(fee, currency)}</dd>
               </div>
               <div className="flex justify-between pt-1 text-base font-semibold">
-                <dt>Total</dt>
+                <dt>{t('Total', 'Total')}</dt>
                 <dd>{money(subtotal + fee, currency)}</dd>
               </div>
             </dl>
             <div className="border-t border-line p-4">
               <Button type="submit" variant="primary" size="lg" className="w-full" loading={create.isPending}>
-                Créer la commande
+                {t('Créer la commande', 'Create order')}
               </Button>
             </div>
           </Card>

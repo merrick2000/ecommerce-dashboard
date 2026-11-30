@@ -16,6 +16,7 @@ import { useCan, useCurrentStore, useStoreId } from '@/hooks/auth'
 import { useProducts } from '@/hooks/resources'
 import { api } from '@/lib/api'
 import { money, num } from '@/lib/format'
+import { getLang, t } from '@/lib/i18n'
 import { ago, CHANNEL, regionName, type Channel } from '@/lib/traffic'
 
 const LiveGlobe = lazy(() => import('@/components/LiveGlobe').then((m) => ({ default: m.LiveGlobe })))
@@ -45,8 +46,8 @@ type Live = {
   orders: GlobeOrder[]
 }
 
-/** « de Cotonou », « d’Abidjan ». */
-const de = (w: string) => (/^[aeiouyhàâéèêëîïôûAEIOUYHÀÂÉÈÊÎÔÛ]/.test(w) ? `d’${w}` : `de ${w}`)
+/** « de Cotonou », « d’Abidjan » (en anglais : « from Cotonou »). */
+const de = (w: string) => (getLang() === 'en' ? `from ${w}` : /^[aeiouyhàâéèêëîïôûAEIOUYHÀÂÉÈÊÎÔÛ]/.test(w) ? `d’${w}` : `de ${w}`)
 
 const place = (city: string | null, country: string | null) => city || (country && country !== 'XX' ? regionName(country) : null)
 
@@ -76,9 +77,9 @@ export default function LiveView() {
       setFresh(last)
       const pin = q.data?.orders.find((o) => Math.abs(Date.parse(o.at) - Date.parse(last.at)) < 1000)
       if (pin) setFocus({ lat: pin.lat, lon: pin.lon, key: pin.at })
-      const t = window.setTimeout(() => setFresh(null), 9000)
+      const timer = window.setTimeout(() => setFresh(null), 9000)
       seen.current = last.at
-      return () => window.clearTimeout(t)
+      return () => window.clearTimeout(timer)
     }
     if (!seen.current || Date.parse(last.at) > Date.parse(seen.current)) seen.current = last.at
   }, [q.data])
@@ -107,21 +108,21 @@ export default function LiveView() {
     return () => window.removeEventListener('keydown', onKey)
   }, [fallback])
 
-  const productOptions = [{ value: '', label: 'Tous les produits' }, ...(products.data ?? []).map((p) => ({ value: p.id, label: p.name }))]
+  const productOptions = [{ value: '', label: t('Tous les produits', 'All products') }, ...(products.data ?? []).map((p) => ({ value: p.id, label: p.name }))]
   const d = q.data
 
   const header = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <Link to={`/stores/${storeId}/traffic`} className="mb-1 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg">
-          <ArrowLeft className="size-3.5" /> Trafic
+          <ArrowLeft className="size-3.5" /> {t('Trafic', 'Traffic')}
         </Link>
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">En direct</h1>
-          <Pulse on={!!d && !q.isError} label={q.isError ? 'Connexion perdue' : 'Mis à jour toutes les 5 s'} />
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t('En direct', 'Live')}</h1>
+          <Pulse on={!!d && !q.isError} label={q.isError ? t('Connexion perdue', 'Connection lost') : t('Mis à jour toutes les 5 s', 'Updated every 5 s')} />
         </div>
       </div>
-      {canProducts && (products.data?.length ?? 0) > 1 && <Select aria-label="Produit" value={productId} onChange={(e) => setProductId(e.target.value)} options={productOptions} wrapClass="min-w-0 w-full sm:w-60" />}
+      {canProducts && (products.data?.length ?? 0) > 1 && <Select aria-label={t('Produit', 'Product')} value={productId} onChange={(e) => setProductId(e.target.value)} options={productOptions} wrapClass="min-w-0 w-full sm:w-60" />}
     </div>
   )
 
@@ -135,21 +136,21 @@ export default function LiveView() {
 
   const globe = (
     <div ref={globeRef} className={cx('relative overflow-hidden border border-line bg-[radial-gradient(ellipse_at_center,var(--accent-soft)_0%,transparent_65%)]', full ? 'fixed inset-0 z-[80] h-dvh w-screen rounded-none border-0 bg-bg' : 'h-[22rem] rounded-xl sm:h-[28rem] lg:sticky lg:top-6 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[32rem]')}>
-      <Suspense fallback={<div className="grid size-full place-items-center text-sm text-muted">Chargement du globe…</div>}>
+      <Suspense fallback={<div className="grid size-full place-items-center text-sm text-muted">{t('Chargement du globe…', 'Loading the globe…')}</div>}>
         {d && <LiveGlobe points={d.now.points} orders={d.orders} country={d.country} focus={focus} />}
       </Suspense>
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2">
         <div className="rounded-xl border border-line bg-surface/90 px-3 py-2 shadow-sm backdrop-blur">
-          <div className="text-[12px] text-muted">Visiteurs en ce moment</div>
+          <div className="text-[12px] text-muted">{t('Visiteurs en ce moment', 'Visitors right now')}</div>
           <div className="tabular text-2xl font-semibold leading-tight">{num(d?.now.visitors ?? 0)}</div>
         </div>
         {fresh && (
           <div className="animate-[select-in_200ms_ease-out] rounded-xl border border-emerald-500/40 bg-surface/95 px-3 py-2 shadow-md backdrop-blur">
             <div className="flex items-center gap-1.5 text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
-              <ShoppingBag className="size-3.5" /> Nouvelle commande
+              <ShoppingBag className="size-3.5" /> {t('Nouvelle commande', 'New order')}
             </div>
             <div className="text-sm">
-              <span className="font-semibold">{fresh.name ?? 'Un client'}</span>
+              <span className="font-semibold">{fresh.name ?? t('Un client', 'A customer')}</span>
               {place(fresh.city, fresh.country) && <span className="text-muted">, {place(fresh.city, fresh.country)}</span>}
               {fresh.total !== null && <span className="tabular font-semibold"> · {money(fresh.total, currency)}</span>}
             </div>
@@ -159,19 +160,19 @@ export default function LiveView() {
       <button
         type="button"
         onClick={toggleFull}
-        title={full ? 'Quitter le plein écran' : 'Plein écran'}
-        aria-label={full ? 'Quitter le plein écran' : 'Plein écran'}
+        title={full ? t('Quitter le plein écran', 'Exit full screen') : t('Plein écran', 'Full screen')}
+        aria-label={full ? t('Quitter le plein écran', 'Exit full screen') : t('Plein écran', 'Full screen')}
         className="absolute right-3 top-3 grid size-9 place-items-center rounded-full border border-line bg-surface/90 text-muted shadow-sm backdrop-blur hover:text-fg"
       >
         {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
       </button>
       <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2 text-[12px]">
-        <Legend color="bg-accent" label="Visiteurs en ce moment" />
-        <Legend color="bg-emerald-500" label="Commandes (30 min)" />
+        <Legend color="bg-accent" label={t('Visiteurs en ce moment', 'Visitors right now')} />
+        <Legend color="bg-emerald-500" label={t('Commandes (30 min)', 'Orders (30 min)')} />
       </div>
       {d && d.now.visitors > 0 && d.now.points.length === 0 && (
         <p className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto w-fit max-w-[90%] rounded-lg bg-surface/90 px-3 py-1.5 text-center text-[12.5px] text-muted backdrop-blur">
-          Position en cours de collecte : les prochains visiteurs apparaîtront sur le globe.
+          {t('Position en cours de collecte : les prochains visiteurs apparaîtront sur le globe.', 'Collecting locations: your next visitors will show up on the globe.')}
         </p>
       )}
     </div>
@@ -196,44 +197,53 @@ export default function LiveView() {
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <Stat label="En ce moment" value={num(d.now.visitors)} live={d.now.visitors > 0} />
-                <Stat label="Ventes du jour" value={d.revenueVisible ? money(d.today.revenue ?? 0, currency) : 'Masqué'} spark={d.revenueVisible ? d.today.series.map((s) => s.revenue ?? 0) : undefined} />
-                <Stat label="Visites du jour" value={num(d.today.sessions)} sub={`${num(d.today.visitors)} visiteurs`} spark={d.today.series.map((s) => s.sessions)} />
-                <Stat label="Commandes du jour" value={num(d.today.orders)} sub="depuis la boutique" spark={d.today.series.map((s) => s.orders)} />
+                <Stat label={t('En ce moment', 'Right now')} value={num(d.now.visitors)} live={d.now.visitors > 0} />
+                <Stat
+                  label={t('Ventes du jour', 'Today’s sales')}
+                  value={d.revenueVisible ? money(d.today.revenue ?? 0, currency) : t('Masqué', 'Hidden')}
+                  spark={d.revenueVisible ? d.today.series.map((s) => s.revenue ?? 0) : undefined}
+                />
+                <Stat
+                  label={t('Visites du jour', 'Today’s visits')}
+                  value={num(d.today.sessions)}
+                  sub={`${num(d.today.visitors)} ${d.today.visitors > 1 ? t('visiteurs', 'visitors') : t('visiteur', 'visitor')}`}
+                  spark={d.today.series.map((s) => s.sessions)}
+                />
+                <Stat label={t('Commandes du jour', 'Today’s orders')} value={num(d.today.orders)} sub={t('depuis la boutique', 'from the store')} spark={d.today.series.map((s) => s.orders)} />
               </div>
 
-              <Card title="Où en sont-ils" description="Les visiteurs des 5 dernières minutes">
+              <Card title={t('Où en sont-ils', 'Where they are')} description={t('Les visiteurs des 5 dernières minutes', 'Visitors in the last 5 minutes')}>
                 <Stages s={d.now.stages} total={d.now.visitors} />
               </Card>
 
-              <Card title="Fil en direct" description="La dernière demi-heure">
+              <Card title={t('Fil en direct', 'Live feed')} description={t('La dernière demi-heure', 'The last half hour')}>
                 <Feed items={d.feed} currency={currency} />
               </Card>
 
               {d.now.products.length > 0 && (
-                <Card title="Produits regardés" description="En ce moment">
+                <Card title={t('Produits regardés', 'Products viewed')} description={t('En ce moment', 'Right now')}>
                   <Bars rows={d.now.products.map((p) => ({ key: p.id, label: p.name, value: p.visitors }))} />
                 </Card>
               )}
 
               {d.now.channels.length > 0 && (
-                <Card title="D’où ils viennent" description="En ce moment">
+                <Card title={t('D’où ils viennent', 'Where they come from')} description={t('En ce moment', 'Right now')}>
                   <Bars rows={d.now.channels.map((c) => ({ key: c.channel, label: CHANNEL[c.channel]?.label ?? c.channel, value: c.visitors, color: CHANNEL[c.channel]?.color }))} />
                 </Card>
               )}
 
-              <Card title="Visites du jour par lieu">
+              <Card title={t('Visites du jour par lieu', 'Today’s visits by location')}>
                 {d.today.locations.length ? (
                   <Bars
                     rows={d.today.locations.map((l) => ({
                       key: `${l.country}-${l.city}`,
-                      label: [l.city, l.country && l.country !== 'XX' ? regionName(l.country) : null].filter(Boolean).join(', ') || 'Lieu inconnu',
+                      label: [l.city, l.country && l.country !== 'XX' ? regionName(l.country) : null].filter(Boolean).join(', ') || t('Lieu inconnu', 'Unknown location'),
                       value: l.sessions,
                       icon: <Flag code={l.country ?? 'XX'} />,
                     }))}
                   />
                 ) : (
-                  <p className="text-sm text-muted">Aucune visite aujourd’hui pour l’instant.</p>
+                  <p className="text-sm text-muted">{t('Aucune visite aujourd’hui pour l’instant.', 'No visits today yet.')}</p>
                 )}
               </Card>
             </>
@@ -292,10 +302,10 @@ function Stat({ label, value, sub, spark, live }: { label: string; value: string
 
 function Stages({ s, total }: { s: Live['now']['stages']; total: number }) {
   const rows = [
-    { key: 'browsing', label: 'Sur la page', value: s.browsing, color: 'bg-sky-500' },
-    { key: 'form', label: 'Au formulaire', value: s.form, color: 'bg-accent' },
-    ...(s.payment > 0 ? [{ key: 'payment', label: 'Au paiement', value: s.payment, color: 'bg-violet-500' }] : []),
-    { key: 'ordered', label: 'Ont commandé', value: s.ordered, color: 'bg-emerald-500' },
+    { key: 'browsing', label: t('Sur la page', 'On the page'), value: s.browsing, color: 'bg-sky-500' },
+    { key: 'form', label: t('Au formulaire', 'At the form'), value: s.form, color: 'bg-accent' },
+    ...(s.payment > 0 ? [{ key: 'payment', label: t('Au paiement', 'At payment'), value: s.payment, color: 'bg-violet-500' }] : []),
+    { key: 'ordered', label: t('Ont commandé', 'Ordered'), value: s.ordered, color: 'bg-emerald-500' },
   ]
   return (
     <div>
@@ -327,22 +337,23 @@ const FEED_ICON: Record<FeedItem['kind'], { icon: ReactNode; tone: string }> = {
 }
 
 function Feed({ items, currency }: { items: FeedItem[]; currency: string }) {
-  if (!items.length) return <p className="text-sm text-muted">Rien pour l’instant : chaque visite, formulaire et commande s’affichera ici.</p>
+  if (!items.length)
+    return <p className="text-sm text-muted">{t('Rien pour l’instant : chaque visite, formulaire et commande s’affichera ici.', 'Nothing yet: every visit, form and order will show up here.')}</p>
   return (
     <ul className="-my-1 max-h-[22rem] space-y-0.5 overflow-y-auto overscroll-contain pr-1">
       {items.map((f, i) => {
         const where = place(f.city, f.country)
-        const who = f.kind === 'order' ? (f.name ?? 'Un client') : where ? `Visiteur ${de(where)}` : 'Un visiteur'
+        const who = f.kind === 'order' ? (f.name ?? t('Un client', 'A customer')) : where ? `${t('Visiteur', 'Visitor')} ${de(where)}` : t('Un visiteur', 'A visitor')
         const what =
           f.kind === 'visit'
             ? f.channel && f.channel !== 'direct'
-              ? `arrive via ${CHANNEL[f.channel]?.label ?? f.channel}`
-              : 'arrive sur la boutique'
+              ? `${t('arrive via', 'arrives via')} ${CHANNEL[f.channel]?.label ?? f.channel}`
+              : t('arrive sur la boutique', 'arrives on the store')
             : f.kind === 'form'
-              ? 'remplit le formulaire'
+              ? t('remplit le formulaire', 'is filling in the form')
               : f.kind === 'payment'
-                ? 'passe au paiement'
-                : `a commandé${where ? ` depuis ${where}` : ''}`
+                ? t('passe au paiement', 'is going to payment')
+                : `${t('a commandé', 'ordered')}${where ? ` ${t('depuis', 'from')} ${where}` : ''}`
         const ic = FEED_ICON[f.kind]
         return (
           <li key={`${f.kind}-${f.at}-${i}`} className="flex items-start gap-2.5 rounded-lg px-1 py-1.5">

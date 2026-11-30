@@ -3,8 +3,6 @@ import {
   FULL_SCOPE_ROLES,
   invitationCreateSchema,
   memberUpdateSchema,
-  ROLE_DESCRIPTIONS,
-  ROLE_LABELS,
   STORE_ROLES,
   type MemberOptions,
   type StoreRole,
@@ -22,6 +20,23 @@ import { useInviteMember, useRemoveMember, useResendInvitation, useRevokeInvitat
 import { errorMessage } from '@/lib/api'
 import { date, relative } from '@/lib/format'
 import { serverErrors, validate, type Errors } from '@/lib/form'
+import { lmap, t } from '@/lib/i18n'
+
+// Libellés et descriptions des rôles (ceux de @zuri/shared sont en français uniquement).
+const ROLE_LABELS = lmap<StoreRole>({
+  owner: ['Propriétaire', 'Owner'],
+  admin: ['Administrateur', 'Admin'],
+  store_manager: ['Gestionnaire boutique', 'Store manager'],
+  order_manager: ['Gestionnaire commandes', 'Order manager'],
+  closer: ['Closer', 'Closer'],
+})
+const ROLE_DESCRIPTIONS = lmap<StoreRole>({
+  owner: ['Accès total, y compris les moyens de paiement et l’équipe.', 'Full access, including payment methods and the team.'],
+  admin: ['Tout gérer sauf les moyens de paiement et les intégrations.', 'Manages everything except payment methods and integrations.'],
+  store_manager: ['Produits, promos, zones de livraison. Voit les commandes.', 'Products, promos, delivery zones. Can see orders.'],
+  order_manager: ['Toutes les commandes : appels, statuts, livraisons, attribution aux closers.', 'All orders: calls, statuses, deliveries, assigning to closers.'],
+  closer: ['Appelle et confirme les commandes des produits auxquels il a accès.', 'Calls and confirms orders for the products they can access.'],
+})
 
 /** Case à cocher avec libellé visible (le Checkbox de base n'a qu'un aria-label). */
 function CheckRow({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -50,16 +65,16 @@ function Avatar({ name, url }: { name: string; url?: string | null }) {
 }
 
 function scopeLabel(productIds: string[] | null, role: StoreRole) {
-  if (FULL_SCOPE_ROLES.includes(role) || productIds === null) return 'Tous les produits'
-  return productIds.length === 1 ? '1 produit' : `${productIds.length} produits`
+  if (FULL_SCOPE_ROLES.includes(role) || productIds === null) return t('Tous les produits', 'All products')
+  return productIds.length === 1 ? t('1 produit', '1 product') : t(`${productIds.length} produits`, `${productIds.length} products`)
 }
 
 function OptionBadges({ options, role }: { options: MemberOptions; role: StoreRole }) {
   if (FULL_SCOPE_ROLES.includes(role)) return null
   return (
     <>
-      {options.viewRevenue && <Badge tone="green">Voit le CA</Badge>}
-      {options.exportData && <Badge tone="blue">Export</Badge>}
+      {options.viewRevenue && <Badge tone="green">{t('Voit le CA', 'Sees revenue')}</Badge>}
+      {options.exportData && <Badge tone="blue">{t('Export', 'Export')}</Badge>}
     </>
   )
 }
@@ -73,20 +88,26 @@ export function CopyLink({ url, compact }: { url: string; compact?: boolean }) {
       setDone(true)
       setTimeout(() => setDone(false), 1500)
     } catch {
-      toast.error('Copie impossible : sélectionnez le lien manuellement')
+      toast.error(t('Copie impossible : sélectionnez le lien manuellement', 'Could not copy: select the link manually'))
     }
   }
   if (compact)
     return (
-      <Button size="sm" variant="ghost" onClick={copy} aria-label="Copier le lien d’invitation">
+      <Button size="sm" variant="ghost" onClick={copy} aria-label={t('Copier le lien d’invitation', 'Copy invitation link')}>
         {done ? <Check className="size-4" /> : <Copy className="size-4" />}
       </Button>
     )
   return (
     <div className="flex gap-2">
-      <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 text-sm" aria-label="Lien d’invitation" />
+      <input
+        readOnly
+        value={url}
+        onFocus={(e) => e.currentTarget.select()}
+        className="h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 text-sm"
+        aria-label={t('Lien d’invitation', 'Invitation link')}
+      />
       <Button onClick={copy}>
-        {done ? <Check className="size-4" /> : <Copy className="size-4" />} {done ? 'Copié' : 'Copier'}
+        {done ? <Check className="size-4" /> : <Copy className="size-4" />} {done ? t('Copié', 'Copied') : t('Copier', 'Copy')}
       </Button>
     </div>
   )
@@ -107,25 +128,38 @@ function ProductPicker({ value, onChange, error }: { value: string[]; onChange: 
   const [q, setQ] = useState('')
   const list = useMemo(() => (data ?? []).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())), [data, q])
   if (isPending) return <ListSkeleton rows={3} />
-  if (!data?.length) return <p className="text-sm text-muted">Aucun produit dans la boutique pour l’instant.</p>
+  if (!data?.length) return <p className="text-sm text-muted">{t('Aucun produit dans la boutique pour l’instant.', 'No products in the store yet.')}</p>
   const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((x) => x !== id))
   return (
     <div>
       {data.length > 6 && (
         <div className="relative mb-2">
           <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-subtle" />
-          <Input type="search" placeholder="Rechercher un produit" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" aria-label="Rechercher un produit" />
+          <Input
+            type="search"
+            placeholder={t('Rechercher un produit', 'Search products')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="pl-9"
+            aria-label={t('Rechercher un produit', 'Search products')}
+          />
         </div>
       )}
       <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line">
         {list.map((p) => (
           <li key={p.id} className="px-3 py-2">
-            <CheckRow checked={value.includes(p.id)} onChange={(on) => toggle(p.id, on)} label={`${p.name}${p.isActive ? '' : ' (inactif)'}`} />
+            <CheckRow checked={value.includes(p.id)} onChange={(on) => toggle(p.id, on)} label={`${p.name}${p.isActive ? '' : t(' (inactif)', ' (inactive)')}`} />
           </li>
         ))}
-        {!list.length && <li className="px-3 py-3 text-sm text-muted">Aucun produit ne correspond.</li>}
+        {!list.length && <li className="px-3 py-3 text-sm text-muted">{t('Aucun produit ne correspond.', 'No matching products.')}</li>}
       </ul>
-      <p className={cx('mt-1.5 text-[12.5px]', error ? 'text-red-600 dark:text-red-400' : 'text-muted')}>{error ?? `${value.length} produit${value.length > 1 ? 's' : ''} sélectionné${value.length > 1 ? 's' : ''}`}</p>
+      <p className={cx('mt-1.5 text-[12.5px]', error ? 'text-red-600 dark:text-red-400' : 'text-muted')}>
+        {error ??
+          t(
+            `${value.length} produit${value.length > 1 ? 's' : ''} sélectionné${value.length > 1 ? 's' : ''}`,
+            `${value.length} ${value.length > 1 ? 'products' : 'product'} selected`,
+          )}
+      </p>
     </div>
   )
 }
@@ -166,7 +200,8 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
 
   const submit = () => {
     const productIds = fullScope || form.scope === 'all' ? null : form.productIds
-    if (productIds && productIds.length === 0) return setErrors({ productIds: 'Choisissez au moins un produit, ou « Tous les produits ».' })
+    if (productIds && productIds.length === 0)
+      return setErrors({ productIds: t('Choisissez au moins un produit, ou « Tous les produits ».', 'Choose at least one product, or "All products".') })
     const access = { role: form.role, productIds, options: fullScope ? DEFAULT_OPTIONS : form.options }
     if (mode === 'invite') {
       const v = validate(invitationCreateSchema, { email: form.email, ...access })
@@ -175,7 +210,7 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
       invite.mutate(v.data, {
         onSuccess: (r) => {
           setInviteUrl(r.inviteUrl)
-          toast.success(`Invitation envoyée à ${r.invitation.email}`)
+          toast.success(t(`Invitation envoyée à ${r.invitation.email}`, `Invitation sent to ${r.invitation.email}`))
         },
         onError: (e) => setErrors(serverErrors(e) ?? {}),
       })
@@ -187,7 +222,7 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
         { userId: member.userId, ...v.data },
         {
           onSuccess: () => {
-            toast.success('Accès mis à jour')
+            toast.success(t('Accès mis à jour', 'Access updated'))
             onClose()
           },
           onError: (e) => setErrors(serverErrors(e) ?? {}),
@@ -201,16 +236,20 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
       <Dialog
         open={open}
         onClose={onClose}
-        title="Invitation envoyée"
+        title={t('Invitation envoyée', 'Invitation sent')}
         footer={
           <Button variant="primary" onClick={onClose}>
-            Terminé
+            {t('Terminé', 'Done')}
           </Button>
         }
       >
         <div className="space-y-3">
           <p className="text-sm text-muted">
-            Un email a été envoyé à <strong className="text-fg">{form.email.trim().toLowerCase()}</strong>. Vous pouvez aussi lui envoyer ce lien directement (WhatsApp, SMS). Il est valable 7 jours.
+            {t('Un email a été envoyé à', 'An email was sent to')} <strong className="text-fg">{form.email.trim().toLowerCase()}</strong>
+            {t(
+              '. Vous pouvez aussi lui envoyer ce lien directement (WhatsApp, SMS). Il est valable 7 jours.',
+              '. You can also send them this link directly (WhatsApp, SMS). It is valid for 7 days.',
+            )}
           </p>
           <CopyLink url={inviteUrl} />
         </div>
@@ -222,21 +261,23 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
       open={open}
       onClose={onClose}
       size="lg"
-      title={mode === 'invite' ? 'Inviter un membre' : `Accès de ${member?.name ?? ''}`}
+      title={mode === 'invite' ? t('Inviter un membre', 'Invite a member') : t(`Accès de ${member?.name ?? ''}`, `Access for ${member?.name ?? ''}`)}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button variant="primary" onClick={submit} loading={pending}>
-            {mode === 'invite' ? 'Envoyer l’invitation' : 'Enregistrer'}
+            {mode === 'invite' ? t('Envoyer l’invitation', 'Send invitation') : t('Enregistrer', 'Save')}
           </Button>
         </>
       }
     >
       <div className="space-y-5">
-        {mode === 'invite' && <Input label="Email" type="email" inputMode="email" autoComplete="off" value={form.email} onChange={(e) => set({ email: e.target.value })} error={errors.email} autoFocus />}
+        {mode === 'invite' && (
+          <Input label={t('Email', 'Email')} type="email" inputMode="email" autoComplete="off" value={form.email} onChange={(e) => set({ email: e.target.value })} error={errors.email} autoFocus />
+        )}
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">Rôle</legend>
+          <legend className="mb-2 text-sm font-medium">{t('Rôle', 'Role')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {grantable.map((r) => (
               <label
@@ -259,15 +300,15 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
 
         {!fullScope && (
           <fieldset>
-            <legend className="mb-1 text-sm font-medium">Produits accessibles</legend>
-            <p className="mb-2 text-[12.5px] text-muted">Le membre ne voit que les commandes, clients et notifications de ces produits.</p>
+            <legend className="mb-1 text-sm font-medium">{t('Produits accessibles', 'Accessible products')}</legend>
+            <p className="mb-2 text-[12.5px] text-muted">{t('Le membre ne voit que les commandes, clients et notifications de ces produits.', 'The member only sees orders, customers and notifications for these products.')}</p>
             <Segmented
-              label="Périmètre"
+              label={t('Périmètre', 'Scope')}
               value={form.scope}
               onChange={(scope) => set({ scope })}
               options={[
-                { value: 'all', label: 'Tous les produits' },
-                { value: 'some', label: 'Certains produits' },
+                { value: 'all', label: t('Tous les produits', 'All products') },
+                { value: 'some', label: t('Certains produits', 'Some products') },
               ]}
             />
             {form.scope === 'some' && (
@@ -280,15 +321,23 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
 
         {!fullScope && (
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Options</legend>
+            <legend className="mb-2 text-sm font-medium">{t('Options', 'Options')}</legend>
             <div className="space-y-2.5">
-              <CheckRow checked={form.options.viewRevenue} onChange={(viewRevenue) => set({ options: { ...form.options, viewRevenue } })} label="Voir le chiffre d’affaires et les montants encaissés" />
-              <CheckRow checked={form.options.exportData} onChange={(exportData) => set({ options: { ...form.options, exportData } })} label="Exporter les commandes (CSV)" />
+              <CheckRow
+                checked={form.options.viewRevenue}
+                onChange={(viewRevenue) => set({ options: { ...form.options, viewRevenue } })}
+                label={t('Voir le chiffre d’affaires et les montants encaissés', 'See revenue and amounts collected')}
+              />
+              <CheckRow checked={form.options.exportData} onChange={(exportData) => set({ options: { ...form.options, exportData } })} label={t('Exporter les commandes (CSV)', 'Export orders (CSV)')} />
             </div>
           </fieldset>
         )}
 
-        {fullScope && <p className="rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted">Un administrateur voit toute la boutique : tous les produits, le chiffre d’affaires et l’export.</p>}
+        {fullScope && (
+          <p className="rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted">
+            {t('Un administrateur voit toute la boutique : tous les produits, le chiffre d’affaires et l’export.', 'An admin sees the whole store: all products, revenue and export.')}
+          </p>
+        )}
 
         {error && !serverErrors(error) && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
@@ -312,7 +361,7 @@ function MemberRow({ m, isMe, onEdit, onRemove }: { m: TeamMember; isMe: boolean
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="truncate font-medium">{m.name}</p>
-          {isMe && <span className="text-[12px] text-subtle">(vous)</span>}
+          {isMe && <span className="text-[12px] text-subtle">{t('(vous)', '(you)')}</span>}
           <Badge tone={m.role === 'owner' ? 'amber' : m.role === 'admin' ? 'violet' : 'neutral'}>
             {m.role === 'owner' && <Crown className="size-3" />}
             {ROLE_LABELS[m.role]}
@@ -322,13 +371,15 @@ function MemberRow({ m, isMe, onEdit, onRemove }: { m: TeamMember; isMe: boolean
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-subtle">
           <Badge>{scopeLabel(m.productIds, m.role)}</Badge>
           <OptionBadges options={m.options} role={m.role} />
-          {m.openOrders > 0 && <Badge tone="orange">{m.openOrders} commande{m.openOrders > 1 ? 's' : ''} en cours</Badge>}
-          <span>{m.lastLoginAt ? `Vu ${relative(m.lastLoginAt)}` : 'Jamais connecté'}</span>
+          {m.openOrders > 0 && (
+            <Badge tone="orange">{t(`${m.openOrders} commande${m.openOrders > 1 ? 's' : ''} en cours`, `${m.openOrders} open ${m.openOrders > 1 ? 'orders' : 'order'}`)}</Badge>
+          )}
+          <span>{m.lastLoginAt ? t(`Vu ${relative(m.lastLoginAt)}`, `Seen ${relative(m.lastLoginAt)}`) : t('Jamais connecté', 'Never logged in')}</span>
         </div>
       </div>
       {editable ? (
         <div className="relative">
-          <Button variant="ghost" size="icon" aria-label={`Actions pour ${m.name}`} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+          <Button variant="ghost" size="icon" aria-label={t(`Actions pour ${m.name}`, `Actions for ${m.name}`)} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
             <MoreVertical className="size-4" />
           </Button>
           {menu && (
@@ -343,7 +394,7 @@ function MemberRow({ m, isMe, onEdit, onRemove }: { m: TeamMember; isMe: boolean
                     onEdit()
                   }}
                 >
-                  <Pencil className="size-4" /> Modifier l’accès
+                  <Pencil className="size-4" /> {t('Modifier l’accès', 'Edit access')}
                 </button>
                 <button
                   role="menuitem"
@@ -353,14 +404,14 @@ function MemberRow({ m, isMe, onEdit, onRemove }: { m: TeamMember; isMe: boolean
                     onRemove()
                   }}
                 >
-                  <Trash2 className="size-4" /> Retirer de l’équipe
+                  <Trash2 className="size-4" /> {t('Retirer de l’équipe', 'Remove from team')}
                 </button>
               </div>
             </>
           )}
         </div>
       ) : (
-        m.role === 'owner' && <Lock className="mt-2 size-4 text-subtle" aria-label="Non modifiable" />
+        m.role === 'owner' && <Lock className="mt-2 size-4 text-subtle" aria-label={t('Non modifiable', 'Cannot be changed')} />
       )}
     </li>
   )
@@ -383,8 +434,8 @@ function InvitationRow({ inv, onRevoke }: { inv: TeamInvitation; onRevoke: () =>
             <Badge>{ROLE_LABELS[inv.role]}</Badge>
             <Badge>{scopeLabel(inv.productIds, inv.role)}</Badge>
             <OptionBadges options={inv.options} role={inv.role} />
-            {expired ? <Badge tone="red">Expirée</Badge> : <span>Expire le {date(inv.expiresAt)}</span>}
-            {inv.invitedBy && <span>· par {inv.invitedBy}</span>}
+            {expired ? <Badge tone="red">{t('Expirée', 'Expired')}</Badge> : <span>{t(`Expire le ${date(inv.expiresAt)}`, `Expires on ${date(inv.expiresAt)}`)}</span>}
+            {inv.invitedBy && <span>· {t(`par ${inv.invitedBy}`, `by ${inv.invitedBy}`)}</span>}
           </div>
         </div>
         <div className="flex shrink-0 gap-1">
@@ -392,21 +443,21 @@ function InvitationRow({ inv, onRevoke }: { inv: TeamInvitation; onRevoke: () =>
             size="sm"
             variant="ghost"
             loading={resend.isPending}
-            aria-label="Renvoyer l’invitation"
+            aria-label={t('Renvoyer l’invitation', 'Resend invitation')}
             onClick={() =>
               resend.mutate(inv.id, {
                 onSuccess: (r) => {
                   setUrl(r.inviteUrl)
-                  toast.success(`Invitation renvoyée à ${inv.email}`)
+                  toast.success(t(`Invitation renvoyée à ${inv.email}`, `Invitation resent to ${inv.email}`))
                 },
                 onError: (e) => toast.error(e),
               })
             }
           >
             {!resend.isPending && <RefreshCw className="size-4" />}
-            <span className="hidden sm:inline">Renvoyer</span>
+            <span className="hidden sm:inline">{t('Renvoyer', 'Resend')}</span>
           </Button>
-          <Button size="sm" variant="ghost" onClick={onRevoke} aria-label="Annuler l’invitation">
+          <Button size="sm" variant="ghost" onClick={onRevoke} aria-label={t('Annuler l’invitation', 'Cancel invitation')}>
             <X className="size-4" />
           </Button>
         </div>
@@ -434,7 +485,14 @@ export default function Team() {
   const removing = useDialogState<TeamMember>()
   const revoking = useDialogState<TeamInvitation>()
 
-  if (!can) return <EmptyState icon={<Lock className="size-5" />} title="Accès réservé" description="Seuls le propriétaire et les administrateurs gèrent l’équipe." />
+  if (!can)
+    return (
+      <EmptyState
+        icon={<Lock className="size-5" />}
+        title={t('Accès réservé', 'Restricted access')}
+        description={t('Seuls le propriétaire et les administrateurs gèrent l’équipe.', 'Only the owner and admins manage the team.')}
+      />
+    )
 
   const members = data?.members ?? []
   const invitations = data?.invitations ?? []
@@ -442,11 +500,11 @@ export default function Team() {
   return (
     <>
       <PageHeader
-        title="Équipe"
-        description="Invitez vos closers et gestionnaires, choisissez ce qu’ils voient."
+        title={t('Équipe', 'Team')}
+        description={t('Invitez vos closers et gestionnaires, choisissez ce qu’ils voient.', 'Invite your closers and managers, and choose what they see.')}
         actions={
           <Button variant="primary" onClick={() => setInviteOpen(true)}>
-            <UserPlus className="size-4" /> Inviter
+            <UserPlus className="size-4" /> {t('Inviter', 'Invite')}
           </Button>
         }
       />
@@ -457,13 +515,18 @@ export default function Team() {
         <ListSkeleton rows={4} />
       ) : (
         <div className="max-w-3xl space-y-4">
-          <Card title={`Membres (${members.length})`}>
+          <Card title={`${t('Membres', 'Members')} (${members.length})`}>
             {members.length <= 1 && (
               <div className="mb-4 rounded-lg bg-surface-2 p-3 text-sm text-muted">
                 <p className="flex items-center gap-2 font-medium text-fg">
-                  <Users className="size-4" /> Vous êtes seul pour l’instant
+                  <Users className="size-4" /> {t('Vous êtes seul pour l’instant', 'You are on your own for now')}
                 </p>
-                <p className="mt-1">Invitez un closer : il verra les commandes de ses produits, pourra les prendre en charge et appeler les clients. Vous suivez tout dans l’Activité.</p>
+                <p className="mt-1">
+                  {t(
+                    'Invitez un closer : il verra les commandes de ses produits, pourra les prendre en charge et appeler les clients. Vous suivez tout dans l’Activité.',
+                    'Invite a closer: they will see orders for their products, take them and call customers. You follow everything in Activity.',
+                  )}
+                </p>
               </div>
             )}
             <ul className="divide-y divide-line">
@@ -474,7 +537,7 @@ export default function Team() {
           </Card>
 
           {invitations.length > 0 && (
-            <Card title={`Invitations en attente (${invitations.length})`}>
+            <Card title={`${t('Invitations en attente', 'Pending invitations')} (${invitations.length})`}>
               <ul className="divide-y divide-line">
                 {invitations.map((inv) => (
                   <InvitationRow key={inv.id} inv={inv} onRevoke={() => revoking.show(inv)} />
@@ -492,19 +555,22 @@ export default function Team() {
         open={removing.open}
         onClose={removing.close}
         danger
-        title={`Retirer ${removing.value?.name ?? ''} ?`}
+        title={t(`Retirer ${removing.value?.name ?? ''} ?`, `Remove ${removing.value?.name ?? ''}?`)}
         message={
           removing.value?.openOrders
-            ? `Il perd l’accès à la boutique immédiatement. Ses ${removing.value.openOrders} commande(s) en cours redeviennent libres pour le reste de l’équipe.`
-            : 'Il perd l’accès à la boutique immédiatement. Son historique reste visible dans l’Activité.'
+            ? t(
+                `Il perd l’accès à la boutique immédiatement. Ses ${removing.value.openOrders} commande(s) en cours redeviennent libres pour le reste de l’équipe.`,
+                `They lose access to the store right away. Their ${removing.value.openOrders} open ${removing.value.openOrders > 1 ? 'orders become' : 'order becomes'} available to the rest of the team.`,
+              )
+            : t('Il perd l’accès à la boutique immédiatement. Son historique reste visible dans l’Activité.', 'They lose access to the store right away. Their history stays visible in Activity.')
         }
-        confirmLabel="Retirer"
+        confirmLabel={t('Retirer', 'Remove')}
         loading={remove.isPending}
         onConfirm={() =>
           removing.value &&
           remove.mutate(removing.value.userId, {
             onSuccess: () => {
-              toast.success('Membre retiré')
+              toast.success(t('Membre retiré', 'Member removed'))
               removing.close()
             },
             onError: (e) => toast.error(e),
@@ -515,15 +581,15 @@ export default function Team() {
         open={revoking.open}
         onClose={revoking.close}
         danger
-        title="Annuler l’invitation ?"
-        message={`Le lien envoyé à ${revoking.value?.email ?? ''} ne fonctionnera plus.`}
-        confirmLabel="Oui, annuler"
+        title={t('Annuler l’invitation ?', 'Cancel the invitation?')}
+        message={t(`Le lien envoyé à ${revoking.value?.email ?? ''} ne fonctionnera plus.`, `The link sent to ${revoking.value?.email ?? ''} will stop working.`)}
+        confirmLabel={t('Oui, annuler', 'Yes, cancel')}
         loading={revoke.isPending}
         onConfirm={() =>
           revoking.value &&
           revoke.mutate(revoking.value.id, {
             onSuccess: () => {
-              toast.success('Invitation annulée')
+              toast.success(t('Invitation annulée', 'Invitation cancelled'))
               revoking.close()
             },
             onError: (e) => toast.error(e),
