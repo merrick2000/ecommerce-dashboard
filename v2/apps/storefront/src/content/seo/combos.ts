@@ -14,6 +14,12 @@
 import { DELIVERY_W1_AUSTRALE } from './countries-w1-australe'
 import { DELIVERY_W1_NORD_EST } from './countries-w1-nord-est'
 import { DELIVERY_W1_PETITS } from './countries-w1-petits'
+import { DELIVERY_W2_GOLFE } from './countries-w2-golfe'
+import { DELIVERY_W2_EUROPE_EST } from './countries-w2-europe-est'
+import { DELIVERY_W2_EUROPE_SUD } from './countries-w2-europe-sud'
+import { DELIVERY_W2_LATAM } from './countries-w2-latam'
+import { DELIVERY_W2_ASIE_SUD_EST } from './countries-w2-asie-sud-est'
+import { DELIVERY_W2_ASIE_SUD } from './countries-w2-asie-sud'
 import type { Faq, L10n } from './types'
 
 export interface ComboPage {
@@ -284,7 +290,7 @@ const BASE_DELIVERY: Record<string, L10n> = {
     'In Kenya, deliveries in Nairobi are done by boda boda (motorbike) or parcel services, and M-Pesa lets customers pay when the parcel arrives.',
   ),
 }
-export const COUNTRY_DELIVERY: Record<string, L10n> = { ...BASE_DELIVERY, ...DELIVERY_W1_AUSTRALE, ...DELIVERY_W1_NORD_EST, ...DELIVERY_W1_PETITS }
+export const COUNTRY_DELIVERY: Record<string, L10n> = { ...BASE_DELIVERY, ...DELIVERY_W1_AUSTRALE, ...DELIVERY_W1_NORD_EST, ...DELIVERY_W1_PETITS, ...DELIVERY_W2_GOLFE, ...DELIVERY_W2_EUROPE_EST, ...DELIVERY_W2_EUROPE_SUD, ...DELIVERY_W2_LATAM, ...DELIVERY_W2_ASIE_SUD_EST, ...DELIVERY_W2_ASIE_SUD }
 
 const c = (niche: string, city: string, price: number, cost: number, fr: string, en: string): ComboPage => ({ niche, city, price, cost, local: l(fr, en) })
 

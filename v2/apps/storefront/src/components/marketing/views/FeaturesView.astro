@@ -7,7 +7,7 @@ import { env } from 'cloudflare:workers'
 import { PLANS } from '@zuri/shared'
 import MarketingLayout from '../MarketingLayout.astro'
 import CtaBand from '../CtaBand.astro'
-import { COUNTRIES, helpPath, t } from '../../../content/seo'
+import { COUNTRIES, helpPath, isAfrican, t } from '../../../content/seo'
 import { HELP } from '../../../content/seo/help'
 import type { L10n, Lang } from '../../../content/seo'
 
@@ -18,7 +18,7 @@ const { lang } = Astro.props
 const other: Lang = lang === 'fr' ? 'en' : 'fr'
 const path = { fr: '/fonctionnalites', en: '/en/features' }
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
-const countries = COUNTRIES.filter((c) => c.region !== 'diaspora').length
+const countries = COUNTRIES.filter(isAfrican).length
 const help = (fr: string) => {
   const a = HELP.find((h) => h.slug.fr === fr)!
   return helpPath(a.slug[lang], lang)

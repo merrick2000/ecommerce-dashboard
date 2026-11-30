@@ -5,8 +5,8 @@ import CtaBand from '../CtaBand.astro'
 import CityArt from '../CityArt.astro'
 import Widget from '../widgets/Widget.astro'
 import { env } from 'cloudflare:workers'
-import { COUNTRIES, GUIDES, IMG, OG, PATHS, cityPath, countryPath, guidePath, t } from '../../../content/seo'
-import { CITIES } from '../../../content/seo/cities'
+import { COUNTRIES, GUIDES, IMG, OG, PATHS, cityPath, countryPath, guidePath, isCodWorld, t } from '../../../content/seo'
+import { CITIES, cityName } from '../../../content/seo/cities'
 import type { CityPage, Lang } from '../../../content/seo'
 // combos : début (pages « vendre [métier] à [ville] »)
 import { COMBOS, comboPath } from '../../../content/seo'
@@ -20,10 +20,14 @@ interface Props {
 const { city: c, lang } = Astro.props
 const country = COUNTRIES.find((x) => x.slug === c.country)!
 const fr = lang === 'fr'
+// Nom de la ville dans la langue de la page (Varsovie / Warsaw) ; l'illustration « livré, payé en cash ou Mobile Money »
+// n'est montrée que là où le Mobile Money existe dans les pages (pas dans les marchés hors d'Afrique de la vague 2).
+const cn = cityName(c, lang)
+const world = isCodWorld(country)
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
 const L = fr
   ? { cities: 'Vendre par ville', local: `Le commerce en ligne à ${c.name}`, zones: `Tes zones de livraison à ${c.name}`, zonesText: 'Crée une zone par commune ou quartier, avec son prix et son délai. Exemples :', delivery: `Livrer à ${c.name} sans perdre de colis`, pay: 'Encaisser tes clients', cur: 'Devise', mm: 'Mobile Money', cod: 'Paiement à la livraison', codText: 'Ton client paie en recevant son colis.', country: `Tout sur la vente en ligne ${country.inName}`, others: 'Autres villes', guides: 'Guides utiles', cta: 'Créer ma boutique gratuitement', cta2: 'Voir comment ça marche' }
-  : { cities: 'Sell by city', local: `Online selling in ${c.name}`, zones: `Your delivery zones in ${c.name}`, zonesText: 'Create one zone per commune or area, with its own price and delay. Examples:', delivery: `Delivering in ${c.name} without losing parcels`, pay: 'Getting paid', cur: 'Currency', mm: 'Mobile Money', cod: 'Cash on delivery', codText: 'Your customer pays when the parcel arrives.', country: `Everything about selling online in ${country.name.en}`, others: 'Other cities', guides: 'Useful guides', cta: 'Create my store for free', cta2: 'See how it works' }
+  : { cities: 'Sell by city', local: `Online selling in ${cn}`, zones: `Your delivery zones in ${cn}`, zonesText: 'Create one zone per commune or area, with its own price and delay. Examples:', delivery: `Delivering in ${cn} without losing parcels`, pay: 'Getting paid', cur: 'Currency', mm: 'Mobile Money', cod: 'Cash on delivery', codText: 'Your customer pays when the parcel arrives.', country: `Everything about selling online in ${country.name.en}`, others: 'Other cities', guides: 'Useful guides', cta: 'Create my store for free', cta2: 'See how it works' }
 const sameCountry = CITIES.filter((x) => x.slug !== c.slug && x.country === c.country)
 const others = [...sameCountry, ...CITIES.filter((x) => x.country !== c.country)].slice(0, 10)
 const guides = ['reduire-retours-paiement-livraison', 'script-confirmation-commande', 'publicite-facebook-paiement-livraison'].map((s) => GUIDES.find((g) => g.slug.fr === s)!).filter(Boolean)
@@ -36,7 +40,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEnti
   canonicalPath={cityPath(c.slug, lang)}
   lang={lang}
   alternate={{ fr: cityPath(c.slug, 'fr'), en: cityPath(c.slug, 'en') }}
-  breadcrumbs={[{ label: L.cities, href: PATHS.cities[lang] }, { label: c.name }]}
+  breadcrumbs={[{ label: L.cities, href: PATHS.cities[lang] }, { label: cn }]}
   jsonLd={jsonLd}
   ogImage={OG.city(c.slug, lang)}
   ogImageAlt={t(c.h1, lang)}
@@ -50,7 +54,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEnti
         <a class="mk-btn mk-btn-amber" href={`${appOrigin}/register`}>{L.cta}</a>
         <a class="mk-btn-ghost" href={`${PATHS.home[lang] === '/' ? '' : PATHS.home[lang]}/#comment`}>{L.cta2}</a>
       </div>
-      <CityArt name={c.name} areas={c.areas} lang={lang} />
+      <CityArt name={cn} areas={c.areas} lang={lang} />
     </div>
   </section>
 
@@ -61,7 +65,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEnti
       <h2>{L.zones}</h2>
       <p>{L.zonesText}</p>
       <div class="mk-chips mk-chips-zones">{c.areas.map((a) => <span class="mk-chip">{a}</span>)}</div>
-      <Widget id="delivery-journey" lang={lang} />
+      {!world && <Widget id="delivery-journey" lang={lang} />}
       <h2>{L.delivery}</h2>
       <ol>{c.delivery.map((d) => <li>{t(d, lang)}</li>)}</ol>
       <Widget id="cod-funnel" lang={lang} />
@@ -96,7 +100,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEnti
       {/* combos : fin */}
       <div class="mk-side-card">
         <p class="mk-side-title">{L.others}</p>
-        <div class="mk-chips">{others.map((o) => <a class="mk-chip" href={cityPath(o.slug, lang)}>{o.name}</a>)}</div>
+        <div class="mk-chips">{others.map((o) => <a class="mk-chip" href={cityPath(o.slug, lang)}>{cityName(o, lang)}</a>)}</div>
       </div>
       <div class="mk-side-card">
         <p class="mk-side-title">{L.guides}</p>

@@ -3,6 +3,13 @@ import { COUNTRIES_W1_AUSTRALE } from './countries-w1-australe'
 import { COUNTRIES_W1_DIASPORA } from './countries-w1-diaspora'
 import { COUNTRIES_W1_NORD_EST } from './countries-w1-nord-est'
 import { COUNTRIES_W1_PETITS } from './countries-w1-petits'
+import { COUNTRIES_W2_GOLFE } from './countries-w2-golfe'
+import { COUNTRIES_W2_EUROPE_EST } from './countries-w2-europe-est'
+import { COUNTRIES_W2_EUROPE_SUD } from './countries-w2-europe-sud'
+import { COUNTRIES_W2_LATAM } from './countries-w2-latam'
+import { COUNTRIES_W2_ASIE_SUD_EST } from './countries-w2-asie-sud-est'
+import { COUNTRIES_W2_ASIE_SUD } from './countries-w2-asie-sud'
+import { isCodWorld } from './types'
 import type { CountryPage } from './types'
 
 const BASE: CountryPage[] = [
@@ -4092,6 +4099,9 @@ const BASE: CountryPage[] = [
  * afficher et encaisser dans la devise du pays.
  */
 const managed = (code: string) => (CURRENCIES as readonly string[]).includes(code)
-export const COUNTRIES: CountryPage[] = [...BASE, ...COUNTRIES_W1_AUSTRALE, ...COUNTRIES_W1_NORD_EST, ...COUNTRIES_W1_PETITS, ...COUNTRIES_W1_DIASPORA].map((c) =>
-  c.region === 'diaspora' || managed(c.currency.code) ? c : { ...c, zuriPsps: [] },
+export const COUNTRIES: CountryPage[] = [...BASE, ...COUNTRIES_W1_AUSTRALE, ...COUNTRIES_W1_NORD_EST, ...COUNTRIES_W1_PETITS, ...COUNTRIES_W1_DIASPORA,
+  // Vague 2 (novembre 2026) : grands marchés du paiement à la livraison hors d'Afrique. Devise locale gérée,
+  // paiement à la livraison seulement : aucun prestataire en ligne n'est annoncé (zuriPsps forcé à vide).
+  ...COUNTRIES_W2_GOLFE, ...COUNTRIES_W2_EUROPE_EST, ...COUNTRIES_W2_EUROPE_SUD, ...COUNTRIES_W2_LATAM, ...COUNTRIES_W2_ASIE_SUD_EST, ...COUNTRIES_W2_ASIE_SUD].map((c) =>
+  isCodWorld(c) ? { ...c, zuriPsps: [] } : c.region === 'diaspora' || managed(c.currency.code) ? c : { ...c, zuriPsps: [] },
 )

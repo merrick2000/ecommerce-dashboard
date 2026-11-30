@@ -71,6 +71,14 @@ export interface Faq {
   a: L10n
 }
 
+/** Régions d'Afrique (pages pays africaines). */
+export const AFRICAN_REGIONS = ['afrique-ouest', 'afrique-centrale', 'afrique-est', 'afrique-nord', 'afrique-australe', 'ocean-indien'] as const
+/** Grands marchés du paiement à la livraison hors d'Afrique (vague 2) : paiement à la livraison seulement, pas de paiement en ligne. */
+export const COD_WORLD_REGIONS = ['moyen-orient', 'europe', 'amerique-latine', 'asie'] as const
+export type Region = (typeof AFRICAN_REGIONS)[number] | 'diaspora' | (typeof COD_WORLD_REGIONS)[number]
+export const isAfrican = (c: { region: string }) => (AFRICAN_REGIONS as readonly string[]).includes(c.region)
+export const isCodWorld = (c: { region: string }) => (COD_WORLD_REGIONS as readonly string[]).includes(c.region)
+
 export interface CountryPage {
   /** Identifiant d'URL, identique dans les deux langues (ex. « cote-d-ivoire », « nigeria »). */
   slug: string
@@ -79,7 +87,7 @@ export interface CountryPage {
   name: L10n
   /** Préposition française correcte : « en Côte d’Ivoire », « au Sénégal », « aux Comores ». */
   inName: string
-  region: 'afrique-ouest' | 'afrique-centrale' | 'afrique-est' | 'afrique-nord' | 'afrique-australe' | 'ocean-indien' | 'diaspora'
+  region: Region
   /** Langue principale du marché (détermine la langue prioritaire, mais les deux versions existent). */
   primaryLang: Lang
   currency: { code: string; label: L10n }
@@ -167,6 +175,8 @@ export interface CityPage {
   /** Identifiant d'URL identique dans les deux langues (ex. « abidjan »). */
   slug: string
   name: string
+  /** Nom anglais s'il diffère (ex. « Riyad » / « Riyadh ») : utilisé dans les textes anglais. */
+  nameEn?: string
   /** Slug du pays dans countries.ts. */
   country: string
   /** Communes ou quartiers connus (6 à 10), servent aux zones de livraison. */

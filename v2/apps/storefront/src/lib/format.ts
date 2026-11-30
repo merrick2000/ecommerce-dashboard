@@ -1,5 +1,7 @@
 /** Formatage monétaire partagé serveur / îlots (aucune dépendance). */
-const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'CDF', 'KES', 'NGN', 'UGX', 'RWF', 'TZS', 'MWK'])
+// Vague 2 : peso chilien et colombien, roupie indonésienne, dong, forint, roupie pakistanaise, taka et dinar serbe se paient sans centimes.
+// Les devises à 3 décimales (KWD, OMR, BHD, JOD) restent arrondies à 2 décimales : les montants sont stockés en numeric(12,2).
+const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'CDF', 'KES', 'NGN', 'UGX', 'RWF', 'TZS', 'MWK', 'CLP', 'COP', 'IDR', 'VND', 'HUF', 'PKR', 'BDT', 'RSD'])
 const LABEL: Record<string, string> = { XOF: 'FCFA', XAF: 'FCFA', GNF: 'GNF', CDF: 'FC' }
 
 export function money(amount: number, currency: string, locale = 'fr'): string {

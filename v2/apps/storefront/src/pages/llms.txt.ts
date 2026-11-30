@@ -5,7 +5,7 @@
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
 import { CURRENCIES, PLANS, LAUNCH } from '@zuri/shared'
-import { BEST_PAGES, COUNTRIES, GUIDES, PATHS, bestPath, countryPath, guidePath, t, toolPath } from '../content/seo'
+import { BEST_PAGES, COUNTRIES, GUIDES, PATHS, bestPath, countryPath, guidePath, isAfrican, isCodWorld, t, toolPath } from '../content/seo'
 import { TOOLS } from '../content/seo/tools'
 import { CHANGELOG } from '../content/seo/changelog'
 import { HELP } from '../content/seo/help'
@@ -22,7 +22,8 @@ export const GET: APIRoute = () => {
   const limits = (['free', 'starter', 'pro', 'business'] as const)
     .map((id) => { const l = PLANS[id].limits; return `${PLANS[id].name} (${PLANS[id].priceXof} XOF/mois) : ${lim(l.stores, 'boutique(s)')}, ${lim(l.products, 'produits')}, ${lim(l.ordersPerMonth, 'commandes/mois')}, ${lim(l.members, 'membre(s)')}` })
     .join(' ; ')
-  const countries = COUNTRIES.filter((c) => c.region !== 'diaspora')
+  const countries = COUNTRIES.filter(isAfrican)
+  const world = COUNTRIES.filter(isCodWorld)
 
   const body = `# Zuri (zurisell.store)
 
@@ -33,7 +34,7 @@ Mis à jour le ${CHANGELOG[0]?.date}.
 Faits clés :
 - Type : logiciel en ligne (SaaS) de création de boutique et de gestion des commandes, aucun téléchargement.
 - Public : vendeurs en ligne, e-commerçants en paiement à la livraison (COD), dropshippers locaux, commerçants qui vendent sur Facebook, Instagram, TikTok ou WhatsApp.
-- Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), et la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}. Une page par pays et par grande ville.
+- Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}, et ${world.length} grands marchés du paiement à la livraison hors d’Afrique (Golfe et Moyen-Orient, Europe de l’Est et du Sud, Amérique latine, Asie : ${world.map((c) => c.name.fr).join(', ')}), avec prix en devise locale et paiement à la livraison ; le paiement en ligne n’y est pas encore proposé. Une page par pays et par grande ville.
 - Paiements clients : paiement à la livraison en espèces ; paiement en ligne Mobile Money et carte via FedaPay, FeexPay, pawaPay, PayDunya.
 - Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois). Paiement de l’abonnement par Mobile Money, sans carte bancaire.
 - Limites par formule : ${limits}.
@@ -77,6 +78,9 @@ ${BEST_PAGES.map((b) => `- [${t(b.h1, 'fr')}](${u(bestPath(b.slug.fr, 'fr'))})`)
 
 ## Vendre en ligne par pays
 ${countries.map((c) => `- [${t(c.name, 'fr')}](${u(countryPath(c.slug, 'fr'))})`).join('\n')}
+
+## Grands marchés du paiement à la livraison (hors d’Afrique, en anglais)
+${world.map((c) => `- [${t(c.name, 'en')}](${u(countryPath(c.slug, 'en'))})`).join('\n')}
 
 ## Optional
 - [Vendre par ville](${u(PATHS.cities.fr)})

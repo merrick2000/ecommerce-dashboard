@@ -8,11 +8,21 @@ import { COUNTRIES } from './countries'
 import { CITIES_W1_AUSTRALE } from './countries-w1-australe'
 import { CITIES_W1_NORD_EST } from './countries-w1-nord-est'
 import { CITIES_W1_PETITS } from './countries-w1-petits'
-import type { CityPage, L10n } from './types'
+import { CITIES_W2_GOLFE } from './countries-w2-golfe'
+import { CITIES_W2_EUROPE_EST } from './countries-w2-europe-est'
+import { CITIES_W2_EUROPE_SUD } from './countries-w2-europe-sud'
+import { CITIES_W2_LATAM } from './countries-w2-latam'
+import { CITIES_W2_ASIE_SUD_EST } from './countries-w2-asie-sud-est'
+import { CITIES_W2_ASIE_SUD } from './countries-w2-asie-sud'
+import { isCodWorld } from './types'
+import type { CityPage, L10n, Lang } from './types'
 
 export interface CityData {
   slug: string
+  /** Nom de la ville en français. */
   name: string
+  /** Nom anglais s'il diffère (ex. « Varsovie » / « Warsaw »), utilisé dans les textes anglais. */
+  nameEn?: string
   country: string
   areas: string[]
   /** Note propre à la ville (rôle économique, repères), 1 ou 2 phrases. */
@@ -56,34 +66,82 @@ const D: CityData[] = [
 
 const country = (slug: string) => COUNTRIES.find((c) => c.slug === slug)!
 
+/** Canaux par lesquels arrivent souvent les commandes, pour les marchés hors d'Afrique (vague 2). */
+const SOCIAL: Record<string, L10n> = {
+  'moyen-orient': { fr: 'une publicité Instagram, Snapchat ou TikTok, ou un message WhatsApp', en: 'an Instagram, Snapchat or TikTok ad, or a WhatsApp message' },
+  europe: { fr: 'une publicité Facebook, Instagram ou TikTok', en: 'a Facebook, Instagram or TikTok ad' },
+  'amerique-latine': { fr: 'une publicité Facebook, Instagram ou TikTok, ou un message WhatsApp', en: 'a Facebook, Instagram or TikTok ad, or a WhatsApp message' },
+  asie: { fr: 'une publicité sur les réseaux sociaux ou un message sur la messagerie la plus utilisée du pays', en: 'a social media ad or a message on the country’s most used messaging app' },
+}
+
 const build = (d: CityData): CityPage => {
   const c = country(d.country)
   const mm = c.mobileMoney.length ? c.mobileMoney.join(', ') : ''
   const a3 = d.areas.slice(0, 3).join(', ')
+  const a5 = d.areas.slice(0, 5).join(', ')
   const cur = c.currency.code
+  // Nom anglais de la ville s'il diffère (Varsovie / Warsaw), utilisé dans tous les textes anglais.
+  const nE = d.nameEn ?? d.name
   // Devise que Zuri sait afficher ; sinon prix en USD (ou EUR) avec le montant local précisé, comme sur la page pays.
   const managed = (CURRENCIES as readonly string[]).includes(cur)
   const priceFr = managed ? `Tes prix s’affichent en ${c.currency.label.fr} (${cur}).` : `Le ${c.currency.label.fr} n’est pas encore géré à l’affichage sur Zuri : affiche tes prix en dollars (USD) et précise le montant local dans la description ou à la confirmation.`
   const priceEn = managed ? `Your prices are shown in ${c.currency.label.en} (${cur}).` : `The ${c.currency.label.en} is not supported for display on Zuri yet: show your prices in US dollars (USD) and state the local amount in the description or when confirming.`
-  return {
+  const base = {
     slug: d.slug,
     name: d.name,
+    ...(d.nameEn ? { nameEn: d.nameEn } : {}),
     country: d.country,
     areas: d.areas,
-    title: { fr: `Vendre en ligne à ${d.name} : boutique et livraison | Zuri`, en: `Sell online in ${d.name}: store and delivery | Zuri` },
+    title: { fr: `Vendre en ligne à ${d.name} : boutique et livraison | Zuri`, en: `Sell online in ${nE}: store and delivery | Zuri` },
     description: {
       fr: `Crée ta boutique en ligne à ${d.name} : paiement à la livraison${mm ? ', Mobile Money' : ''}, zones de livraison (${a3}…), confirmation des commandes. Gratuit.`,
-      en: `Start an online store in ${d.name}: cash on delivery${mm ? ', Mobile Money' : ''}, delivery zones (${a3}…), order confirmation. Free.`,
+      en: `Start an online store in ${nE}: cash on delivery${mm ? ', Mobile Money' : ''}, delivery zones (${a3}…), order confirmation. Free.`,
     },
-    h1: { fr: `Vendre en ligne à ${d.name}, de ${d.areas[0]} à ${d.areas[d.areas.length - 1]}`, en: `Selling online in ${d.name}, from ${d.areas[0]} to ${d.areas[d.areas.length - 1]}` },
+    h1: { fr: `Vendre en ligne à ${d.name}, de ${d.areas[0]} à ${d.areas[d.areas.length - 1]}`, en: `Selling online in ${nE}, from ${d.areas[0]} to ${d.areas[d.areas.length - 1]}` },
     intro: {
       fr: `${d.note.fr} Voici comment lancer ta boutique en ligne à ${d.name}, organiser tes zones de livraison quartier par quartier et encaisser tes clients en paiement à la livraison${mm ? ` ou par Mobile Money (${mm})` : ''}.`,
-      en: `${d.note.en} Here is how to launch your online store in ${d.name}, organise delivery zones area by area and get paid with cash on delivery${mm ? ` or Mobile Money (${mm})` : ''}.`,
+      en: `${d.note.en} Here is how to launch your online store in ${nE}, organise delivery zones area by area and get paid with cash on delivery${mm ? ` or Mobile Money (${mm})` : ''}.`,
     },
+  }
+  const freeFaq = { q: { fr: `Peut-on vendre en ligne à ${d.name} sans payer d’abonnement ?`, en: `Can I sell online in ${nE} without a subscription?` }, a: { fr: 'Oui. Zuri est gratuit pendant le lancement, sans commission sur tes ventes. Tu crées ta boutique en quelques minutes depuis ton téléphone.', en: 'Yes. Zuri is free during launch, with no commission on your sales. You can create your store in minutes from your phone.' } }
+
+  // Grands marchés du paiement à la livraison hors d'Afrique (vague 2) : livraison par coursier ou société de livraison
+  // qui encaisse à la porte, paiement à la livraison seulement (pas de paiement en ligne Zuri dans ces pays).
+  if (isCodWorld(c)) {
+    const social = SOCIAL[c.region]!
+    return {
+      ...base,
+      local: [
+        {
+          fr: `À ${d.name}, beaucoup de ventes en ligne des petites boutiques commencent par ${social.fr}, et se terminent par une confirmation par appel ou par message, puis une livraison par coursier ou par une société de livraison qui encaisse à la porte. Pour une première commande dans une boutique qu’il ne connaît pas, payer à la réception rassure le client.`,
+          en: `In ${nE}, many online sales from small stores start with ${social.en}, and end with a confirmation call or message, then delivery by a courier or a delivery company that collects payment at the door. On a first order from a store they do not know, paying on receipt reassures customers.`,
+        },
+        {
+          fr: `${priceFr} Avec Zuri, tu encaisses tes clients en paiement à la livraison : le livreur ou la société de livraison récupère l’argent et te le reverse. Le paiement en ligne n’est pas encore proposé par Zuri ${c.inName}.`,
+          en: `${priceEn} With Zuri, you get paid through cash on delivery: the courier or delivery company collects the money and pays it back to you. Online payment is not offered by Zuri in ${c.name.en} yet.`,
+        },
+      ],
+      delivery: [
+        { fr: `Crée des zones de livraison par quartier ou secteur (${a5}…) avec un prix et un délai pour chacune.`, en: `Create delivery zones by district or area (${a5}…) with a price and a delay for each.` },
+        d.tip,
+        { fr: 'Confirme chaque commande par appel ou par message dans l’heure, et rappelle le client la veille ou le matin de la livraison.', en: 'Confirm every order by call or message within the hour, and remind the customer the day before or the morning of delivery.' },
+        { fr: 'Demande une adresse complète dans le formulaire (bâtiment, étage, repère connu si besoin) et un numéro joignable : c’est ce qui évite le plus de livraisons manquées.', en: 'Ask for a full address in the form (building, floor, a known landmark if needed) and a reachable number: that is what prevents the most failed deliveries.' },
+        { fr: 'Suis ton taux de livraison par zone : si une zone refuse beaucoup de colis, renforce la confirmation (appel puis message la veille) ou ajuste tes frais pour cette zone.', en: 'Track your delivery rate by zone: if one zone refuses many parcels, strengthen confirmation (a call, then a message the day before) or adjust your fees there.' },
+      ],
+      faqs: [
+        freeFaq,
+        { q: { fr: `Comment fixer mes frais de livraison à ${d.name} ?`, en: `How should I set delivery fees in ${nE}?` }, a: { fr: `Pars du prix demandé par ta société de livraison pour chaque zone (par exemple ${a3}), avec ses frais d’encaissement s’il y en a, et ajoute une petite marge pour les colis refusés. Sur Zuri, chaque zone a son prix, affiché automatiquement au client.`, en: `Start from your delivery company’s price for each zone (for example ${a3}), including any cash collection fee, and add a small buffer for refused parcels. On Zuri each zone has its own price, shown automatically to the customer.` } },
+        { q: { fr: `Quels moyens de paiement proposer à ${d.name} ?`, en: `Which payment methods can I offer in ${nE}?` }, a: { fr: `Le paiement à la livraison : c’est le moyen d’encaisser avec Zuri ${c.inName}. Le paiement en ligne n’y est pas encore proposé par Zuri.`, en: `Cash on delivery: that is how you get paid with Zuri in ${c.name.en}. Online payment is not offered by Zuri there yet.` } },
+        { q: { fr: `Je n’ai pas de livreur à ${d.name}, comment faire ?`, en: `I have no courier in ${nE}, what can I do?` }, a: { fr: 'Passe par une société de livraison locale qui propose l’encaissement à la livraison, teste-la sur quelques commandes, puis garde celles qui livrent vite et te reversent l’argent à temps.', en: 'Use a local delivery company that offers cash on delivery collection, test it on a few orders, then keep those that deliver fast and pay you back on time.' } },
+      ],
+    }
+  }
+  return {
+    ...base,
     local: [
       {
         fr: `À ${d.name}, la plupart des ventes en ligne commencent par une publicité Facebook, TikTok ou un statut WhatsApp, et se terminent par un appel de confirmation puis une livraison à moto. Le client veut voir le produit avant de payer : le paiement à la livraison rassure, surtout pour une première commande.`,
-        en: `In ${d.name}, most online sales start with a Facebook or TikTok ad or a WhatsApp status, and end with a confirmation call and a motorbike delivery. Customers want to see the product before paying: cash on delivery reassures them, especially on a first order.`,
+        en: `In ${nE}, most online sales start with a Facebook or TikTok ad or a WhatsApp status, and end with a confirmation call and a motorbike delivery. Customers want to see the product before paying: cash on delivery reassures them, especially on a first order.`,
       },
       {
         fr: `${priceFr}${mm ? ` Pour les clients qui préfèrent payer par téléphone, ${mm} sont courants : tu peux proposer un acompte ou le paiement complet avant l’envoi, notamment pour les quartiers éloignés.` : ' Le paiement à la livraison reste le moyen le plus simple à proposer ; pour le paiement en ligne, il faut un prestataire de paiement qui couvre le pays.'}`,
@@ -91,23 +149,25 @@ const build = (d: CityData): CityPage => {
       },
     ],
     delivery: [
-      { fr: `Crée des zones de livraison par commune ou quartier (${d.areas.slice(0, 5).join(', ')}…) avec un prix et un délai pour chacune.`, en: `Create delivery zones by commune or area (${d.areas.slice(0, 5).join(', ')}…) with a price and a delay for each.` },
+      { fr: `Crée des zones de livraison par commune ou quartier (${a5}…) avec un prix et un délai pour chacune.`, en: `Create delivery zones by commune or area (${a5}…) with a price and a delay for each.` },
       d.tip,
       { fr: 'Confirme chaque commande par appel ou WhatsApp dans l’heure, et rappelle le client la veille ou le matin de la livraison.', en: 'Confirm every order by call or WhatsApp within the hour, and remind the customer the day before or the morning of delivery.' },
       { fr: 'Demande un repère précis dans le formulaire (carrefour, pharmacie, école) : c’est ce qui fait gagner le plus de temps au livreur.', en: 'Ask for a precise landmark in the form (junction, pharmacy, school): that is what saves the rider the most time.' },
       { fr: 'Suis ton taux de livraison par quartier : si une zone refuse beaucoup de colis, demande un petit acompte pour cette zone.', en: 'Track your delivery rate by area: if one zone refuses many parcels, ask for a small deposit there.' },
     ],
     faqs: [
-      { q: { fr: `Peut-on vendre en ligne à ${d.name} sans payer d’abonnement ?`, en: `Can I sell online in ${d.name} without a subscription?` }, a: { fr: 'Oui. Zuri est gratuit pendant le lancement, sans commission sur tes ventes. Tu crées ta boutique en quelques minutes depuis ton téléphone.', en: 'Yes. Zuri is free during launch, with no commission on your sales. You can create your store in minutes from your phone.' } },
-      { q: { fr: `Comment fixer mes frais de livraison à ${d.name} ?`, en: `How should I set delivery fees in ${d.name}?` }, a: { fr: `Pars du prix demandé par ton livreur pour chaque zone (par exemple ${a3}) et ajoute une petite marge pour les colis refusés. Sur Zuri, chaque zone a son prix, affiché automatiquement au client.`, en: `Start from your rider’s price for each zone (for example ${a3}) and add a small buffer for refused parcels. On Zuri each zone has its own price, shown automatically to the customer.` } },
-      { q: { fr: `Quels moyens de paiement proposer à ${d.name} ?`, en: `Which payment methods should I offer in ${d.name}?` }, a: { fr: mm ? `Le paiement à la livraison, plus ${mm} pour ceux qui veulent payer par téléphone.` : 'Le paiement à la livraison en priorité. Pour le paiement en ligne, il faut un prestataire de paiement qui couvre le pays.', en: mm ? `Cash on delivery, plus ${mm} for customers who want to pay by phone.` : 'Cash on delivery first. Online payment needs a payment provider that covers the country.' } },
-      { q: { fr: `Je n’ai pas de livreur à ${d.name}, comment faire ?`, en: `I have no rider in ${d.name}, what can I do?` }, a: { fr: 'Commence avec une société de livraison locale ou un livreur indépendant recommandé, teste sur quelques commandes, puis garde ceux qui livrent vite et rendent l’argent à temps.', en: 'Start with a local delivery company or a recommended independent rider, test on a few orders, then keep those who deliver fast and pay you back on time.' } },
+      freeFaq,
+      { q: { fr: `Comment fixer mes frais de livraison à ${d.name} ?`, en: `How should I set delivery fees in ${nE}?` }, a: { fr: `Pars du prix demandé par ton livreur pour chaque zone (par exemple ${a3}) et ajoute une petite marge pour les colis refusés. Sur Zuri, chaque zone a son prix, affiché automatiquement au client.`, en: `Start from your rider’s price for each zone (for example ${a3}) and add a small buffer for refused parcels. On Zuri each zone has its own price, shown automatically to the customer.` } },
+      { q: { fr: `Quels moyens de paiement proposer à ${d.name} ?`, en: `Which payment methods should I offer in ${nE}?` }, a: { fr: mm ? `Le paiement à la livraison, plus ${mm} pour ceux qui veulent payer par téléphone.` : 'Le paiement à la livraison en priorité. Pour le paiement en ligne, il faut un prestataire de paiement qui couvre le pays.', en: mm ? `Cash on delivery, plus ${mm} for customers who want to pay by phone.` : 'Cash on delivery first. Online payment needs a payment provider that covers the country.' } },
+      { q: { fr: `Je n’ai pas de livreur à ${d.name}, comment faire ?`, en: `I have no rider in ${nE}, what can I do?` }, a: { fr: 'Commence avec une société de livraison locale ou un livreur indépendant recommandé, teste sur quelques commandes, puis garde ceux qui livrent vite et rendent l’argent à temps.', en: 'Start with a local delivery company or a recommended independent rider, test on a few orders, then keep those who deliver fast and pay you back on time.' } },
     ],
   }
 }
 
-export const CITIES: CityPage[] = [...D, ...CITIES_W1_AUSTRALE, ...CITIES_W1_NORD_EST, ...CITIES_W1_PETITS].map(build)
+export const CITIES: CityPage[] = [...D, ...CITIES_W1_AUSTRALE, ...CITIES_W1_NORD_EST, ...CITIES_W1_PETITS, ...CITIES_W2_GOLFE, ...CITIES_W2_EUROPE_EST, ...CITIES_W2_EUROPE_SUD, ...CITIES_W2_LATAM, ...CITIES_W2_ASIE_SUD_EST, ...CITIES_W2_ASIE_SUD].map(build)
 export const findCity = (slug: string) => CITIES.find((c) => c.slug === slug)
+/** Nom de la ville dans la langue de la page (nom anglais s'il diffère). */
+export const cityName = (c: { name: string; nameEn?: string }, lang: Lang) => (lang === 'en' && c.nameEn ? c.nameEn : c.name)
 
 /** Données brutes d'une ville (note locale, conseil de livraison) : utilisées par les pages « métier × ville » (combos.ts). */
 export const cityNote = (slug: string) => D.find((d) => d.slug === slug)?.note

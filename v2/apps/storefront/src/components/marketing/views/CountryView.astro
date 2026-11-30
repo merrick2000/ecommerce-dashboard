@@ -5,7 +5,8 @@ import Sources from '../Sources.astro'
 import CtaBand from '../CtaBand.astro'
 import Icon from '../Icon.astro'
 import Cover from '../Cover.astro'
-import { BEST_PAGES, CITIES, COUNTRIES, GUIDES, IMG, NICHES, OG, PATHS, bestPath, cityPath, countryPath, guidePath, nichePath, t, toolPath } from '../../../content/seo'
+import { BEST_PAGES, CITIES, COUNTRIES, GUIDES, IMG, NICHES, OG, PATHS, bestPath, cityPath, countryPath, guidePath, isCodWorld, nichePath, t, toolPath } from '../../../content/seo'
+import { cityName } from '../../../content/seo/cities'
 import { TOOLS } from '../../../content/seo/tools'
 import type { CountryPage, Lang } from '../../../content/seo'
 
@@ -15,9 +16,11 @@ interface Props {
 }
 const { country: c, lang } = Astro.props
 const L = {
-  fr: { countries: 'Vendre par pays', market: `Le e-commerce ${c.inName}`, tips: `Conseils pour vendre ${c.inName}`, ideas: 'Produits souvent demandés en ligne', pay: 'Encaisser tes clients', currency: 'Devise', cities: 'Grandes villes', mm: 'Mobile Money', psps: 'Prestataires intégrés à Zuri', cod: 'Paiement à la livraison', codText: 'Disponible partout : ton client paie en recevant son colis.', none: 'Paiement à la livraison et liens de paiement', others: 'Autres pays', guides: 'Guides utiles', cityLinks: 'Vendre par ville', best: 'Comparer les plateformes', niches: 'Que vendre en ligne ?', tools: 'Outils gratuits' },
-  en: { countries: 'Sell by country', market: `E-commerce in ${c.name.en}`, tips: `Tips to sell in ${c.name.en}`, ideas: 'Products often in demand online', pay: 'Getting paid', currency: 'Currency', cities: 'Main cities', mm: 'Mobile Money', psps: 'Providers built into Zuri', cod: 'Cash on delivery', codText: 'Available everywhere: your customer pays when the parcel arrives.', none: 'Cash on delivery and payment links', others: 'Other countries', guides: 'Useful guides', cityLinks: 'Sell by city', best: 'Compare platforms', niches: 'What to sell online?', tools: 'Free tools' },
+  fr: { countries: 'Vendre par pays', market: `Le e-commerce ${c.inName}`, tips: `Conseils pour vendre ${c.inName}`, ideas: 'Produits souvent demandés en ligne', pay: 'Encaisser tes clients', currency: 'Devise', cities: 'Grandes villes', mm: 'Mobile Money', psps: 'Prestataires intégrés à Zuri', cod: 'Paiement à la livraison', codText: 'Disponible partout : ton client paie en recevant son colis.', none: 'Paiement à la livraison et liens de paiement', world: 'Paiement à la livraison. Le paiement en ligne n’est pas encore proposé dans ce pays.', others: 'Autres pays', guides: 'Guides utiles', cityLinks: 'Vendre par ville', best: 'Comparer les plateformes', niches: 'Que vendre en ligne ?', tools: 'Outils gratuits' },
+  en: { countries: 'Sell by country', market: `E-commerce in ${c.name.en}`, tips: `Tips to sell in ${c.name.en}`, ideas: 'Products often in demand online', pay: 'Getting paid', currency: 'Currency', cities: 'Main cities', mm: 'Mobile Money', psps: 'Providers built into Zuri', cod: 'Cash on delivery', codText: 'Available everywhere: your customer pays when the parcel arrives.', none: 'Cash on delivery and payment links', world: 'Cash on delivery. Online payment is not offered in this country yet.', others: 'Other countries', guides: 'Useful guides', cityLinks: 'Sell by city', best: 'Compare platforms', niches: 'What to sell online?', tools: 'Free tools' },
 }[lang]
+// Grands marchés du paiement à la livraison hors d'Afrique : pas de Mobile Money ni de paiement en ligne Zuri.
+const world = isCodWorld(c)
 const others = COUNTRIES.filter((x) => x.slug !== c.slug && x.region === c.region).slice(0, 8)
 // Liens internes variés d'un pays à l'autre (répartition du maillage) plutôt que toujours les 4 mêmes guides.
 const idx = Math.max(0, COUNTRIES.findIndex((x) => x.slug === c.slug))
@@ -79,10 +82,10 @@ const jsonLd = [
           <dd>{c.currency.code} · {t(c.currency.label, lang)}</dd>
           <dt>{L.cities}</dt>
           <dd>{c.cities.join(', ')}</dd>
-          <dt>{L.mm}</dt>
-          <dd>{c.mobileMoney.length ? c.mobileMoney.join(', ') : '-'}</dd>
+          {!world && <dt>{L.mm}</dt>}
+          {!world && <dd>{c.mobileMoney.length ? c.mobileMoney.join(', ') : '-'}</dd>}
           <dt>{L.psps}</dt>
-          <dd>{c.zuriPsps.length ? c.zuriPsps.join(', ') : L.none}</dd>
+          <dd>{c.zuriPsps.length ? c.zuriPsps.join(', ') : world ? L.world : L.none}</dd>
           <dt>{L.cod}</dt>
           <dd>{L.codText}</dd>
         </dl>
@@ -110,7 +113,7 @@ const jsonLd = [
             <ul class="mk-side-links">
               {cities.map((x) => (
                 <li>
-                  <a href={cityPath(x.slug, lang)}>{lang === 'fr' ? `Vendre en ligne à ${x.name}` : `Sell online in ${x.name}`}</a>
+                  <a href={cityPath(x.slug, lang)}>{lang === 'fr' ? `Vendre en ligne à ${x.name}` : `Sell online in ${cityName(x, 'en')}`}</a>
                 </li>
               ))}
             </ul>

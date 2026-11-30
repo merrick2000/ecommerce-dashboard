@@ -9,7 +9,10 @@ export * from './form-runtime'
 
 // ─── Énumérations ────────────────────────────────────────────────────────────
 
-export const CURRENCIES = ['XOF', 'XAF', 'GNF', 'CDF', 'NGN', 'GHS', 'KES', 'MAD', 'EUR', 'USD', 'CAD', 'TZS', 'UGX', 'RWF', 'ZMW', 'MWK', 'ETB', 'SLE', 'MZN', 'LSL'] as const
+export const CURRENCIES = ['XOF', 'XAF', 'GNF', 'CDF', 'NGN', 'GHS', 'KES', 'MAD', 'EUR', 'USD', 'CAD', 'TZS', 'UGX', 'RWF', 'ZMW', 'MWK', 'ETB', 'SLE', 'MZN', 'LSL',
+  // Vague 2 : grands marchés du paiement à la livraison (Golfe, Europe de l'Est et du Sud, Amérique latine, Asie).
+  'AED', 'SAR', 'KWD', 'QAR', 'OMR', 'BHD', 'JOD', 'RON', 'PLN', 'CZK', 'HUF', 'RSD', 'MXN', 'COP', 'CLP', 'PEN', 'GTQ',
+  'PHP', 'IDR', 'MYR', 'VND', 'THB', 'INR', 'PKR', 'BDT'] as const
 /** Devise habituelle par pays (création de boutique) ; le vendeur peut en choisir une autre. */
 export const COUNTRY_CURRENCY: Record<string, (typeof CURRENCIES)[number]> = {
   BJ: 'XOF', CI: 'XOF', SN: 'XOF', TG: 'XOF', BF: 'XOF', ML: 'XOF', NE: 'XOF', GW: 'XOF',
@@ -17,6 +20,10 @@ export const COUNTRY_CURRENCY: Record<string, (typeof CURRENCIES)[number]> = {
   GN: 'GNF', CD: 'CDF', NG: 'NGN', GH: 'GHS', KE: 'KES', MA: 'MAD',
   TZ: 'TZS', UG: 'UGX', RW: 'RWF', ZM: 'ZMW', MW: 'MWK', ET: 'ETB', SL: 'SLE', MZ: 'MZN', LS: 'LSL',
   FR: 'EUR', BE: 'EUR', CA: 'CAD',
+  AE: 'AED', SA: 'SAR', KW: 'KWD', QA: 'QAR', OM: 'OMR', BH: 'BHD', JO: 'JOD',
+  RO: 'RON', PL: 'PLN', CZ: 'CZK', HU: 'HUF', BG: 'EUR', GR: 'EUR', HR: 'EUR', RS: 'RSD', PT: 'EUR',
+  MX: 'MXN', CO: 'COP', CL: 'CLP', PE: 'PEN', EC: 'USD', GT: 'GTQ',
+  PH: 'PHP', ID: 'IDR', MY: 'MYR', VN: 'VND', TH: 'THB', IN: 'INR', PK: 'PKR', BD: 'BDT',
 }
 export const currencySchema = z.enum(CURRENCIES)
 export type Currency = z.infer<typeof currencySchema>
@@ -27,6 +34,11 @@ export const COUNTRY_TIMEZONES: Record<string, string> = {
   NE: 'Africa/Niamey', GN: 'Africa/Conakry', CM: 'Africa/Douala', GA: 'Africa/Libreville', CG: 'Africa/Brazzaville', CD: 'Africa/Kinshasa',
   NG: 'Africa/Lagos', GH: 'Africa/Accra', KE: 'Africa/Nairobi', RW: 'Africa/Kigali', TZ: 'Africa/Dar_es_Salaam', UG: 'Africa/Kampala',
   MA: 'Africa/Casablanca', FR: 'Europe/Paris', BE: 'Europe/Brussels', CA: 'America/Toronto', US: 'America/New_York',
+  AE: 'Asia/Dubai', SA: 'Asia/Riyadh', KW: 'Asia/Kuwait', QA: 'Asia/Qatar', OM: 'Asia/Muscat', BH: 'Asia/Bahrain', JO: 'Asia/Amman',
+  RO: 'Europe/Bucharest', PL: 'Europe/Warsaw', CZ: 'Europe/Prague', HU: 'Europe/Budapest', BG: 'Europe/Sofia', GR: 'Europe/Athens',
+  HR: 'Europe/Zagreb', RS: 'Europe/Belgrade', PT: 'Europe/Lisbon', MX: 'America/Mexico_City', CO: 'America/Bogota', CL: 'America/Santiago',
+  PE: 'America/Lima', EC: 'America/Guayaquil', GT: 'America/Guatemala', PH: 'Asia/Manila', ID: 'Asia/Jakarta', MY: 'Asia/Kuala_Lumpur',
+  VN: 'Asia/Ho_Chi_Minh', TH: 'Asia/Bangkok', IN: 'Asia/Kolkata', PK: 'Asia/Karachi', BD: 'Asia/Dhaka',
 }
 export const timezoneForCountry = (country: string) => COUNTRY_TIMEZONES[country.toUpperCase()] ?? 'Africa/Lagos'
 export const timezoneSchema = z.string().refine((tz) => {

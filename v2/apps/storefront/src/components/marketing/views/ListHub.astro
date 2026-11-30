@@ -4,7 +4,7 @@ import MarketingLayout from '../MarketingLayout.astro'
 import CtaBand from '../CtaBand.astro'
 import Icon from '../Icon.astro'
 import { COUNTRIES, PATHS, cityPath, nichePath, t } from '../../../content/seo'
-import { CITIES } from '../../../content/seo/cities'
+import { CITIES, cityName } from '../../../content/seo/cities'
 import { NICHES } from '../../../content/seo/niches'
 import type { Lang } from '../../../content/seo'
 
@@ -16,8 +16,8 @@ const { kind, lang } = Astro.props
 const other: Lang = lang === 'fr' ? 'en' : 'fr'
 const M = {
   cities: {
-    fr: { label: 'Vendre par ville', title: 'Vendre en ligne dans ta ville : Abidjan, Dakar, Cotonou, Douala… | Zuri', description: 'Guides pour vendre en ligne ville par ville en Afrique : zones de livraison par quartier, paiement à la livraison, Mobile Money.', h1: 'Vendre en ligne dans ta ville', intro: 'Zones de livraison quartier par quartier, moyens de paiement et conseils de terrain, pour les grandes villes d’Afrique.' },
-    en: { label: 'Sell by city', title: 'Sell online in your city: Lagos, Accra, Nairobi, Abidjan… | Zuri', description: 'City by city guides to selling online in Africa: delivery zones by area, cash on delivery, Mobile Money.', h1: 'Sell online in your city', intro: 'Delivery zones area by area, payment methods and field tips for Africa’s major cities.' },
+    fr: { label: 'Vendre par ville', title: 'Vendre en ligne dans ta ville : Abidjan, Dakar, Cotonou, Douala… | Zuri', description: 'Guides pour vendre en ligne ville par ville, en Afrique et dans les grands marchés du paiement à la livraison : zones de livraison par quartier, paiement à la livraison.', h1: 'Vendre en ligne dans ta ville', intro: 'Zones de livraison quartier par quartier, moyens de paiement et conseils de terrain, pour les grandes villes d’Afrique, du Golfe, d’Europe, d’Amérique latine et d’Asie.' },
+    en: { label: 'Sell by city', title: 'Sell online in your city: Lagos, Accra, Nairobi, Abidjan… | Zuri', description: 'City by city guides to selling online in Africa and the major cash on delivery markets: delivery zones by area, cash on delivery.', h1: 'Sell online in your city', intro: 'Delivery zones area by area, payment methods and field tips for major cities in Africa, the Gulf, Europe, Latin America and Asia.' },
   },
   niches: {
     fr: { label: 'Vendre par métier', title: 'Vendre en ligne par métier : vêtements, cosmétiques, perruques… | Zuri', description: 'Guides pratiques pour vendre en ligne selon ton type de produit : photos, prix, packs, livraison et règles publicitaires à respecter.', h1: 'Vendre en ligne selon ton métier', intro: 'Chaque type de produit a ses règles : photos, tailles, packs, risques de refus et pubs autorisées. Choisis le tien.' },
@@ -45,7 +45,7 @@ const groups = COUNTRIES.map((c) => ({ c, cities: CITIES.filter((x) => x.country
               {g.cities.map((c) => (
                 <a class="mk-card" href={cityPath(c.slug, lang)}>
                   <span class="mk-card-kicker">{c.areas.slice(0, 3).join(' · ')}</span>
-                  <span class="mk-card-title">{lang === 'fr' ? `Vendre en ligne à ${c.name}` : `Sell online in ${c.name}`}</span>
+                  <span class="mk-card-title">{lang === 'fr' ? `Vendre en ligne à ${c.name}` : `Sell online in ${cityName(c, 'en')}`}</span>
                 </a>
               ))}
             </div>

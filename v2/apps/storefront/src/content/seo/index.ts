@@ -7,6 +7,7 @@ import type { L10n, Lang } from './types'
 
 export { ALTERNATIVES, COMPARISONS, COUNTRIES, GUIDES }
 export type * from './types'
+export { AFRICAN_REGIONS, COD_WORLD_REGIONS, isAfrican, isCodWorld } from './types'
 
 export const t = (v: L10n, lang: Lang) => v[lang] || v.fr
 
@@ -156,6 +157,10 @@ export const REGION_LABEL: Record<string, L10n> = {
   'afrique-australe': { fr: 'Afrique australe', en: 'Southern Africa' },
   'ocean-indien': { fr: 'Océan Indien', en: 'Indian Ocean' },
   diaspora: { fr: 'Diaspora', en: 'Diaspora' },
+  'moyen-orient': { fr: 'Golfe et Moyen-Orient', en: 'Gulf and Middle East' },
+  europe: { fr: 'Europe de l’Est et du Sud', en: 'Eastern and Southern Europe' },
+  'amerique-latine': { fr: 'Amérique latine', en: 'Latin America' },
+  asie: { fr: 'Asie', en: 'Asia' },
 }
 
 export const GUIDE_CATEGORY_LABEL: Record<string, L10n> = {

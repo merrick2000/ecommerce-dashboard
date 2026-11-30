@@ -93,9 +93,13 @@ const DIAL: Record<string, string> = {
   MG: '261', RW: '250', BI: '257', KE: '254', UG: '256', TZ: '255', NG: '234', GH: '233', SL: '232', LR: '231', GM: '220', GW: '245', MA: '212', TN: '216',
   DZ: '213', EG: '20', ZA: '27', ZM: '260', ZW: '263', CV: '238', MR: '222', DJ: '253', KM: '269', GQ: '240', ET: '251', SD: '249', AO: '244', MZ: '258',
   MW: '265', FR: '33', BE: '32', CH: '41', CA: '1', US: '1', GB: '44',
+  AE: '971', SA: '966', KW: '965', QA: '974', OM: '968', BH: '973', JO: '962', RO: '40', PL: '48', CZ: '420', HU: '36', BG: '359', GR: '30',
+  HR: '385', RS: '381', PT: '351', MX: '52', CO: '57', CL: '56', PE: '51', EC: '593', GT: '502', PH: '63', ID: '62', MY: '60', VN: '84',
+  TH: '66', IN: '91', PK: '92', BD: '880',
 }
 /** Pays où le 0 initial du numéro national disparaît dans le format international (ex. 0803… au Nigeria → 234803…). */
-const TRUNK_ZERO = new Set(['NG', 'GH', 'KE', 'UG', 'TZ', 'ZA', 'MA', 'TN', 'DZ', 'EG', 'FR', 'BE', 'CH', 'RW', 'ZM', 'ZW', 'MW', 'MZ', 'ET', 'SD', 'SL', 'LR', 'GB'])
+const TRUNK_ZERO = new Set(['NG', 'GH', 'KE', 'UG', 'TZ', 'ZA', 'MA', 'TN', 'DZ', 'EG', 'FR', 'BE', 'CH', 'RW', 'ZM', 'ZW', 'MW', 'MZ', 'ET', 'SD', 'SL', 'LR', 'GB',
+  'AE', 'SA', 'JO', 'RO', 'BG', 'HR', 'RS', 'EC', 'PH', 'ID', 'MY', 'VN', 'TH', 'IN', 'PK', 'BD'])
 
 /** Numéro au format international sans + ni espaces (ex. 22997000000), à partir du numéro saisi et du pays. */
 export function phoneForMeta(phone: string | null | undefined, country: string | null | undefined): string | undefined {
@@ -109,6 +113,7 @@ export function phoneForMeta(phone: string | null | undefined, country: string |
   const dial = DIAL[cc]
   if (!dial || digits.startsWith(dial)) return digits
   if (TRUNK_ZERO.has(cc) && digits.startsWith('0')) digits = digits.slice(1)
+  else if (cc === 'HU' && digits.startsWith('06')) digits = digits.slice(2)
   return dial + digits
 }
 
