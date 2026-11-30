@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto'
 import type { Context } from 'hono'
 import type { AppEnv } from '../lib/context'
 import { HttpError } from '../lib/errors'
+import { toEnglish, wantsEnglish } from '../lib/error-messages'
 
 interface Task {
   storeId: string
@@ -33,13 +34,16 @@ export function startTask(c: Context<AppEnv>, work: () => Promise<unknown>, okSt
   const id = `tsk_${randomBytes(12).toString('base64url')}`
   const task: Task = { storeId: c.get('store').id, userId: c.get('user').id, status: 'pending', httpStatus: 202, createdAt: Date.now() }
   tasks.set(id, task)
+  // Langue du tableau de bord lue tout de suite : le résultat est lu plus tard, par une autre requête.
+  const en = wantsEnglish(c)
+  const msg = (message: string, code: string) => (en ? toEnglish(message, code) : message)
   void work().then(
     (result) => Object.assign(task, { status: 'done', httpStatus: okStatus, result }),
     (e: unknown) => {
-      if (e instanceof HttpError) Object.assign(task, { status: 'error', httpStatus: e.status, error: { message: e.message, code: e.code ?? 'error' } })
+      if (e instanceof HttpError) Object.assign(task, { status: 'error', httpStatus: e.status, error: { message: msg(e.message, e.code ?? 'error'), code: e.code ?? 'error' } })
       else {
         console.error('[tâche]', e)
-        Object.assign(task, { status: 'error', httpStatus: 500, error: { message: 'Une erreur est survenue. Réessayez.', code: 'internal' } })
+        Object.assign(task, { status: 'error', httpStatus: 500, error: { message: msg('Une erreur est survenue. Réessayez.', 'internal'), code: 'internal' } })
       }
     },
   )
