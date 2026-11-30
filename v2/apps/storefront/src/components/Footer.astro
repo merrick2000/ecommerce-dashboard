@@ -3,11 +3,21 @@ import { dict } from '../lib/i18n'
 import type { PublicStore } from '../lib/types'
 
 interface Props {
-  store: Pick<PublicStore, 'name' | 'supportPhone' | 'supportEmail' | 'locale'>
+  store: Pick<PublicStore, 'name' | 'supportPhone' | 'supportEmail' | 'locale'> & Partial<Pick<PublicStore, 'slug' | 'branding'>>
 }
 const { store } = Astro.props
 const t = dict(store.locale).footer
 const tel = store.supportPhone?.replace(/[^\d+]/g, '')
+// Mention Zuri : affichée par défaut (si l'API ne dit rien), retirable avec la formule Pro ou Business.
+const showBranding = store.branding?.show !== false
+const brandingUrl = (() => {
+  const u = new URL('https://zurisell.store/')
+  if (store.branding?.ref) u.searchParams.set('ref', store.branding.ref)
+  u.searchParams.set('utm_source', 'boutique')
+  u.searchParams.set('utm_medium', 'mention')
+  if (store.slug) u.searchParams.set('utm_campaign', store.slug)
+  return u.toString()
+})()
 ---
 
 <footer class="foot">
@@ -27,5 +37,15 @@ const tel = store.supportPhone?.replace(/[^\d+]/g, '')
     }
     <p class="legal">{t.meta}</p>
     <p class="legal">© {new Date().getFullYear()} {store.name}. {t.rights}</p>
+    {
+      showBranding && (
+        <a class="made-with" href={brandingUrl} target="_blank" rel="noopener" title={t.madeWithTitle}>
+          <span class="made-with-mark" aria-hidden="true">Z</span>
+          <span>
+            {t.madeWith} <strong>Zuri</strong>
+          </span>
+        </a>
+      )
+    }
   </div>
 </footer>

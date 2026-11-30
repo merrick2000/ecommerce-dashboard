@@ -33,6 +33,8 @@ const fr = {
     secure: 'Paiement sécurisé',
     support: 'Service client',
     rights: 'Tous droits réservés.',
+    madeWith: 'Boutique créée avec',
+    madeWithTitle: 'Crée toi aussi ta boutique avec Zuri',
     meta: 'Ce site ne fait pas partie de Facebook ni de Meta Platforms, Inc. et n’est en aucun cas approuvé par Facebook. Facebook est une marque déposée de Meta Platforms, Inc.',
   },
   form: {
@@ -222,6 +224,8 @@ const en: Dict = {
     secure: 'Secure payment',
     support: 'Customer service',
     rights: 'All rights reserved.',
+    madeWith: 'Store built with',
+    madeWithTitle: 'Build your own store with Zuri',
     meta: 'This site is not part of Facebook or Meta Platforms, Inc. and is not endorsed by Facebook in any way. Facebook is a trademark of Meta Platforms, Inc.',
   },
   form: {

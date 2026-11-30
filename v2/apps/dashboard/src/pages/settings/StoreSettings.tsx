@@ -1,7 +1,9 @@
 import { CURRENCIES, LOCALES, storeUpdateSchema } from '@zuri/shared'
 import { useState, type FormEvent } from 'react'
 import { useToast } from '@/components/Toast'
-import { Button, Card, ErrorState, Input, Select, Skeleton } from '@/components/ui'
+import { Button, Card, ErrorState, Input, Select, Skeleton, Switch } from '@/components/ui'
+import { Link } from 'react-router'
+import { Lock } from 'lucide-react'
 import { useStoreInfo, useUpdateStore } from '@/hooks/resources'
 import { serverErrors, strOrNull, validate, type Errors } from '@/lib/form'
 import { COUNTRIES, CURRENCY_NAME } from '@/lib/labels'
@@ -21,6 +23,7 @@ const toForm = (s: Store) => ({
   customDomain: s.customDomain ?? '',
   supportPhone: s.supportPhone ?? '',
   supportEmail: s.supportEmail ?? '',
+  hideBranding: Boolean(s.hideBranding),
 })
 
 function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
@@ -94,6 +97,34 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
             <Input label={t('Téléphone', 'Phone')} optional type="tel" inputMode="tel" value={form.supportPhone} onChange={(e) => set({ supportPhone: e.target.value })} error={errors.supportPhone} />
             <Input label={t('Email', 'Email')} optional type="email" value={form.supportEmail} onChange={(e) => set({ supportEmail: e.target.value })} error={errors.supportEmail} />
           </div>
+        </Card>
+
+        <Card
+          collapsible
+          title={t('Mention Zuri', 'Zuri badge')}
+          description={t('Petite mention « Boutique créée avec Zuri » en bas de vos pages. Elle porte votre lien de parrainage : une boutique créée depuis ce lien vous est attribuée.', 'Small "Store built with Zuri" badge at the bottom of your pages. It carries your referral link: a store created from it is credited to you.')}
+          actions={
+            <Switch
+              checked={!form.hideBranding}
+              onChange={(on) => set({ hideBranding: !on })}
+              disabled={!store.brandingRemovable && !form.hideBranding}
+              ariaLabel={t('Afficher la mention Zuri', 'Show the Zuri badge')}
+            />
+          }
+        >
+          {store.brandingRemovable ? (
+            <p className="text-[13px] text-muted">{form.hideBranding ? t('La mention est retirée de toutes vos pages.', 'The badge is removed from all your pages.') : t('La mention est affichée. Désactivez-la pour la retirer de toutes vos pages.', 'The badge is shown. Turn it off to remove it from all your pages.')}</p>
+          ) : (
+            <p className="flex items-start gap-2 text-[13px] text-muted">
+              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                {t('Retirer la mention est inclus à partir de la formule Pro.', 'Removing the badge is included from the Pro plan.')}{' '}
+                <Link to="/billing" className="font-medium text-accent hover:underline">
+                  {t('Voir les formules', 'See plans')}
+                </Link>
+              </span>
+            </p>
+          )}
         </Card>
       </fieldset>
       {canEdit && <SaveBar submit dirty={dirty} saving={update.isPending} onDiscard={() => setForm(toForm(store))} />}

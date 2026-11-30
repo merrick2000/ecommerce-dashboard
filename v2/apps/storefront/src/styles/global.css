@@ -1742,6 +1742,41 @@ textarea.input {
   font-size: 0.75rem;
   line-height: 1.5;
 }
+/* Mention « Boutique créée avec Zuri » : discrète, centrée, en bas de page. */
+.foot:where(:not(.custom-page *)) .made-with {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 7px;
+  margin: 18px auto 0;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-decoration: none;
+  transition: border-color 0.15s, color 0.15s;
+}
+.foot:where(:not(.custom-page *)) .made-with:hover {
+  border-color: currentColor;
+  color: var(--fg);
+}
+.foot:where(:not(.custom-page *)) .made-with strong {
+  color: var(--fg);
+  font-weight: 700;
+}
+.made-with-mark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: #f59e0b;
+  color: #1c1917;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
 @media (min-width: 1024px) {
   .foot:where(:not(.custom-page *)) {
     padding-bottom: 32px;

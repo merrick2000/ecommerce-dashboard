@@ -686,6 +686,8 @@ export const storeUpdateSchema = storeCreateSchema.omit({ kind: true }).partial(
   subdomain: slug.nullable().optional(),
   /** Domaine personnalisé tel que saisi (« https://www.maboutique.com/ » accepté) : nettoyé et contrôlé par le serveur. */
   customDomain: z.string().trim().max(300).nullable().optional(),
+  /** Retirer la mention « Boutique créée avec Zuri » (formule Pro ou Business). */
+  hideBranding: z.boolean().optional(),
   supportPhone: phone.nullable().optional(),
   supportEmail: z.string().email().nullable().optional(),
   timezone: timezoneSchema.optional(),
@@ -1220,16 +1222,17 @@ export interface PlanDef {
   priceXof: number
   /** Limites (null = illimité). */
   limits: { stores: number | null; products: number | null; ordersPerMonth: number | null; members: number | null }
-  features: { onlinePayments: boolean; aiImport: boolean; team: boolean; capi: boolean }
+  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. */
+  features: { onlinePayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
   highlight?: boolean
 }
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, aiImport: false, team: false, capi: true } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
 }
 export const BILLING_MONTHS = [1, 12] as const
 export const priceFor = (plan: PlanId, months: number) => (months >= 12 ? PLANS[plan].priceXof * 10 : PLANS[plan].priceXof * months)

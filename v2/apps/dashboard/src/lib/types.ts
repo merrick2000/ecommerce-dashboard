@@ -36,6 +36,10 @@ export interface Store {
   /** Dernier état lu chez Cloudflare (nom d'hôte, certificat, erreurs, enregistrement TXT de secours). */
   customDomainState?: { status: string; ssl: string; errors: string[]; txt: { name: string; value: string } | null; dns?: string | null; checkedAt: string } | null
   customDomainsEnabled?: boolean
+  /** Mention « Boutique créée avec Zuri » retirée par le vendeur. */
+  hideBranding?: boolean
+  /** La formule du propriétaire permet-elle de retirer la mention (Pro, Business) ? */
+  brandingRemovable?: boolean
   customDomainSetup?: { target: string; apex: boolean; recordName: string; recordType: 'CNAME'; wwwAlternative: string | null } | null
   currency: Currency
   locale: 'fr' | 'en'

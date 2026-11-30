@@ -211,6 +211,13 @@
       "when": 1796002750796,
       "tag": "0029_ui_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796006670584,
+      "tag": "0030_hide_branding",
+      "breakpoints": true
     }
   ]
 }

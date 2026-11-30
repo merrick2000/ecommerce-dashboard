@@ -26,6 +26,8 @@ export interface PublicStore {
   supportEmail?: string | null
   /** Adresse officielle de la boutique (domaine perso vérifié ou sous-domaine) : canonique et redirections. */
   canonicalHost?: string
+  /** Mention « Boutique créée avec Zuri » : affichée ou non, et code de parrainage du propriétaire pour le lien. */
+  branding?: { show: boolean; ref: string | null }
 }
 
 export interface Zone {

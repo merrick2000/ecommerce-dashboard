@@ -35,7 +35,7 @@ import { zoneRoutes } from './zones'
 import { rotateIntegrationSecret } from './integrations'
 import { env } from '../lib/env'
 import { HttpError } from '../lib/errors'
-import { assertWithinLimit, countOwnedStores, planForUser } from '../services/platform'
+import { assertWithinLimit, countOwnedStores, planForStore, planForUser } from '../services/platform'
 
 export const DEFAULT_CHECKOUT = checkoutSettingsSchema.parse({})
 
@@ -77,7 +77,11 @@ function assertOwner(c: { get: (k: 'access' | 'user') => any }) {
 }
 
 const storeScoped = new Hono<AppEnv>()
-  .get('/', (c) => c.json(storeView(c.get('store'))))
+  .get('/', async (c) => {
+    const store = c.get('store')
+    // Mention « Boutique créée avec Zuri » : peut-elle être retirée avec la formule du propriétaire ?
+    return c.json({ ...storeView(store), brandingRemovable: (await planForStore(store.id)).features.removeBranding })
+  })
   /** Mettre la boutique en pause : la page reste visible avec un message, les commandes sont refusées. */
   .post('/pause', v('json', storePauseSchema), async (c) => {
     assertOwner(c)
@@ -107,6 +111,8 @@ const storeScoped = new Hono<AppEnv>()
     const store = c.get('store')
     const input = c.req.valid('json')
     await assertUnique(input, store.id)
+    const plan = await planForStore(store.id)
+    if (input.hideBranding && !plan.features.removeBranding) throw new HttpError(403, 'Retirer la mention Zuri est inclus à partir de la formule Pro', 'plan_feature')
     const { customDomain: rawDomain, ...rest } = input
     // Domaine personnalisé : nettoyé, puis déclaré à Cloudflare (ou retiré) s'il change.
     const domain = rawDomain === undefined ? undefined : rawDomain ? normalizeDomain(rawDomain) : null
@@ -114,7 +120,7 @@ const storeScoped = new Hono<AppEnv>()
     let [row] = Object.keys(rest).length ? await db.update(stores).set(rest).where(eq(stores.id, store.id)).returning() : [store]
     if (domain !== undefined && domain !== store.customDomain) row = await setCustomDomain(row ?? store, domain)
     await logActivity(c, { entityType: 'store', entityId: store.id, entityLabel: row?.name ?? store.name, action: 'updated', message: `Réglages de la boutique modifiés (${Object.keys(input).join(', ')})` })
-    return c.json(row ? storeView(row) : null)
+    return c.json(row ? { ...storeView(row), brandingRemovable: plan.features.removeBranding } : null)
   })
   /** Domaine personnalisé : relit l'état chez Cloudflare (bouton « Vérifier maintenant »). */
   .post('/domain/check', requirePermission('store.settings'), async (c) => {

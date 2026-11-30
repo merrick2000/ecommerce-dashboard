@@ -249,6 +249,8 @@ export const stores = pgTable('stores', {
   pausedAt: ts('paused_at'),
   /** Message affiché aux visiteurs pendant la pause. */
   pauseMessage: varchar('pause_message', { length: 300 }),
+  /** Mention « Boutique créée avec Zuri » retirée (prise en compte seulement si la formule le permet). */
+  hideBranding: boolean('hide_branding').notNull().default(false),
   closedAt: ts('closed_at'),
   /** Portefeuille (produits digitaux) : Zuri encaisse pour la boutique et lui reverse ; ouvert par le super admin. */
   walletEnabled: boolean('wallet_enabled').notNull().default(false),

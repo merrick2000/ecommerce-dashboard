@@ -18,7 +18,8 @@ import { answerFunnelOffer, createPublicOrder, normalizePhone } from '../service
 import { arrivalEvent } from '../jobs/handlers'
 import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
-import { storeCartAllowed, storeOnlinePayments } from '../services/platform'
+import { planForStore, storeCartAllowed, storeOnlinePayments, storeOwner } from '../services/platform'
+import { referralCodeFor } from '../services/referrals'
 import { displayPrice, evaluatePromoCode } from '../services/pricing'
 import { publicUrl, signedUrl } from '../services/storage'
 import { storeCatalog } from '../services/catalog-feed'
@@ -65,7 +66,33 @@ async function storeBySlug(slug: string) {
 
 /** Adresse officielle d'une boutique (une seule URL par contenu) : domaine perso vérifié, sinon son sous-domaine. */
 const canonicalHost = (s: typeof stores.$inferSelect) => (s.customDomain && s.customDomainVerifiedAt ? s.customDomain : `${s.subdomain || s.slug}.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
-const publicStore = (s: typeof stores.$inferSelect) => ({ id: s.id, status: s.status, pauseMessage: s.pauseMessage, name: s.name, slug: s.slug, currency: s.currency, locale: s.locale, country: s.country, supportPhone: s.supportPhone, supportEmail: s.supportEmail, canonicalHost: canonicalHost(s) })
+const publicStoreBase = (s: typeof stores.$inferSelect) => ({ id: s.id, status: s.status, pauseMessage: s.pauseMessage, name: s.name, slug: s.slug, currency: s.currency, locale: s.locale, country: s.country, supportPhone: s.supportPhone, supportEmail: s.supportEmail, canonicalHost: canonicalHost(s) })
+
+/**
+ * Mention « Boutique créée avec Zuri » en bas de la boutique : affichée sauf si le vendeur l'a retirée ET que sa
+ * formule le permet (Pro, Business). Le lien porte le code de parrainage du propriétaire : une inscription venue
+ * de sa boutique lui est attribuée. Mis en cache 5 minutes par boutique.
+ */
+const brandingCache = new Map<string, { at: number; value: { show: boolean; ref: string | null } }>()
+async function brandingFor(s: typeof stores.$inferSelect) {
+  // Clé avec le réglage du vendeur : le changer s'applique tout de suite.
+  const key = `${s.id}:${s.hideBranding}`
+  const hit = brandingCache.get(key)
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.value
+  let show = true
+  let ref: string | null = null
+  try {
+    const owner = await storeOwner(s.id)
+    if (s.hideBranding) show = !(await planForStore(s.id)).features.removeBranding
+    if (show && owner) ref = await referralCodeFor(owner.id)
+  } catch {
+    /* en cas d'erreur, la mention reste affichée sans parrainage */
+  }
+  const value = { show, ref }
+  brandingCache.set(key, { at: Date.now(), value })
+  return value
+}
+const publicStore = async (s: typeof stores.$inferSelect) => ({ ...publicStoreBase(s), branding: await brandingFor(s) })
 
 /**
  * Données publiques des liens d'un produit : contenu du pack et offres du tunnel
@@ -140,7 +167,7 @@ export const publicRoutes = new Hono<AppEnv>()
   .get('/stores/:slug/catalog', async (c) => {
     const store = await storeBySlug(c.req.param('slug'))
     c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=900')
-    return c.json({ store: publicStore(store), items: store.status === 'active' ? await storeCatalog(store) : [] })
+    return c.json({ store: await publicStore(store), items: store.status === 'active' ? await storeCatalog(store) : [] })
   })
   .get('/stores/:slug', async (c) => {
     const store = await storeBySlug(c.req.param('slug'))
@@ -152,7 +179,7 @@ export const publicRoutes = new Hono<AppEnv>()
       : new Set<string>()
     c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
     return c.json({
-      store: publicStore(store),
+      store: await publicStore(store),
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       cartEnabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)),
       products: rows.map((p) => ({ id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(p, store.currency) })),
@@ -225,7 +252,7 @@ export const publicRoutes = new Hono<AppEnv>()
     const { bundle, funnel } = await publicLinks(store, product)
     c.header('Cache-Control', preview ? 'private, no-store' : 'public, max-age=30, stale-while-revalidate=120')
     return c.json({
-      store: publicStore(store),
+      store: await publicStore(store),
       preview,
       product: {
         id: product.id,
@@ -315,7 +342,7 @@ export const publicRoutes = new Hono<AppEnv>()
     return c.json({
       orderNumber: order.orderNumber,
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
-      store: store ? publicStore(store) : null,
+      store: store ? await publicStore(store) : null,
       customerName: order.customerName,
       items,
       subtotal: order.subtotal,
