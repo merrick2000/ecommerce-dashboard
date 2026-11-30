@@ -473,6 +473,9 @@ export async function backfillPoCharged(order: Order): Promise<void> {
  * Numéro WhatsApp du vendeur au format international (chiffres seuls), à partir du téléphone de la boutique.
  * Sans « + », l'indicatif du pays de la boutique est ajouté ; au moindre doute, rien (jamais un numéro faux).
  */
+const KEEP_ZERO: Record<string, number> = { BJ: 10, CI: 10, CG: 9, BF: 8 }
+const DROP_ZERO: Record<string, number> = { KE: 9, GH: 9, CD: 9, MW: 9, RW: 9, TZ: 9, UG: 9, ZM: 9, NG: 10, GA: 8, SL: 8 }
+
 export function sellerWhatsapp(phone: string | null | undefined, country: string): string | null {
   if (!phone?.trim()) return null
   const digits = phone.replace(/\D/g, '')
@@ -480,8 +483,10 @@ export function sellerWhatsapp(phone: string | null | undefined, country: string
   let out: string | null = null
   if (phone.trim().startsWith('+') || digits.startsWith('00')) out = digits.replace(/^00/, '')
   else if (dial && digits.startsWith(dial) && digits.length >= dial.length + 8) out = digits
-  // Bénin (01…, depuis 2024) et Côte d'Ivoire (10 chiffres, depuis 2021) : le 0 fait partie du numéro.
-  else if (dial && ((country === 'BJ' && digits.startsWith('01')) || (country === 'CI' && digits.length === 10))) out = dial + digits
+  // Le 0 fait partie du numéro : Bénin (01…, 10 chiffres), Côte d'Ivoire (10), Congo (9), Burkina (8).
+  else if (dial && digits.startsWith('0') && KEEP_ZERO[country] === digits.length) out = dial + digits
+  // Le 0 est un préfixe national à retirer (longueur nationale sans le 0) : Kenya 0724800513 → 254724800513.
+  else if (dial && digits.startsWith('0') && DROP_ZERO[country] === digits.length - 1) out = dial + digits.slice(1)
   else if (dial && !digits.startsWith('0')) out = dial + digits
   return out && /^[1-9]\d{7,14}$/.test(out) ? out : null
 }
