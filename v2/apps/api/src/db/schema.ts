@@ -775,6 +775,8 @@ export const leads = pgTable(
     email: varchar('email', { length: 255 }),
     phone: varchar('phone', { length: 30 }),
     name: varchar('name', { length: 120 }),
+    /** Pays de la visite (adresse IP) : langue des relances quand il n'y a pas de numéro. */
+    country: varchar('country', { length: 2 }),
     source: varchar('source', { length: 20 }).notNull().default('checkout'),
     reminderCount: smallint('reminder_count').notNull().default(0),
     lastRemindedAt: ts('last_reminded_at'),

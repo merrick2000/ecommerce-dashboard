@@ -20,6 +20,7 @@ import { env } from '../lib/env'
 import { badRequest, conflict, HttpError, notFound } from '../lib/errors'
 import { markOrderPaid } from './orders'
 import { phoneCountry } from './order-insights'
+import { buyerLang } from '@zuri/shared/lang'
 import { DIAL } from './notify'
 
 export interface PoAccount {
@@ -159,7 +160,9 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
   if (order.paymentMethod === 'external') throw badRequest('Cette commande se paie sur une plateforme externe', 'external_order')
   const acc = await poAccount(store.id)
   if (!acc) throw badRequest('Le paiement en ligne n’est pas activé pour cette boutique', 'payments_disabled')
-  const out = (s: PoSession) => ({ paid: false as const, sessionId: s.id, url: s.url, mode: acc.settings.widgetMode, locale: acc.settings.locale ?? store.locale ?? null })
+  // Langue de la page de paiement : celle choisie par le marchand, sinon celle du pays du client (numéro).
+  const payLocale = acc.settings.locale ?? buyerLang({ phone: order.customerPhone, storeCountry: store.country, storeLocale: store.locale })
+  const out = (s: PoSession) => ({ paid: false as const, sessionId: s.id, url: s.url, mode: acc.settings.widgetMode, locale: payLocale })
 
   if (order.poSessionId) {
     try {
@@ -208,7 +211,7 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
         success_url: `${orderPageUrl(store.slug, order.accessToken)}?session={SESSION_ID}`,
         // Paiement abandonné : retour sur la page de vente du produit, pas sur la commande en attente.
         cancel_url: mainProduct ? checkoutPageUrl(store.slug, mainProduct) : orderPageUrl(store.slug, order.accessToken),
-        ...(s.locale ? { locale: s.locale } : {}),
+        locale: payLocale,
         ...(allowed.length ? { allowed_countries: allowed } : {}),
         ...(s.allowedOperators.length ? { allowed_operators: s.allowedOperators } : {}),
         ...(defaultCountry ? { default_country: defaultCountry } : {}),

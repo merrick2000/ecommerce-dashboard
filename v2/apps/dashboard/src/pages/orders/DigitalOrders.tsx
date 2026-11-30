@@ -3,6 +3,7 @@
  * Ce qui compte : le paiement (payées, en attente, refusées, remboursées), les paniers abandonnés,
  * et les actions utiles (renvoyer l'accès, copier le lien, relancer un paiement, relancer un panier).
  */
+import { ct, customerLang } from '@/lib/customer-lang'
 import { FxHint } from '@/components/FxHint'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, BellOff, CheckCheck, ChevronLeft, ChevronRight, Copy, Download, LayoutGrid, List, Mail, MessageCircle, RotateCcw, Search, ShoppingBag, Table2, X } from 'lucide-react'
@@ -56,6 +57,7 @@ interface Lead {
   name: string | null
   email: string | null
   phone: string | null
+  country?: string | null
   productName: string | null
   price: number | null
   productUrl: string | null
@@ -119,7 +121,8 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
     const first = order.customerName?.split(' ')[0] ?? ''
     const link = wa(
       order.customerPhone,
-      t(
+      ct(
+        customerLang(order.customerPhone),
         `Bonjour ${first}, votre commande ${order.orderNumber} chez ${storeName} vous attend (${money(order.total, order.currency)}). Vous pouvez finaliser votre paiement ici : ${url}`,
         `Hello ${first}, your order ${order.orderNumber} from ${storeName} is waiting for you (${money(order.total, order.currency)}). You can complete your payment here: ${url}`,
       ),
@@ -347,7 +350,8 @@ function CartsList({ q, view }: { q: string; view: 'cards' | 'compact' | 'table'
   const total = list.data.total
   const cartText = (l: Lead) => {
     const first = l.name?.split(' ')[0] ?? ''
-    return t(
+    return ct(
+      customerLang(l.phone, l.country),
       `Bonjour ${first}, vous étiez sur le point de commander « ${l.productName ?? 'notre produit'} » chez ${store?.name ?? 'nous'}. Il est toujours disponible ici : ${l.productUrl ?? ''}`,
       `Hello ${first}, you were about to order "${l.productName ?? 'our product'}" from ${store?.name ?? 'us'}. It is still available here: ${l.productUrl ?? ''}`,
     )

@@ -4,6 +4,7 @@
  * La relance WhatsApp se fait depuis le tableau de bord (lien wa.me avec le lien de la page de vente).
  * Un membre limité à certains produits ne voit que les paniers de ses produits.
  */
+import { buyerLang } from '@zuri/shared/lang'
 import { and, desc, eq, ilike, inArray, isNotNull, isNull, or, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -50,6 +51,7 @@ export const leadRoutes = new Hono<AppEnv>()
         name: lead.name,
         email: lead.email,
         phone: lead.phone,
+        country: lead.country,
         productId: lead.productId,
         productName,
         price,
@@ -74,7 +76,7 @@ export const leadRoutes = new Hono<AppEnv>()
     if (!row.lead.email) throw badRequest('Pas d’email pour ce client : relance-le par WhatsApp', 'no_email')
     if (!row.lead.productId) throw badRequest('Produit supprimé', 'no_product')
     const step = Math.min(row.lead.reminderCount + 1, 3)
-    const en = store.locale === 'en'
+    const en = buyerLang({ phone: row.lead.phone, country: row.lead.country, storeCountry: store.country, storeLocale: store.locale }) === 'en'
     const mail = abandonedCartEmail({ step, storeName: store.name, name: row.lead.name, product: row.productName ?? (en ? 'your product' : 'votre produit'), url: productUrl(store.slug, row.lead.productId), lang: en ? 'en' : 'fr' })
     await sendEmail(row.lead.email, mail.subject, mail.html, { fromName: store.name, replyTo: store.supportEmail })
     await db

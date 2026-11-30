@@ -2,6 +2,7 @@
  * Briques partagées liste / détail des commandes : badges, liens d'appel et
  * WhatsApp, boutons de statut limités aux transitions autorisées.
  */
+import { ct, customerLang } from '@/lib/customer-lang'
 import { FULFILLMENT_TRANSITIONS, type FulfillmentStatus, type PaymentStatus } from '@zuri/shared'
 import { Ban, Check, MessageCircle, PackageCheck, Phone, PhoneOff, RotateCcw, Truck, Undo2, type LucideIcon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -29,23 +30,26 @@ interface WaItem {
   quantity: number
 }
 
-/** Message de confirmation pré-rempli (français) pour WhatsApp. */
+/** Message de confirmation prérempli pour WhatsApp, dans la langue du client. */
 export function whatsappUrl(order: Pick<OrderBase, 'customerPhone' | 'customerName' | 'orderNumber' | 'total' | 'currency' | 'address' | 'city' | 'paymentMethod'>, items: WaItem[], storeName?: string) {
   const digits = phoneDigits(order.customerPhone)
+  const lang = customerLang(order.customerPhone)
   const firstName = (order.customerName ?? '').trim().split(/\s+/)[0] ?? ''
   const lines = items.map((i) => `• ${i.quantity} × ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`)
   const address = [order.address, order.city].filter(Boolean).join(', ')
   const text = [
-    `${t('Bonjour', 'Hello')}${firstName ? ` ${firstName}` : ''},`,
-    t(
+    `${ct(lang, 'Bonjour', 'Hello')}${firstName ? ` ${firstName}` : ''},`,
+    ct(
+      lang,
       `Merci pour votre commande n° ${order.orderNumber}${storeName ? ` chez ${storeName}` : ''} :`,
       `Thank you for your order #${order.orderNumber}${storeName ? ` from ${storeName}` : ''}:`,
     ),
     ...lines,
-    `${t('Total :', 'Total:')} ${money(order.total, order.currency)}${order.paymentMethod === 'cod' ? t(' (à payer à la livraison)', ' (to pay on delivery)') : ''}`,
-    address ? `${t('Adresse de livraison :', 'Delivery address:')} ${address}` : null,
+    `${ct(lang, 'Total :', 'Total:')} ${money(order.total, order.currency)}${order.paymentMethod === 'cod' ? ct(lang, ' (à payer à la livraison)', ' (to pay on delivery)') : ''}`,
+    address ? `${ct(lang, 'Adresse de livraison :', 'Delivery address:')} ${address}` : null,
     '',
-    t(
+    ct(
+      lang,
       'Pouvez-vous nous confirmer votre commande et votre disponibilité pour la livraison ? Merci !',
       'Can you confirm your order and when you are available for delivery? Thank you!',
     ),

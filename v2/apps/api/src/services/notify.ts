@@ -87,22 +87,9 @@ export interface CapiResult {
 const norm = (s: string) => s.trim().toLowerCase()
 const hash = (s: string | null | undefined) => (s && s.trim() ? new Bun.CryptoHasher('sha256').update(norm(s)).digest('hex') : undefined)
 
-/** Indicatifs téléphoniques (pays des boutiques) : Meta attend le numéro international, sans + ni espaces. */
-export const DIAL: Record<string, string> = {
-  BJ: '229', CI: '225', SN: '221', TG: '228', BF: '226', ML: '223', NE: '227', GN: '224', CM: '237', GA: '241', CG: '242', CD: '243', TD: '235', CF: '236',
-  MG: '261', RW: '250', BI: '257', KE: '254', UG: '256', TZ: '255', NG: '234', GH: '233', SL: '232', LR: '231', GM: '220', GW: '245', MA: '212', TN: '216',
-  DZ: '213', EG: '20', ZA: '27', ZM: '260', ZW: '263', CV: '238', MR: '222', DJ: '253', KM: '269', GQ: '240', ET: '251', SD: '249', AO: '244', MZ: '258',
-  MW: '265', FR: '33', BE: '32', CH: '41', CA: '1', US: '1', GB: '44',
-  AE: '971', SA: '966', KW: '965', QA: '974', OM: '968', BH: '973', JO: '962', RO: '40', PL: '48', CZ: '420', HU: '36', BG: '359', GR: '30',
-  HR: '385', RS: '381', PT: '351', MX: '52', CO: '57', CL: '56', PE: '51', EC: '593', GT: '502', PH: '63', ID: '62', MY: '60', VN: '84',
-  TH: '66', IN: '91', PK: '92', BD: '880',
-  // Vague 3.
-  IT: '39', ES: '34', DE: '49', NL: '31', AT: '43', IE: '353', LU: '352', DK: '45', SE: '46', NO: '47', FI: '358', IS: '354', SK: '421', SI: '386',
-  LT: '370', LV: '371', EE: '372', CY: '357', MT: '356', AL: '355', MK: '389', BA: '387', ME: '382', MD: '373', TR: '90', GE: '995', AM: '374',
-  AZ: '994', KZ: '7', UZ: '998', IL: '972', LB: '961', IQ: '964', BR: '55', AR: '54', UY: '598', PY: '595', BO: '591', DO: '1', CR: '506',
-  PA: '507', HN: '504', SV: '503', NI: '505', JM: '1', TT: '1', HT: '509', JP: '81', KR: '82', TW: '886', SG: '65', HK: '852', AU: '61',
-  NZ: '64', NP: '977', LK: '94', KH: '855', LA: '856', MN: '976',
-}
+/** Indicatifs téléphoniques : table partagée (langue du client, Meta, WhatsApp). */
+export { DIAL } from '@zuri/shared/lang'
+import { DIAL } from '@zuri/shared/lang'
 /** Jamaïque et Trinité-et-Tobago (plan nord-américain) : indicatif régional ajouté à un numéro local à 7 chiffres. */
 /** Longueur maximale d'un numéro national qui peut commencer par les chiffres de l'indicatif. */
 const NATIONAL_MAX: Record<string, number> = { IT: 10, BR: 11, KZ: 10 }

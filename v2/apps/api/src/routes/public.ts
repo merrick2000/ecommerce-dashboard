@@ -408,15 +408,17 @@ export const publicRoutes = new Hono<AppEnv>()
     if (!product) throw notFound('Produit')
     const phone = body.phone ? normalizePhone(body.phone) : null
     const firstReminder = new Date(Date.now() + 3600_000)
+    const cc = c.req.header('cf-ipcountry')?.toUpperCase()
+    const country = cc && /^[A-Z]{2}$/.test(cc) && cc !== 'XX' && cc !== 'T1' ? cc : null
     const existing = await db
       .select({ id: leads.id })
       .from(leads)
       .where(and(eq(leads.storeId, store.id), eq(leads.productId, product.id), isNull(leads.convertedAt), body.email ? eq(leads.email, body.email) : eq(leads.phone, phone!)))
       .limit(1)
     if (existing[0]) {
-      await db.update(leads).set({ name: body.name, phone: phone ?? undefined, email: body.email ?? undefined }).where(eq(leads.id, existing[0].id))
+      await db.update(leads).set({ name: body.name, phone: phone ?? undefined, email: body.email ?? undefined, country: country ?? undefined }).where(eq(leads.id, existing[0].id))
     } else {
-      const [created] = await db.insert(leads).values({ storeId: store.id, productId: product.id, email: body.email ?? null, phone, name: body.name ?? null, nextReminderAt: firstReminder }).onConflictDoNothing().returning({ id: leads.id })
+      const [created] = await db.insert(leads).values({ storeId: store.id, productId: product.id, email: body.email ?? null, phone, name: body.name ?? null, country, nextReminderAt: firstReminder }).onConflictDoNothing().returning({ id: leads.id })
       // Panier abandonné : prospect (Lead) pour Meta si aucune commande dans les 15 min.
       if (created) await enqueue('lead.capi', { leadId: created.id, ip: clientIp((n) => c.req.header(n)), userAgent: c.req.header('user-agent')?.slice(0, 512), fbp: body.fbp, fbc: body.fbc, url: body.url }, { startAfter: 900, singletonKey: `lead.capi:${created.id}` })
     }

@@ -1,3 +1,4 @@
+import { buyerLang } from '@zuri/shared/lang'
 import { and, asc, eq, gte, inArray, isNull, lte, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { checkoutSettings, deliveryZones, leads, orderItems, orders, products, promoCodes, stores, users } from '../db/schema'
@@ -33,7 +34,8 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
   const img = new Map(imgs.map((p) => [p.id, publicUrl(p.thumbnail ?? p.cover)]))
   const [zone] = o.order.deliveryZoneId ? await db.select({ eta: deliveryZones.etaLabel }).from(deliveryZones).where(eq(deliveryZones.id, o.order.deliveryZoneId)).limit(1) : []
   const order = o.order
-  const en = o.store.locale === 'en'
+  // Langue du client (pays de son numéro), pas celle de la boutique : un client nigérian reçoit l'anglais.
+  const en = buyerLang({ phone: order.customerPhone, storeCountry: o.store.country, storeLocale: o.store.locale }) === 'en'
   const online = en ? 'Online payment' : 'Paiement en ligne'
   const paymentLabel =
     order.paymentMethod === 'cod'
@@ -240,7 +242,7 @@ export async function handleLeadsRemind() {
       if (code) promo = { code: code.code, label: code.type === 'percentage' ? `-${code.value}%` : `-${formatMoney(code.value, store.currency)}` }
     }
     const url = storefrontUrl(store.slug, `/p/${lead.productId}${promo ? `?promo=${encodeURIComponent(promo.code)}` : ''}`)
-    const mail = abandonedCartEmail({ step, storeName: store.name, name: lead.name, product: productName, url, promo, lang: store.locale === 'en' ? 'en' : 'fr' })
+    const mail = abandonedCartEmail({ step, storeName: store.name, name: lead.name, product: productName, url, promo, lang: buyerLang({ phone: lead.phone, country: lead.country, storeCountry: store.country, storeLocale: store.locale }) })
     await sendEmail(lead.email!, mail.subject, mail.html, { fromName: store.name, replyTo: store.supportEmail })
     const nextDelay = REMINDER_DELAYS_H[step]
     await db

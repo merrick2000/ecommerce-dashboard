@@ -1,4 +1,5 @@
 import { PAYMENT_STATUSES, type PaymentStatus } from '@zuri/shared'
+import { ct, customerLang } from '@/lib/customer-lang'
 import { AlertTriangle, ArrowLeft, ChevronRight, Hand, MapPin, Pencil, Send, Truck, UserCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
@@ -717,9 +718,11 @@ function DigitalActions({ order, canUpdate }: { order: Order; canUpdate: boolean
     toast.success(paid ? t('Lien d’accès copié', 'Access link copied') : t('Lien de paiement copié', 'Payment link copied'))
   }
   const phone = order.customerPhone?.replace(/\D/g, '')
+  const cl = customerLang(order.customerPhone)
   const waText = paid
-    ? t(`Bonjour, voici votre accès à votre commande ${order.orderNumber} : ${extra.customerUrl}`, `Hello, here is your access to your order ${order.orderNumber}: ${extra.customerUrl}`)
-    : t(
+    ? ct(cl, `Bonjour, voici votre accès à votre commande ${order.orderNumber} : ${extra.customerUrl}`, `Hello, here is your access to your order ${order.orderNumber}: ${extra.customerUrl}`)
+    : ct(
+        cl,
         `Bonjour, votre commande ${order.orderNumber} vous attend. Vous pouvez finaliser votre paiement ici : ${extra.customerUrl}`,
         `Hello, your order ${order.orderNumber} is waiting for you. You can complete your payment here: ${extra.customerUrl}`,
       )

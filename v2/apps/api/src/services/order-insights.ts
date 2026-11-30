@@ -5,7 +5,7 @@
 import { and, asc, eq, lte, or, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { pageEvents, type Order } from '../db/schema'
-import { DIAL } from './notify'
+import { countryOfPhone } from '@zuri/shared/lang'
 
 export interface OrderInsights {
   country: string | null
@@ -61,14 +61,7 @@ export function parseUserAgent(ua: string | null | undefined): { os: string | nu
 }
 
 /** Pays d'un numéro international (+229…) : indicatif le plus long ; à indicatif partagé (+1), le pays de la boutique s'il correspond. */
-export function phoneCountry(phone: string | null | undefined, storeCountry?: string): string | null {
-  const digits = (phone ?? '').replace(/\D/g, '')
-  if (!phone?.trim().startsWith('+') || digits.length < 8) return null
-  if (storeCountry && DIAL[storeCountry] && digits.startsWith(DIAL[storeCountry]!)) return storeCountry
-  let best: [string, string] | null = null
-  for (const [cc, dial] of Object.entries(DIAL)) if (digits.startsWith(dial) && (!best || dial.length > best[1].length)) best = [cc, dial]
-  return best?.[0] ?? null
-}
+export const phoneCountry = (phone: string | null | undefined, storeCountry?: string): string | null => countryOfPhone(phone, storeCountry)
 
 export async function orderInsights(order: Order, storeCountry?: string): Promise<OrderInsights> {
   const ua = parseUserAgent(order.trackingContext?.userAgent)
