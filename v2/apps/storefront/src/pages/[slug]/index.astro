@@ -46,7 +46,7 @@ const storeLd = storeJsonLd(store, canonicalStoreUrl(Astro.locals, store, '/'), 
 const catUrl = (c: string | null) => storeUrl(Astro.locals, c ? `/?cat=${encodeURIComponent(c)}` : '/')
 ---
 
-<Layout title={current ? `${current} | ${store.name}` : store.name} description={`${store.name} | ${t.catalog.products}`} lang={store.locale} canonical={canonicalStoreUrl(Astro.locals, store, '/')} ogImage={products[0]?.thumbnail} primaryColor={d.primaryColor}>
+<Layout title={current ? `${current} | ${store.name}` : store.name} description={`${store.name} | ${t.catalog.products}`} lang={store.locale} canonical={canonicalStoreUrl(Astro.locals, store, '/')} ogImage={products[0]?.thumbnail} primaryColor={d.primaryColor} clarity={store.clarity}>
   <Fragment slot="head">
     <script type="application/ld+json" set:html={jsonForScript(storeLd)} />
     <link rel="alternate" type="application/rss+xml" title={`${store.name} (catalogue)`} href={canonicalStoreUrl(Astro.locals, store, '/feeds/google.xml')} />

@@ -93,7 +93,15 @@ async function brandingFor(s: typeof stores.$inferSelect) {
   brandingCache.set(key, { at: Date.now(), value })
   return value
 }
-const publicStore = async (s: typeof stores.$inferSelect) => ({ ...publicStoreBase(s), branding: await brandingFor(s) })
+/** Microsoft Clarity du vendeur (s'il en a mis un), chargé sur toutes les pages de sa boutique. */
+async function clarityFor(storeId: string): Promise<string | null> {
+  const [row] = await db.select({ id: checkoutSettings.clarityProjectId }).from(checkoutSettings).where(eq(checkoutSettings.storeId, storeId)).limit(1)
+  return row?.id ?? null
+}
+const publicStore = async (s: typeof stores.$inferSelect) => {
+  const [branding, clarity] = await Promise.all([brandingFor(s), clarityFor(s.id).catch(() => null)])
+  return { ...publicStoreBase(s), branding, clarity }
+}
 
 /**
  * Données publiques des liens d'un produit : contenu du pack et offres du tunnel

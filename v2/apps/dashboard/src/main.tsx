@@ -11,6 +11,7 @@ import { meKey } from '@/hooks/auth'
 import { ApiError, onUnauthorized } from '@/lib/api'
 import { router } from '@/router'
 import { reloadForNewVersion } from '@/lib/newVersion'
+import { startClarity } from '@/lib/clarity'
 
 // Fichier d'une ancienne version introuvable (déploiement pendant que la page était ouverte) : rechargement silencieux.
 // (Sans preventDefault : l'erreur doit remonter, sinon le module arrive vide et casse la page.)
@@ -61,6 +62,14 @@ onUnauthorized(() => {
   const isPublic = ['/login', '/register', '/forgot-password', '/reset-password', '/invite'].some((p) => window.location.pathname.startsWith(p))
   if (!isPublic) void router.navigate(`/login?next=${encodeURIComponent(here)}`, { replace: true })
 })
+
+// Clarity (si réglé dans le super admin) : jamais pour un compte super admin.
+void startClarity(() =>
+  fetch('/api/auth/me', { credentials: 'include' })
+    .then((r) => (r.ok ? (r.json() as Promise<{ isPlatformAdmin?: boolean } | null>) : null))
+    .then((me) => !!me?.isPlatformAdmin)
+    .catch(() => false),
+)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

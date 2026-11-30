@@ -14,9 +14,12 @@ interface Props {
   preconnect?: (string | null)[]
   /** og:type : « product » sur les pages de vente (catalogues Meta, aperçus de liens). */
   ogType?: 'website' | 'product'
+  /** Microsoft Clarity (projet du vendeur, ou de Zuri sur le site vitrine) : chargé sauf en aperçu, sur les pages non indexées (suivi de commande) et avec ?notrack. */
+  clarity?: string | null
 }
 
-const { title, description, lang = 'fr', canonical, ogImage, template = 'classic', primaryColor, noindex = false, preconnect = [], ogType = 'website' } = Astro.props
+const { title, description, lang = 'fr', canonical, ogImage, template = 'classic', primaryColor, noindex = false, preconnect = [], ogType = 'website', clarity = null } = Astro.props
+const clarityId = clarity && /^[a-z0-9]{6,20}$/i.test(clarity) && !noindex ? clarity : null
 const accent = safeColor(primaryColor)
 const tpl = ['classic', 'dark_premium', 'minimalist_card'].includes(template) ? template : 'classic'
 const themeColor = tpl === 'dark_premium' ? '#0a0a0c' : accent
@@ -42,6 +45,21 @@ const origins = [...new Set(preconnect.filter((o): o is string => !!o))]
     <link rel="icon" href="data:," />
     {origins.map((o) => <link rel="preconnect" href={o} crossorigin />)}
     <slot name="head" />
+    {
+      clarityId && (
+        <script is:inline define:vars={{ clarityId }}>
+          try {
+            var q = new URLSearchParams(location.search)
+            if (q.has('notrack')) sessionStorage.setItem('sf_nt', '1')
+            if (sessionStorage.getItem('sf_nt') !== '1') {
+              window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments) }
+              var s = document.createElement('script'); s.async = true; s.src = 'https://www.clarity.ms/tag/' + clarityId
+              document.head.appendChild(s)
+            }
+          } catch (e) {}
+        </script>
+      )
+    }
   </head>
   <body class={`tpl-${tpl}`} style={`--accent:${accent};--on-accent:${onColor(accent)}`}>
     <slot />

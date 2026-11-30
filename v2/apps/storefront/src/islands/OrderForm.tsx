@@ -933,7 +933,7 @@ export default function OrderForm(p: OrderFormProps) {
           {texts.subtitle && <p class="muted pre">{tx(texts.subtitle)}</p>}
         </div>
       )}
-      <form class="form" onSubmit={submit} onFocusCapture={p.preview ? undefined : initiateCheckout} noValidate>
+      <form class="form" data-clarity-mask="true" onSubmit={submit} onFocusCapture={p.preview ? undefined : initiateCheckout} noValidate>
         {leadMode && <p class="notice warn">{t.onlineOff}</p>}
 
         <div class="form-grid">{fields.map((f) => (f.builtin ? builtinField(f) : f.visible ? customField(f) : null))}</div>

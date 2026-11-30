@@ -155,6 +155,7 @@ export function startMarketing(el: HTMLElement) {
       })
       // Numéro WhatsApp avant de voir le code : il rejoint les paniers à relancer.
       const form = root.querySelector<HTMLFormElement>('.mkp-phone')
+      form?.setAttribute('data-clarity-mask', 'true')
       form?.addEventListener('submit', (e) => {
         e.preventDefault()
         const input = form.querySelector('input')!

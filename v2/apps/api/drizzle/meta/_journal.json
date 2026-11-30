@@ -225,6 +225,13 @@
       "when": 1796045933062,
       "tag": "0031_fx_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796048490952,
+      "tag": "0032_clarity",
+      "breakpoints": true
     }
   ]
 }

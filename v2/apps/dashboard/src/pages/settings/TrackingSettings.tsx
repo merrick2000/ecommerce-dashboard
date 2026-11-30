@@ -15,7 +15,7 @@ import { intlLocale, lmap, t } from '@/lib/i18n'
 function Form({ tracking, canEdit }: { tracking: CheckoutSettingsResponse['tracking']; canEdit: boolean }) {
   const save = useSaveTracking()
   const toast = useToast()
-  const initial = { facebookPixelId: tracking.facebookPixelId ?? '', facebookTestEventCode: tracking.facebookTestEventCode ?? '', tiktokPixelId: tracking.tiktokPixelId ?? '', token: '', codPurchaseOn: tracking.codPurchaseOn ?? 'delivered' }
+  const initial = { facebookPixelId: tracking.facebookPixelId ?? '', facebookTestEventCode: tracking.facebookTestEventCode ?? '', tiktokPixelId: tracking.tiktokPixelId ?? '', clarityProjectId: tracking.clarityProjectId ?? '', token: '', codPurchaseOn: tracking.codPurchaseOn ?? 'delivered' }
   const [f, setF] = useState(initial)
   const [clearToken, setClearToken] = useState(false)
   const dirty = JSON.stringify(f) !== JSON.stringify(initial) || clearToken
@@ -27,6 +27,7 @@ function Form({ tracking, canEdit }: { tracking: CheckoutSettingsResponse['track
       facebookPixelId: strOrNull(f.facebookPixelId),
       facebookTestEventCode: strOrNull(f.facebookTestEventCode),
       tiktokPixelId: strOrNull(f.tiktokPixelId),
+      clarityProjectId: strOrNull(f.clarityProjectId.trim()),
       codPurchaseOn: f.codPurchaseOn,
     }
     // Absent = inchangé ; null = supprimer ; valeur = remplacer.
@@ -108,6 +109,34 @@ function Form({ tracking, canEdit }: { tracking: CheckoutSettingsResponse['track
         </Card>
         <Card collapsible title="TikTok">
           <Input label={t('ID du pixel TikTok', 'TikTok pixel ID')} value={f.tiktokPixelId} onChange={(e) => setF({ ...f, tiktokPixelId: e.target.value })} error={errors.tiktokPixelId} />
+        </Card>
+        <Card
+          collapsible
+          title="Microsoft Clarity"
+          summary={tracking.clarityProjectId ? t('Actif', 'On') : t('Non configuré', 'Not set up')}
+          description={t('Gratuit. Regardez en vidéo ce que font vos visiteurs (où ils cliquent, où ils hésitent, où ils quittent la page) et voyez les cartes de chaleur de vos pages de vente.', 'Free. Watch videos of what your visitors do (where they click, hesitate or leave) and see heatmaps of your sales pages.')}
+        >
+          <div className="space-y-3">
+            <Input
+              label={t('ID du projet Clarity', 'Clarity project ID')}
+              placeholder="k2x9abc1de"
+              value={f.clarityProjectId}
+              onChange={(e) => setF({ ...f, clarityProjectId: e.target.value })}
+              error={errors.clarityProjectId && t('Identifiant invalide : 6 à 20 lettres ou chiffres, sans espace', 'Invalid ID: 6 to 20 letters or digits, no spaces')}
+            />
+            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-muted">
+              <li>
+                {t('Créez un compte gratuit sur', 'Create a free account on')}{' '}
+                <a href="https://clarity.microsoft.com" target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">
+                  clarity.microsoft.com
+                </a>
+                {t(', puis un nouveau projet avec l’adresse de votre boutique.', ', then a new project with your store address.')}
+              </li>
+              <li>{t('Dans le projet : Paramètres, puis Vue d’ensemble. Copiez l’« ID du projet » (une dizaine de lettres et chiffres).', 'In the project: Settings, then Overview. Copy the "Project ID" (about ten letters and digits).')}</li>
+              <li>{t('Collez-le ici et enregistrez. Les premières visites apparaissent dans Clarity au bout d’une à deux heures.', 'Paste it here and save. The first visits show up in Clarity after one to two hours.')}</li>
+            </ol>
+            <p className="text-[13px] text-muted">{t('Actif sur toutes les pages de votre boutique, sauf quand vous l’ouvrez depuis Zuri en aperçu. Les champs du formulaire (nom, téléphone, adresse) sont masqués dans les enregistrements.', 'Active on every page of your store, except when you open it from Zuri as a preview. Form fields (name, phone, address) are masked in recordings.')}</p>
+          </div>
         </Card>
       </fieldset>
       {canEdit && (

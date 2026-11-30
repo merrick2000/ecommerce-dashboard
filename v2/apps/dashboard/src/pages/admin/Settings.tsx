@@ -15,7 +15,7 @@ interface PlatformSettings {
   urlImport: boolean
   cartEnabled: boolean
   cartEnv: boolean
-  contact: { email: string; whatsapp: string | null; socials: string[] }
+  contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null } }
   ai: { configured: boolean }
   billingPromo: BillingPromo
   firecrawl: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null }
@@ -38,6 +38,14 @@ export default function AdminSettings() {
       <h1 className="text-2xl font-bold">{t('Réglages de la plateforme', 'Platform settings')}</h1>
       <Card collapsible title={t('Contact Zuri', 'Zuri contact')} description={t('Affichés sur la page contact du site, en bouton WhatsApp sur les pages marketing, et dans les emails d’accompagnement des vendeurs (les réponses arrivent sur cet email).', 'Shown on the site contact page, as a WhatsApp button on marketing pages, and in seller onboarding emails (replies go to this email).')}>
         <ContactSettings contact={data.contact} onSave={(body) => put(body, t('Coordonnées de contact enregistrées', 'Contact details saved'))} saving={save.isPending} />
+      </Card>
+      <Card
+        collapsible
+        title="Microsoft Clarity"
+        summary={data.contact.clarity?.site || data.contact.clarity?.app ? t('Actif', 'On') : t('Non configuré', 'Not set up')}
+        description={t('Enregistrements des visites et cartes de chaleur, pour voir où les visiteurs décrochent. Crée un projet par site sur clarity.microsoft.com, puis colle son identifiant (Paramètres, Vue d’ensemble). Les champs saisis dans le tableau de bord sont toujours masqués, et rien n’est enregistré pour les comptes super admin.', 'Session recordings and heatmaps, to see where visitors drop off. Create one project per site on clarity.microsoft.com, then paste its ID (Settings, Overview). Fields typed in the dashboard are always masked, and nothing is recorded for super admin accounts.')}
+      >
+        <ClaritySettings clarity={data.contact.clarity} onSave={(body) => put(body, t('Clarity enregistré', 'Clarity saved'))} saving={save.isPending} />
       </Card>
       <Card collapsible title={t('Payment Orchestrator de la plateforme', 'Platform Payment Orchestrator')} description={t('Ton compte payment.zurisell.store : il encaisse les abonnements Zuri et les ventes de tes propres boutiques. Jamais celles des autres vendeurs (ils connectent leur propre compte).', 'Your payment.zurisell.store account: it collects Zuri subscriptions and sales from your own stores. Never other sellers’ sales (they connect their own account).')}>
         <PoPlatform po={data.po} onSave={(body, msg) => put(body, msg)} />
@@ -306,6 +314,26 @@ function ContactSettings({ contact, onSave, saving }: { contact: PlatformSetting
         placeholder={'https://www.facebook.com/zurisell\nhttps://www.linkedin.com/company/zurisell\nhttps://www.producthunt.com/products/zuri'}
         hint={t('Un lien par ligne. Affichés en pied de page et donnés aux moteurs et aux IA comme comptes officiels de Zuri.', 'One link per line. Shown in the footer and given to search engines and AI as Zuri’s official accounts.')}
       />
+      <Button type="submit" variant="primary" loading={saving}>
+        {t('Enregistrer', 'Save')}
+      </Button>
+    </form>
+  )
+}
+
+function ClaritySettings({ clarity, onSave, saving }: { clarity?: { site: string | null; app: string | null }; onSave: (body: { claritySite: string | null; clarityApp: string | null }) => void; saving: boolean }) {
+  const [site, setSite] = useState(clarity?.site ?? '')
+  const [app, setApp] = useState(clarity?.app ?? '')
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-2 sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSave({ claritySite: site.trim() || null, clarityApp: app.trim() || null })
+      }}
+    >
+      <Input label={t('Site vitrine (zurisell.store)', 'Marketing site (zurisell.store)')} optional value={site} onChange={(e) => setSite(e.target.value)} placeholder="k2x9abc1de" hint={t('Inscriptions : d’où viennent les visiteurs et où ils décrochent.', 'Sign-ups: where visitors come from and where they drop off.')} />
+      <Input label={t('Tableau de bord (app.zurisell.store)', 'Dashboard (app.zurisell.store)')} optional value={app} onChange={(e) => setApp(e.target.value)} placeholder="m7q2xyz8pa" hint={t('Où les vendeurs se perdent : boutique, produit, paiements.', 'Where sellers get stuck: store, product, payments.')} />
       <Button type="submit" variant="primary" loading={saving}>
         {t('Enregistrer', 'Save')}
       </Button>

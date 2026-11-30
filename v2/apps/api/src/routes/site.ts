@@ -22,9 +22,10 @@ import { getSetting } from '../services/platform'
 export const DEFAULT_CONTACT_EMAIL = 'contact@zurisell.store'
 
 export async function contactInfo() {
-  const [email, whatsapp, socials] = await Promise.all([getSetting<string | null>('contact.email', null), getSetting<string | null>('contact.whatsapp', null), getSetting<string[] | null>('social.links', null)])
+  const [email, whatsapp, socials, claritySite, clarityApp] = await Promise.all([getSetting<string | null>('contact.email', null), getSetting<string | null>('contact.whatsapp', null), getSetting<string[] | null>('social.links', null), getSetting<string | null>('clarity.site', null), getSetting<string | null>('clarity.app', null)])
   const { billingPromo } = await import('../services/billing')
-  return { email: email || DEFAULT_CONTACT_EMAIL, whatsapp: whatsapp || null, socials: socials ?? [], promo: await billingPromo() }
+  // Microsoft Clarity de Zuri : site vitrine (zurisell.store) et tableau de bord, réglés dans le super admin.
+  return { email: email || DEFAULT_CONTACT_EMAIL, whatsapp: whatsapp || null, socials: socials ?? [], promo: await billingPromo(), clarity: { site: claritySite, app: clarityApp } }
 }
 
 const page = (title: string, text: string) =>

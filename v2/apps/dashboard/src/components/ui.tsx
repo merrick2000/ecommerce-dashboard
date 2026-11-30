@@ -125,6 +125,7 @@ export function Input({ label, error, hint, optional, suffix, wrapClass, classNa
   const input = (
     <div className="relative">
       <input
+        data-clarity-mask="true"
         id={inputId}
         aria-invalid={error ? true : undefined}
         className={cx(control, 'h-10', error ? 'border-red-500' : 'border-line-strong', suffix ? 'pr-14' : '', className)}
@@ -155,7 +156,7 @@ export function Textarea({
   const tid = id ?? auto
   return (
     <Field label={label} error={error} hint={hint} htmlFor={tid} optional={optional} className={wrapClass}>
-      <textarea id={tid} aria-invalid={error ? true : undefined} className={cx(control, 'min-h-20 py-2', error ? 'border-red-500' : 'border-line-strong', className)} {...rest} />
+      <textarea data-clarity-mask="true" id={tid} aria-invalid={error ? true : undefined} className={cx(control, 'min-h-20 py-2', error ? 'border-red-500' : 'border-line-strong', className)} {...rest} />
     </Field>
   )
 }
@@ -219,6 +220,7 @@ export function Switch({
 export function Checkbox({ checked, onChange, label, className }: { checked: boolean; onChange: (v: boolean) => void; label: string; className?: string }) {
   return (
     <input
+        data-clarity-mask="true"
       type="checkbox"
       aria-label={label}
       checked={checked}
@@ -303,7 +305,7 @@ export function TagInput({ value, onChange, placeholder, label, hint, error }: {
             </button>
           </span>
         ))}
-        <input id={id} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={add} placeholder={value.length ? '' : placeholder} className="h-7 min-w-24 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-subtle sm:text-sm" />
+        <input data-clarity-mask="true" id={id} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={add} placeholder={value.length ? '' : placeholder} className="h-7 min-w-24 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-subtle sm:text-sm" />
       </div>
     </Field>
   )

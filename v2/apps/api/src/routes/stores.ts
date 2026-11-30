@@ -136,6 +136,7 @@ const storeScoped = new Hono<AppEnv>()
         facebookPixelId: row?.facebookPixelId ?? null,
         facebookTestEventCode: row?.facebookTestEventCode ?? null,
         tiktokPixelId: row?.tiktokPixelId ?? null,
+        clarityProjectId: row?.clarityProjectId ?? null,
         codPurchaseOn: row?.codPurchaseOn ?? 'delivered',
         hasFacebookAccessToken: Boolean(row?.facebookAccessTokenEnc),
         /** Derniers envois serveur à Meta (réponse ou erreur, jamais le jeton). */
@@ -243,6 +244,7 @@ const storeScoped = new Hono<AppEnv>()
       facebookPixelId: t.facebookPixelId,
       facebookTestEventCode: t.facebookTestEventCode,
       tiktokPixelId: t.tiktokPixelId,
+      ...(t.clarityProjectId !== undefined ? { clarityProjectId: t.clarityProjectId?.toLowerCase() ?? null } : {}),
       ...(t.codPurchaseOn ? { codPurchaseOn: t.codPurchaseOn } : {}),
       // undefined = inchangé, null = supprimer, string = remplacer
       ...(t.facebookAccessToken !== undefined ? { facebookAccessTokenEnc: t.facebookAccessToken ? encrypt(t.facebookAccessToken) : null } : {}),

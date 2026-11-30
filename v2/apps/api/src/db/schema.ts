@@ -365,6 +365,8 @@ export const checkoutSettings = pgTable('checkout_settings', {
   facebookPixelId: varchar('facebook_pixel_id', { length: 30 }),
   facebookTestEventCode: varchar('facebook_test_event_code', { length: 40 }),
   tiktokPixelId: varchar('tiktok_pixel_id', { length: 40 }),
+  /** Microsoft Clarity du vendeur (enregistrements de visites, cartes de chaleur) : chargé sur toutes les pages de la boutique. */
+  clarityProjectId: varchar('clarity_project_id', { length: 20 }),
   /**
    * Paiement à la livraison : moment où l'achat est déclaré à Meta (pixel et API Conversions).
    * created = dès la commande ; confirmed = quand l'équipe la confirme ; delivered = quand elle est livrée.

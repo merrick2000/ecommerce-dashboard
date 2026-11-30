@@ -28,6 +28,8 @@ export interface PublicStore {
   canonicalHost?: string
   /** Mention « Boutique créée avec Zuri » : affichée ou non, et code de parrainage du propriétaire pour le lien. */
   branding?: { show: boolean; ref: string | null }
+  /** Microsoft Clarity du vendeur (identifiant de projet), null si aucun. */
+  clarity?: string | null
 }
 
 export interface Zone {

@@ -134,6 +134,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
   ogImage={product.coverImage}
   ogType="product"
   noindex={isPreview}
+  clarity={store.clarity}
   template={checkout.template}
   primaryColor={checkout.primaryColor}
   preconnect={[originOf(product.coverImage)]}

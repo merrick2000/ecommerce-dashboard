@@ -100,6 +100,25 @@ Astro.response.headers.set('Cloudflare-CDN-Cache-Control', cache)
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
+    <script is:inline>
+      // Microsoft Clarity de Zuri (réglé dans le super admin) : identifiant lu au chargement, pour que les pages
+      // générées à l'avance en profitent aussi sans redéploiement. Rien sans identifiant, ni avec ?notrack.
+      try {
+        var nq = new URLSearchParams(location.search)
+        if (nq.has('notrack')) sessionStorage.setItem('sf_nt', '1')
+        if (sessionStorage.getItem('sf_nt') !== '1')
+          fetch('/api/v1/platform/contact')
+            .then(function (r) { return r.ok ? r.json() : null })
+            .then(function (c) {
+              var id = c && c.clarity && c.clarity.site
+              if (!id || !/^[a-z0-9]{6,20}$/i.test(id)) return
+              window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments) }
+              var s = document.createElement('script'); s.async = true; s.src = 'https://www.clarity.ms/tag/' + id
+              document.head.appendChild(s)
+            })
+            .catch(function () {})
+      } catch (e) {}
+    </script>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {alternate.fr && <link rel="alternate" hreflang="fr" href={abs(alternate.fr)} />}

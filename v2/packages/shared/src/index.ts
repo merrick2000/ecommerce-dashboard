@@ -697,6 +697,8 @@ export const trackingSettingsSchema = z.object({
   facebookPixelId: z.string().regex(/^\d{5,20}$/).nullable().default(null),
   facebookTestEventCode: z.string().max(40).nullable().default(null),
   tiktokPixelId: z.string().max(40).nullable().default(null),
+  /** Identifiant de projet Microsoft Clarity (Paramètres > Vue d'ensemble), ex. « k2x9abc1de ». Absent = inchangé. */
+  clarityProjectId: z.string().regex(/^[a-z0-9]{6,20}$/i).nullable().optional(),
   /** Paiement à la livraison : achat déclaré à Meta à la création, à la confirmation ou à la livraison. */
   codPurchaseOn: z.enum(['created', 'confirmed', 'delivered']).optional(),
   /** Jamais renvoyé en clair : seul `hasFacebookAccessToken` sort de l'API. */

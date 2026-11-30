@@ -1,0 +1,1 @@
+ALTER TABLE "checkout_settings" ADD COLUMN "clarity_project_id" varchar(20);

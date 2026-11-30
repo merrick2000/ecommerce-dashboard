@@ -178,6 +178,8 @@ function NavBadge({ count }: { count?: number }) {
   return <span className="tabular ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] leading-5 font-semibold text-accent-fg">{count > 99 ? '99+' : count}</span>
 }
 
+const PRIVATE_PAGES = /\/(orders|customers|leads|live|wallet|finances|team|activity|messages|api|admin|users|withdrawals)(\/|$)/
+
 export function AppShell() {
   const { storeId, store, me } = useCurrentStore()
   const logout = useLogout()
@@ -346,7 +348,14 @@ export function AppShell() {
           </NavLink>
         )}
         <EnableNotificationsBanner settingsHref={`/stores/${storeId}/notifications`} />
-        <Outlet />
+        {/* Pages qui montrent les clients des vendeurs (noms, téléphones, adresses) : masquées dans Clarity. */}
+        {PRIVATE_PAGES.test(location.pathname) ? (
+          <div key="masked" data-clarity-mask="true">
+            <Outlet />
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </main>
 
       {/* Navigation basse mobile */}
