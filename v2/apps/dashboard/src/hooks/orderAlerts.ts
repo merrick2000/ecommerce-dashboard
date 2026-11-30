@@ -58,6 +58,9 @@ export function useOrderAlerts(storeId: string, enabled: boolean) {
       })
     }
     // Rafraîchit la liste, le compteur et les statistiques sans attendre leur prochain passage.
-    if (fresh) void qc.invalidateQueries({ queryKey: ['store', storeId], predicate: (q) => q.queryKey[3] !== 'alerts' })
+    if (fresh) {
+      void qc.invalidateQueries({ queryKey: ['store', storeId], predicate: (q) => q.queryKey[3] !== 'alerts' })
+      void qc.invalidateQueries({ queryKey: ['me', 'badges'] })
+    }
   }, [latest.data, storeId, qc])
 }

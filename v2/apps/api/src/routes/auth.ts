@@ -4,7 +4,8 @@ import { Hono } from 'hono'
 import { requestLang } from '../lib/lang'
 import { z } from 'zod'
 import { db } from '../db/client'
-import { passwordResets, sessions, storeMembers, stores, users, type User } from '../db/schema'
+import { orders, passwordResets, sessions, storeMembers, stores, users, type User } from '../db/schema'
+import { orderScope } from '../lib/scope'
 import { createSession, destroySession, hashPassword, loadAccess, requireAuth, verifyPassword } from '../lib/auth'
 import type { AppEnv } from '../lib/context'
 import { HttpError } from '../lib/errors'
@@ -144,6 +145,35 @@ export const authRoutes = new Hono<AppEnv>()
     // Clé API limitée à une boutique : elle ne voit que celle-là.
     const only = c.get('apiKey')?.storeId
     return c.json(only ? { ...me, stores: me.stores.filter((s) => s.id === only) } : me)
+  })
+  /**
+   * Nouvelles commandes à traiter dans chacune de mes boutiques (pastilles du sélecteur de boutique).
+   * Même périmètre que la liste des commandes : rôle avec accès aux commandes, produits confiés, hors archives.
+   */
+  .get('/me/badges', requireAuth, async (c) => {
+    const user = c.get('user')
+    const only = c.get('apiKey')?.storeId
+    const rows = await db
+      .select({ storeId: stores.id, member: storeMembers })
+      .from(storeMembers)
+      .innerJoin(stores, eq(stores.id, storeMembers.storeId))
+      .where(and(eq(storeMembers.userId, user.id), isNull(stores.closedAt)))
+    const counts: Record<string, number> = {}
+    await Promise.all(
+      rows
+        .filter((r) => !only || r.storeId === only)
+        .map(async ({ storeId, member }) => {
+          const access = await loadAccess(storeId, user.id, member)
+          if (!access?.permissions.has('orders.view')) return
+          const scope = orderScope(access)
+          const [row] = await db
+            .select({ n: dsql<number>`count(*)::int` })
+            .from(orders)
+            .where(and(eq(orders.storeId, storeId), eq(orders.fulfillmentStatus, 'new'), isNull(orders.archivedAt), ...(scope ? [scope] : [])))
+          counts[storeId] = row?.n ?? 0
+        }),
+    )
+    return c.json({ newOrders: counts })
   })
   /** Langue de l'interface (sélecteur FR / EN du tableau de bord). */
   .patch('/me', requireAuth, v('json', z.object({ uiLocale: z.enum(['fr', 'en']) })), async (c) => {

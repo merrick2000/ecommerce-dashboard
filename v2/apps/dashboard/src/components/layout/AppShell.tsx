@@ -5,7 +5,7 @@ import { Activity, Bell, Bot, ChartLine, Check, ChevronsUpDown, Crown, LayoutDas
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Announcements } from '@/components/Announcements'
-import { useCurrentStore, useLogout, usePermissions } from '@/hooks/auth'
+import { useCurrentStore, useLogout, usePermissions, useStoreBadges } from '@/hooks/auth'
 import { useOrders } from '@/hooks/resources'
 import { useOrderAlerts } from '@/hooks/orderAlerts'
 import { EnableNotificationsBanner } from '@/components/EnableNotificationsBanner'
@@ -88,6 +88,9 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
       document.removeEventListener('keydown', close)
     }
   }, [open])
+  const badges = useStoreBadges(Boolean(me && me.stores.length > 1)).data?.newOrders ?? {}
+  // Autres boutiques : leur total s'affiche sur le bouton (la boutique ouverte a déjà sa pastille sur Commandes).
+  const others = me?.stores.reduce((n, s) => (s.id === store?.id ? n : n + (badges[s.id] ?? 0)), 0) ?? 0
   if (!me || !store) return null
   const go = (to: string) => {
     setOpen(false)
@@ -103,7 +106,18 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
         title={collapsed ? `${store.name} : ${t('changer de boutique', 'switch store')}` : undefined}
         className={cx('flex w-full min-w-0 items-center gap-2.5 rounded-lg text-left hover:bg-surface-2', compact ? 'px-1 py-1' : 'p-1.5', collapsed && 'justify-center')}
       >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-sm font-bold text-accent">{initial(store.name)}</span>
+        <span className="relative flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-sm font-bold text-accent">
+          {initial(store.name)}
+          {others > 0 && (
+            <span
+              className="tabular absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg ring-2 ring-surface"
+              aria-label={others > 1 ? t(`${others} nouvelles commandes dans vos autres boutiques`, `${others} new orders in your other stores`) : t('1 nouvelle commande dans une autre boutique', '1 new order in another store')}
+              title={others > 1 ? t(`${others} nouvelles commandes dans vos autres boutiques`, `${others} new orders in your other stores`) : t('1 nouvelle commande dans une autre boutique', '1 new order in another store')}
+            >
+              {others > 99 ? '99+' : others}
+            </span>
+          )}
+        </span>
         {!collapsed && (
           <>
             <span className="min-w-0 flex-1">
@@ -125,6 +139,14 @@ function StoreSwitcher({ compact, collapsed }: { compact?: boolean; collapsed?: 
                   <span className="block truncate font-medium">{s.name}</span>
                   <span className="block truncate text-[12px] text-muted">{ROLE_LABEL[s.role]}</span>
                 </span>
+                {!!badges[s.id] && (
+                  <span
+                    className="tabular min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center text-[11px] leading-5 font-semibold text-accent-fg"
+                    title={badges[s.id]! > 1 ? t(`${badges[s.id]} nouvelles commandes`, `${badges[s.id]} new orders`) : t('1 nouvelle commande', '1 new order')}
+                  >
+                    {badges[s.id]! > 99 ? '99+' : badges[s.id]}
+                  </span>
+                )}
                 {s.id === store.id && <Check className="size-4 shrink-0 text-accent" aria-label={t('Boutique actuelle', 'Current store')} />}
               </button>
             ))}

@@ -124,3 +124,15 @@ export function useCan(...perms: Permission[]) {
   const permissions = usePermissions()
   return perms.some((p) => permissions.includes(p))
 }
+
+/** Nouvelles commandes à traiter dans chacune de mes boutiques (pastilles du sélecteur). */
+export const storeBadgesKey = ['me', 'badges'] as const
+export function useStoreBadges(enabled = true) {
+  return useQuery({
+    queryKey: storeBadgesKey,
+    queryFn: () => request<{ newOrders: Record<string, number> }>('/auth/me/badges'),
+    enabled,
+    staleTime: 20_000,
+    refetchInterval: 60_000,
+  })
+}
