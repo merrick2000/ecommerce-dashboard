@@ -2,7 +2,7 @@
  * Ce que l'on sait du client d'une commande, pour le vendeur : pays et ville (visite sur la page, vue par
  * Cloudflare), appareil, navigateur, d'où il venait, combien de fois il est venu, et pays de son numéro.
  */
-import { and, asc, eq, or, sql as dsql } from 'drizzle-orm'
+import { and, asc, eq, lte, or, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { pageEvents, type Order } from '../db/schema'
 import { DIAL } from './notify'
@@ -75,7 +75,7 @@ export async function orderInsights(order: Order, storeCountry?: string): Promis
   const who = [order.visitorId ? eq(pageEvents.visitorId, order.visitorId) : null, order.sessionId ? eq(pageEvents.sessionId, order.sessionId) : null].filter((x) => x !== null)
   const base: OrderInsights = { country: null, city: null, region: null, device: null, ...ua, phoneCountry: phoneCountry(order.customerPhone, storeCountry), firstSeenAt: null, firstReferrer: null, firstUtm: null, visits: 0, pageViews: 0 }
   if (!who.length) return base
-  const where = and(eq(pageEvents.storeId, order.storeId), who.length > 1 ? or(...who) : who[0], dsql`${pageEvents.createdAt} <= ${order.createdAt} + interval '1 hour'`)
+  const where = and(eq(pageEvents.storeId, order.storeId), who.length > 1 ? or(...who) : who[0], lte(pageEvents.createdAt, new Date(order.createdAt.getTime() + 3600_000)))
   const [first, last, totals] = await Promise.all([
     db.select().from(pageEvents).where(where).orderBy(asc(pageEvents.createdAt)).limit(1),
     db.select().from(pageEvents).where(and(where, dsql`${pageEvents.country} is not null`)).orderBy(dsql`${pageEvents.createdAt} desc`).limit(1),

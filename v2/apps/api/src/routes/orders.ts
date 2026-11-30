@@ -240,7 +240,8 @@ export const orderRoutes = new Hono<AppEnv>()
         .orderBy(desc(paymentTransactions.createdAt)),
       order.customerId ? db.select().from(customers).where(eq(customers.id, order.customerId)).limit(1).then((r) => r[0] ?? null) : null,
       order.deliveryZoneId ? db.select().from(deliveryZones).where(eq(deliveryZones.id, order.deliveryZoneId)).limit(1).then((r) => r[0] ?? null) : null,
-      orderInsights(order, store.country),
+      // Bonus : en cas d'erreur, la fiche s'affiche quand même (sans l'origine du client).
+      orderInsights(order, store.country).catch((e) => (console.warn('[origine client]', order.id, (e as Error).message), null)),
     ])
     const assigneeName = order.assignedTo ? await userName(order.assignedTo) : null
     const { accessToken: _t, trackingContext: _tc, ...safe } = order
