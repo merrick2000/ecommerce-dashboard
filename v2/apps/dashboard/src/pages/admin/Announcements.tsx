@@ -6,6 +6,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorState, Input, ListSkeleton, Segmented, Switch, Textarea } from '@/components/ui'
 import { useDebounced } from '@/hooks/useDebounced'
 import { api } from '@/lib/api'
+import { lmap, t } from '@/lib/i18n'
 import { fdate } from './shared'
 
 type Stage = 'no_store' | 'no_product' | 'no_order' | 'active'
@@ -35,13 +36,13 @@ interface Announcement {
   createdAt: string
 }
 
-const STAGES: [Stage, string][] = [
-  ['no_store', 'Sans boutique'],
-  ['no_product', 'Sans produit'],
-  ['no_order', 'Sans vente'],
-  ['active', 'Ont vendu'],
+const STAGES = (): [Stage, string][] => [
+  ['no_store', t('Sans boutique', 'No store')],
+  ['no_product', t('Sans produit', 'No product')],
+  ['no_order', t('Sans vente', 'No sale')],
+  ['active', t('Ont vendu', 'Have sold')],
 ]
-const TONE_LABEL = { info: 'Information', promo: 'Promo', warning: 'Important' }
+const TONE_LABEL = lmap({ info: ['Information', 'Information'], promo: ['Promo', 'Promo'], warning: ['Important', 'Important'] })
 
 function toggle<T>(list: T[] | undefined, v: T): T[] {
   const l = list ?? []
@@ -68,7 +69,7 @@ function Form({ onDone }: { onDone: () => void }) {
   const save = useMutation({
     mutationFn: () => api.post('/admin/announcements', { title, body, ctaLabel: ctaLabel || null, ctaUrl: ctaUrl || null, tone, audience: full, endsAt: endsAt ? new Date(`${endsAt}T23:59:59`).toISOString() : null, push }),
     onSuccess: () => {
-      toast.success(push ? 'Annonce publiée, notifications en cours d’envoi' : 'Annonce publiée')
+      toast.success(push ? t('Annonce publiée, notifications en cours d’envoi', 'Announcement published, notifications are being sent') : t('Annonce publiée', 'Announcement published'))
       onDone()
     },
     onError: (e) => toast.error(e),
@@ -84,34 +85,34 @@ function Form({ onDone }: { onDone: () => void }) {
   )
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Input label="Titre" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Ex. Plus que 5 jours d’offre de lancement" />
-      <Textarea label="Texte" rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={600} placeholder="Ex. Choisissez votre formule avant le 30 novembre et gardez toutes vos fonctions." />
+      <Input label={t('Titre', 'Title')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t('Ex. Plus que 5 jours d’offre de lancement', 'E.g. Only 5 days left on the launch offer')} />
+      <Textarea label={t('Texte', 'Text')} rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={600} placeholder={t('Ex. Choisissez votre formule avant le 30 novembre et gardez toutes vos fonctions.', 'E.g. Pick your plan before November 30 and keep all your features.')} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input label="Texte du bouton" optional value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} maxLength={40} placeholder="Voir les formules" />
-        <Input label="Lien du bouton" optional value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} maxLength={300} placeholder="/billing, /referrals ou https://…" />
+        <Input label={t('Texte du bouton', 'Button text')} optional value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} maxLength={40} placeholder={t('Voir les formules', 'See the plans')} />
+        <Input label={t('Lien du bouton', 'Button link')} optional value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} maxLength={300} placeholder={t('/billing, /referrals ou https://…', '/billing, /referrals or https://…')} />
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <Segmented label="Ton" value={tone} onChange={setTone} options={(['promo', 'info', 'warning'] as const).map((v) => ({ value: v, label: TONE_LABEL[v] }))} />
-        <Input label="Jusqu’au" optional type="date" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+        <Segmented label={t('Ton', 'Tone')} value={tone} onChange={setTone} options={(['promo', 'info', 'warning'] as const).map((v) => ({ value: v, label: TONE_LABEL[v] }))} />
+        <Input label={t('Jusqu’au', 'Until')} optional type="date" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
       </div>
       <fieldset className="space-y-2 rounded-lg border border-line p-3">
-        <legend className="px-1 text-sm font-semibold">Qui la voit ?</legend>
-        <p className="text-[12px] text-muted">Rien de coché dans une ligne = tout le monde pour ce critère.</p>
-        <div className="flex flex-wrap gap-1.5">{STAGES.map(([v, l]) => chip(!!audience.stages?.includes(v), l, () => setAudience({ ...audience, stages: toggle(audience.stages, v) })))}</div>
+        <legend className="px-1 text-sm font-semibold">{t('Qui la voit ?', 'Who sees it?')}</legend>
+        <p className="text-[12px] text-muted">{t('Rien de coché dans une ligne = tout le monde pour ce critère.', 'Nothing checked in a row = everyone for that criterion.')}</p>
+        <div className="flex flex-wrap gap-1.5">{STAGES().map(([v, l]) => chip(!!audience.stages?.includes(v), l, () => setAudience({ ...audience, stages: toggle(audience.stages, v) })))}</div>
         <div className="flex flex-wrap gap-1.5">
-          {chip(!!audience.langs?.includes('fr'), 'Français', () => setAudience({ ...audience, langs: toggle(audience.langs, 'fr') }))}
-          {chip(!!audience.langs?.includes('en'), 'Anglais', () => setAudience({ ...audience, langs: toggle(audience.langs, 'en') }))}
-          {chip(!!audience.kinds?.includes('physical'), 'Boutiques physiques', () => setAudience({ ...audience, kinds: toggle(audience.kinds, 'physical') }))}
-          {chip(!!audience.kinds?.includes('digital'), 'Boutiques digitales', () => setAudience({ ...audience, kinds: toggle(audience.kinds, 'digital') }))}
+          {chip(!!audience.langs?.includes('fr'), t('Français', 'French'), () => setAudience({ ...audience, langs: toggle(audience.langs, 'fr') }))}
+          {chip(!!audience.langs?.includes('en'), t('Anglais', 'English'), () => setAudience({ ...audience, langs: toggle(audience.langs, 'en') }))}
+          {chip(!!audience.kinds?.includes('physical'), t('Boutiques physiques', 'Physical stores'), () => setAudience({ ...audience, kinds: toggle(audience.kinds, 'physical') }))}
+          {chip(!!audience.kinds?.includes('digital'), t('Boutiques digitales', 'Digital stores'), () => setAudience({ ...audience, kinds: toggle(audience.kinds, 'digital') }))}
         </div>
-        <Input label="Pays" optional value={countries} onChange={(e) => setCountries(e.target.value)} placeholder="Codes pays : BJ, CI, SN…" />
+        <Input label={t('Pays', 'Countries')} optional value={countries} onChange={(e) => setCountries(e.target.value)} placeholder={t('Codes pays : BJ, CI, SN…', 'Country codes: BJ, CI, SN…')} />
         <p className="text-sm">
-          <strong className="tabular">{size ?? '…'}</strong> compte{size === 1 ? '' : 's'} concerné{size === 1 ? '' : 's'}
+          <strong className="tabular">{size ?? '…'}</strong> {size === 1 ? t('compte concerné', 'account targeted') : t('comptes concernés', 'accounts targeted')}
         </p>
       </fieldset>
-      <Switch checked={push} onChange={setPush} label="Envoyer aussi une notification sur leur téléphone" description="Une seule fois, aux vendeurs ciblés qui ont activé les notifications." />
+      <Switch checked={push} onChange={setPush} label={t('Envoyer aussi une notification sur leur téléphone', 'Also send a notification to their phone')} description={t('Une seule fois, aux vendeurs ciblés qui ont activé les notifications.', 'Only once, to targeted sellers who turned on notifications.')} />
       <Button type="submit" variant="primary" loading={save.isPending} disabled={title.trim().length < 3 || body.trim().length < 5}>
-        Publier l’annonce
+        {t('Publier l’annonce', 'Publish announcement')}
       </Button>
     </form>
   )
@@ -124,24 +125,24 @@ export default function AdminAnnouncements() {
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['admin', 'announcements'], queryFn: () => api.get<Announcement[]>('/admin/announcements') })
   const refresh = () => void qc.invalidateQueries({ queryKey: ['admin', 'announcements'] })
   const patch = useMutation({ mutationFn: (v: { id: number; active: boolean }) => api.patch(`/admin/announcements/${v.id}`, { active: v.active }), onSuccess: refresh, onError: (e) => toast.error(e) })
-  const del = useMutation({ mutationFn: (id: number) => api.del(`/admin/announcements/${id}`), onSuccess: () => (toast.success('Annonce supprimée'), refresh()), onError: (e) => toast.error(e) })
+  const del = useMutation({ mutationFn: (id: number) => api.del(`/admin/announcements/${id}`), onSuccess: () => (toast.success(t('Annonce supprimée', 'Announcement deleted')), refresh()), onError: (e) => toast.error(e) })
   const target = (a: Audience) =>
-    [a.stages?.map((s) => STAGES.find((x) => x[0] === s)?.[1]).join(', '), a.langs?.map((l) => (l === 'fr' ? 'Français' : 'Anglais')).join(', '), a.kinds?.map((k) => (k === 'physical' ? 'Physiques' : 'Digitales')).join(', '), a.countries?.join(', ')].filter(Boolean).join(' · ') || 'Tous les vendeurs'
+    [a.stages?.map((s) => STAGES().find((x) => x[0] === s)?.[1]).join(', '), a.langs?.map((l) => (l === 'fr' ? t('Français', 'French') : t('Anglais', 'English'))).join(', '), a.kinds?.map((k) => (k === 'physical' ? t('Physiques', 'Physical') : t('Digitales', 'Digital'))).join(', '), a.countries?.join(', ')].filter(Boolean).join(' · ') || t('Tous les vendeurs', 'All sellers')
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Annonces</h1>
-          <p className="text-sm text-muted">Un bandeau en haut du tableau de bord des vendeurs ciblés, et une notification en option.</p>
+          <h1 className="text-2xl font-bold">{t('Annonces', 'Announcements')}</h1>
+          <p className="text-sm text-muted">{t('Un bandeau en haut du tableau de bord des vendeurs ciblés, et une notification en option.', 'A banner at the top of the targeted sellers’ dashboard, with an optional notification.')}</p>
         </div>
         {!creating && (
           <Button variant="primary" onClick={() => setCreating(true)}>
-            <Megaphone className="size-4" /> Nouvelle annonce
+            <Megaphone className="size-4" /> {t('Nouvelle annonce', 'New announcement')}
           </Button>
         )}
       </div>
       {creating && (
-        <Card title="Nouvelle annonce">
+        <Card title={t('Nouvelle annonce', 'New announcement')}>
           <Form
             onDone={() => {
               setCreating(false)
@@ -155,7 +156,7 @@ export default function AdminAnnouncements() {
       ) : isPending ? (
         <ListSkeleton rows={3} />
       ) : !data.length ? (
-        <EmptyState icon={<Megaphone className="size-5" />} title="Aucune annonce" description="Exemples : fin de l’offre de lancement, nouvelle fonction, rappel du parrainage." />
+        <EmptyState icon={<Megaphone className="size-5" />} title={t('Aucune annonce', 'No announcements')} description={t('Exemples : fin de l’offre de lancement, nouvelle fonction, rappel du parrainage.', 'Examples: end of the launch offer, new feature, referral reminder.')} />
       ) : (
         <ul className="space-y-3">
           {data.map((a) => (
@@ -164,24 +165,24 @@ export default function AdminAnnouncements() {
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2">
                     <strong>{a.title}</strong>
-                    <Badge tone={a.active ? 'green' : 'neutral'}>{a.active ? 'En ligne' : 'Arrêtée'}</Badge>
+                    <Badge tone={a.active ? 'green' : 'neutral'}>{a.active ? t('En ligne', 'Live') : t('Arrêtée', 'Stopped')}</Badge>
                     <Badge tone="neutral">{TONE_LABEL[a.tone]}</Badge>
                   </p>
                   <p className="mt-1 text-sm text-muted">{a.body}</p>
                   <p className="mt-1 text-[13px] text-muted">
-                    Cible : {target(a.audience)} ({a.audienceSize} compte{a.audienceSize > 1 ? 's' : ''}) · publiée le {fdate(a.createdAt)}
-                    {a.endsAt ? ` · jusqu’au ${fdate(a.endsAt)}` : ''}
+                    {t('Cible', 'Target')} : {target(a.audience)} ({a.audienceSize} {a.audienceSize > 1 ? t('comptes', 'accounts') : t('compte', 'account')}) · {t('publiée le', 'published')} {fdate(a.createdAt)}
+                    {a.endsAt ? ` · ${t('jusqu’au', 'until')} ${fdate(a.endsAt)}` : ''}
                   </p>
                   <p className="mt-1 text-[13px]">
-                    <strong className="tabular">{a.clicks}</strong> clic{a.clicks > 1 ? 's' : ''} · <strong className="tabular">{a.dismissed}</strong> fermée{a.dismissed > 1 ? 's' : ''}
-                    {a.push ? ` · notification ${a.pushedAt ? `envoyée à ${a.pushedCount ?? 0} téléphone${(a.pushedCount ?? 0) > 1 ? 's' : ''}` : 'en attente'}` : ''}
+                    <strong className="tabular">{a.clicks}</strong> {a.clicks > 1 ? t('clics', 'clicks') : t('clic', 'click')} · <strong className="tabular">{a.dismissed}</strong> {a.dismissed > 1 ? t('fermées', 'dismissed') : t('fermée', 'dismissed')}
+                    {a.push ? ` · ${a.pushedAt ? t(`notification envoyée à ${a.pushedCount ?? 0} téléphone${(a.pushedCount ?? 0) > 1 ? 's' : ''}`, `notification sent to ${a.pushedCount ?? 0} phone${(a.pushedCount ?? 0) > 1 ? 's' : ''}`) : t('notification en attente', 'notification pending')}` : ''}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="flex items-center gap-2 text-[13px]">
-                    <Checkbox checked={a.active} onChange={(active) => patch.mutate({ id: a.id, active })} label="Annonce en ligne" /> En ligne
+                    <Checkbox checked={a.active} onChange={(active) => patch.mutate({ id: a.id, active })} label={t('Annonce en ligne', 'Announcement live')} /> {t('En ligne', 'Live')}
                   </label>
-                  <Button size="icon" variant="ghost" className="text-red-600 dark:text-red-400" aria-label="Supprimer" onClick={() => window.confirm('Supprimer cette annonce ?') && del.mutate(a.id)}>
+                  <Button size="icon" variant="ghost" className="text-red-600 dark:text-red-400" aria-label={t('Supprimer', 'Delete')} onClick={() => window.confirm(t('Supprimer cette annonce ?', 'Delete this announcement?')) && del.mutate(a.id)}>
                     <Trash2 className="size-4" />
                   </Button>
                 </div>

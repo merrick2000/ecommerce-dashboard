@@ -5,18 +5,19 @@ import { Logo } from '@/components/layout/Guards'
 import { cx } from '@/components/ui'
 import { useMe } from '@/hooks/auth'
 import { api } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { LAST_STORE_KEY, readLocal } from '@/lib/storage'
 
-const NAV = [
-  { to: '/admin', label: 'Vue d’ensemble', icon: BarChart3, end: true },
-  { to: '/admin/users', label: 'Comptes', icon: Users },
-  { to: '/admin/stores', label: 'Boutiques', icon: Store },
-  { to: '/admin/withdrawals', label: 'Retraits', icon: Wallet },
-  { to: '/admin/messages', label: 'Messages', icon: Mail },
-  { to: '/admin/reviews', label: 'Avis', icon: MessageSquareQuote },
-  { to: '/admin/activation', label: 'Démarrage', icon: Rocket },
-  { to: '/admin/announcements', label: 'Annonces', icon: Megaphone },
-  { to: '/admin/settings', label: 'Réglages', icon: Settings },
+const nav = () => [
+  { to: '/admin', label: t('Vue d’ensemble', 'Overview'), icon: BarChart3, end: true },
+  { to: '/admin/users', label: t('Comptes', 'Accounts'), icon: Users },
+  { to: '/admin/stores', label: t('Boutiques', 'Stores'), icon: Store },
+  { to: '/admin/withdrawals', label: t('Retraits', 'Withdrawals'), icon: Wallet },
+  { to: '/admin/messages', label: t('Messages', 'Messages'), icon: Mail },
+  { to: '/admin/reviews', label: t('Avis', 'Reviews'), icon: MessageSquareQuote },
+  { to: '/admin/activation', label: t('Démarrage', 'Activation'), icon: Rocket },
+  { to: '/admin/announcements', label: t('Annonces', 'Announcements'), icon: Megaphone },
+  { to: '/admin/settings', label: t('Réglages', 'Settings'), icon: Settings },
 ]
 
 /** Cadre du super admin : réservé aux administrateurs de la plateforme. */
@@ -39,12 +40,12 @@ export default function AdminShell() {
           <div className="flex-1" />
           {last && (
             <NavLink to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
-              <ArrowLeft className="size-4" /> Mon tableau de bord
+              <ArrowLeft className="size-4" /> {t('Mon tableau de bord', 'My dashboard')}
             </NavLink>
           )}
         </div>
         <nav className="scrollbar-none mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
-          {NAV.map((n) => (
+          {nav().map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap', isActive ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-surface-2')}>
               <n.icon className="size-4" /> {n.label}
               {n.to === '/admin/messages' && unread > 0 && <span className="tabular rounded-full bg-accent px-1.5 text-[11px] font-semibold text-accent-fg">{unread}</span>}

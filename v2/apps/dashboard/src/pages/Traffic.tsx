@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast'
 import { useCan, useCurrentStore, useStoreId } from '@/hooks/auth'
 import { useProducts } from '@/hooks/resources'
 import { api } from '@/lib/api'
+import { lmap, t } from '@/lib/i18n'
 import { day, isoDay, money, num, percent } from '@/lib/format'
 import { CHANNEL, regionName, type Channel } from '@/lib/traffic'
 
@@ -22,10 +23,10 @@ type Outcome = { orders: number; revenue: number | null; conversion: number | nu
 /** Dernier clic à la racine, premier clic dans `first`. */
 type Attributed = Outcome & { first: Outcome }
 type Model = 'last' | 'first'
-const MODEL_HINT: Record<Model, string> = {
-  last: 'Dernier clic : la commande revient à la dernière source (hors accès direct) avant l’achat. Ce qui a déclenché l’achat.',
-  first: 'Premier clic : la commande revient à la source de la toute première visite. Ce qui a fait découvrir ta boutique.',
-}
+const MODEL_HINT = lmap<Model>({
+  last: ['Dernier clic : la commande revient à la dernière source (hors accès direct) avant l’achat. Ce qui a déclenché l’achat.', 'Last click: the order goes to the last source (excluding direct visits) before the purchase. What triggered the purchase.'],
+  first: ['Premier clic : la commande revient à la source de la toute première visite. Ce qui a fait découvrir ta boutique.', 'First click: the order goes to the source of the very first visit. What made people discover your store.'],
+})
 const pickModel = <T extends Attributed>(r: T, m: Model): Outcome => (m === 'first' ? r.first : r)
 
 interface Traffic {
@@ -60,25 +61,21 @@ interface Traffic {
 }
 
 
-const DEVICE: Record<string, { label: string; icon: ReactNode }> = {
-  mobile: { label: 'Mobile', icon: <Smartphone className="size-4" /> },
-  desktop: { label: 'Ordinateur', icon: <Monitor className="size-4" /> },
-  tablet: { label: 'Tablette', icon: <Tablet className="size-4" /> },
-  unknown: { label: 'Inconnu', icon: <Monitor className="size-4" /> },
+const DEVICE_LABEL: Record<string, string> = lmap({ mobile: ['Mobile', 'Mobile'], desktop: ['Ordinateur', 'Desktop'], tablet: ['Tablette', 'Tablet'], unknown: ['Inconnu', 'Unknown'] })
+const DEVICE_ICON: Record<string, ReactNode> = {
+  mobile: <Smartphone className="size-4" />,
+  desktop: <Monitor className="size-4" />,
+  tablet: <Tablet className="size-4" />,
+  unknown: <Monitor className="size-4" />,
 }
 
-const PRESETS = [
-  { value: '1', label: 'Auj.' },
-  { value: '7', label: '7 j' },
-  { value: '30', label: '30 j' },
-  { value: '90', label: '90 j' },
-] as const
+const PRESETS = [{ value: '1' }, { value: '7' }, { value: '30' }, { value: '90' }] as const
 type Preset = (typeof PRESETS)[number]['value']
 
 
 const share = (a: number, total: number) => (total > 0 ? Math.round((a / total) * 100) : 0)
 /** Part en texte : « moins de 1 % » plutôt que « 0 % » quand il y a quand même quelque chose. */
-const shareLabel = (a: number, total: number) => (a > 0 && total > 0 && (a / total) * 100 < 1 ? '< 1 %' : `${share(a, total)} %`)
+const shareLabel = (a: number, total: number) => (a > 0 && total > 0 && (a / total) * 100 < 1 ? t('< 1 %', '< 1%') : t(`${share(a, total)} %`, `${share(a, total)}%`))
 
 const FB_PARAMS = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}'
 const TT_PARAMS = 'utm_source=tiktok&utm_medium=paid&utm_campaign=__CAMPAIGN_NAME__&utm_content=__CID_NAME__'
@@ -106,15 +103,15 @@ export default function Traffic() {
   const currency = store?.currency ?? 'XOF'
   const base = `/stores/${storeId}`
 
-  const productOptions = [{ value: '', label: 'Tous les produits' }, ...(products.data ?? []).map((p) => ({ value: p.id, label: p.name }))]
+  const productOptions = [{ value: '', label: t('Tous les produits', 'All products') }, ...(products.data ?? []).map((p) => ({ value: p.id, label: p.name }))]
   const header = (
     <PageHeader
-      title="Trafic"
-      description={preset === '1' ? 'Aujourd’hui, comparé à hier' : `${preset} derniers jours, comparés aux ${preset} précédents`}
+      title={t('Trafic', 'Traffic')}
+      description={preset === '1' ? t('Aujourd’hui, comparé à hier', 'Today, compared to yesterday') : t(`${preset} derniers jours, comparés aux ${preset} précédents`, `Last ${preset} days, compared to the previous ${preset}`)}
       actions={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          {canProducts && (products.data?.length ?? 0) > 1 && <Select aria-label="Produit" value={productId} onChange={(e) => setProductId(e.target.value)} options={productOptions} wrapClass="min-w-0 flex-1 sm:w-56 sm:flex-none" />}
-          <Segmented label="Période" value={preset} onChange={setPreset} options={PRESETS.map((p) => ({ value: p.value, label: p.label }))} />
+          {canProducts && (products.data?.length ?? 0) > 1 && <Select aria-label={t('Produit', 'Product')} value={productId} onChange={(e) => setProductId(e.target.value)} options={productOptions} wrapClass="min-w-0 flex-1 sm:w-56 sm:flex-none" />}
+          <Segmented label={t('Période', 'Period')} value={preset} onChange={setPreset} options={PRESETS.map((p) => ({ value: p.value, label: p.value === '1' ? t('Auj.', 'Today') : t(`${p.value} j`, `${p.value} d`) }))} />
         </div>
       }
     />
@@ -140,78 +137,78 @@ export default function Traffic() {
       </>
     )
 
-  const t = q.data
-  const c = t.current
-  const p = t.previous
-  const rv = t.revenueVisible
+  const td = q.data
+  const c = td.current
+  const p = td.previous
+  const rv = td.revenueVisible
 
   return (
     <div className={cx('transition-opacity', q.isFetching && 'opacity-70')}>
       {header}
-      <LivePill n={t.live} to={`${base}/traffic/live`} />
+      <LivePill n={td.live} to={`${base}/traffic/live`} />
 
       {c.visitors === 0 && p.visitors === 0 ? (
         <div className="mt-4 space-y-4">
           <EmptyState
             icon={<Users className="size-5" />}
-            title="Pas encore de visiteurs sur la période"
-            description="Chaque visite de tes pages de vente est comptée ici (les robots et tes propres aperçus sont exclus). Partage le lien de ton produit dans tes pubs, ton statut WhatsApp ou ta bio."
+            title={t('Pas encore de visiteurs sur la période', 'No visitors yet in this period')}
+            description={t('Chaque visite de tes pages de vente est comptée ici (les robots et tes propres aperçus sont exclus). Partage le lien de ton produit dans tes pubs, ton statut WhatsApp ou ta bio.', 'Every visit to your sales pages is counted here (bots and your own previews are excluded). Share your product link in your ads, your WhatsApp status or your bio.')}
           />
           <UtmGuide />
         </div>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="Visiteurs" value={num(c.visitors)} icon={<Users className="size-4" />} delta={<Delta current={c.visitors} previous={p.visitors} />} hint={c.returning ? `${num(c.returning)} revenus` : undefined} />
-            <Kpi label="Pages vues" value={num(c.views)} icon={<Eye className="size-4" />} delta={<Delta current={c.views} previous={p.views} />} hint={c.viewsPerVisit ? `${String(c.viewsPerVisit).replace('.', ',')} par visite` : undefined} />
-            <Kpi label="Conversion" value={percent(c.conversion)} icon={<Target className="size-4" />} hint={`${num(c.orders)} commande${c.orders > 1 ? 's' : ''}`} delta={p.conversion != null && c.conversion != null ? <Delta current={c.conversion} previous={p.conversion} /> : undefined} />
-            <Kpi label="Visites engagées" value={percent(c.engagement)} icon={<MousePointerClick className="size-4" />} hint="défilent, cliquent ou remplissent" />
+            <Kpi label={t('Visiteurs', 'Visitors')} value={num(c.visitors)} icon={<Users className="size-4" />} delta={<Delta current={c.visitors} previous={p.visitors} />} hint={c.returning ? `${num(c.returning)} ${t('revenus', 'returning')}` : undefined} />
+            <Kpi label={t('Pages vues', 'Page views')} value={num(c.views)} icon={<Eye className="size-4" />} delta={<Delta current={c.views} previous={p.views} />} hint={c.viewsPerVisit ? t(`${String(c.viewsPerVisit).replace('.', ',')} par visite`, `${c.viewsPerVisit} per visit`) : undefined} />
+            <Kpi label="Conversion" value={percent(c.conversion)} icon={<Target className="size-4" />} hint={`${num(c.orders)} ${c.orders > 1 ? t('commandes', 'orders') : t('commande', 'order')}`} delta={p.conversion != null && c.conversion != null ? <Delta current={c.conversion} previous={p.conversion} /> : undefined} />
+            <Kpi label={t('Visites engagées', 'Engaged visits')} value={percent(c.engagement)} icon={<MousePointerClick className="size-4" />} hint={t('défilent, cliquent ou remplissent', 'scroll, click or fill in')} />
           </div>
 
           <div className="mt-4">
-            <TrafficChart data={t.daily} />
+            <TrafficChart data={td.daily} />
           </div>
 
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <Card title="Provenance" description="D’où viennent tes visiteurs et ce qu’ils achètent" actions={<ModelSwitch value={model} onChange={setModel} />}>
+            <Card title={t('Provenance', 'Sources')} description={t('D’où viennent tes visiteurs et ce qu’ils achètent', 'Where your visitors come from and what they buy')} actions={<ModelSwitch value={model} onChange={setModel} />}>
               <p className="mb-4 text-[12.5px] text-muted">{MODEL_HINT[model]}</p>
-              <ChannelList rows={t.channels} rv={rv} currency={currency} model={model} />
+              <ChannelList rows={td.channels} rv={rv} currency={currency} model={model} />
             </Card>
-            <Card title="Parcours" description="Ce que font les visiteurs, de l’arrivée à la commande">
-              <Funnel f={t.funnel} digital={store?.kind === 'digital'} />
-              <Journey a={t.attribution} />
+            <Card title={t('Parcours', 'Journey')} description={t('Ce que font les visiteurs, de l’arrivée à la commande', 'What visitors do, from arrival to order')}>
+              <Funnel f={td.funnel} digital={store?.kind === 'digital'} />
+              <Journey a={td.attribution} />
             </Card>
           </div>
 
           <div className="mt-4">
-            <Card title="Campagnes" description={t.campaigns.length ? `Liens de pub suivis avec des paramètres UTM · commandes au ${model === 'last' ? 'dernier' : 'premier'} clic` : 'Liens de pub suivis avec des paramètres UTM'} actions={t.campaigns.length ? <ModelSwitch value={model} onChange={setModel} /> : <Megaphone className="size-4 text-subtle" />}>
-              {t.campaigns.length ? <CampaignList rows={t.campaigns} rv={rv} currency={currency} model={model} /> : <UtmGuide inline />}
+            <Card title={t('Campagnes', 'Campaigns')} description={td.campaigns.length ? (model === 'last' ? t('Liens de pub suivis avec des paramètres UTM · commandes au dernier clic', 'Ad links tracked with UTM parameters · orders by last click') : t('Liens de pub suivis avec des paramètres UTM · commandes au premier clic', 'Ad links tracked with UTM parameters · orders by first click')) : t('Liens de pub suivis avec des paramètres UTM', 'Ad links tracked with UTM parameters')} actions={td.campaigns.length ? <ModelSwitch value={model} onChange={setModel} /> : <Megaphone className="size-4 text-subtle" />}>
+              {td.campaigns.length ? <CampaignList rows={td.campaigns} rv={rv} currency={currency} model={model} /> : <UtmGuide inline />}
             </Card>
           </div>
 
-          {!productId && t.products.length > 0 && (
+          {!productId && td.products.length > 0 && (
             <div className="mt-4">
-              <Card title="Produits" description="Visiteurs et conversion par page de vente">
-                <ProductList rows={t.products} rv={rv} currency={currency} base={base} />
+              <Card title={t('Produits', 'Products')} description={t('Visiteurs et conversion par page de vente', 'Visitors and conversion per sales page')}>
+                <ProductList rows={td.products} rv={rv} currency={currency} base={base} />
               </Card>
             </div>
           )}
 
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            <Card title="Appareils">
-              <Devices rows={t.devices} />
+            <Card title={t('Appareils', 'Devices')}>
+              <Devices rows={td.devices} />
             </Card>
-            <Card title="Pays" actions={<Globe className="size-4 text-subtle" />}>
-              <SimpleBars rows={t.countries.map((r) => ({ key: r.country, label: regionName(r.country), value: r.visitors, icon: <Flag code={r.country} /> }))} empty="Aucune donnée." />
+            <Card title={t('Pays', 'Countries')} actions={<Globe className="size-4 text-subtle" />}>
+              <SimpleBars rows={td.countries.map((r) => ({ key: r.country, label: regionName(r.country), value: r.visitors, icon: <Flag code={r.country} /> }))} empty={t('Aucune donnée.', 'No data.')} />
             </Card>
-            <Card title="Sites référents" description="Liens cliqués sur d’autres sites">
-              <SimpleBars rows={t.referrers.map((r) => ({ key: r.host, label: r.host, value: r.visitors, color: CHANNEL[r.channel]?.color }))} empty="Aucun site référent : les visiteurs arrivent par des liens directs ou des pubs." />
+            <Card title={t('Sites référents', 'Referring sites')} description={t('Liens cliqués sur d’autres sites', 'Links clicked on other sites')}>
+              <SimpleBars rows={td.referrers.map((r) => ({ key: r.host, label: r.host, value: r.visitors, color: CHANNEL[r.channel]?.color }))} empty={t('Aucun site référent : les visiteurs arrivent par des liens directs ou des pubs.', 'No referring sites: visitors come from direct links or ads.')} />
             </Card>
           </div>
 
           <div className="mt-4">
-            <Card title="Heures de visite" description="Heure locale de la boutique : utile pour programmer tes pubs et tes statuts" actions={<Clock className="size-4 text-subtle" />}>
-              <Hours rows={t.hours} />
+            <Card title={t('Heures de visite', 'Visit hours')} description={t('Heure locale de la boutique : utile pour programmer tes pubs et tes statuts', 'Store local time: useful to schedule your ads and statuses')} actions={<Clock className="size-4 text-subtle" />}>
+              <Hours rows={td.hours} />
             </Card>
           </div>
         </>
@@ -228,10 +225,10 @@ function LivePill({ n, to }: { n: number; to: string }) {
         <span className={cx('relative inline-flex size-2.5 rounded-full', n > 0 ? 'bg-emerald-500' : 'bg-line-strong')} />
       </span>
       <span>
-        <span className="tabular font-semibold">{num(n)}</span> <span className="text-muted">{n > 1 ? 'visiteurs en ce moment' : 'visiteur en ce moment'}</span>
+        <span className="tabular font-semibold">{num(n)}</span> <span className="text-muted">{n > 1 ? t('visiteurs en ce moment', 'visitors right now') : t('visiteur en ce moment', 'visitor right now')}</span>
       </span>
       <span className="inline-flex items-center gap-1 border-l border-line pl-2 font-medium text-accent">
-        <Globe className="size-3.5" /> Voir en direct
+        <Globe className="size-3.5" /> {t('Voir en direct', 'View live')}
       </span>
     </Link>
   )
@@ -240,9 +237,9 @@ function LivePill({ n, to }: { n: number; to: string }) {
 function TrafficChart({ data }: { data: Traffic['daily'] }) {
   const single = data.length <= 1
   return (
-    <Card title="Évolution" description="Visiteurs par jour et commandes reçues">
+    <Card title={t('Évolution', 'Trend')} description={t('Visiteurs par jour et commandes reçues', 'Visitors per day and orders received')}>
       {single ? (
-        <p className="text-sm text-muted">Choisis une période de plusieurs jours pour voir l’évolution.</p>
+        <p className="text-sm text-muted">{t('Choisis une période de plusieurs jours pour voir l’évolution.', 'Pick a period of several days to see the trend.')}</p>
       ) : (
         <div className="h-56 sm:h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -261,7 +258,7 @@ function TrafficChart({ data }: { data: Traffic['daily'] }) {
                 cursor={{ fill: 'var(--surface-2)' }}
                 contentStyle={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, fontSize: 13, color: 'var(--fg)' }}
                 labelFormatter={(l) => day(String(l))}
-                formatter={(v, name) => [num(Number(v)), name === 'visitors' ? 'Visiteurs' : 'Commandes']}
+                formatter={(v, name) => [num(Number(v)), name === 'visitors' ? t('Visiteurs', 'Visitors') : t('Commandes', 'Orders')]}
               />
               <Bar yAxisId="o" dataKey="orders" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={14} opacity={0.85} />
               <Area yAxisId="v" type="monotone" dataKey="visitors" stroke="var(--accent)" strokeWidth={2} fill="url(#fillVisitors)" />
@@ -272,10 +269,10 @@ function TrafficChart({ data }: { data: Traffic['daily'] }) {
       {!single && (
         <div className="mt-2 flex gap-4 text-[12.5px] text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 rounded bg-accent" /> Visiteurs
+            <span className="h-0.5 w-3 rounded bg-accent" /> {t('Visiteurs', 'Visitors')}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-emerald-500" /> Commandes
+            <span className="size-2.5 rounded-sm bg-emerald-500" /> {t('Commandes', 'Orders')}
           </span>
         </div>
       )}
@@ -301,13 +298,13 @@ function OutcomeLine({ o, other, model, rv, currency }: { o: Outcome; other: Out
   return (
     <div className="tabular mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-muted">
       <span>
-        <span className={cx(o.orders > 0 && 'font-medium text-fg')}>{num(o.orders)}</span> commande{o.orders > 1 ? 's' : ''}
+        <span className={cx(o.orders > 0 && 'font-medium text-fg')}>{num(o.orders)}</span> {o.orders > 1 ? t('commandes', 'orders') : t('commande', 'order')}
       </span>
-      {o.conversion != null && <span>conversion {percent(o.conversion)}</span>}
-      {rv && o.revenue != null && o.revenue > 0 && <span>{money(o.revenue, currency)} encaissés</span>}
+      {o.conversion != null && <span>{t('conversion', 'conversion')} {percent(o.conversion)}</span>}
+      {rv && o.revenue != null && o.revenue > 0 && <span>{money(o.revenue, currency)} {t('encaissés', 'collected')}</span>}
       {diff !== 0 && (
         <span className="text-subtle">
-          {num(other.orders)} au {model === 'last' ? 'premier' : 'dernier'} clic
+          {num(other.orders)} {model === 'last' ? t('au premier clic', 'by first click') : t('au dernier clic', 'by last click')}
         </span>
       )}
     </div>
@@ -317,12 +314,12 @@ function OutcomeLine({ o, other, model, rv, currency }: { o: Outcome; other: Out
 function ModelSwitch({ value, onChange }: { value: Model; onChange: (m: Model) => void }) {
   return (
     <Segmented
-      label="Attribution"
+      label={t('Attribution', 'Attribution')}
       value={value}
       onChange={onChange}
       options={[
-        { value: 'last', label: 'Dernier clic' },
-        { value: 'first', label: 'Premier clic' },
+        { value: 'last', label: t('Dernier clic', 'Last click') },
+        { value: 'first', label: t('Premier clic', 'First click') },
       ]}
     />
   )
@@ -332,30 +329,30 @@ function ModelSwitch({ value, onChange }: { value: Model; onChange: (m: Model) =
 function Journey({ a }: { a: Traffic['attribution'] }) {
   if (!a.tracked) return null
   const hours = a.avgHours ?? 0
-  const delay = hours < 1 ? 'moins d’une heure' : hours < 48 ? `${Math.round(hours)} h` : `${Math.round(hours / 24)} jours`
+  const delay = hours < 1 ? t('moins d’une heure', 'less than an hour') : hours < 48 ? `${Math.round(hours)} h` : t(`${Math.round(hours / 24)} jours`, `${Math.round(hours / 24)} days`)
   return (
     <div className="mt-5 rounded-lg bg-surface-2 p-3 text-[13px]">
-      <p className="font-medium">Avant d’acheter</p>
+      <p className="font-medium">{t('Avant d’acheter', 'Before buying')}</p>
       <ul className="mt-1.5 space-y-1 text-muted">
         <li>
-          <span className="font-medium text-fg">{share(a.multiVisit, a.tracked)} %</span> des acheteurs sont venus plusieurs fois (en moyenne {String(a.avgVisits ?? 1).replace('.', ',')} visites)
+          <span className="font-medium text-fg">{t(`${share(a.multiVisit, a.tracked)} %`, `${share(a.multiVisit, a.tracked)}%`)}</span> {t(`des acheteurs sont venus plusieurs fois (en moyenne ${String(a.avgVisits ?? 1).replace('.', ',')} visites)`, `of buyers came several times (${a.avgVisits ?? 1} visits on average)`)}
         </li>
         <li>
-          <span className="font-medium text-fg">{delay}</span> en moyenne entre la première visite et la commande
+          <span className="font-medium text-fg">{delay}</span> {t('en moyenne entre la première visite et la commande', 'on average between the first visit and the order')}
         </li>
         {a.switched > 0 && (
           <li>
-            <span className="font-medium text-fg">{num(a.switched)}</span> commande{a.switched > 1 ? 's' : ''} : découverte par une source, achat après une autre
+            <span className="font-medium text-fg">{num(a.switched)}</span> {a.switched > 1 ? t('commandes', 'orders') : t('commande', 'order')}{t(' : découverte par une source, achat après une autre', ': discovered through one source, bought after another')}
           </li>
         )}
       </ul>
-      {a.tracked < a.orders && <p className="mt-1.5 text-[12px] text-subtle">Parcours retrouvé pour {num(a.tracked)} commandes sur {num(a.orders)}.</p>}
+      {a.tracked < a.orders && <p className="mt-1.5 text-[12px] text-subtle">{t(`Parcours retrouvé pour ${num(a.tracked)} commandes sur ${num(a.orders)}.`, `Journey found for ${num(a.tracked)} of ${num(a.orders)} orders.`)}</p>}
     </div>
   )
 }
 
 function ChannelList({ rows, rv, currency, model }: { rows: Traffic['channels']; rv: boolean; currency: string; model: Model }) {
-  if (!rows.length) return <p className="text-sm text-muted">Aucune donnée.</p>
+  if (!rows.length) return <p className="text-sm text-muted">{t('Aucune donnée.', 'No data.')}</p>
   const max = Math.max(...rows.map((r) => r.visitors))
   const total = rows.reduce((a, r) => a + r.visitors, 0)
   return (
@@ -368,7 +365,7 @@ function ChannelList({ rows, rv, currency, model }: { rows: Traffic['channels'];
               <span className="flex min-w-0 items-center gap-2">
                 <Dot color={ch.color} />
                 <span className="truncate font-medium">{ch.label}</span>
-                {r.paidVisitors > 0 && <span className="shrink-0 rounded bg-surface-2 px-1.5 py-px text-[11.5px] text-muted">{share(r.paidVisitors, r.visitors)} % pub</span>}
+                {r.paidVisitors > 0 && <span className="shrink-0 rounded bg-surface-2 px-1.5 py-px text-[11.5px] text-muted">{t(`${share(r.paidVisitors, r.visitors)} % pub`, `${share(r.paidVisitors, r.visitors)}% ads`)}</span>}
               </span>
               <span className="tabular shrink-0">
                 {num(r.visitors)} <span className="text-muted">· {shareLabel(r.visitors, total)}</span>
@@ -385,12 +382,12 @@ function ChannelList({ rows, rv, currency, model }: { rows: Traffic['channels'];
 
 function Funnel({ f, digital }: { f: Traffic['funnel']; digital: boolean }) {
   const steps = [
-    { label: 'Arrivent sur la page', value: f.visits },
-    { label: 'Font défiler la page', value: f.scrolled },
-    { label: 'Cliquent sur un bouton', value: f.clicked },
-    { label: 'Commencent le formulaire', value: f.started },
-    { label: 'Commandent', value: f.ordered },
-    ...(digital || f.paid > 0 ? [{ label: 'Paient', value: f.paid }] : []),
+    { label: t('Arrivent sur la page', 'Land on the page'), value: f.visits },
+    { label: t('Font défiler la page', 'Scroll the page'), value: f.scrolled },
+    { label: t('Cliquent sur un bouton', 'Click a button'), value: f.clicked },
+    { label: t('Commencent le formulaire', 'Start the form'), value: f.started },
+    { label: t('Commandent', 'Order'), value: f.ordered },
+    ...(digital || f.paid > 0 ? [{ label: t('Paient', 'Pay'), value: f.paid }] : []),
   ]
   const top = Math.max(f.visits, 1)
   return (
@@ -409,7 +406,7 @@ function Funnel({ f, digital }: { f: Traffic['funnel']; digital: boolean }) {
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2">
               <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${Math.max(share(s.value, top), s.value > 0 ? 2 : 0)}%`, opacity: 1 - i * 0.1 }} />
             </div>
-            {lost != null && lost > 0 && <p className="mt-0.5 text-[12px] text-subtle">{lost} % perdus à cette étape</p>}
+            {lost != null && lost > 0 && <p className="mt-0.5 text-[12px] text-subtle">{t(`${lost} % perdus à cette étape`, `${lost}% lost at this step`)}</p>}
           </li>
         )
       })}
@@ -435,7 +432,7 @@ function CampaignList({ rows, rv, currency, model }: { rows: Traffic['campaigns'
                   {r.medium ? ` · ${r.medium}` : ''}
                 </span>
               </span>
-              <span className="tabular shrink-0">{num(r.visitors)} <span className="text-muted">visiteurs</span></span>
+              <span className="tabular shrink-0">{num(r.visitors)} <span className="text-muted">{t('visiteurs', 'visitors')}</span></span>
             </div>
             <Meter value={r.visitors} max={max} color={ch.color} />
             <OutcomeLine o={pickModel(r, model)} other={pickModel(r, model === 'last' ? 'first' : 'last')} model={model} rv={rv} currency={currency} />
@@ -456,15 +453,15 @@ function ProductList({ rows, rv, currency, base }: { rows: Traffic['products']; 
             <Link to={`${base}/products/${r.id}`} className="min-w-0 truncate font-medium hover:underline" title={r.name}>
               {r.name}
             </Link>
-            <span className="tabular shrink-0">{num(r.visitors)} <span className="text-muted">visiteurs</span></span>
+            <span className="tabular shrink-0">{num(r.visitors)} <span className="text-muted">{t('visiteurs', 'visitors')}</span></span>
           </div>
           <Meter value={r.visitors} max={max} />
           <div className="tabular mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-muted">
-            <span>{num(r.started)} formulaire{r.started > 1 ? 's' : ''} commencé{r.started > 1 ? 's' : ''}</span>
+            <span>{num(r.started)} {r.started > 1 ? t('formulaires commencés', 'forms started') : t('formulaire commencé', 'form started')}</span>
             <span>
-              <span className={cx(r.orders > 0 && 'font-medium text-fg')}>{num(r.orders)}</span> commande{r.orders > 1 ? 's' : ''}
+              <span className={cx(r.orders > 0 && 'font-medium text-fg')}>{num(r.orders)}</span> {r.orders > 1 ? t('commandes', 'orders') : t('commande', 'order')}
             </span>
-            {r.conversion != null && <span>conversion {percent(r.conversion)}</span>}
+            {r.conversion != null && <span>{t('conversion', 'conversion')} {percent(r.conversion)}</span>}
             {rv && r.revenue != null && r.revenue > 0 && <span>{money(r.revenue, currency)}</span>}
           </div>
         </li>
@@ -475,7 +472,7 @@ function ProductList({ rows, rv, currency, base }: { rows: Traffic['products']; 
 
 function Devices({ rows }: { rows: Traffic['devices'] }) {
   const total = rows.reduce((a, r) => a + r.visitors, 0)
-  if (!total) return <p className="text-sm text-muted">Aucune donnée.</p>
+  if (!total) return <p className="text-sm text-muted">{t('Aucune donnée.', 'No data.')}</p>
   const colors: Record<string, string> = { mobile: 'var(--accent)', desktop: '#64748B', tablet: '#8B5CF6', unknown: 'var(--line-strong)' }
   return (
     <div>
@@ -486,7 +483,8 @@ function Devices({ rows }: { rows: Traffic['devices'] }) {
       </div>
       <ul className="mt-4 space-y-2.5">
         {rows.map((r) => {
-          const d = DEVICE[r.device] ?? DEVICE.unknown!
+          const known = r.device in DEVICE_ICON ? r.device : 'unknown'
+          const d = { label: DEVICE_LABEL[known], icon: DEVICE_ICON[known] }
           return (
             <li key={r.device} className="flex items-center justify-between gap-3 text-sm">
               <span className="flex items-center gap-2">
@@ -536,18 +534,18 @@ function Hours({ rows }: { rows: Traffic['hours'] }) {
     <div>
       {peak.visitors > 0 && (
         <p className="mb-3 text-sm">
-          Pic de visites vers <span className="font-semibold">{peak.hour} h</span>
+          {t('Pic de visites vers', 'Visits peak around')} <span className="font-semibold">{peak.hour} h</span>
           {bestOrders.orders > 0 && (
             <>
               {' '}
-              · le plus de commandes vers <span className="font-semibold">{bestOrders.hour} h</span>
+              · {t('le plus de commandes vers', 'most orders around')} <span className="font-semibold">{bestOrders.hour} h</span>
             </>
           )}
         </p>
       )}
       <div className="flex h-28 items-end gap-[3px]">
         {rows.map((r) => (
-          <div key={r.hour} className="group relative flex h-full flex-1 flex-col justify-end" title={`${r.hour} h : ${num(r.visitors)} visites, ${num(r.orders)} commandes`}>
+          <div key={r.hour} className="group relative flex h-full flex-1 flex-col justify-end" title={t(`${r.hour} h : ${num(r.visitors)} visites, ${num(r.orders)} commandes`, `${r.hour} h: ${num(r.visitors)} visits, ${num(r.orders)} orders`)}>
             <div className={cx('w-full rounded-t-[3px] transition-colors', r.hour === peak.hour && peak.visitors > 0 ? 'bg-accent' : 'bg-accent/35 group-hover:bg-accent/60')} style={{ height: `${Math.max((r.visitors / max) * 100, r.visitors > 0 ? 3 : 1)}%` }} />
           </div>
         ))}
@@ -566,13 +564,13 @@ function Hours({ rows }: { rows: Traffic['hours'] }) {
 /** Comment suivre ses pubs : paramètres UTM à coller dans Facebook / TikTok Ads. */
 function UtmGuide({ inline }: { inline?: boolean }) {
   const toast = useToast()
-  const copy = (v: string) => void navigator.clipboard?.writeText(v).then(() => toast.success('Paramètres copiés'))
+  const copy = (v: string) => void navigator.clipboard?.writeText(v).then(() => toast.success(t('Paramètres copiés', 'Parameters copied')))
   const body = (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">Pour savoir quelle pub vend vraiment, ajoute ces paramètres à tes liens publicitaires. Chaque campagne apparaîtra ici avec ses visiteurs, ses commandes et son taux de conversion.</p>
+      <p className="text-muted">{t('Pour savoir quelle pub vend vraiment, ajoute ces paramètres à tes liens publicitaires. Chaque campagne apparaîtra ici avec ses visiteurs, ses commandes et son taux de conversion.', 'To know which ad really sells, add these parameters to your ad links. Each campaign will show up here with its visitors, orders and conversion rate.')}</p>
       {[
-        { label: 'Facebook et Instagram Ads', hint: 'Dans la publicité : Paramètres d’URL', value: FB_PARAMS },
-        { label: 'TikTok Ads', hint: 'Dans l’annonce : Paramètres d’URL', value: TT_PARAMS },
+        { label: t('Facebook et Instagram Ads', 'Facebook and Instagram Ads'), hint: t('Dans la publicité : Paramètres d’URL', 'In the ad: URL parameters'), value: FB_PARAMS },
+        { label: 'TikTok Ads', hint: t('Dans l’annonce : Paramètres d’URL', 'In the ad: URL parameters'), value: TT_PARAMS },
       ].map((x) => (
         <div key={x.label} className="rounded-lg border border-line bg-surface-2 p-3">
           <div className="flex items-start justify-between gap-2">
@@ -581,14 +579,14 @@ function UtmGuide({ inline }: { inline?: boolean }) {
               <p className="text-[12.5px] text-muted">{x.hint}</p>
             </div>
             <button type="button" onClick={() => copy(x.value)} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] hover:bg-surface-2">
-              <Copy className="size-3.5" /> Copier
+              <Copy className="size-3.5" /> {t('Copier', 'Copy')}
             </button>
           </div>
           <code className="mt-2 block break-all rounded-md bg-surface px-2 py-1.5 text-[12px]">{x.value}</code>
         </div>
       ))}
-      <p className="text-[12.5px] text-muted">Pour un lien partagé à la main (statut WhatsApp, influenceur), ajoute par exemple ?utm_source=whatsapp&amp;utm_campaign=statut-lundi à la fin du lien.</p>
+      <p className="text-[12.5px] text-muted">{t('Pour un lien partagé à la main (statut WhatsApp, influenceur), ajoute par exemple ?utm_source=whatsapp&utm_campaign=statut-lundi à la fin du lien.', 'For a link shared by hand (WhatsApp status, influencer), add for example ?utm_source=whatsapp&utm_campaign=status-monday at the end of the link.')}</p>
     </div>
   )
-  return inline ? body : <Card title="Suivre tes pubs">{body}</Card>
+  return inline ? body : <Card title={t('Suivre tes pubs', 'Track your ads')}>{body}</Card>
 }

@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, Segmented } from '@/components/ui'
 import { api } from '@/lib/api'
+import { lmap, t } from '@/lib/i18n'
 import { fdate } from './shared'
 
 interface Review {
@@ -23,12 +24,13 @@ interface Review {
   updatedAt: string
 }
 
-const STATUS: Record<Review['status'], { label: string; tone: 'amber' | 'green' | 'red' | 'neutral' }> = {
-  pending: { label: 'À valider', tone: 'amber' },
-  approved: { label: 'Publié', tone: 'green' },
-  rejected: { label: 'Refusé', tone: 'red' },
-  private: { label: 'Privé', tone: 'neutral' },
-}
+const STATUS_LABEL = lmap<Review['status']>({
+  pending: ['À valider', 'To review'],
+  approved: ['Publié', 'Published'],
+  rejected: ['Refusé', 'Rejected'],
+  private: ['Privé', 'Private'],
+})
+const STATUS_TONE: Record<Review['status'], 'amber' | 'green' | 'red' | 'neutral'> = { pending: 'amber', approved: 'green', rejected: 'red', private: 'neutral' }
 
 export default function AdminReviews() {
   const qc = useQueryClient()
@@ -38,7 +40,7 @@ export default function AdminReviews() {
   const mark = useMutation({
     mutationFn: (v: { id: number; status: 'approved' | 'rejected' }) => api.patch(`/admin/reviews/${v.id}`, { status: v.status }),
     onSuccess: (_r, v) => {
-      toast.success(v.status === 'approved' ? 'Témoignage publié sur le site' : 'Témoignage refusé')
+      toast.success(v.status === 'approved' ? t('Témoignage publié sur le site', 'Testimonial published on the site') : t('Témoignage refusé', 'Testimonial rejected'))
       void qc.invalidateQueries({ queryKey: ['admin', 'reviews'] })
       void qc.invalidateQueries({ queryKey: ['admin', 'overview'] })
     },
@@ -48,25 +50,25 @@ export default function AdminReviews() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Avis des vendeurs</h1>
-          <p className="text-sm text-muted">Demandé dans le tableau de bord après les premières ventes. Les témoignages publiés apparaissent sur zurisell.store.</p>
+          <h1 className="text-2xl font-bold">{t('Avis des vendeurs', 'Seller reviews')}</h1>
+          <p className="text-sm text-muted">{t('Demandé dans le tableau de bord après les premières ventes. Les témoignages publiés apparaissent sur zurisell.store.', 'Asked in the dashboard after the first sales. Published testimonials appear on zurisell.store.')}</p>
         </div>
         {data && (
           <div className="text-right">
-            <p className="text-[13px] text-muted">Score de recommandation</p>
+            <p className="text-[13px] text-muted">{t('Score de recommandation', 'Recommendation score')}</p>
             <p className="tabular text-2xl font-bold">{data.nps == null ? '-' : data.nps}</p>
-            <p className="text-[12px] text-muted">{data.answers} réponse{data.answers > 1 ? 's' : ''}</p>
+            <p className="text-[12px] text-muted">{data.answers} {data.answers > 1 ? t('réponses', 'answers') : t('réponse', 'answer')}</p>
           </div>
         )}
       </div>
       <Segmented
-        label="Filtre"
+        label={t('Filtre', 'Filter')}
         value={status}
         onChange={setStatus}
         options={[
-          { value: 'all', label: 'Tous' },
-          { value: 'pending', label: `À valider${data ? ` (${data.pending})` : ''}` },
-          { value: 'approved', label: 'Publiés' },
+          { value: 'all', label: t('Tous', 'All') },
+          { value: 'pending', label: `${t('À valider', 'To review')}${data ? ` (${data.pending})` : ''}` },
+          { value: 'approved', label: t('Publiés', 'Published') },
         ]}
       />
       {error && !data ? (
@@ -74,7 +76,7 @@ export default function AdminReviews() {
       ) : isPending ? (
         <ListSkeleton rows={4} />
       ) : !data.data.length ? (
-        <EmptyState icon={<MessageSquareQuote className="size-5" />} title="Aucun avis pour l’instant" description="La question est posée aux vendeurs après leur première vente payée ou livrée." />
+        <EmptyState icon={<MessageSquareQuote className="size-5" />} title={t('Aucun avis pour l’instant', 'No reviews yet')} description={t('La question est posée aux vendeurs après leur première vente payée ou livrée.', 'Sellers are asked after their first paid or delivered sale.')} />
       ) : (
         <ul className="space-y-3">
           {data.data.map((r) => (
@@ -85,8 +87,8 @@ export default function AdminReviews() {
                   <Link to={`/admin/users/${r.userId}`} className="font-semibold hover:underline">
                     {r.name}
                   </Link>
-                  <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
-                  {r.consent && <Badge tone="neutral">Accord de publication</Badge>}
+                  <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                  {r.consent && <Badge tone="neutral">{t('Accord de publication', 'Publishing consent')}</Badge>}
                 </p>
                 <span className="text-[13px] text-muted">{fdate(r.updatedAt, true)}</span>
               </div>
@@ -96,12 +98,12 @@ export default function AdminReviews() {
                 <div className="mt-3 flex gap-2 border-t border-line pt-3">
                   {r.status !== 'approved' && (
                     <Button size="sm" variant="primary" onClick={() => mark.mutate({ id: r.id, status: 'approved' })}>
-                      <Check className="size-3.5" /> Publier sur le site
+                      <Check className="size-3.5" /> {t('Publier sur le site', 'Publish on the site')}
                     </Button>
                   )}
                   {r.status !== 'rejected' && (
                     <Button size="sm" variant="ghost" onClick={() => mark.mutate({ id: r.id, status: 'rejected' })}>
-                      <X className="size-3.5" /> {r.status === 'approved' ? 'Retirer du site' : 'Refuser'}
+                      <X className="size-3.5" /> {r.status === 'approved' ? t('Retirer du site', 'Remove from the site') : t('Refuser', 'Reject')}
                     </Button>
                   )}
                 </div>

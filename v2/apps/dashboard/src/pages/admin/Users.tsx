@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { Badge, Button, ErrorState, Input, ListSkeleton } from '@/components/ui'
 import { useDebounced } from '@/hooks/useDebounced'
 import { api } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { ago, fdate, PlanBadge, StageBadge, type Stage } from './shared'
 
 export interface AdminUser {
@@ -43,12 +44,12 @@ export default function AdminUsers() {
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Comptes</h1>
-          <p className="text-sm text-muted">{data?.total ?? '…'} comptes au total</p>
+          <h1 className="text-2xl font-bold">{t('Comptes', 'Accounts')}</h1>
+          <p className="text-sm text-muted">{t(`${data?.total ?? '…'} comptes au total`, `${data?.total ?? '…'} accounts in total`)}</p>
         </div>
         <div className="relative w-full max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-          <Input aria-label="Rechercher" placeholder="Email, nom, téléphone" className="pl-9" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
+          <Input aria-label={t('Rechercher', 'Search')} placeholder={t('Email, nom, téléphone', 'Email, name, phone')} className="pl-9" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
         </div>
       </div>
       {error && !data ? (
@@ -60,14 +61,14 @@ export default function AdminUsers() {
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-[12px] text-muted">
               <tr>
-                <th className="px-3 py-2">Compte</th>
-                <th className="px-3 py-2">Inscrit</th>
-                <th className="px-3 py-2">Provenance</th>
-                <th className="px-3 py-2">Étape</th>
-                <th className="px-3 py-2">Formule</th>
-                <th className="px-3 py-2 text-right">Boutiques</th>
-                <th className="px-3 py-2 text-right">Commandes</th>
-                <th className="px-3 py-2">Dernière connexion</th>
+                <th className="px-3 py-2">{t('Compte', 'Account')}</th>
+                <th className="px-3 py-2">{t('Inscrit', 'Signed up')}</th>
+                <th className="px-3 py-2">{t('Provenance', 'Source')}</th>
+                <th className="px-3 py-2">{t('Étape', 'Stage')}</th>
+                <th className="px-3 py-2">{t('Formule', 'Plan')}</th>
+                <th className="px-3 py-2 text-right">{t('Boutiques', 'Stores')}</th>
+                <th className="px-3 py-2 text-right">{t('Commandes', 'Orders')}</th>
+                <th className="px-3 py-2">{t('Dernière connexion', 'Last login')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -80,19 +81,19 @@ export default function AdminUsers() {
                     <div className="text-[12px] text-muted">{u.email}</div>
                     <div className="mt-0.5 flex gap-1">
                       {u.isPlatformAdmin && <Badge tone="violet">Admin</Badge>}
-                      {u.disabled && <Badge tone="red">Suspendu</Badge>}
-                      {u.features.onlinePayments && <Badge tone="blue">Paiements</Badge>}
-                      {u.features.urlImport && <Badge tone="blue">Import lien</Badge>}
+                      {u.disabled && <Badge tone="red">{t('Suspendu', 'Suspended')}</Badge>}
+                      {u.features.onlinePayments && <Badge tone="blue">{t('Paiements', 'Payments')}</Badge>}
+                      {u.features.urlImport && <Badge tone="blue">{t('Import lien', 'Link import')}</Badge>}
                     </div>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{fdate(u.createdAt, true)}</td>
                   <td className="px-3 py-2.5">
                     <div>{u.sourceLabel}</div>
-                    {u.signupSource?.from && <div className="max-w-[220px] truncate text-[12px] text-muted">depuis {u.signupSource.from}</div>}
+                    {u.signupSource?.from && <div className="max-w-[220px] truncate text-[12px] text-muted">{t('depuis', 'from')} {u.signupSource.from}</div>}
                   </td>
                   <td className="px-3 py-2.5">
                     <StageBadge stage={u.stage} />
-                    {(u.nudges > 0 || u.emailOptOut) && <div className="mt-0.5 text-[12px] whitespace-nowrap text-muted">{u.emailOptOut ? 'Relances refusées' : `${u.nudges} relance${u.nudges > 1 ? 's' : ''}`}</div>}
+                    {(u.nudges > 0 || u.emailOptOut) && <div className="mt-0.5 text-[12px] whitespace-nowrap text-muted">{u.emailOptOut ? t('Relances refusées', 'Reminders declined') : t(`${u.nudges} relance${u.nudges > 1 ? 's' : ''}`, `${u.nudges} reminder${u.nudges > 1 ? 's' : ''}`)}</div>}
                   </td>
                   <td className="px-3 py-2.5">
                     <PlanBadge plan={u.plan} />

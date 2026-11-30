@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, Card, ErrorState, Input, Select, Skeleton, Switch, Textarea } from '@/components/ui'
 import { api } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { LAST_STORE_KEY, writeLocal } from '@/lib/storage'
 import { fdate, fmt } from './shared'
 
@@ -34,80 +35,80 @@ export default function AdminSettings() {
   const billingStore = data.myStores.find((s) => s.id === data.billingAccount?.storeId)
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Réglages de la plateforme</h1>
-      <Card collapsible title="Contact Zuri" description="Affichés sur la page contact du site, en bouton WhatsApp sur les pages marketing, et dans les emails d’accompagnement des vendeurs (les réponses arrivent sur cet email).">
-        <ContactSettings contact={data.contact} onSave={(body) => put(body, 'Coordonnées de contact enregistrées')} saving={save.isPending} />
+      <h1 className="text-2xl font-bold">{t('Réglages de la plateforme', 'Platform settings')}</h1>
+      <Card collapsible title={t('Contact Zuri', 'Zuri contact')} description={t('Affichés sur la page contact du site, en bouton WhatsApp sur les pages marketing, et dans les emails d’accompagnement des vendeurs (les réponses arrivent sur cet email).', 'Shown on the site contact page, as a WhatsApp button on marketing pages, and in seller onboarding emails (replies go to this email).')}>
+        <ContactSettings contact={data.contact} onSave={(body) => put(body, t('Coordonnées de contact enregistrées', 'Contact details saved'))} saving={save.isPending} />
       </Card>
-      <Card collapsible title="Payment Orchestrator de la plateforme" description="Ton compte payment.zurisell.store : il encaisse les abonnements Zuri et les ventes de tes propres boutiques. Jamais celles des autres vendeurs (ils connectent leur propre compte).">
+      <Card collapsible title={t('Payment Orchestrator de la plateforme', 'Platform Payment Orchestrator')} description={t('Ton compte payment.zurisell.store : il encaisse les abonnements Zuri et les ventes de tes propres boutiques. Jamais celles des autres vendeurs (ils connectent leur propre compte).', 'Your payment.zurisell.store account: it collects Zuri subscriptions and sales from your own stores. Never other sellers’ sales (they connect their own account).')}>
         <PoPlatform po={data.po} onSave={(body, msg) => put(body, msg)} />
       </Card>
-      <Card collapsible title="Offre sur les formules" description="Réduction appliquée au paiement des abonnements, affichée sur la page Abonnement, le tableau de bord des vendeurs, le site (tarifs et bandeau) et les emails de relance.">
+      <Card collapsible title={t('Offre sur les formules', 'Plan offer')} description={t('Réduction appliquée au paiement des abonnements, affichée sur la page Abonnement, le tableau de bord des vendeurs, le site (tarifs et bandeau) et les emails de relance.', 'Discount applied to subscription payments, shown on the Subscription page, the seller dashboard, the site (pricing and banner) and reminder emails.')}>
         <PromoForm promo={data.billingPromo} billingOpen={data.billingEnabled} onSave={(billingPromo, msg) => put({ billingPromo }, msg)} />
       </Card>
-      <Card collapsible title="Ouverture des paiements" description="Tant que c’est désactivé, seules tes boutiques (et les comptes que tu autorises dans leur fiche) encaissent en ligne. Les autres vendeurs restent en paiement à la livraison.">
+      <Card collapsible title={t('Ouverture des paiements', 'Payments access')} description={t('Tant que c’est désactivé, seules tes boutiques (et les comptes que tu autorises dans leur fiche) encaissent en ligne. Les autres vendeurs restent en paiement à la livraison.', 'While this is off, only your stores (and the accounts you allow on their page) collect payments online. Other sellers stay on cash on delivery.')}>
         <div className="space-y-3">
-          <Switch label="Paiement en ligne (Payment Orchestrator, Mobile Money) ouvert à tous les vendeurs" checked={data.paymentsOnline} onChange={(v) => put({ paymentsOnline: v }, v ? 'Paiements en ligne ouverts à tous' : 'Paiements en ligne réservés')} />
-          <Switch label="Paiement des abonnements ouvert à tous" checked={data.billingEnabled} onChange={(v) => put({ billingEnabled: v }, v ? 'Abonnements payants ouverts' : 'Abonnements payants réservés')} />
+          <Switch label={t('Paiement en ligne (Payment Orchestrator, Mobile Money) ouvert à tous les vendeurs', 'Online payment (Payment Orchestrator, Mobile Money) open to all sellers')} checked={data.paymentsOnline} onChange={(v) => put({ paymentsOnline: v }, v ? t('Paiements en ligne ouverts à tous', 'Online payments open to all') : t('Paiements en ligne réservés', 'Online payments restricted'))} />
+          <Switch label={t('Paiement des abonnements ouvert à tous', 'Subscription payment open to all')} checked={data.billingEnabled} onChange={(v) => put({ billingEnabled: v }, v ? t('Abonnements payants ouverts', 'Paid subscriptions open') : t('Abonnements payants réservés', 'Paid subscriptions restricted'))} />
         </div>
       </Card>
-      <Card collapsible title="Import de produit par lien" description="Lecture des pages produit protégées (AliExpress, Amazon…) avec un navigateur distant Firecrawl, puis IA. Chaque import consomme des crédits Firecrawl : tant que c’est fermé, seuls toi et les comptes que tu autorises (fiche du compte) le voient.">
+      <Card collapsible title={t('Import de produit par lien', 'Product import by link')} description={t('Lecture des pages produit protégées (AliExpress, Amazon…) avec un navigateur distant Firecrawl, puis IA. Chaque import consomme des crédits Firecrawl : tant que c’est fermé, seuls toi et les comptes que tu autorises (fiche du compte) le voient.', 'Reads protected product pages (AliExpress, Amazon…) with a remote Firecrawl browser, then AI. Each import uses Firecrawl credits: while it is closed, only you and the accounts you allow (account page) see it.')}>
         <div className="space-y-4">
-          <Switch label="Import par lien ouvert à tous les vendeurs" checked={data.urlImport} onChange={(v) => put({ urlImport: v }, v ? 'Import par lien ouvert à tous' : 'Import par lien réservé')} />
+          <Switch label={t('Import par lien ouvert à tous les vendeurs', 'Link import open to all sellers')} checked={data.urlImport} onChange={(v) => put({ urlImport: v }, v ? t('Import par lien ouvert à tous', 'Link import open to all') : t('Import par lien réservé', 'Link import restricted'))} />
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium">Rédaction et images IA (clé KIE)</span>
-            {data.ai.configured ? <Badge tone="green">configurée</Badge> : <Badge tone="amber">manquante : ajoutez KIE_API_KEY dans Dokploy</Badge>}
+            <span className="font-medium">{t('Rédaction et images IA (clé KIE)', 'AI writing and images (KIE key)')}</span>
+            {data.ai.configured ? <Badge tone="green">{t('configurée', 'configured')}</Badge> : <Badge tone="amber">{t('manquante : ajoutez KIE_API_KEY dans Dokploy', 'missing: add KIE_API_KEY in Dokploy')}</Badge>}
           </p>
           <FirecrawlKey firecrawl={data.firecrawl} onSave={(key, msg) => put({ firecrawlKey: key }, msg)} />
         </div>
       </Card>
-      <Card collapsible title="Panier (en observation)" description="Plusieurs produits dans une seule commande, et catégories sur la page d’accueil des boutiques. Fermé : personne ne le voit, sauf toi et les comptes que tu ouvres dans leur fiche. Le vendeur doit ensuite l’activer dans ses réglages.">
+      <Card collapsible title={t('Panier (en observation)', 'Cart (under observation)')} description={t('Plusieurs produits dans une seule commande, et catégories sur la page d’accueil des boutiques. Fermé : personne ne le voit, sauf toi et les comptes que tu ouvres dans leur fiche. Le vendeur doit ensuite l’activer dans ses réglages.', 'Several products in a single order, and categories on the store home page. Closed: nobody sees it, except you and the accounts you open on their page. The seller then has to turn it on in their settings.')}>
         <Switch
-          label="Panier ouvert à tous les vendeurs"
+          label={t('Panier ouvert à tous les vendeurs', 'Cart open to all sellers')}
           checked={data.cartEnabled || data.cartEnv}
           disabled={data.cartEnv}
-          description={data.cartEnv ? 'Ouvert par la variable CART_ENABLED du serveur.' : undefined}
-          onChange={(v) => put({ cartEnabled: v }, v ? 'Panier ouvert à tous' : 'Panier réservé')}
+          description={data.cartEnv ? t('Ouvert par la variable CART_ENABLED du serveur.', 'Opened by the server CART_ENABLED variable.') : undefined}
+          onChange={(v) => put({ cartEnabled: v }, v ? t('Panier ouvert à tous', 'Cart open to all') : t('Panier réservé', 'Cart restricted'))}
         />
       </Card>
-      <Card collapsible title="Compte d’encaissement des abonnements" description="Les abonnements sont payés sur les comptes FedaPay, FeexPay ou pawaPay connectés à cette boutique (Paramètres, Paiements).">
+      <Card collapsible title={t('Compte d’encaissement des abonnements', 'Subscription collection account')} description={t('Les abonnements sont payés sur les comptes FedaPay, FeexPay ou pawaPay connectés à cette boutique (Paramètres, Paiements).', 'Subscriptions are paid to the FedaPay, FeexPay or pawaPay accounts connected to this store (Settings, Payments).')}>
         <Select
-          label="Boutique qui encaisse"
+          label={t('Boutique qui encaisse', 'Collecting store')}
           value={data.billingAccount?.storeId ?? ''}
-          onChange={(e) => put({ billingStoreId: e.target.value || null }, 'Compte d’encaissement enregistré')}
-          options={[{ value: '', label: 'Aucune (paiement désactivé)' }, ...data.myStores.map((s) => ({ value: s.id, label: s.name }))]}
+          onChange={(e) => put({ billingStoreId: e.target.value || null }, t('Compte d’encaissement enregistré', 'Collection account saved'))}
+          options={[{ value: '', label: t('Aucune (paiement désactivé)', 'None (payment off)') }, ...data.myStores.map((s) => ({ value: s.id, label: s.name }))]}
         />
         {billingStore && (
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             {billingStore.accounts.length === 0 ? (
-              <span className="text-red-600">Aucun compte FedaPay, FeexPay ou pawaPay connecté sur cette boutique.</span>
+              <span className="text-red-600">{t('Aucun compte FedaPay, FeexPay ou pawaPay connecté sur cette boutique.', 'No FedaPay, FeexPay or pawaPay account connected on this store.')}</span>
             ) : (
               billingStore.accounts.map((a) => (
                 <Badge key={a.provider} tone={a.enabled ? 'green' : 'neutral'}>
-                  {a.provider} · {a.mode === 'live' ? 'réel' : 'test'}
+                  {a.provider} · {a.mode === 'live' ? t('réel', 'live') : 'test'}
                 </Badge>
               ))
             )}
           </div>
         )}
       </Card>
-      <Card collapsible title="Derniers paiements d’abonnement">
+      <Card collapsible title={t('Derniers paiements d’abonnement', 'Latest subscription payments')}>
         {payments.data?.length ? (
           <ul className="divide-y divide-line text-sm">
             {payments.data.map((p) => (
               <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
                 <span>{p.email}</span>
                 <span>
-                  {p.plan} · {p.months} mois · {p.provider}
+                  {p.plan} · {p.months} {t('mois', 'mo')} · {p.provider}
                 </span>
                 <span className="tabular">{fmt(p.amount)} F</span>
                 <span className="text-muted">{fdate(p.createdAt, true)}</span>
-                <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? 'payé' : p.status === 'failed' ? 'échoué' : 'en attente'}</Badge>
+                <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? t('payé', 'paid') : p.status === 'failed' ? t('échoué', 'failed') : t('en attente', 'pending')}</Badge>
                 {p.status === 'failed' && p.error && <span className="w-full text-[12px] text-red-700 dark:text-red-300">{p.error}</span>}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Aucun paiement pour l’instant.</p>
+          <p className="text-sm text-muted">{t('Aucun paiement pour l’instant.', 'No payments yet.')}</p>
         )}
       </Card>
       <ResetAccount />
@@ -134,38 +135,38 @@ function ResetAccount() {
     onSuccess: (r) => {
       writeLocal(LAST_STORE_KEY, null)
       qc.clear()
-      toast.success(`Compte remis à zéro : ${r.stores} boutique${r.stores > 1 ? 's' : ''} et ${r.files} fichier${r.files > 1 ? 's' : ''} effacés`)
+      toast.success(t(`Compte remis à zéro : ${r.stores} boutique${r.stores > 1 ? 's' : ''} et ${r.files} fichier${r.files > 1 ? 's' : ''} effacés`, `Account reset: ${r.stores} store${r.stores > 1 ? 's' : ''} and ${r.files} file${r.files > 1 ? 's' : ''} deleted`))
       window.location.assign('/')
     },
     onError: (e) => toast.error(e),
   })
   const p = preview.data
   return (
-    <Card collapsible title="Remettre mon compte à zéro">
+    <Card collapsible title={t('Remettre mon compte à zéro', 'Reset my account')}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Efface <strong className="text-fg">toutes tes boutiques</strong> et tout ce qu’elles contiennent : produits, commandes, clients, stats, équipe, réglages, moyens de paiement, photos et fichiers. Ton compte, ton mot de passe, ton accès super admin, ton abonnement et ton code de parrainage sont gardés. Les comptes des autres vendeurs ne sont pas touchés.
+          {t('Efface', 'Deletes')} <strong className="text-fg">{t('toutes tes boutiques', 'all your stores')}</strong> {t('et tout ce qu’elles contiennent : produits, commandes, clients, stats, équipe, réglages, moyens de paiement, photos et fichiers. Ton compte, ton mot de passe, ton accès super admin, ton abonnement et ton code de parrainage sont gardés. Les comptes des autres vendeurs ne sont pas touchés.', 'and everything in them: products, orders, customers, stats, team, settings, payment methods, photos and files. Your account, password, super admin access, subscription and referral code are kept. Other sellers’ accounts are not touched.')}
         </p>
         {!open ? (
           <Button variant="secondary" className="text-red-600 dark:text-red-400" onClick={() => setOpen(true)}>
-            Remettre à zéro…
+            {t('Remettre à zéro…', 'Reset…')}
           </Button>
         ) : !p ? (
           <Skeleton className="h-16 rounded-lg" />
         ) : !p.stores.length ? (
-          <p>Aucune boutique à effacer : ton compte est déjà vide.</p>
+          <p>{t('Aucune boutique à effacer : ton compte est déjà vide.', 'No stores to delete: your account is already empty.')}</p>
         ) : (
           <div className="space-y-3 rounded-lg border border-red-300 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30">
             <p>
-              Seront effacés définitivement : <strong>{p.stores.map((s) => s.name).join(', ')}</strong>, soit {fmt(p.products)} produit{p.products > 1 ? 's' : ''}, {fmt(p.orders)} commande{p.orders > 1 ? 's' : ''} et {fmt(p.customers)} client{p.customers > 1 ? 's' : ''}. Impossible de revenir en arrière.
+              {t('Seront effacés définitivement :', 'Will be permanently deleted:')} <strong>{p.stores.map((s) => s.name).join(', ')}</strong>, {t(`soit ${fmt(p.products)} produit${p.products > 1 ? 's' : ''}, ${fmt(p.orders)} commande${p.orders > 1 ? 's' : ''} et ${fmt(p.customers)} client${p.customers > 1 ? 's' : ''}. Impossible de revenir en arrière.`, `that is ${fmt(p.products)} product${p.products > 1 ? 's' : ''}, ${fmt(p.orders)} order${p.orders > 1 ? 's' : ''} and ${fmt(p.customers)} customer${p.customers > 1 ? 's' : ''}. This cannot be undone.`)}
             </p>
-            <Input label="Tape EFFACER pour confirmer" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+            <Input label={t('Tape EFFACER pour confirmer', 'Type EFFACER to confirm')} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
             <div className="flex flex-wrap gap-2">
               <Button variant="danger" loading={reset.isPending} disabled={confirm !== 'EFFACER'} onClick={() => reset.mutate()}>
-                Tout effacer
+                {t('Tout effacer', 'Delete everything')}
               </Button>
               <Button variant="ghost" onClick={() => (setOpen(false), setConfirm(''))}>
-                Annuler
+                {t('Annuler', 'Cancel')}
               </Button>
             </div>
           </div>
@@ -181,13 +182,13 @@ function FirecrawlKey({ firecrawl, onSave }: { firecrawl: PlatformSettings['fire
   return (
     <div className="space-y-2">
       <p className="text-sm">
-        Clé Firecrawl :{' '}
+        {t('Clé Firecrawl', 'Firecrawl key')} :{' '}
         {firecrawl.configured ? (
           <>
-            <Badge tone="green">configurée</Badge> <code className="text-[12px]">{firecrawl.hint}</code> <span className="text-[12px] text-muted">({firecrawl.source === 'admin' ? 'enregistrée ici' : 'variable d’environnement'})</span>
+            <Badge tone="green">{t('configurée', 'configured')}</Badge> <code className="text-[12px]">{firecrawl.hint}</code> <span className="text-[12px] text-muted">({firecrawl.source === 'admin' ? t('enregistrée ici', 'saved here') : t('variable d’environnement', 'environment variable')})</span>
           </>
         ) : (
-          <Badge tone="amber">absente : les sites protégés passent par l’IA ou le texte collé</Badge>
+          <Badge tone="amber">{t('absente : les sites protégés passent par l’IA ou le texte collé', 'missing: protected sites go through AI or pasted text')}</Badge>
         )}
       </p>
       <form
@@ -195,17 +196,17 @@ function FirecrawlKey({ firecrawl, onSave }: { firecrawl: PlatformSettings['fire
         onSubmit={(e) => {
           e.preventDefault()
           if (!key.trim()) return
-          onSave(key.trim(), 'Clé Firecrawl enregistrée')
+          onSave(key.trim(), t('Clé Firecrawl enregistrée', 'Firecrawl key saved'))
           setKey('')
         }}
       >
-        <Input label="Nouvelle clé" placeholder="fc-…" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" wrapClass="min-w-64 flex-1" />
+        <Input label={t('Nouvelle clé', 'New key')} placeholder="fc-…" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" wrapClass="min-w-64 flex-1" />
         <Button type="submit" variant="primary" disabled={!key.trim()}>
-          Enregistrer
+          {t('Enregistrer', 'Save')}
         </Button>
         {firecrawl.source === 'admin' && (
-          <Button type="button" variant="ghost" onClick={() => onSave(null, 'Clé Firecrawl retirée')}>
-            Retirer
+          <Button type="button" variant="ghost" onClick={() => onSave(null, t('Clé Firecrawl retirée', 'Firecrawl key removed'))}>
+            {t('Retirer', 'Remove')}
           </Button>
         )}
       </form>
@@ -223,14 +224,14 @@ function PoPlatform({ po, onSave }: { po: PlatformSettings['po']; onSave: (body:
       <p className="flex flex-wrap items-center gap-2 text-sm">
         {po.configured ? (
           <>
-            <Badge tone="green">configuré</Badge>
+            <Badge tone="green">{t('configuré', 'configured')}</Badge>
             <Badge tone={po.livemode ? 'blue' : 'amber'}>{po.livemode ? 'production' : 'test'}</Badge>
             <code className="text-[12px]">{po.hint}</code>
-            <span className="text-[12px] text-muted">({po.source === 'admin' ? 'enregistré ici' : 'variable d’environnement'})</span>
-            {!po.webhookSecretSet && <Badge tone="amber">secret de webhook manquant</Badge>}
+            <span className="text-[12px] text-muted">({po.source === 'admin' ? t('enregistré ici', 'saved here') : t('variable d’environnement', 'environment variable')})</span>
+            {!po.webhookSecretSet && <Badge tone="amber">{t('secret de webhook manquant', 'webhook secret missing')}</Badge>}
           </>
         ) : (
-          <Badge tone="amber">non configuré : abonnements payés par l’ancien moyen</Badge>
+          <Badge tone="amber">{t('non configuré : abonnements payés par l’ancien moyen', 'not configured: subscriptions paid the old way')}</Badge>
         )}
       </p>
       <form
@@ -241,16 +242,16 @@ function PoPlatform({ po, onSave }: { po: PlatformSettings['po']; onSave: (body:
           if (secretKey.trim()) body.poSecretKey = secretKey.trim()
           if (webhookSecret.trim()) body.poWebhookSecret = webhookSecret.trim()
           if (!Object.keys(body).length) return
-          onSave(body, 'Compte Payment Orchestrator enregistré')
+          onSave(body, t('Compte Payment Orchestrator enregistré', 'Payment Orchestrator account saved'))
           setSecretKey('')
           setWebhookSecret('')
         }}
       >
-        <Input label="Clé secrète" placeholder="sk_test_… puis sk_live_…" value={secretKey} onChange={(e) => setSecretKey(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
-        <Input label="Secret de webhook" placeholder="whsec_…" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
+        <Input label={t('Clé secrète', 'Secret key')} placeholder={t('sk_test_… puis sk_live_…', 'sk_test_… then sk_live_…')} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
+        <Input label={t('Secret de webhook', 'Webhook secret')} placeholder="whsec_…" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <Button type="submit" variant="primary" disabled={!secretKey.trim() && !webhookSecret.trim()}>
-            Enregistrer
+            {t('Enregistrer', 'Save')}
           </Button>
           <Button
             type="button"
@@ -258,21 +259,21 @@ function PoPlatform({ po, onSave }: { po: PlatformSettings['po']; onSave: (body:
             onClick={async () => {
               setTest('…')
               const r = await api.post<{ ok: boolean; merchant?: { name: string }; livemode?: boolean; error?: string }>('/admin/po/test').catch((e) => ({ ok: false, error: String(e) }) as { ok: false; error: string })
-              setTest(r.ok ? `Connecté à « ${r.merchant?.name} » (${r.livemode ? 'production' : 'test'})` : `Échec : ${r.error}`)
+              setTest(r.ok ? t(`Connecté à « ${r.merchant?.name} » (${r.livemode ? 'production' : 'test'})`, `Connected to "${r.merchant?.name}" (${r.livemode ? 'production' : 'test'})`) : t(`Échec : ${r.error}`, `Failed: ${r.error}`))
             }}
           >
-            Tester la connexion
+            {t('Tester la connexion', 'Test the connection')}
           </Button>
           {po.source === 'admin' && (
-            <Button type="button" variant="ghost" onClick={() => onSave({ poSecretKey: null, poWebhookSecret: null }, 'Compte Payment Orchestrator retiré')}>
-              Retirer
+            <Button type="button" variant="ghost" onClick={() => onSave({ poSecretKey: null, poWebhookSecret: null }, t('Compte Payment Orchestrator retiré', 'Payment Orchestrator account removed'))}>
+              {t('Retirer', 'Remove')}
             </Button>
           )}
           {test && <span className="text-[13px] text-muted">{test}</span>}
         </div>
       </form>
       <div>
-        <p className="mb-1 text-[13px] font-medium">URL de webhook à ajouter dans payment.zurisell.store (Développeurs, Webhooks)</p>
+        <p className="mb-1 text-[13px] font-medium">{t('URL de webhook à ajouter dans payment.zurisell.store (Développeurs, Webhooks)', 'Webhook URL to add in payment.zurisell.store (Developers, Webhooks)')}</p>
         <code className="block truncate rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]" title={po.webhookUrl}>
           {po.webhookUrl}
         </code>
@@ -293,20 +294,20 @@ function ContactSettings({ contact, onSave, saving }: { contact: PlatformSetting
         onSave({ contactEmail: email.trim() || null, contactWhatsapp: whatsapp.trim() || null, socialLinks: socials.split(/\s+/).map((x) => x.trim()).filter(Boolean) })
       }}
     >
-      <Input label="Email de contact" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contact@zurisell.store" />
+      <Input label={t('Email de contact', 'Contact email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contact@zurisell.store" />
       <Input label="WhatsApp" optional inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+229 01 23 45 67" />
       <Textarea
-        label="Réseaux sociaux et fiches"
+        label={t('Réseaux sociaux et fiches', 'Social networks and listings')}
         optional
         rows={3}
         wrapClass="sm:col-span-2"
         value={socials}
         onChange={(e) => setSocials(e.target.value)}
         placeholder={'https://www.facebook.com/zurisell\nhttps://www.linkedin.com/company/zurisell\nhttps://www.producthunt.com/products/zuri'}
-        hint="Un lien par ligne. Affichés en pied de page et donnés aux moteurs et aux IA comme comptes officiels de Zuri."
+        hint={t('Un lien par ligne. Affichés en pied de page et donnés aux moteurs et aux IA comme comptes officiels de Zuri.', 'One link per line. Shown in the footer and given to search engines and AI as Zuri’s official accounts.')}
       />
       <Button type="submit" variant="primary" loading={saving}>
-        Enregistrer
+        {t('Enregistrer', 'Save')}
       </Button>
     </form>
   )
@@ -321,24 +322,24 @@ function PromoForm({ promo, billingOpen, onSave }: { promo: BillingPromo; billin
   return (
     <div className="space-y-3">
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        {live ? <Badge tone="green">en cours</Badge> : <Badge tone="neutral">{promo.active ? 'terminée' : 'arrêtée'}</Badge>}
+        {live ? <Badge tone="green">{t('en cours', 'running')}</Badge> : <Badge tone="neutral">{promo.active ? t('terminée', 'ended') : t('arrêtée', 'stopped')}</Badge>}
         <span>
-          {promo.label} : -{promo.percent} % jusqu’au {fdate(promo.endsAt)}
+          {promo.label} : -{promo.percent} % {t('jusqu’au', 'until')} {fdate(promo.endsAt)}
         </span>
-        {live && !billingOpen && <Badge tone="amber">paiement des abonnements fermé : seuls les comptes autorisés la voient</Badge>}
+        {live && !billingOpen && <Badge tone="amber">{t('paiement des abonnements fermé : seuls les comptes autorisés la voient', 'subscription payment closed: only allowed accounts see it')}</Badge>}
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Input label="Nom de l’offre" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} />
-        <Input label="Réduction (%)" type="number" min={5} max={90} value={percent} onChange={(e) => setPercent(e.target.value)} />
-        <Input label="Jusqu’au (inclus)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+        <Input label={t('Nom de l’offre', 'Offer name')} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} />
+        <Input label={t('Réduction (%)', 'Discount (%)')} type="number" min={5} max={90} value={percent} onChange={(e) => setPercent(e.target.value)} />
+        <Input label={t('Jusqu’au (inclus)', 'Until (included)')} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => onSave(body(true), 'Offre enregistrée et active')}>
-          Enregistrer et activer
+        <Button variant="primary" onClick={() => onSave(body(true), t('Offre enregistrée et active', 'Offer saved and active'))}>
+          {t('Enregistrer et activer', 'Save and activate')}
         </Button>
         {promo.active && (
-          <Button variant="ghost" onClick={() => onSave(body(false), 'Offre arrêtée')}>
-            Arrêter l’offre
+          <Button variant="ghost" onClick={() => onSave(body(false), t('Offre arrêtée', 'Offer stopped'))}>
+            {t('Arrêter l’offre', 'Stop the offer')}
           </Button>
         )}
       </div>

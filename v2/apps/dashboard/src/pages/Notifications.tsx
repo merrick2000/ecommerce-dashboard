@@ -7,6 +7,7 @@ import { Badge, Button, Card, cx, ErrorState, ListSkeleton, PageHeader, Switch }
 import { useDevices, useNotificationConfig, useNotificationPrefs, useRemoveDevice, useSaveNotificationPrefs, useTelegramLink, useTelegramUnlink, useTestNotification } from '@/hooks/notifications'
 import { errorMessage } from '@/lib/api'
 import { relative } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { disablePush, enablePush, getPushState, isIOS, type PushState } from '@/lib/push'
 import { getSoundSettings, playSound, setSoundSettings, SOUNDS, type SoundId, type SoundSettings } from '@/lib/sound'
 
@@ -31,10 +32,10 @@ function ThisDevice({ onChange }: { onChange: () => void }) {
       const s = await enablePush()
       setState(s)
       if (s === 'on') {
-        toast.success('Notifications activées sur cet appareil')
+        toast.success(t('Notifications activées sur cet appareil', 'Notifications turned on for this device'))
         playSound()
         onChange()
-      } else if (s === 'denied') toast.error('Notifications refusées par le navigateur')
+      } else if (s === 'denied') toast.error(t('Notifications refusées par le navigateur', 'Notifications blocked by the browser'))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -54,40 +55,40 @@ function ThisDevice({ onChange }: { onChange: () => void }) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-          <Check className="size-4" /> Activées sur cet appareil
+          <Check className="size-4" /> {t('Activées sur cet appareil', 'On for this device')}
         </p>
         <Button size="sm" variant="ghost" onClick={disable} loading={busy}>
-          <BellOff className="size-3.5" /> Désactiver ici
+          <BellOff className="size-3.5" /> {t('Désactiver ici', 'Turn off here')}
         </Button>
       </div>
     )
   if (state === 'ios-needs-install')
     return (
       <div className="space-y-2 rounded-lg bg-surface-2 p-3 text-sm">
-        <p className="font-medium">Sur iPhone, ajoutez d’abord Zuri à l’écran d’accueil :</p>
+        <p className="font-medium">{t('Sur iPhone, ajoutez d’abord Zuri à l’écran d’accueil :', 'On iPhone, first add Zuri to your home screen:')}</p>
         <ol className="list-decimal space-y-1 pl-5 text-muted">
           <li>
-            Touchez <Share className="inline size-3.5 align-text-bottom" /> <strong className="text-fg">Partager</strong> en bas de Safari.
+            {t('Touchez', 'Tap')} <Share className="inline size-3.5 align-text-bottom" /> <strong className="text-fg">{t('Partager', 'Share')}</strong> {t('en bas de Safari.', 'at the bottom of Safari.')}
           </li>
           <li>
-            Choisissez <strong className="text-fg">Sur l’écran d’accueil</strong>.
+            {t('Choisissez', 'Choose')} <strong className="text-fg">{t('Sur l’écran d’accueil', 'Add to Home Screen')}</strong>.
           </li>
-          <li>Ouvrez Zuri depuis l’icône, revenez ici et activez les notifications.</li>
+          <li>{t('Ouvrez Zuri depuis l’icône, revenez ici et activez les notifications.', 'Open Zuri from the icon, come back here and turn on notifications.')}</li>
         </ol>
       </div>
     )
-  if (state === 'unsupported') return <p className="text-sm text-muted">Ce navigateur ne prend pas en charge les notifications push. Utilisez Chrome, Edge, Firefox ou Safari récent, ou reliez Telegram.</p>
+  if (state === 'unsupported') return <p className="text-sm text-muted">{t('Ce navigateur ne prend pas en charge les notifications push. Utilisez Chrome, Edge, Firefox ou Safari récent, ou reliez Telegram.', 'This browser does not support push notifications. Use a recent Chrome, Edge, Firefox or Safari, or connect Telegram.')}</p>
   if (state === 'denied')
     return (
       <p className="text-sm text-muted">
-        Les notifications sont bloquées pour Zuri dans ce navigateur. Autorisez-les dans les réglages du site (icône à gauche de l’adresse), puis rechargez la page.
+        {t('Les notifications sont bloquées pour Zuri dans ce navigateur. Autorisez-les dans les réglages du site (icône à gauche de l’adresse), puis rechargez la page.', 'Notifications are blocked for Zuri in this browser. Allow them in the site settings (icon to the left of the address), then reload the page.')}
       </p>
     )
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-muted">Recevez une alerte sur cet appareil à chaque vente, même quand Zuri est fermé.</p>
+      <p className="text-sm text-muted">{t('Recevez une alerte sur cet appareil à chaque vente, même quand Zuri est fermé.', 'Get an alert on this device for every sale, even when Zuri is closed.')}</p>
       <Button variant="primary" onClick={enable} loading={busy}>
-        <Bell className="size-4" /> Activer sur cet appareil
+        <Bell className="size-4" /> {t('Activer sur cet appareil', 'Turn on for this device')}
       </Button>
     </div>
   )
@@ -129,7 +130,7 @@ function SoundPicker() {
         <input type="range" min={0} max={1} step={0.05} value={s.volume} onChange={(e) => update({ volume: Number(e.target.value) })} onPointerUp={() => playSound(s.sound, s.volume)} className="w-full accent-[var(--color-accent,#f59e0b)]" />
       </label>
       <p className="text-xs text-muted">
-        Ce son est joué quand Zuri est ouvert. Application fermée, c’est le son de notification du téléphone qui s’applique (Android et iPhone ne permettent pas de le personnaliser). Pour un son d’encaissement partout, reliez Telegram et choisissez votre son dans la conversation.
+        {t('Ce son est joué quand Zuri est ouvert. Application fermée, c’est le son de notification du téléphone qui s’applique (Android et iPhone ne permettent pas de le personnaliser). Pour un son d’encaissement partout, reliez Telegram et choisissez votre son dans la conversation.', 'This sound plays when Zuri is open. When the app is closed, the phone notification sound is used (Android and iPhone do not let you change it). For a cash register sound everywhere, connect Telegram and pick your sound in the chat.')}
       </p>
     </div>
   )
@@ -142,28 +143,28 @@ function Telegram() {
   const unlink = useTelegramUnlink()
   const tg = config.data?.telegram
   if (!tg) return <ListSkeleton rows={1} />
-  if (!tg.enabled) return <p className="text-sm text-muted">Le bot Telegram n’est pas encore configuré sur Zuri.</p>
+  if (!tg.enabled) return <p className="text-sm text-muted">{t('Le bot Telegram n’est pas encore configuré sur Zuri.', 'The Telegram bot is not set up on Zuri yet.')}</p>
   if (tg.linked)
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-          <Check className="size-4" /> Telegram relié{tg.botUsername ? ` (@${tg.botUsername})` : ''}
+          <Check className="size-4" /> {t('Telegram relié', 'Telegram connected')}{tg.botUsername ? ` (@${tg.botUsername})` : ''}
         </p>
-        <Button size="sm" variant="ghost" loading={unlink.isPending} onClick={() => unlink.mutate(undefined, { onSuccess: () => toast.success('Telegram délié') })}>
-          Délier
+        <Button size="sm" variant="ghost" loading={unlink.isPending} onClick={() => unlink.mutate(undefined, { onSuccess: () => toast.success(t('Telegram délié', 'Telegram disconnected')) })}>
+          {t('Délier', 'Disconnect')}
         </Button>
       </div>
     )
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-muted">Recevez vos ventes dans Telegram, avec le son de votre choix.</p>
+      <p className="text-sm text-muted">{t('Recevez vos ventes dans Telegram, avec le son de votre choix.', 'Get your sales in Telegram, with the sound of your choice.')}</p>
       <Button
         loading={link.isPending}
         onClick={() =>
           link.mutate(undefined, {
             onSuccess: ({ url }) => {
               window.open(url, '_blank', 'noopener')
-              toast.success('Appuyez sur « Démarrer » dans Telegram, puis revenez ici')
+              toast.success(t('Appuyez sur « Démarrer » dans Telegram, puis revenez ici', 'Tap "Start" in Telegram, then come back here'))
               // Le webhook relie le compte : on vérifie le statut quelques secondes plus tard.
               setTimeout(() => void config.refetch(), 8000)
               setTimeout(() => void config.refetch(), 20000)
@@ -172,7 +173,7 @@ function Telegram() {
           })
         }
       >
-        <Send className="size-4" /> Relier Telegram
+        <Send className="size-4" /> {t('Relier Telegram', 'Connect Telegram')}
       </Button>
     </div>
   )
@@ -184,7 +185,7 @@ function Devices() {
   const dialog = useDialogState<number>()
   if (devices.isPending) return <ListSkeleton rows={2} />
   if (devices.error && !devices.data) return <ErrorState error={devices.error} onRetry={() => devices.refetch()} />
-  if (!devices.data.length) return <p className="text-sm text-muted">Aucun appareil pour l’instant.</p>
+  if (!devices.data.length) return <p className="text-sm text-muted">{t('Aucun appareil pour l’instant.', 'No devices yet.')}</p>
   return (
     <ul className="divide-y divide-line">
       {devices.data.map((d) => (
@@ -192,9 +193,9 @@ function Devices() {
           <span className="flex size-8 items-center justify-center rounded-full bg-surface-2 text-muted">{/Android|iPhone|iPad/.test(d.label) ? <Smartphone className="size-4" /> : <Laptop className="size-4" />}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{d.label}</p>
-            <p className="text-xs text-muted">{d.lastUsedAt ? `Dernière notification ${relative(d.lastUsedAt)}` : `Ajouté ${relative(d.createdAt)}`}</p>
+            <p className="text-xs text-muted">{d.lastUsedAt ? `${t('Dernière notification', 'Last notification')} ${relative(d.lastUsedAt)}` : `${t('Ajouté', 'Added')} ${relative(d.createdAt)}`}</p>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => dialog.show(d.id)} aria-label={`Retirer ${d.label}`}>
+          <Button size="sm" variant="ghost" onClick={() => dialog.show(d.id)} aria-label={`${t('Retirer', 'Remove')} ${d.label}`}>
             <Trash2 className="size-3.5" />
           </Button>
         </li>
@@ -202,9 +203,9 @@ function Devices() {
       <ConfirmDialog
         open={dialog.open}
         onClose={dialog.close}
-        title="Retirer cet appareil ?"
-        message="Il ne recevra plus de notifications push."
-        confirmLabel="Retirer"
+        title={t('Retirer cet appareil ?', 'Remove this device?')}
+        message={t('Il ne recevra plus de notifications push.', 'It will no longer get push notifications.')}
+        confirmLabel={t('Retirer', 'Remove')}
         danger
         loading={remove.isPending}
         onConfirm={() => dialog.value !== null && remove.mutate(dialog.value, { onSuccess: () => dialog.close() })}
@@ -235,7 +236,7 @@ function Preferences() {
       <table className="w-full min-w-[520px] text-sm">
         <thead>
           <tr className="text-left text-xs text-muted">
-            <th className="px-4 pb-2 font-medium sm:px-0">Événement</th>
+            <th className="px-4 pb-2 font-medium sm:px-0">{t('Événement', 'Event')}</th>
             {CHANNELS.map((c) => (
               <th key={c.key} className="w-20 pb-2 text-center font-medium">
                 <c.icon className="mx-auto mb-0.5 size-4" />
@@ -256,7 +257,7 @@ function Preferences() {
                   <div className="inline-flex">
                     <Switch
                       size="sm"
-                      ariaLabel={`${e.label} par ${c.label}`}
+                      ariaLabel={`${e.label} ${t('par', 'by')} ${c.label}`}
                       checked={Boolean(draft[e.event]?.[c.key])}
                       disabled={c.key === 'telegram' && telegramOff}
                       onChange={(v) => toggle(e.event, c.key, v)}
@@ -268,7 +269,7 @@ function Preferences() {
           ))}
         </tbody>
       </table>
-      <p className="mt-3 px-4 text-xs text-muted sm:px-0">Vous ne recevez que les notifications des produits et des actions auxquels vous avez accès dans cette boutique.</p>
+      <p className="mt-3 px-4 text-xs text-muted sm:px-0">{t('Vous ne recevez que les notifications des produits et des actions auxquels vous avez accès dans cette boutique.', 'You only get notifications for products and actions you have access to in this store.')}</p>
     </div>
   )
 }
@@ -280,32 +281,32 @@ export default function Notifications() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Notifications"
-        description="Soyez prévenu à chaque vente, sur votre téléphone, votre ordinateur, par email ou sur Telegram."
+        title={t('Notifications', 'Notifications')}
+        description={t('Soyez prévenu à chaque vente, sur votre téléphone, votre ordinateur, par email ou sur Telegram.', 'Get notified for every sale, on your phone, your computer, by email or on Telegram.')}
         actions={
           <Button
             loading={test.isPending}
             onClick={() =>
               test.mutate(undefined, {
                 onSuccess: (r) => {
-                  if (!r.push && !r.telegram) toast.error('Aucun appareil ni Telegram relié pour l’instant')
-                  else toast.success(`Test envoyé (${[r.push ? `${r.push} appareil(s)` : null, r.telegram ? 'Telegram' : null].filter(Boolean).join(' et ')})`)
+                  if (!r.push && !r.telegram) toast.error(t('Aucun appareil ni Telegram relié pour l’instant', 'No device or Telegram connected yet'))
+                  else toast.success(`${t('Test envoyé', 'Test sent')} (${[r.push ? t(`${r.push} appareil(s)`, `${r.push} device(s)`) : null, r.telegram ? 'Telegram' : null].filter(Boolean).join(t(' et ', ' and '))})`)
                 },
                 onError: (e) => toast.error(e),
               })
             }
           >
-            <Bell className="size-4" /> Envoyer un test
+            <Bell className="size-4" /> {t('Envoyer un test', 'Send a test')}
           </Button>
         }
       />
       <div className="space-y-4">
-        <Card collapsible title="Cet appareil" description={isIOS() ? 'iPhone ou iPad' : 'Téléphone ou ordinateur que vous utilisez maintenant'}>
+        <Card collapsible title={t('Cet appareil', 'This device')} description={isIOS() ? t('iPhone ou iPad', 'iPhone or iPad') : t('Téléphone ou ordinateur que vous utilisez maintenant', 'The phone or computer you are using now')}>
           <div className="p-4 sm:p-5">
             <ThisDevice onChange={() => void devices.refetch()} />
           </div>
         </Card>
-        <Card collapsible title="Son de vente" description="Quand Zuri est ouvert sur cet appareil.">
+        <Card collapsible title={t('Son de vente', 'Sale sound')} description={t('Quand Zuri est ouvert sur cet appareil.', 'When Zuri is open on this device.')}>
           <div className="p-4 sm:p-5">
             <SoundPicker />
           </div>
@@ -315,17 +316,17 @@ export default function Notifications() {
             <Telegram />
           </div>
         </Card>
-        <Card collapsible title="Quoi recevoir, et où" description="Pour cette boutique. Les changements sont enregistrés tout de suite.">
+        <Card collapsible title={t('Quoi recevoir, et où', 'What to get, and where')} description={t('Pour cette boutique. Les changements sont enregistrés tout de suite.', 'For this store. Changes are saved right away.')}>
           <div className="p-4 sm:p-5">
             <Preferences />
           </div>
         </Card>
         <Card collapsible
-          title="Mes appareils"
+          title={t('Mes appareils', 'My devices')}
           actions={
             devices.data?.length ? (
               <Badge>
-                {devices.data.length} appareil{devices.data.length > 1 ? 's' : ''}
+                {devices.data.length} {devices.data.length > 1 ? t('appareils', 'devices') : t('appareil', 'device')}
               </Badge>
             ) : undefined
           }

@@ -2,26 +2,27 @@ import type React from 'react'
 import type { EffectivePlan } from '@zuri/shared'
 import { PLANS } from '@zuri/shared'
 import { Badge } from '@/components/ui'
+import { intlLocale, lmap, t } from '@/lib/i18n'
 
-export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(Math.round(n))
+export const fmt = (n: number) => new Intl.NumberFormat(intlLocale()).format(Math.round(n))
 export const fdate = (iso: string | null | undefined, time = false) =>
-  iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) }) : '-'
+  iso ? new Date(iso).toLocaleString(intlLocale(), { day: '2-digit', month: 'short', year: '2-digit', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) }) : '-'
 export const ago = (iso: string | null | undefined) => {
-  if (!iso) return 'jamais'
+  if (!iso) return t('jamais', 'never')
   const d = (Date.now() - new Date(iso).getTime()) / 1000
-  if (d < 3600) return `il y a ${Math.max(1, Math.round(d / 60))} min`
-  if (d < 86400) return `il y a ${Math.round(d / 3600)} h`
-  return `il y a ${Math.round(d / 86400)} j`
+  if (d < 3600) return t(`il y a ${Math.max(1, Math.round(d / 60))} min`, `${Math.max(1, Math.round(d / 60))} min ago`)
+  if (d < 86400) return t(`il y a ${Math.round(d / 3600)} h`, `${Math.round(d / 3600)} h ago`)
+  return t(`il y a ${Math.round(d / 86400)} j`, `${Math.round(d / 86400)} d ago`)
 }
 
 export function PlanBadge({ plan }: { plan: EffectivePlan }) {
-  const label = plan.reason === 'launch' ? 'Lancement' : plan.reason === 'early' ? 'Pro offert' : plan.reason === 'expired' ? 'Expiré' : PLANS[plan.plan].name
+  const label = plan.reason === 'launch' ? t('Lancement', 'Launch') : plan.reason === 'early' ? t('Pro offert', 'Free Pro') : plan.reason === 'expired' ? t('Expiré', 'Expired') : PLANS[plan.plan].name
   const tone = plan.reason === 'subscription' ? 'green' : plan.reason === 'expired' ? 'red' : plan.reason === 'free' ? 'neutral' : 'amber'
   return <Badge tone={tone}>{label}</Badge>
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  return status === 'active' ? <Badge tone="green">En ligne</Badge> : status === 'paused' ? <Badge tone="amber">En pause</Badge> : <Badge tone="red">Fermée</Badge>
+  return status === 'active' ? <Badge tone="green">{t('En ligne', 'Live')}</Badge> : status === 'paused' ? <Badge tone="amber">{t('En pause', 'Paused')}</Badge> : <Badge tone="red">{t('Fermée', 'Closed')}</Badge>
 }
 
 /** Petit histogramme en barres (30 jours). */
@@ -33,7 +34,7 @@ export function Bars({ data, color = 'bg-accent' }: { data: { day: string; count
         <div key={d.day} className="group relative flex-1">
           <div className={`${color} min-h-[2px] rounded-t`} style={{ height: `${(d.count / max) * 128}px` }} />
           <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded bg-fg px-1.5 py-0.5 text-[11px] whitespace-nowrap text-bg group-hover:block">
-            {new Date(d.day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} : {d.count}
+            {new Date(d.day).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' })} : {d.count}
           </span>
         </div>
       ))}
@@ -43,7 +44,7 @@ export function Bars({ data, color = 'bg-accent' }: { data: { day: string; count
 
 export function Ranking({ rows }: { rows: { label: string; count: number }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.count))
-  if (!rows.length) return <p className="text-sm text-muted">Pas encore de données.</p>
+  if (!rows.length) return <p className="text-sm text-muted">{t('Pas encore de données.', 'No data yet.')}</p>
   return (
     <ul className="space-y-2">
       {rows.map((r) => (
@@ -72,20 +73,20 @@ export function StatBox({ label, value, sub }: { label: string; value: React.Rea
 }
 
 export type Stage = 'no_store' | 'no_product' | 'no_order' | 'active'
-const STAGE: Record<Stage, { label: string; tone: 'neutral' | 'amber' | 'blue' | 'green' }> = {
-  no_store: { label: 'Sans boutique', tone: 'neutral' },
-  no_product: { label: 'Sans produit', tone: 'amber' },
-  no_order: { label: 'Sans vente', tone: 'blue' },
-  active: { label: 'A vendu', tone: 'green' },
-}
+const STAGE_LABEL = lmap<Stage>({
+  no_store: ['Sans boutique', 'No store'],
+  no_product: ['Sans produit', 'No product'],
+  no_order: ['Sans vente', 'No sale'],
+  active: ['A vendu', 'Has sold'],
+})
+const STAGE_TONE: Record<Stage, 'neutral' | 'amber' | 'blue' | 'green'> = { no_store: 'neutral', no_product: 'amber', no_order: 'blue', active: 'green' }
 /** Où en est le vendeur dans son démarrage. */
 export function StageBadge({ stage }: { stage: Stage }) {
-  const s = STAGE[stage]
-  return <Badge tone={s.tone}>{s.label}</Badge>
+  return <Badge tone={STAGE_TONE[stage]}>{STAGE_LABEL[stage]}</Badge>
 }
 
-export const NUDGE_LABEL: Record<string, string> = {
-  no_store: 'Créer sa boutique',
-  no_product: 'Ajouter un produit',
-  no_order: 'Obtenir une commande',
-}
+export const NUDGE_LABEL: Record<string, string> = lmap({
+  no_store: ['Créer sa boutique', 'Create a store'],
+  no_product: ['Ajouter un produit', 'Add a product'],
+  no_order: ['Obtenir une commande', 'Get an order'],
+})

@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Button, Card, cx, ErrorState, Input, Segmented, Select, Skeleton } from '@/components/ui'
 import { meKey, useMe } from '@/hooks/auth'
 import { api } from '@/lib/api'
+import { intlLocale, t } from '@/lib/i18n'
 import { openPoCheckout } from '@/lib/poWidget'
 import { COUNTRIES } from '@/lib/labels'
 import { LAST_STORE_KEY, readLocal } from '@/lib/storage'
@@ -26,24 +27,24 @@ interface BillingInfo {
   promo?: BillingPromo | null
 }
 
-const fcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} F`
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '')
+const fcfa = (n: number) => `${new Intl.NumberFormat(intlLocale()).format(n)} F`
+const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '')
 const NETWORK: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', orange: 'Orange Money', wave: 'Wave', celtiis: 'Celtiis Cash', tmoney: 'Mixx by Yas (T-Money)', free: 'Free Money', airtel: 'Airtel Money', airteltigo: 'AirtelTigo', telecel: 'Telecel Cash', africell: 'Afrimoney', mpesa: 'M-Pesa' }
-const lim = (v: number | null, unit: string) => (v === null ? `${unit.charAt(0).toUpperCase()}${unit.slice(1)} illimités` : `${v} ${unit}`)
+const lim = (v: number | null, unit: string, unitEn: string) => (v === null ? t(`${unit.charAt(0).toUpperCase()}${unit.slice(1)} illimités`, `Unlimited ${unitEn}`) : `${v} ${t(unit, unitEn)}`)
 
 export function planSummary(p: EffectivePlan) {
   const name = PLANS[p.plan].name
   switch (p.reason) {
     case 'launch':
-      return { title: 'Offre de lancement : tout est gratuit et illimité', text: `Jusqu’au ${date(p.until)}. Ensuite, ton premier mois en Pro est offert.` }
+      return { title: t('Offre de lancement : tout est gratuit et illimité', 'Launch offer: everything is free and unlimited'), text: t(`Jusqu’au ${date(p.until)}. Ensuite, ton premier mois en Pro est offert.`, `Until ${date(p.until)}. After that, your first month of Pro is free.`) }
     case 'early':
-      return { title: 'Ton mois offert en Pro', text: `Formule Pro offerte jusqu’au ${date(p.until)}. Choisis ta formule avant pour ne pas être interrompu.` }
+      return { title: t('Ton mois offert en Pro', 'Your free month of Pro'), text: t(`Formule Pro offerte jusqu’au ${date(p.until)}. Choisis ta formule avant pour ne pas être interrompu.`, `Free Pro plan until ${date(p.until)}. Pick your plan before then so nothing stops.`) }
     case 'subscription':
-      return { title: `Formule ${name}`, text: `Active jusqu’au ${date(p.until)}.` }
+      return { title: t(`Formule ${name}`, `${name} plan`), text: t(`Active jusqu’au ${date(p.until)}.`, `Active until ${date(p.until)}.`) }
     case 'free':
-      return { title: 'Offre gratuite (limitée)', text: `Disponible jusqu’au ${date(p.until)}. Passe à une formule payante pour vendre sans limite.` }
+      return { title: t('Offre gratuite (limitée)', 'Free offer (limited)'), text: t(`Disponible jusqu’au ${date(p.until)}. Passe à une formule payante pour vendre sans limite.`, `Available until ${date(p.until)}. Upgrade to a paid plan to sell without limits.`) }
     case 'expired':
-      return { title: 'Aucune formule active', text: 'L’offre gratuite est terminée. Choisis une formule pour continuer à ajouter des produits.' }
+      return { title: t('Aucune formule active', 'No active plan'), text: t('L’offre gratuite est terminée. Choisis une formule pour continuer à ajouter des produits.', 'The free offer has ended. Pick a plan to keep adding products.') }
   }
 }
 
@@ -54,26 +55,26 @@ function PlanCard({ plan, current, months, onPick, canPay, promo }: { plan: Plan
     <div className={cx('flex flex-col rounded-xl border bg-surface p-5', plan.highlight ? 'border-accent ring-1 ring-accent' : 'border-line')}>
       <div className="flex items-center justify-between">
         <p className="text-lg font-semibold">{plan.name}</p>
-        {plan.highlight && <Badge tone="amber">Le plus choisi</Badge>}
-        {current && <Badge tone="green">Actuelle</Badge>}
+        {plan.highlight && <Badge tone="amber">{t('Le plus choisi', 'Most popular')}</Badge>}
+        {current && <Badge tone="green">{t('Actuelle', 'Current')}</Badge>}
       </div>
       <p className="mt-3">
         {plan.priceXof > 0 && price < full && <span className="tabular mr-2 text-base text-muted line-through">{fcfa(full)}</span>}
         <span className="tabular text-3xl font-bold">{plan.priceXof ? fcfa(price) : '0 F'}</span>
-        <span className="text-sm text-muted"> {plan.priceXof ? (months === 12 ? '/ an' : '/ mois') : ''}</span>
+        <span className="text-sm text-muted"> {plan.priceXof ? (months === 12 ? t('/ an', '/ year') : t('/ mois', '/ month')) : ''}</span>
       </p>
-      {months === 12 && plan.priceXof > 0 && <p className="text-[12px] font-medium text-emerald-600">2 mois offerts, soit {fcfa(Math.round(price / 12))} par mois</p>}
+      {months === 12 && plan.priceXof > 0 && <p className="text-[12px] font-medium text-emerald-600">{t(`2 mois offerts, soit ${fcfa(Math.round(price / 12))} par mois`, `2 months free, that is ${fcfa(Math.round(price / 12))} per month`)}</p>}
       <ul className="mt-4 flex-1 space-y-2 text-sm">
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {lim(plan.limits.stores, 'boutiques').replace('1 boutiques', '1 boutique')}</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {lim(plan.limits.products, 'produits')}</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.ordersPerMonth === null ? 'Commandes illimitées' : `${new Intl.NumberFormat('fr-FR').format(plan.limits.ordersPerMonth)} commandes par mois`}</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.members === null ? 'Équipe illimitée' : plan.limits.members === 1 ? 'Toi seul' : `${plan.limits.members} membres d’équipe`}</li>
-        <li className={cx('flex gap-2', !plan.features.onlinePayments && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> Mobile Money sur ta boutique</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> Paiement à la livraison, pixel et API Conversions, 0 % de commission</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.stores === 1 ? t('1 boutique', '1 store') : lim(plan.limits.stores, 'boutiques', 'stores')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.products === 1 ? t('1 produit', '1 product') : lim(plan.limits.products, 'produits', 'products')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.ordersPerMonth === null ? t('Commandes illimitées', 'Unlimited orders') : t(`${new Intl.NumberFormat('fr-FR').format(plan.limits.ordersPerMonth)} commandes par mois`, `${new Intl.NumberFormat('en-US').format(plan.limits.ordersPerMonth)} orders per month`)}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.members === null ? t('Équipe illimitée', 'Unlimited team') : plan.limits.members === 1 ? t('Toi seul', 'Just you') : t(`${plan.limits.members} membres d’équipe`, `${plan.limits.members} team members`)}</li>
+        <li className={cx('flex gap-2', !plan.features.onlinePayments && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Mobile Money sur ta boutique', 'Mobile Money on your store')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {t('Paiement à la livraison, pixel et API Conversions, 0 % de commission', 'Cash on delivery, pixel and Conversions API, 0% commission')}</li>
       </ul>
       {plan.priceXof > 0 && (
         <Button className="mt-5" variant={plan.highlight ? 'primary' : 'secondary'} onClick={onPick} disabled={!canPay}>
-          {canPay ? `Choisir ${plan.name}` : 'Bientôt disponible'}
+          {canPay ? t(`Choisir ${plan.name}`, `Choose ${plan.name}`) : t('Bientôt disponible', 'Coming soon')}
         </Button>
       )}
     </div>
@@ -105,8 +106,8 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
           url: r.url,
           mode: r.mode ?? po.widgetMode,
           locale: r.locale,
-          onSuccess: () => setPending({ id: r.id, message: 'Paiement reçu, confirmation en cours…' }),
-          onFailed: () => toast.error('Paiement refusé. Vérifie ton solde ou essaie un autre numéro.'),
+          onSuccess: () => setPending({ id: r.id, message: t('Paiement reçu, confirmation en cours…', 'Payment received, confirming…') }),
+          onFailed: () => toast.error(t('Paiement refusé. Vérifie ton solde ou essaie un autre numéro.', 'Payment declined. Check your balance or try another number.')),
         })
       },
       onError: (e) => toast.error(e),
@@ -119,12 +120,12 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
   })
   useEffect(() => {
     if (poll.data?.status === 'paid') {
-      toast.success(`Paiement reçu : formule ${plan.name} activée`)
+      toast.success(t(`Paiement reçu : formule ${plan.name} activée`, `Payment received: ${plan.name} plan activated`))
       void qc.invalidateQueries({ queryKey: meKey })
       void qc.invalidateQueries({ queryKey: ['billing'] })
       onClose()
     } else if (poll.data?.status === 'failed') {
-      toast.error('Le paiement a échoué ou a été refusé. Réessaie.')
+      toast.error(t('Le paiement a échoué ou a été refusé. Réessaie.', 'The payment failed or was declined. Try again.'))
       setPending(null)
     }
   }, [poll.data?.status]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -133,15 +134,15 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
     <Dialog
       open
       onClose={onClose}
-      title={`Formule ${plan.name} · ${fcfa(promoPrice(priceFor(plan.id, months), info.promo))}`}
+      title={`${t(`Formule ${plan.name}`, `${plan.name} plan`)} · ${fcfa(promoPrice(priceFor(plan.id, months), info.promo))}`}
       size="sm"
       footer={
         !pending && (
           <>
-            <Button onClick={onClose}>Annuler</Button>
+            <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
             {po ? (
               <Button variant="primary" loading={start.isPending} onClick={payWithPo}>
-                Payer par Mobile Money
+                {t('Payer par Mobile Money', 'Pay with Mobile Money')}
               </Button>
             ) : (
             <Button
@@ -152,13 +153,13 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
                 start.mutate(undefined, {
                   onSuccess: (r) => {
                     if (r.redirectUrl) window.location.href = r.redirectUrl
-                    else setPending({ id: r.id, message: r.message ?? 'Valide le paiement sur ton téléphone' })
+                    else setPending({ id: r.id, message: r.message ?? t('Valide le paiement sur ton téléphone', 'Confirm the payment on your phone') })
                   },
                   onError: (e) => toast.error(e),
                 })
               }
             >
-              Payer
+              {t('Payer', 'Pay')}
             </Button>
             )}
           </>
@@ -170,23 +171,23 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
           <Smartphone className="size-10 text-accent" />
           <p className="font-medium">{pending.message}</p>
           <p className="flex items-center gap-2 text-sm text-muted">
-            <Loader2 className="size-4 animate-spin" /> En attente de la confirmation de l’opérateur…
+            <Loader2 className="size-4 animate-spin" /> {t('En attente de la confirmation de l’opérateur…', 'Waiting for the operator’s confirmation…')}
           </p>
         </div>
       ) : po ? (
         <div className="space-y-2 text-sm">
-          <p>Tu choisis ton pays et ton opérateur (MTN, Moov, Orange, Wave…) dans la fenêtre de paiement, puis tu valides sur ton téléphone.</p>
-          <p className="text-[12px] text-muted">Aucune carte bancaire nécessaire.</p>
-          {po.test && <p className="rounded-lg bg-amber-50 p-2 text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Mode test : aucun argent réel n’est débité.</p>}
+          <p>{t('Tu choisis ton pays et ton opérateur (MTN, Moov, Orange, Wave…) dans la fenêtre de paiement, puis tu valides sur ton téléphone.', 'You pick your country and operator (MTN, Moov, Orange, Wave…) in the payment window, then confirm on your phone.')}</p>
+          <p className="text-[12px] text-muted">{t('Aucune carte bancaire nécessaire.', 'No credit card needed.')}</p>
+          {po.test && <p className="rounded-lg bg-amber-50 p-2 text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Mode test : aucun argent réel n’est débité.', 'Test mode: no real money is charged.')}</p>}
         </div>
       ) : info.networks.length === 0 ? (
-        <p className="text-sm text-muted">Le paiement en ligne des abonnements n’est pas encore configuré.</p>
+        <p className="text-sm text-muted">{t('Le paiement en ligne des abonnements n’est pas encore configuré.', 'Online subscription payment is not set up yet.')}</p>
       ) : (
         <div className="space-y-4">
-          <Select label="Pays" value={country} onChange={(e) => setCountry(e.target.value)} options={info.networks.map((n) => ({ value: n.country, label: COUNTRIES.find((c) => c.code === n.country)?.name ?? n.country }))} />
-          <Select label="Réseau" value={network} onChange={(e) => setNetwork(e.target.value)} options={nets.map((n) => ({ value: n, label: NETWORK[n] ?? n }))} />
-          <Input label="Numéro Mobile Money" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01 97 00 00 00" />
-          <p className="text-[12px] text-muted">Tu recevras une demande de validation sur ton téléphone. Aucune carte bancaire nécessaire.</p>
+          <Select label={t('Pays', 'Country')} value={country} onChange={(e) => setCountry(e.target.value)} options={info.networks.map((n) => ({ value: n.country, label: COUNTRIES.find((c) => c.code === n.country)?.name ?? n.country }))} />
+          <Select label={t('Réseau', 'Network')} value={network} onChange={(e) => setNetwork(e.target.value)} options={nets.map((n) => ({ value: n, label: NETWORK[n] ?? n }))} />
+          <Input label={t('Numéro Mobile Money', 'Mobile Money number')} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01 97 00 00 00" />
+          <p className="text-[12px] text-muted">{t('Tu recevras une demande de validation sur ton téléphone. Aucune carte bancaire nécessaire.', 'You will get a confirmation request on your phone. No credit card needed.')}</p>
         </div>
       )}
     </Dialog>
@@ -206,7 +207,7 @@ function ReturnCheck() {
   })
   useEffect(() => {
     if (poll.data?.status === 'paid') {
-      toast.success('Paiement reçu : ta formule est activée')
+      toast.success(t('Paiement reçu : ta formule est activée', 'Payment received: your plan is activated'))
       void qc.invalidateQueries({ queryKey: meKey })
       void qc.invalidateQueries({ queryKey: ['billing'] })
       window.history.replaceState(null, '', '/billing')
@@ -215,7 +216,7 @@ function ReturnCheck() {
   if (!id || poll.data?.status === 'paid' || poll.data?.status === 'failed') return null
   return (
     <p className="mt-4 flex items-center gap-2 rounded-lg bg-surface px-4 py-3 text-sm">
-      <Loader2 className="size-4 animate-spin" /> Paiement reçu, confirmation en cours…
+      <Loader2 className="size-4 animate-spin" /> {t('Paiement reçu, confirmation en cours…', 'Payment received, confirming…')}
     </p>
   )
 }
@@ -248,13 +249,13 @@ export default function Billing() {
         <Logo />
         {last && (
           <Link to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
-            <ArrowLeft className="size-4" /> Retour à ma boutique
+            <ArrowLeft className="size-4" /> {t('Retour à ma boutique', 'Back to my store')}
           </Link>
         )}
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold">Abonnement</h1>
-        <p className="mt-1 text-muted">Une seule formule couvre toutes tes boutiques. Paiement par Mobile Money, sans carte bancaire.</p>
+        <h1 className="text-2xl font-bold">{t('Abonnement', 'Subscription')}</h1>
+        <p className="mt-1 text-muted">{t('Une seule formule couvre toutes tes boutiques. Paiement par Mobile Money, sans carte bancaire.', 'One plan covers all your stores. Pay with Mobile Money, no credit card.')}</p>
         <ReturnCheck />
         {error && !data ? (
           <div className="mt-6">
@@ -278,33 +279,33 @@ export default function Billing() {
                 <Tag className="mt-0.5 size-5 shrink-0 text-accent" />
                 <div className="text-sm">
                   <p className="font-semibold">
-                    {data.promo.label} : -{data.promo.percent} % sur toutes les formules jusqu’au {date(data.promo.endsAt)}
+                    {data.promo.label} : {t(`-${data.promo.percent} % sur toutes les formules jusqu’au ${date(data.promo.endsAt)}`, `${data.promo.percent}% off all plans until ${date(data.promo.endsAt)}`)}
                   </p>
-                  <p className="text-muted">Le prix réduit est appliqué au paiement. Ta période payée commence après l’offre de lancement gratuite : tu ne perds aucun jour.</p>
+                  <p className="text-muted">{t('Le prix réduit est appliqué au paiement. Ta période payée commence après l’offre de lancement gratuite : tu ne perds aucun jour.', 'The discounted price is applied at payment. Your paid period starts after the free launch offer: you do not lose a single day.')}</p>
                 </div>
               </div>
             )}
             <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Les formules</h2>
-              <Segmented label="Durée" value={String(months)} onChange={(v) => setMonths(Number(v) as 1 | 12)} options={[{ value: '1', label: 'Mensuel' }, { value: '12', label: 'Annuel (2 mois offerts)' }]} />
+              <h2 className="text-lg font-semibold">{t('Les formules', 'Plans')}</h2>
+              <Segmented label={t('Durée', 'Duration')} value={String(months)} onChange={(v) => setMonths(Number(v) as 1 | 12)} options={[{ value: '1', label: t('Mensuel', 'Monthly') }, { value: '12', label: t('Annuel (2 mois offerts)', 'Yearly (2 months free)') }]} />
             </div>
-            {!data.canPay && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Le paiement des formules ouvre très bientôt. Tu seras prévenu par email avant la fin de ton offre.</p>}
+            {!data.canPay && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Le paiement des formules ouvre très bientôt. Tu seras prévenu par email avant la fin de ton offre.', 'Plan payments open very soon. You will be notified by email before your offer ends.')}</p>}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {data.plans.map((p) => (
                 <PlanCard key={p.id} plan={p} months={months} current={data.plan.reason === 'subscription' && data.plan.plan === p.id} canPay={data.canPay} promo={data.promo} onPick={() => setPicked(p)} />
               ))}
             </div>
             {data.payments.length > 0 && (
-              <Card title="Historique des paiements" className="mt-8">
+              <Card title={t('Historique des paiements', 'Payment history')} className="mt-8">
                 <ul className="divide-y divide-line text-sm">
                   {data.payments.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                       <span>
-                        {PLANS[p.plan as keyof typeof PLANS]?.name ?? p.plan} · {p.months === 12 ? '1 an' : '1 mois'}
+                        {PLANS[p.plan as keyof typeof PLANS]?.name ?? p.plan} · {p.months === 12 ? t('1 an', '1 year') : t('1 mois', '1 month')}
                       </span>
                       <span className="tabular">{fcfa(p.amount)}</span>
                       <span className="text-muted">{date(p.paidAt ?? p.createdAt)}</span>
-                      <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? 'Payé' : p.status === 'failed' ? 'Échoué' : 'En attente'}</Badge>
+                      <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? t('Payé', 'Paid') : p.status === 'failed' ? t('Échoué', 'Failed') : t('En attente', 'Pending')}</Badge>
                     </li>
                   ))}
                 </ul>

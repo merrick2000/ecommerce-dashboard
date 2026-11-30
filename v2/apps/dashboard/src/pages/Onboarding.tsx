@@ -9,6 +9,7 @@ import { useMe } from '@/hooks/auth'
 import { useCreateStore } from '@/hooks/resources'
 import { serverErrors, validate, type Errors } from '@/lib/form'
 import { slugify } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { COUNTRIES, CURRENCY_NAME } from '@/lib/labels'
 
 export default function Onboarding() {
@@ -33,13 +34,13 @@ export default function Onboarding() {
     create.mutate(v.data, {
       onSuccess: async (store) => {
         await refetch()
-        toast.success('Boutique créée')
+        toast.success(t('Boutique créée', 'Store created'))
         navigate(`/stores/${store.id}`, { replace: true })
       },
       onError: (err) => {
         const fe = serverErrors(err)
         if (fe) setErrors(fe)
-        else if (err instanceof Error && 'code' in err && err.code === 'store_taken') setErrors({ slug: 'Ce lien est déjà pris, choisissez-en un autre.' })
+        else if (err instanceof Error && 'code' in err && err.code === 'store_taken') setErrors({ slug: t('Ce lien est déjà pris, choisissez-en un autre.', 'This link is already taken, choose another one.') })
         else toast.error(err)
       },
     })
@@ -52,7 +53,7 @@ export default function Onboarding() {
           <Logo className="text-lg" />
           {!first && (
             <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-              <ArrowLeft className="size-4" /> Retour
+              <ArrowLeft className="size-4" /> {t('Retour', 'Back')}
             </Link>
           )}
         </div>
@@ -60,18 +61,16 @@ export default function Onboarding() {
           <div className="mb-5 flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
             <Store className="size-5" />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">{first ? 'Créez votre boutique' : 'Nouvelle boutique'}</h1>
-          <p className="mt-1 text-sm text-muted">Quelques informations pour commencer. Tout reste modifiable dans les paramètres.</p>
+          <h1 className="text-xl font-semibold tracking-tight">{first ? t('Créez votre boutique', 'Create your store') : t('Nouvelle boutique', 'New store')}</h1>
+          <p className="mt-1 text-sm text-muted">{t('Quelques informations pour commencer. Tout reste modifiable dans les paramètres.', 'A few details to get started. You can change everything later in settings.')}</p>
           <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
             <fieldset>
-              <legend className="mb-1.5 text-sm font-medium">Que vendez-vous ?</legend>
+              <legend className="mb-1.5 text-sm font-medium">{t('Que vendez-vous ?', 'What do you sell?')}</legend>
               <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { kind: 'physical', icon: Package, title: 'Produits physiques', text: 'Livrés, paiement à la livraison possible' },
-                    { kind: 'digital', icon: Download, title: 'Produits digitaux', text: 'Ebooks, formations, fichiers' },
-                  ] as const
-                ).map((o) => (
+                {[
+                  { kind: 'physical' as const, icon: Package, title: t('Produits physiques', 'Physical products'), text: t('Livrés, paiement à la livraison possible', 'Delivered, cash on delivery available') },
+                  { kind: 'digital' as const, icon: Download, title: t('Produits digitaux', 'Digital products'), text: t('Ebooks, formations, fichiers', 'Ebooks, courses, files') },
+                ].map((o) => (
                   <button
                     key={o.kind}
                     type="button"
@@ -85,27 +84,27 @@ export default function Onboarding() {
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-[12px] text-muted">Une boutique vend l’un ou l’autre. Pour vendre les deux, crée une deuxième boutique.</p>
+              <p className="mt-1.5 text-[12px] text-muted">{t('Une boutique vend l’un ou l’autre. Pour vendre les deux, crée une deuxième boutique.', 'A store sells one or the other. To sell both, create a second store.')}</p>
             </fieldset>
-            <Input label="Nom de la boutique" value={form.name} onChange={(e) => setName(e.target.value)} error={errors.name} placeholder="Ex. Awa Beauté" autoFocus />
+            <Input label={t('Nom de la boutique', 'Store name')} value={form.name} onChange={(e) => setName(e.target.value)} error={errors.name} placeholder={t('Ex. Awa Beauté', 'E.g. Awa Beauty')} autoFocus />
             <Input
-              label="Lien de la boutique"
+              label={t('Lien de la boutique', 'Store link')}
               value={form.slug}
               onChange={(e) => {
                 setSlugTouched(true)
                 setForm({ ...form, slug: e.target.value.toLowerCase() })
               }}
               error={errors.slug}
-              hint={form.slug ? `${form.slug}.zurisell.store` : 'Lettres minuscules, chiffres et tirets.'}
+              hint={form.slug ? `${form.slug}.zurisell.store` : t('Lettres minuscules, chiffres et tirets.', 'Lowercase letters, numbers and hyphens.')}
               autoCapitalize="off"
               autoCorrect="off"
             />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Select label="Pays" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value, currency: COUNTRY_CURRENCY[e.target.value] ?? form.currency })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} error={errors.country} />
-              <Select label="Devise" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} options={CURRENCIES.map((c) => ({ value: c, label: `${c} | ${CURRENCY_NAME[c] ?? c}` }))} error={errors.currency} />
+              <Select label={t('Pays', 'Country')} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value, currency: COUNTRY_CURRENCY[e.target.value] ?? form.currency })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} error={errors.country} />
+              <Select label={t('Devise', 'Currency')} value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} options={CURRENCIES.map((c) => ({ value: c, label: `${c} | ${CURRENCY_NAME[c] ?? c}` }))} error={errors.currency} />
               <Select
-                label="Langue de la boutique"
-                hint="Page de vente et emails envoyés à vos clients. Modifiable ensuite dans Paramètres."
+                label={t('Langue de la boutique', 'Store language')}
+                hint={t('Page de vente et emails envoyés à vos clients. Modifiable ensuite dans Paramètres.', 'Sales page and emails sent to your customers. You can change it later in Settings.')}
                 value={form.locale}
                 onChange={(e) => setForm({ ...form, locale: e.target.value as 'fr' | 'en' })}
                 options={[
@@ -115,7 +114,7 @@ export default function Onboarding() {
               />
             </div>
             <Button type="submit" variant="primary" size="lg" className="w-full" loading={create.isPending}>
-              Créer la boutique
+              {t('Créer la boutique', 'Create the store')}
             </Button>
           </form>
         </div>

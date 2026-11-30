@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Button, buttonClass, EmptyState, ErrorState, Input, ListSkeleton, Segmented } from '@/components/ui'
 import { useDebounced } from '@/hooks/useDebounced'
 import { api } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { fdate } from './shared'
 
 interface Message {
@@ -38,7 +39,7 @@ export default function AdminMessages() {
   const mark = useMutation({
     mutationFn: (v: { id: number; status: 'new' | 'done' }) => api.patch(`/admin/messages/${v.id}`, { status: v.status }),
     onSuccess: (_r, v) => {
-      toast.success(v.status === 'done' ? 'Message marqué traité' : 'Message remis à traiter')
+      toast.success(v.status === 'done' ? t('Message marqué traité', 'Message marked as handled') : t('Message remis à traiter', 'Message moved back to inbox'))
       void qc.invalidateQueries({ queryKey: ['admin', 'messages'] })
       void qc.invalidateQueries({ queryKey: ['admin', 'overview'] })
     },
@@ -48,23 +49,23 @@ export default function AdminMessages() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Messages</h1>
-        <p className="text-sm text-muted">Envoyés depuis la page contact du site, ou reçus sur contact@zurisell.store.</p>
+        <h1 className="text-2xl font-bold">{t('Messages', 'Messages')}</h1>
+        <p className="text-sm text-muted">{t('Envoyés depuis la page contact du site, ou reçus sur contact@zurisell.store.', 'Sent from the site contact page, or received at contact@zurisell.store.')}</p>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Segmented
-          label="État"
+          label={t('État', 'Status')}
           value={status}
           onChange={setStatus}
           options={[
-            { value: 'new', label: `À traiter${counts ? ` (${counts.new})` : ''}` },
-            { value: 'done', label: `Traités${counts ? ` (${counts.done})` : ''}` },
-            { value: 'all', label: 'Tous' },
+            { value: 'new', label: `${t('À traiter', 'To handle')}${counts ? ` (${counts.new})` : ''}` },
+            { value: 'done', label: `${t('Traités', 'Handled')}${counts ? ` (${counts.done})` : ''}` },
+            { value: 'all', label: t('Tous', 'All') },
           ]}
         />
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-subtle" />
-          <Input type="search" aria-label="Rechercher" placeholder="Nom, email, contenu" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Input type="search" aria-label={t('Rechercher', 'Search')} placeholder={t('Nom, email, contenu', 'Name, email, content')} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
       </div>
       {error && !data ? (
@@ -72,7 +73,7 @@ export default function AdminMessages() {
       ) : isPending ? (
         <ListSkeleton rows={4} />
       ) : !data.data.length ? (
-        <EmptyState icon={<Mail className="size-5" />} title={status === 'new' ? 'Aucun message à traiter' : 'Aucun message'} description="Les messages envoyés depuis zurisell.store/contact apparaissent ici." />
+        <EmptyState icon={<Mail className="size-5" />} title={status === 'new' ? t('Aucun message à traiter', 'No messages to handle') : t('Aucun message', 'No messages')} description={t('Les messages envoyés depuis zurisell.store/contact apparaissent ici.', 'Messages sent from zurisell.store/contact appear here.')} />
       ) : (
         <ul className="space-y-3">
           {data.data.map((m) => {
@@ -83,12 +84,12 @@ export default function AdminMessages() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{m.name}</span>
-                      {m.status === 'new' ? <Badge tone="amber">À traiter</Badge> : <Badge tone="green">Traité</Badge>}
-                      <Badge tone="neutral">{m.source === 'email' ? 'Email reçu' : 'Formulaire'}</Badge>
-                      {m.lang === 'en' && <Badge tone="neutral">Anglais</Badge>}
+                      {m.status === 'new' ? <Badge tone="amber">{t('À traiter', 'To handle')}</Badge> : <Badge tone="green">{t('Traité', 'Handled')}</Badge>}
+                      <Badge tone="neutral">{m.source === 'email' ? t('Email reçu', 'Email received') : t('Formulaire', 'Form')}</Badge>
+                      {m.lang === 'en' && <Badge tone="neutral">{t('Anglais', 'English')}</Badge>}
                       {m.userId && (
                         <Link to={`/admin/users/${m.userId}`} className="text-[13px] font-medium text-accent hover:underline">
-                          Voir le compte
+                          {t('Voir le compte', 'View account')}
                         </Link>
                       )}
                     </p>
@@ -102,11 +103,11 @@ export default function AdminMessages() {
                 <p className="mt-3 text-sm whitespace-pre-wrap">{m.message}</p>
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                   <a className={buttonClass('secondary', 'sm')} href={`mailto:${m.email}?subject=${encodeURIComponent('Re: votre message à Zuri')}`}>
-                    <Mail className="size-3.5" /> Répondre par email
+                    <Mail className="size-3.5" /> {t('Répondre par email', 'Reply by email')}
                   </a>
                   {m.source === 'email' && data.mailboxUrl && (
                     <a className={buttonClass('secondary', 'sm')} href={data.mailboxUrl} target="_blank" rel="noopener">
-                      <Mail className="size-3.5" /> Ouvrir la boîte mail
+                      <Mail className="size-3.5" /> {t('Ouvrir la boîte mail', 'Open the mailbox')}
                     </a>
                   )}
                   {wa && (
@@ -116,11 +117,11 @@ export default function AdminMessages() {
                   )}
                   {m.status === 'new' ? (
                     <Button size="sm" variant="primary" onClick={() => mark.mutate({ id: m.id, status: 'done' })}>
-                      <Check className="size-3.5" /> Marquer traité
+                      <Check className="size-3.5" /> {t('Marquer traité', 'Mark as handled')}
                     </Button>
                   ) : (
                     <Button size="sm" variant="ghost" onClick={() => mark.mutate({ id: m.id, status: 'new' })}>
-                      <RotateCcw className="size-3.5" /> Remettre à traiter
+                      <RotateCcw className="size-3.5" /> {t('Remettre à traiter', 'Move back to inbox')}
                     </Button>
                   )}
                 </div>

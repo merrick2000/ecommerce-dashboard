@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Button, Card, cx, EmptyState, ErrorState, Input, PageHeader, Select, Skeleton, Textarea } from '@/components/ui'
 import { useCan, useCurrentStore } from '@/hooks/auth'
 import { api } from '@/lib/api'
+import { lmap, t } from '@/lib/i18n'
 import { money, relative } from '@/lib/format'
 import type { Tone } from '@/lib/labels'
 
@@ -33,16 +34,23 @@ type WalletData =
       withdrawals: Withdrawal[]
     }
 
+/** Libellé relu dans la langue courante à chaque lecture (getter). */
+const ws = (fr: string, en: string, tone: Tone) => ({
+  get label() {
+    return t(fr, en)
+  },
+  tone,
+})
 export const W_STATUS: Record<Withdrawal['status'], { label: string; tone: Tone }> = {
-  pending: { label: 'En attente de validation', tone: 'amber' },
-  approved: { label: 'Validé, envoi en cours', tone: 'blue' },
-  processing: { label: 'Envoi en cours', tone: 'blue' },
-  paid: { label: 'Versé', tone: 'green' },
-  rejected: { label: 'Refusé', tone: 'red' },
-  failed: { label: 'Échoué', tone: 'red' },
-  cancelled: { label: 'Annulé', tone: 'neutral' },
+  pending: ws('En attente de validation', 'Awaiting approval', 'amber'),
+  approved: ws('Validé, envoi en cours', 'Approved, sending', 'blue'),
+  processing: ws('Envoi en cours', 'Sending', 'blue'),
+  paid: ws('Versé', 'Paid', 'green'),
+  rejected: ws('Refusé', 'Rejected', 'red'),
+  failed: ws('Échoué', 'Failed', 'red'),
+  cancelled: ws('Annulé', 'Canceled', 'neutral'),
 }
-const ENTRY_LABEL: Record<Entry['type'], string> = { sale: 'Vente', commission: 'Commission Zuri', refund: 'Remboursement', withdrawal: 'Retrait', withdrawal_reversal: 'Retrait rendu', adjustment: 'Ajustement' }
+const ENTRY_LABEL = lmap<Entry['type']>({ sale: ['Vente', 'Sale'], commission: ['Commission Zuri', 'Zuri commission'], refund: ['Remboursement', 'Refund'], withdrawal: ['Retrait', 'Withdrawal'], withdrawal_reversal: ['Retrait rendu', 'Withdrawal returned'], adjustment: ['Ajustement', 'Adjustment'] })
 
 /** Réseaux Mobile Money par pays (liste courte, champ libre sinon). */
 export const NETWORKS: Record<string, string[]> = {
@@ -57,7 +65,7 @@ export const NETWORKS: Record<string, string[]> = {
   GN: ['Orange', 'MTN'],
   CD: ['M-Pesa', 'Orange', 'Airtel'],
 }
-const COUNTRY_NAME: Record<string, string> = { BJ: 'Bénin', CI: 'Côte d’Ivoire', SN: 'Sénégal', TG: 'Togo', BF: 'Burkina Faso', ML: 'Mali', NE: 'Niger', CM: 'Cameroun', GN: 'Guinée', CD: 'RD Congo' }
+const COUNTRY_NAME: Record<string, string> = lmap({ BJ: ['Bénin', 'Benin'], CI: ['Côte d’Ivoire', 'Ivory Coast'], SN: ['Sénégal', 'Senegal'], TG: ['Togo', 'Togo'], BF: ['Burkina Faso', 'Burkina Faso'], ML: ['Mali', 'Mali'], NE: ['Niger', 'Niger'], CM: ['Cameroun', 'Cameroon'], GN: ['Guinée', 'Guinea'], CD: ['RD Congo', 'DR Congo'] })
 
 export default function Finances() {
   const { storeId, store } = useCurrentStore()
@@ -67,18 +75,18 @@ export default function Finances() {
   const d = q.data
   const cur = d?.currency ?? store?.currency ?? 'XOF'
 
-  if (!canManage) return <EmptyState icon={<Wallet className="size-5" />} title="Accès réservé" description="Seuls le propriétaire et les personnes qui gèrent les paiements voient les finances." />
+  if (!canManage) return <EmptyState icon={<Wallet className="size-5" />} title={t('Accès réservé', 'Restricted access')} description={t('Seuls le propriétaire et les personnes qui gèrent les paiements voient les finances.', 'Only the owner and people who manage payments can see finances.')} />
   if (q.error && !d) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
 
   return (
     <>
       <PageHeader
-        title="Finances"
-        description="Votre argent encaissé par Zuri, et vos retraits vers Mobile Money."
+        title={t('Finances', 'Finances')}
+        description={t('Votre argent encaissé par Zuri, et vos retraits vers Mobile Money.', 'Your money collected by Zuri, and your withdrawals to Mobile Money.')}
         actions={
           d?.enabled ? (
             <Button variant="primary" onClick={() => setAsking(true)} disabled={d.available < d.minWithdrawal || d.withdrawals.some((w) => ['pending', 'approved', 'processing'].includes(w.status))}>
-              <ArrowDownToLine className="size-4" /> Demander un retrait
+              <ArrowDownToLine className="size-4" /> {t('Demander un retrait', 'Request a withdrawal')}
             </Button>
           ) : undefined
         }
@@ -95,28 +103,31 @@ export default function Finances() {
             <span className="grid size-12 place-items-center rounded-full bg-accent/10 text-accent">
               <Wallet className="size-6" />
             </span>
-            <h2 className="text-lg font-semibold">Encaissez sans compte de paiement</h2>
-            <p className="max-w-lg text-sm text-muted">Avec le portefeuille Zuri, vos clients paient par Mobile Money sans que vous ayez à ouvrir un compte chez un prestataire. Votre argent s’accumule ici et vous demandez un retrait vers votre numéro quand vous voulez.</p>
-            <p className="text-sm text-muted">Le portefeuille s’ouvre sur demande : envoyez la vôtre ci-dessous, l’équipe Zuri la reçoit directement.</p>
+            <h2 className="text-lg font-semibold">{t('Encaissez sans compte de paiement', 'Get paid without a payment account')}</h2>
+            <p className="max-w-lg text-sm text-muted">{t('Avec le portefeuille Zuri, vos clients paient par Mobile Money sans que vous ayez à ouvrir un compte chez un prestataire. Votre argent s’accumule ici et vous demandez un retrait vers votre numéro quand vous voulez.', 'With the Zuri wallet, your customers pay by Mobile Money without you having to open an account with a provider. Your money builds up here and you request a withdrawal to your number whenever you want.')}</p>
+            <p className="text-sm text-muted">{t('Le portefeuille s’ouvre sur demande : envoyez la vôtre ci-dessous, l’équipe Zuri la reçoit directement.', 'The wallet opens on request: send yours below, the Zuri team gets it directly.')}</p>
             <ActivationRequest storeId={storeId} requestedAt={d.requestedAt ?? null} />
           </div>
         </Card>
       ) : (
         <div className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Disponible" value={money(d.available, cur)} hint={d.available < d.minWithdrawal ? `Retrait possible dès ${money(d.minWithdrawal, cur)}` : 'Retirable maintenant'} strong />
-            <Stat label="En attente" value={money(d.pending, cur)} hint={`Disponible ${d.holdDays} jour${d.holdDays > 1 ? 's' : ''} après chaque vente`} icon={<Clock className="size-3.5" />} />
-            <Stat label="Total gagné" value={money(d.earned, cur)} hint={`Après commission de ${d.commissionPct} %`} />
-            <Stat label="Retiré" value={money(d.withdrawn, cur)} hint="Versé ou en cours" />
+            <Stat label={t('Disponible', 'Available')} value={money(d.available, cur)} hint={d.available < d.minWithdrawal ? t(`Retrait possible dès ${money(d.minWithdrawal, cur)}`, `Withdrawal possible from ${money(d.minWithdrawal, cur)}`) : t('Retirable maintenant', 'Ready to withdraw')} strong />
+            <Stat label={t('En attente', 'Pending')} value={money(d.pending, cur)} hint={t(`Disponible ${d.holdDays} jour${d.holdDays > 1 ? 's' : ''} après chaque vente`, `Available ${d.holdDays} day${d.holdDays > 1 ? 's' : ''} after each sale`)} icon={<Clock className="size-3.5" />} />
+            <Stat label={t('Total gagné', 'Total earned')} value={money(d.earned, cur)} hint={t(`Après commission de ${d.commissionPct} %`, `After ${d.commissionPct}% commission`)} />
+            <Stat label={t('Retiré', 'Withdrawn')} value={money(d.withdrawn, cur)} hint={t('Versé ou en cours', 'Paid or in progress')} />
           </div>
 
           <p className="flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2.5 text-[13px] text-muted">
             <Info className="mt-0.5 size-4 shrink-0" />
-            Chaque vente payée en ligne arrive ici, moins la commission Zuri de {d.commissionPct} % (selon votre formule). Elle devient retirable après {d.holdDays} jour{d.holdDays > 1 ? 's' : ''}, le temps de couvrir un éventuel remboursement. Un retrait est vérifié puis envoyé sur votre Mobile Money.
+            {t(
+              `Chaque vente payée en ligne arrive ici, moins la commission Zuri de ${d.commissionPct} % (selon votre formule). Elle devient retirable après ${d.holdDays} jour${d.holdDays > 1 ? 's' : ''}, le temps de couvrir un éventuel remboursement. Un retrait est vérifié puis envoyé sur votre Mobile Money.`,
+              `Each sale paid online lands here, minus the ${d.commissionPct}% Zuri commission (based on your plan). It can be withdrawn after ${d.holdDays} day${d.holdDays > 1 ? 's' : ''}, to cover a possible refund. A withdrawal is checked, then sent to your Mobile Money.`,
+            )}
           </p>
 
           <WithdrawalsCard list={d.withdrawals} storeId={storeId} />
-          <Card collapsible title="Mouvements" summary={`${d.entries.length} mouvement${d.entries.length > 1 ? 's' : ''}`} description="Ventes, commissions, remboursements et retraits.">
+          <Card collapsible title={t('Mouvements', 'Transactions')} summary={`${d.entries.length} ${d.entries.length > 1 ? t('mouvements', 'transactions') : t('mouvement', 'transaction')}`} description={t('Ventes, commissions, remboursements et retraits.', 'Sales, commissions, refunds and withdrawals.')}>
             {d.entries.length ? (
               <ul className="-my-2 divide-y divide-line">
                 {d.entries.map((e) => {
@@ -135,7 +146,7 @@ export default function Finances() {
                         <p className="truncate text-[12.5px] text-muted">
                           {relative(e.createdAt)}
                           {e.note && e.type !== 'sale' ? ` · ${e.note}` : ''}
-                          {later && e.type === 'sale' ? ` · disponible ${relative(e.availableAt)}` : ''}
+                          {later && e.type === 'sale' ? ` · ${t('disponible', 'available')} ${relative(e.availableAt)}` : ''}
                         </p>
                       </div>
                       <span className={cx('tabular shrink-0 font-semibold', Number(e.amount) < 0 ? 'text-muted' : 'text-emerald-600 dark:text-emerald-400')}>
@@ -147,7 +158,7 @@ export default function Finances() {
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-muted">Pas encore de vente encaissée. Elles apparaîtront ici dès le premier paiement en ligne.</p>
+              <p className="text-sm text-muted">{t('Pas encore de vente encaissée. Elles apparaîtront ici dès le premier paiement en ligne.', 'No sales collected yet. They will show up here after the first online payment.')}</p>
             )}
           </Card>
         </div>
@@ -165,7 +176,7 @@ function ActivationRequest({ storeId, requestedAt }: { storeId: string; requeste
   const send = useMutation({
     mutationFn: () => api.post<{ ok: true; already: boolean }>(`/stores/${storeId}/wallet/activation-request`, { note: note.trim() || undefined }),
     onSuccess: () => {
-      toast.success('Demande envoyée : nous vous prévenons dès que le portefeuille est ouvert')
+      toast.success(t('Demande envoyée : nous vous prévenons dès que le portefeuille est ouvert', 'Request sent: we will let you know as soon as the wallet is open'))
       void qc.invalidateQueries({ queryKey: ['store', storeId, 'wallet'] })
     },
     onError: (e) => toast.error(e),
@@ -173,15 +184,15 @@ function ActivationRequest({ storeId, requestedAt }: { storeId: string; requeste
   if (requestedAt)
     return (
       <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-        <Check className="size-4 shrink-0" /> Demande envoyée {relative(requestedAt)}. Nous vous prévenons dès que le portefeuille est ouvert.
+        <Check className="size-4 shrink-0" /> {t(`Demande envoyée ${relative(requestedAt)}. Nous vous prévenons dès que le portefeuille est ouvert.`, `Request sent ${relative(requestedAt)}. We will let you know as soon as the wallet is open.`)}
       </p>
     )
   return (
     <div className="w-full max-w-md space-y-2 text-left">
-      <Textarea label="Un mot pour l’équipe" optional rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="Ex. je vends des formations, environ 30 ventes par mois." />
+      <Textarea label={t('Un mot pour l’équipe', 'A note for the team')} optional rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder={t('Ex. je vends des formations, environ 30 ventes par mois.', 'E.g. I sell courses, about 30 sales per month.')} />
       <div className="flex justify-center">
         <Button variant="primary" loading={send.isPending} onClick={() => send.mutate()}>
-          Demander l’activation
+          {t('Demander l’activation', 'Request activation')}
         </Button>
       </div>
     </div>
@@ -207,13 +218,13 @@ function WithdrawalsCard({ list, storeId }: { list: Withdrawal[]; storeId: strin
   const cancel = useMutation({
     mutationFn: (id: number) => api.post(`/stores/${storeId}/wallet/withdrawals/${id}/cancel`, {}),
     onSuccess: () => {
-      toast.success('Retrait annulé : le montant est revenu dans votre portefeuille')
+      toast.success(t('Retrait annulé : le montant est revenu dans votre portefeuille', 'Withdrawal canceled: the amount is back in your wallet'))
       void qc.invalidateQueries({ queryKey: ['store', storeId, 'wallet'] })
     },
     onError: (e) => toast.error(e),
   })
   return (
-    <Card collapsible title="Retraits" summary={list[0] ? `Dernier : ${money(Number(list[0].amount), list[0].currency)} · ${W_STATUS[list[0].status].label}` : 'Aucun retrait'}>
+    <Card collapsible title={t('Retraits', 'Withdrawals')} summary={list[0] ? `${t('Dernier', 'Latest')} : ${money(Number(list[0].amount), list[0].currency)} · ${W_STATUS[list[0].status].label}` : t('Aucun retrait', 'No withdrawals')}>
       {list.length ? (
         <ul className="-my-2 divide-y divide-line">
           {list.map((w) => (
@@ -222,15 +233,15 @@ function WithdrawalsCard({ list, storeId }: { list: Withdrawal[]; storeId: strin
                 <p className="tabular font-semibold">{money(Number(w.amount), w.currency)}</p>
                 <p className="text-[12.5px] text-muted">
                   {w.network} {w.phone} · {relative(w.createdAt)}
-                  {w.reference ? ` · réf. ${w.reference}` : ''}
+                  {w.reference ? ` · ${t('réf.', 'ref.')} ${w.reference}` : ''}
                   {w.reason ? ` · ${w.reason}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={W_STATUS[w.status].tone}>{W_STATUS[w.status].label}</Badge>
                 {w.status === 'pending' && (
-                  <Button size="sm" variant="ghost" loading={cancel.isPending} onClick={() => window.confirm('Annuler cette demande de retrait ?') && cancel.mutate(w.id)}>
-                    <X className="size-3.5" /> Annuler
+                  <Button size="sm" variant="ghost" loading={cancel.isPending} onClick={() => window.confirm(t('Annuler cette demande de retrait ?', 'Cancel this withdrawal request?')) && cancel.mutate(w.id)}>
+                    <X className="size-3.5" /> {t('Annuler', 'Cancel')}
                   </Button>
                 )}
               </div>
@@ -238,7 +249,7 @@ function WithdrawalsCard({ list, storeId }: { list: Withdrawal[]; storeId: strin
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">Aucun retrait pour l’instant.</p>
+        <p className="text-sm text-muted">{t('Aucun retrait pour l’instant.', 'No withdrawals yet.')}</p>
       )}
     </Card>
   )
@@ -260,7 +271,7 @@ function WithdrawDialog({ data, storeId, country, onClose }: { data: Extract<Wal
   const send = useMutation({
     mutationFn: () => api.post(`/stores/${storeId}/wallet/withdrawals`, { amount: n, phone, network, country: c, holderName: name || undefined }),
     onSuccess: () => {
-      toast.success('Demande envoyée : vous serez prévenu dès que l’argent est envoyé')
+      toast.success(t('Demande envoyée : vous serez prévenu dès que l’argent est envoyé', 'Request sent: you will be notified as soon as the money is sent'))
       void qc.invalidateQueries({ queryKey: ['store', storeId, 'wallet'] })
       onClose()
     },
@@ -270,33 +281,33 @@ function WithdrawDialog({ data, storeId, country, onClose }: { data: Extract<Wal
     <Dialog
       open
       onClose={onClose}
-      title="Demander un retrait"
+      title={t('Demander un retrait', 'Request a withdrawal')}
       size="sm"
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
           <Button variant="primary" loading={send.isPending} disabled={!n || tooLow || tooHigh || phone.replace(/\D/g, '').length < 8 || !network} onClick={() => send.mutate()}>
-            Demander {n ? money(n, data.currency) : ''}
+            {t('Demander', 'Request')} {n ? money(n, data.currency) : ''}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
         <Input
-          label="Montant"
+          label={t('Montant', 'Amount')}
           inputMode="numeric"
           value={amount}
           onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))}
           suffix={data.currency === 'XOF' || data.currency === 'XAF' ? 'FCFA' : data.currency}
-          error={n && tooHigh ? `Disponible : ${money(data.available, data.currency)}` : n && tooLow ? `Minimum : ${money(data.minWithdrawal, data.currency)}` : undefined}
+          error={n && tooHigh ? `${t('Disponible', 'Available')} : ${money(data.available, data.currency)}` : n && tooLow ? `${t('Minimum', 'Minimum')} : ${money(data.minWithdrawal, data.currency)}` : undefined}
           hint={
             <button type="button" className="font-medium text-accent hover:underline" onClick={() => setAmount(String(Math.floor(data.available)))}>
-              Tout retirer ({money(data.available, data.currency)})
+              {t('Tout retirer', 'Withdraw all')} ({money(data.available, data.currency)})
             </button>
           }
         />
         <Select
-          label="Pays"
+          label={t('Pays', 'Country')}
           value={c}
           onChange={(e) => {
             setC(e.target.value)
@@ -304,10 +315,10 @@ function WithdrawDialog({ data, storeId, country, onClose }: { data: Extract<Wal
           }}
           options={Object.keys(NETWORKS).map((k) => ({ value: k, label: COUNTRY_NAME[k] ?? k }))}
         />
-        <Select label="Réseau Mobile Money" value={network} onChange={(e) => setNetwork(e.target.value)} options={nets.map((x) => ({ value: x, label: x }))} />
-        <Input label="Numéro qui reçoit l’argent" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 61 00 00 00" />
-        <Input label="Nom du titulaire" optional value={name} onChange={(e) => setName(e.target.value)} maxLength={120} hint="Le nom enregistré sur ce compte Mobile Money : il aide à vérifier le bon destinataire." />
-        <p className="text-[12px] text-muted">Le montant est mis de côté tout de suite. Si le retrait ne peut pas être versé, il revient dans votre portefeuille.</p>
+        <Select label={t('Réseau Mobile Money', 'Mobile Money network')} value={network} onChange={(e) => setNetwork(e.target.value)} options={nets.map((x) => ({ value: x, label: x }))} />
+        <Input label={t('Numéro qui reçoit l’argent', 'Number receiving the money')} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+229 61 00 00 00" />
+        <Input label={t('Nom du titulaire', 'Account holder name')} optional value={name} onChange={(e) => setName(e.target.value)} maxLength={120} hint={t('Le nom enregistré sur ce compte Mobile Money : il aide à vérifier le bon destinataire.', 'The name registered on this Mobile Money account: it helps confirm the right recipient.')} />
+        <p className="text-[12px] text-muted">{t('Le montant est mis de côté tout de suite. Si le retrait ne peut pas être versé, il revient dans votre portefeuille.', 'The amount is set aside right away. If the withdrawal cannot be paid, it goes back to your wallet.')}</p>
       </div>
     </Dialog>
   )
