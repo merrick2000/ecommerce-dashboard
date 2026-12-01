@@ -1172,6 +1172,15 @@ svg {
 }
 
 /* ─── Bandeau pays ─── */
+.mk-countries p {
+  margin: 0;
+}
+.mk-countries .mk-countries-lead {
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
 .mk-countries {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
