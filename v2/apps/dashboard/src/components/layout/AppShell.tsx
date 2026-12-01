@@ -1,7 +1,8 @@
 import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
 import { LangSwitch } from '@/components/LangSwitch'
-import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift } from 'lucide-react'
+import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle } from 'lucide-react'
+import { crispCompact, crispIdentify, crispReady, crispReset, openCrisp } from '@/lib/crisp'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Announcements } from '@/components/Announcements'
@@ -223,11 +224,36 @@ export function AppShell() {
     return <Navigate to="/" replace />
   }
 
+  // Chat Crisp : conversation identifiée (vendeur, boutique) ; bulle cachée sur téléphone (barre du bas).
+  const [chat, setChat] = useState(crispReady)
+  useEffect(() => {
+    const on = () => setChat(true)
+    window.addEventListener('crisp:ready', on)
+    return () => window.removeEventListener('crisp:ready', on)
+  }, [])
+  useEffect(() => {
+    if (chat && me) crispIdentify(me, store)
+  }, [chat, me, store])
+  useEffect(() => {
+    if (!chat) return
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const apply = () => crispCompact(!mq.matches)
+    apply()
+    mq.addEventListener('change', apply)
+    return () => {
+      mq.removeEventListener('change', apply)
+      crispCompact(false)
+    }
+  }, [chat])
+
   const base = `/stores/${storeId}`
   const href = (to: string) => (to ? `${base}/${to}` : base)
   const doLogout = () =>
     logout.mutate(undefined, {
-      onSuccess: () => navigate('/login', { replace: true }),
+      onSuccess: () => {
+        crispReset()
+        navigate('/login', { replace: true })
+      },
       onError: (e) => toast.error(e),
     })
 
@@ -402,6 +428,19 @@ export function AppShell() {
               <Shield className="size-5 text-muted" aria-hidden />
               Super admin
             </NavLink>
+          )}
+          {chat && (
+            <button
+              type="button"
+              onClick={() => {
+                setMoreOpen(false)
+                openCrisp()
+              }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[15px] font-medium hover:bg-surface-2"
+            >
+              <MessageCircle className="size-5 text-muted" aria-hidden />
+              {t('Discuter avec le support', 'Chat with support')}
+            </button>
           )}
           <NavLink to="/onboarding" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Plus className="size-5 text-muted" aria-hidden />

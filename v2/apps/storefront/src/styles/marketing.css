@@ -3949,6 +3949,9 @@ svg {
   text-decoration: none;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
+.has-chat .mk-wa-float {
+  bottom: 88px;
+}
 .mk-wa-float:hover {
   background: #0e6f64;
 }

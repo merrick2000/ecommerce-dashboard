@@ -15,7 +15,7 @@ interface PlatformSettings {
   urlImport: boolean
   cartEnabled: boolean
   cartEnv: boolean
-  contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null } }
+  contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null }; crisp?: CrispConf | null }
   ai: { configured: boolean }
   billingPromo: BillingPromo
   firecrawl: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null }
@@ -38,6 +38,14 @@ export default function AdminSettings() {
       <h1 className="text-2xl font-bold">{t('Réglages de la plateforme', 'Platform settings')}</h1>
       <Card collapsible title={t('Contact Zuri', 'Zuri contact')} description={t('Affichés sur la page contact du site, en bouton WhatsApp sur les pages marketing, et dans les emails d’accompagnement des vendeurs (les réponses arrivent sur cet email).', 'Shown on the site contact page, as a WhatsApp button on marketing pages, and in seller onboarding emails (replies go to this email).')}>
         <ContactSettings contact={data.contact} onSave={(body) => put(body, t('Coordonnées de contact enregistrées', 'Contact details saved'))} saving={save.isPending} />
+      </Card>
+      <Card
+        collapsible
+        title={t('Chat en direct (Crisp)', 'Live chat (Crisp)')}
+        summary={data.contact.crisp ? [data.contact.crisp.site && t('site', 'site'), data.contact.crisp.app && t('tableau de bord', 'dashboard')].filter(Boolean).join(t(' et ', ' and ')) || t('Désactivé', 'Off') : t('Non configuré', 'Not set up')}
+        description={t('Une bulle de discussion pour répondre aux visiteurs et aux vendeurs. Crée un compte gratuit sur crisp.chat, puis copie l’identifiant du site (Réglages, Configuration du site, Installer la bulle : la suite de chiffres et de lettres après CRISP_WEBSITE_ID). Tu réponds depuis crisp.chat ou l’application Crisp sur ton téléphone. Les vendeurs arrivent identifiés (nom, email, boutique).', 'A chat bubble to answer visitors and sellers. Create a free account on crisp.chat, then copy the website ID (Settings, Website settings, Setup instructions: the code after CRISP_WEBSITE_ID). Reply from crisp.chat or the Crisp phone app. Sellers arrive identified (name, email, store).')}
+      >
+        <CrispSettings crisp={data.contact.crisp ?? null} onSave={(crisp) => put({ crisp }, t('Chat en direct enregistré', 'Live chat saved'))} saving={save.isPending} />
       </Card>
       <Card
         collapsible
@@ -314,6 +322,32 @@ function ContactSettings({ contact, onSave, saving }: { contact: PlatformSetting
         placeholder={'https://www.facebook.com/zurisell\nhttps://www.linkedin.com/company/zurisell\nhttps://www.producthunt.com/products/zuri'}
         hint={t('Un lien par ligne. Affichés en pied de page et donnés aux moteurs et aux IA comme comptes officiels de Zuri.', 'One link per line. Shown in the footer and given to search engines and AI as Zuri’s official accounts.')}
       />
+      <Button type="submit" variant="primary" loading={saving}>
+        {t('Enregistrer', 'Save')}
+      </Button>
+    </form>
+  )
+}
+
+type CrispConf = { id: string | null; site: boolean; app: boolean }
+
+function CrispSettings({ crisp, onSave, saving }: { crisp: CrispConf | null; onSave: (body: CrispConf) => void; saving: boolean }) {
+  const [id, setId] = useState(crisp?.id ?? '')
+  const [site, setSite] = useState(crisp?.site ?? true)
+  const [app, setApp] = useState(crisp?.app ?? true)
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        // Collage du code entier accepté : on garde l'identifiant.
+        const found = id.trim().match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0]
+        onSave({ id: found ?? (id.trim() || null), site, app })
+      }}
+    >
+      <Input label={t('Identifiant du site Crisp', 'Crisp website ID')} optional value={id} onChange={(e) => setId(e.target.value)} placeholder="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d" hint={t('Laisse vide pour retirer la bulle partout.', 'Leave empty to remove the bubble everywhere.')} />
+      <Switch label={t('Sur le site zurisell.store (visiteurs)', 'On zurisell.store (visitors)')} checked={site} onChange={setSite} />
+      <Switch label={t('Dans le tableau de bord (vendeurs)', 'In the dashboard (sellers)')} checked={app} onChange={setApp} />
       <Button type="submit" variant="primary" loading={saving}>
         {t('Enregistrer', 'Save')}
       </Button>

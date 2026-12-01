@@ -23,9 +23,11 @@ export const DEFAULT_CONTACT_EMAIL = 'contact@zurisell.store'
 
 export async function contactInfo() {
   const [email, whatsapp, socials, claritySite, clarityApp] = await Promise.all([getSetting<string | null>('contact.email', null), getSetting<string | null>('contact.whatsapp', null), getSetting<string[] | null>('social.links', null), getSetting<string | null>('clarity.site', null), getSetting<string | null>('clarity.app', null)])
+  const crisp = await getSetting<{ id: string; site: boolean; app: boolean } | null>('crisp', null)
   const { billingPromo } = await import('../services/billing')
+  // Chat en direct Crisp : identifiant du site Crisp (public, il figure dans le code de la bulle) et où l'afficher.
   // Microsoft Clarity de Zuri : site vitrine (zurisell.store) et tableau de bord, réglés dans le super admin.
-  return { email: email || DEFAULT_CONTACT_EMAIL, whatsapp: whatsapp || null, socials: socials ?? [], promo: await billingPromo(), clarity: { site: claritySite, app: clarityApp } }
+  return { email: email || DEFAULT_CONTACT_EMAIL, whatsapp: whatsapp || null, socials: socials ?? [], promo: await billingPromo(), clarity: { site: claritySite, app: clarityApp }, crisp: crisp?.id ? crisp : null }
 }
 
 const page = (title: string, text: string) =>

@@ -12,6 +12,7 @@ import { ApiError, onUnauthorized } from '@/lib/api'
 import { router } from '@/router'
 import { reloadForNewVersion } from '@/lib/newVersion'
 import { startClarity } from '@/lib/clarity'
+import { startCrisp } from '@/lib/crisp'
 
 // Fichier d'une ancienne version introuvable (déploiement pendant que la page était ouverte) : rechargement silencieux.
 // (Sans preventDefault : l'erreur doit remonter, sinon le module arrive vide et casse la page.)
@@ -63,13 +64,15 @@ onUnauthorized(() => {
   if (!isPublic) void router.navigate(`/login?next=${encodeURIComponent(here)}`, { replace: true })
 })
 
-// Clarity (si réglé dans le super admin) : jamais pour un compte super admin.
-void startClarity(() =>
-  fetch('/api/auth/me', { credentials: 'include' })
+// Clarity et chat Crisp (si réglés dans le super admin) : jamais pour un compte super admin.
+let adminCheck: Promise<boolean> | null = null
+const isPlatformAdmin = () =>
+  (adminCheck ??= fetch('/api/auth/me', { credentials: 'include' })
     .then((r) => (r.ok ? (r.json() as Promise<{ isPlatformAdmin?: boolean } | null>) : null))
     .then((me) => !!me?.isPlatformAdmin)
-    .catch(() => false),
-)
+    .catch(() => false))
+void startClarity(isPlatformAdmin)
+void startCrisp(isPlatformAdmin, getLang())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
