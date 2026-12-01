@@ -64,12 +64,12 @@ describe('page contact', () => {
     expect(done.replies).toHaveLength(1)
     expect(done.replies[0]).toMatchObject({ body: 'Bonjour Koffi, bienvenue !' })
     expect((await admin.post('/api/admin/messages/999999/reply', { body: 'Bonjour' })).status).toBe(404)
-    // Chat Crisp : identifiant validé, exposé avec ses emplacements.
-    expect((await admin.put('/api/admin/settings', { crisp: { id: 'pas-bon', site: true, app: true } })).status).toBe(422)
-    expect((await admin.put('/api/admin/settings', { crisp: { id: '1A2B3C4D-5e6f-7a8b-9c0d-1e2f3a4b5c6d', site: true, app: false } })).status).toBe(200)
-    expect((await visitor.get('/api/v1/platform/contact')).body.crisp).toEqual({ id: '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d', site: true, app: false })
-    await admin.put('/api/admin/settings', { crisp: { id: null, site: true, app: true } })
-    expect((await visitor.get('/api/v1/platform/contact')).body.crisp).toBeNull()
+    // Chat Tawk.to : identifiant « propriété/widget » validé, exposé avec ses emplacements.
+    expect((await admin.put('/api/admin/settings', { livechat: { id: 'pas-bon', site: true, app: true } })).status).toBe(422)
+    expect((await admin.put('/api/admin/settings', { livechat: { id: '64a1b2c3d4e5f6a7b8c9d0e1/1h2j3k4l5', site: true, app: false } })).status).toBe(200)
+    expect((await visitor.get('/api/v1/platform/contact')).body.livechat).toEqual({ id: '64a1b2c3d4e5f6a7b8c9d0e1/1h2j3k4l5', site: true, app: false })
+    await admin.put('/api/admin/settings', { livechat: { id: null, site: true, app: true } })
+    expect((await visitor.get('/api/v1/platform/contact')).body.livechat).toBeNull()
     // Réservé au super admin.
     expect((await visitor.get('/api/admin/messages')).status).toBe(401)
     expect((await visitor.post(`/api/admin/messages/${id}/reply`, { body: 'Bonjour' })).status).toBe(401)
