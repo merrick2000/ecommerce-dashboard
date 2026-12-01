@@ -1,7 +1,7 @@
 import { NATIVE_PROVIDERS, type PaymentProvider } from '@zuri/shared'
 import { resolveFeatures, storeOwner } from '../services/platform'
 import { refreshBillingByRef } from '../services/billing'
-import { and, desc, eq, gte, inArray, lte, sql as dsql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { orderEvents, orderItems, orders, paymentAccounts, paymentTransactions, products, stores, type Order } from '../db/schema'
 import { decryptJson } from '../lib/crypto'
@@ -16,12 +16,16 @@ import { Maketou } from './providers/maketou'
 import { PawaPay } from './providers/pawapay'
 import { PayDunya } from './providers/paydunya'
 import { ROUTING } from './routing'
-import type { InitiateResult, PaymentProviderClient, PaymentRequest, ProviderMode } from './types'
+import type { HeaderGetter, InitiateResult, PaymentProviderClient, PaymentRequest, ProviderMode } from './types'
 
 type Creds = Partial<Record<ProviderMode, Record<string, string>>>
 const MAX_ATTEMPTS_PER_HOUR = 5
 /** Tolérance d'arrondi (les providers arrondissent à l'unité supérieure). */
 const AMOUNT_TOLERANCE = 1
+/** Plateformes hébergées : une vente « échouée » ou « abandonnée » peut encore passer payée (Mobile Money validé en retard). */
+const HOSTED: PaymentProvider[] = ['chariow', 'maketou']
+/** Durée pendant laquelle une vente échouée chez une plateforme hébergée est encore revérifiée. */
+const LATE_PAYMENT_MS = 48 * 3600_000
 
 /** Fabrique de clients, remplaçable en test. */
 export let makeClient = (provider: PaymentProvider, mode: ProviderMode, c: Record<string, string>): PaymentProviderClient | null => {
@@ -36,7 +40,7 @@ export let makeClient = (provider: PaymentProvider, mode: ProviderMode, c: Recor
       return c.apiKey ? new PawaPay({ apiKey: c.apiKey }, mode) : null
     // Plateformes hébergées : pas de sandbox, toujours les clés live.
     case 'chariow':
-      return c.apiKey ? new Chariow({ apiKey: c.apiKey }) : null
+      return c.apiKey ? new Chariow({ apiKey: c.apiKey, webhookSecret: c.webhookSecret }) : null
     case 'maketou':
       return c.apiKey ? new Maketou({ apiKey: c.apiKey }) : null
     // Payment Orchestrator : pas de paiement réseau par réseau, une session de paiement (voir services/po.ts).
@@ -109,6 +113,7 @@ function buildRequest(order: Order, storeSlug: string, input: { country: string;
     webhookUrl: webhookUrl(account.provider, account.webhookToken),
     chariowProductId: integration?.platform === 'chariow' ? integration.productId : null,
     maketouProductId: integration?.platform === 'maketou' ? integration.productId : null,
+    maketouFreePrice: integration?.platform === 'maketou' ? Boolean(integration.freePrice) : false,
   }
 }
 
@@ -228,7 +233,7 @@ export async function refreshOrderPayment(orderId: string): Promise<'paid' | 'pe
   const txs = await db
     .select()
     .from(paymentTransactions)
-    .where(and(eq(paymentTransactions.orderId, orderId), inArray(paymentTransactions.status, ['processing', 'redirect', 'otp_required'])))
+    .where(and(eq(paymentTransactions.orderId, orderId), or(inArray(paymentTransactions.status, ['processing', 'redirect', 'otp_required']), lateHosted())))
     .orderBy(desc(paymentTransactions.createdAt))
     .limit(5)
   if (!txs.length) return 'pending'
@@ -249,7 +254,12 @@ export async function refreshOrderPayment(orderId: string): Promise<'paid' | 'pe
       continue
     }
     if (res.status === 'paid') {
-      if (res.amount !== undefined && res.amount + AMOUNT_TOLERANCE < order.total) {
+      const short = res.amount !== undefined && (!res.currency || res.currency === order.currency) && res.amount + AMOUNT_TOLERANCE < order.total
+      if (short && HOSTED.includes(tx.provider as PaymentProvider)) {
+        // Plateforme hébergée : le client a payé le prix fixé chez elle, qui lui livre déjà le produit. On livre
+        // aussi, et on prévient le vendeur que ses prix diffèrent.
+        await db.insert(orderEvents).values({ orderId, type: 'payment_amount_mismatch', message: `Montant payé sur ${tx.provider} (${res.amount} ${res.currency ?? ''}) inférieur au total Zuri (${order.total}) : vérifiez le prix du produit sur ${tx.provider}`, data: { provider: tx.provider, ref: tx.providerRef } })
+      } else if (short) {
         // Montant payé inférieur à la commande : on ne livre pas, on signale.
         await db.update(paymentTransactions).set({ status: 'failed', errorMessage: `Montant reçu ${res.amount} < ${order.total}` }).where(eq(paymentTransactions.id, tx.id))
         await db.insert(orderEvents).values({ orderId, type: 'payment_amount_mismatch', message: `Montant reçu (${res.amount}) inférieur au total (${order.total})`, data: { provider: tx.provider, ref: tx.providerRef } })
@@ -259,8 +269,9 @@ export async function refreshOrderPayment(orderId: string): Promise<'paid' | 'pe
       await markOrderPaid(orderId, { provider: tx.provider, ref: tx.providerRef })
       return 'paid'
     }
-    if (res.status === 'failed') await db.update(paymentTransactions).set({ status: 'failed', errorMessage: 'Refusé par le provider' }).where(eq(paymentTransactions.id, tx.id))
-    else anyPending = true
+    if (res.status === 'failed') {
+      if (tx.status !== 'failed') await db.update(paymentTransactions).set({ status: 'failed', errorMessage: 'Refusé par le provider' }).where(eq(paymentTransactions.id, tx.id))
+    } else anyPending = true
   }
   return anyPending ? 'pending' : 'failed'
 }
@@ -278,7 +289,7 @@ export async function paymentStatus(token: string) {
  * puis on REVÉRIFIE auprès du provider. Le contenu du webhook n'est jamais cru :
  * un webhook forgé ne peut au pire que déclencher une vérification.
  */
-export async function handleWebhook(provider: PaymentProvider, webhookToken: string, payload: unknown): Promise<void> {
+export async function handleWebhook(provider: PaymentProvider, webhookToken: string, payload: unknown, raw = '', header: HeaderGetter = () => undefined): Promise<void> {
   const [account] = await db
     .select({ storeId: paymentAccounts.storeId })
     .from(paymentAccounts)
@@ -286,6 +297,10 @@ export async function handleWebhook(provider: PaymentProvider, webhookToken: str
     .limit(1)
   if (!account) return
   const client = (await loadAccounts(account.storeId, false)).find((a) => a.provider === provider)?.client
+  if (client?.verifyWebhook && !(await client.verifyWebhook(raw, header, payload))) {
+    console.warn(`[webhook ${provider}] signature invalide, ignoré`)
+    return
+  }
   const ref = client?.webhookRef(payload)
   if (!ref) return
   const [tx] = await db
@@ -303,7 +318,15 @@ export async function handleWebhook(provider: PaymentProvider, webhookToken: str
   await refreshOrderPayment(tx.orderId)
 }
 
-/** Réconciliation périodique : rattrape les paiements dont le client a fermé la page (Maketou n'a pas de webhook). */
+/** Ventes échouées récentes chez une plateforme hébergée : encore revérifiées (paiement tardif). */
+function lateHosted() {
+  return and(eq(paymentTransactions.status, 'failed'), inArray(paymentTransactions.provider, HOSTED), isNotNull(paymentTransactions.providerRef), gte(paymentTransactions.createdAt, new Date(Date.now() - LATE_PAYMENT_MS)))!
+}
+
+/**
+ * Réconciliation périodique (toutes les 5 minutes) : rattrape les paiements dont le client a fermé la page, et
+ * les paiements validés en retard chez Chariow ou Maketou (vente d'abord « échouée » puis payée).
+ */
 export async function reconcilePendingPayments() {
   const rows = await db
     .selectDistinct({ orderId: paymentTransactions.orderId })
@@ -311,7 +334,7 @@ export async function reconcilePendingPayments() {
     .innerJoin(orders, eq(orders.id, paymentTransactions.orderId))
     .where(
       and(
-        inArray(paymentTransactions.status, ['processing', 'redirect']),
+        or(inArray(paymentTransactions.status, ['processing', 'redirect']), lateHosted()),
         eq(orders.paymentStatus, 'pending'),
         gte(paymentTransactions.createdAt, new Date(Date.now() - 48 * 3600_000)),
         lte(paymentTransactions.createdAt, new Date(Date.now() - 2 * 60_000)),

@@ -21,6 +21,8 @@ export interface PaymentRequest {
   /** Identifiants produit chez les plateformes hébergées (Chariow/Maketou). */
   chariowProductId?: string | null
   maketouProductId?: string | null
+  /** Maketou : produit en « Prix libre » (seul cas où le montant peut être imposé). */
+  maketouFreePrice?: boolean
 }
 
 export type InitiateResult =
@@ -33,8 +35,13 @@ export interface StatusResult {
   status: 'paid' | 'failed' | 'pending'
   /** Montant confirmé par le provider, quand son API le renvoie : vérifié contre la commande. */
   amount?: number
+  /** Devise de ce montant : le contrôle ne se fait que si elle est celle de la commande. */
+  currency?: string
   raw?: unknown
 }
+
+/** Lecture d'un en-tête de la requête de webhook (insensible à la casse). */
+export type HeaderGetter = (name: string) => string | undefined
 
 export interface PaymentProviderClient {
   readonly name: PaymentProvider
@@ -42,6 +49,11 @@ export interface PaymentProviderClient {
   checkStatus(ref: string): Promise<StatusResult>
   /** Extrait la référence d'un webhook. Le statut n'est JAMAIS cru : on revérifie via checkStatus. */
   webhookRef(payload: unknown): string | null
+  /**
+   * Signature du webhook, quand la plateforme en fournit une. false : webhook ignoré. La vente reste de toute
+   * façon revérifiée par l'API : la signature évite seulement des appels inutiles provoqués par un tiers.
+   */
+  verifyWebhook?(raw: string, header: HeaderGetter, payload: unknown): Promise<boolean>
   confirmOtp?(req: PaymentRequest, ref: string, otp: string, otpData: Record<string, unknown>): Promise<InitiateResult>
 }
 

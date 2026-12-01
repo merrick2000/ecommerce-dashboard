@@ -44,6 +44,38 @@ const PROVIDER_INFO: Partial<Record<PaymentAccount['provider'], () => string>> =
   maketou: () => t('Le client paie sur Maketou ; Zuri reçoit la vente et livre l’accès.', 'The customer pays on Maketou; Zuri receives the sale and delivers access.'),
 }
 
+/** Guide pas à pas des plateformes hébergées (où trouver la clé, où coller l'adresse de notification). */
+function HostedGuide({ provider, webhookUrl }: { provider: 'chariow' | 'maketou'; webhookUrl: string | null }) {
+  const steps =
+    provider === 'chariow'
+      ? [
+          t('Dans ton espace Chariow, section API ou Développeurs, crée une clé avec les autorisations « checkout.write » et « sales.read », et colle-la ci-dessous dans « Clé API ».', 'In your Chariow account, API or Developers section, create a key with the “checkout.write” and “sales.read” permissions, and paste it below in “API key”.'),
+          t('Ouvre Automatisations, puis Pulses, et crée un Pulse sur l’événement « successful.sale ». Colle l’adresse de notification affichée en bas de cette carte.', 'Open Automations, then Pulses, and create a Pulse on the “successful.sale” event. Paste the notification URL shown at the bottom of this card.'),
+          t('Chariow affiche alors un code secret qui commence par whsec_ : colle-le ci-dessous dans « Secret webhook ». Zuri vérifie ainsi que chaque notification vient bien de Chariow.', 'Chariow then shows a secret starting with whsec_: paste it below in “Webhook secret”. Zuri uses it to check that each notification really comes from Chariow.'),
+          t('Sur chaque produit Zuri, choisis Paiement, Intégration, Chariow, et colle l’identifiant du produit Chariow. Garde le même prix des deux côtés.', 'On each Zuri product, choose Payment, Integration, Chariow, and paste the Chariow product ID. Keep the same price on both sides.'),
+        ]
+      : [
+          t('Dans ton espace Maketou, section API ou Développeurs, crée une clé API. Colle-la ci-dessous dans « Clé API ».', 'In your Maketou account, API or Developers section, create an API key. Paste it below in “API key”.'),
+          t('Rien à coller pour les notifications : Zuri les demande à Maketou à chaque paiement, et vérifie leur signature.', 'Nothing to paste for notifications: Zuri requests them from Maketou on each payment and checks their signature.'),
+          t('Sur chaque produit Zuri, choisis Paiement, Intégration, Maketou, et colle l’identifiant du produit Maketou. Si le produit est en « Prix libre » sur Maketou, coche la case : le client paiera le total affiché sur Zuri.', 'On each Zuri product, choose Payment, Integration, Maketou, and paste the Maketou product ID. If the product uses “Free pricing” on Maketou, tick the box: the customer will pay the total shown on Zuri.'),
+        ]
+  return (
+    <details className="group rounded-lg border border-line p-3 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+        {t('Comment le connecter', 'How to connect it')}
+        <span className="text-[12px] font-normal text-muted">{t(`${steps.length} étapes`, `${steps.length} steps`)}</span>
+      </summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-[13px]">
+        {steps.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+      {provider === 'chariow' && !webhookUrl && <p className="mt-2 text-[12.5px] text-muted">{t('L’adresse de notification apparaît après le premier enregistrement.', 'The notification URL appears after the first save.')}</p>}
+      <p className="mt-2 text-[12.5px] text-muted">{t('Une vente d’abord refusée puis payée (Mobile Money validé en retard) est encore vérifiée pendant 48 heures, puis livrée automatiquement.', 'A sale first declined then paid (Mobile Money confirmed late) is still checked for 48 hours, then delivered automatically.')}</p>
+    </details>
+  )
+}
+
 /** Ce que chaque carte expose à la page : un seul enregistrement pour tous les moyens modifiés. */
 type CardState = { dirty: boolean; save: () => Promise<void>; discard: () => void }
 
@@ -152,6 +184,7 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
     >
       <form onSubmit={submit} className="space-y-5">
         {PROVIDER_INFO[account.provider] && <p className="text-[13px] text-muted">{PROVIDER_INFO[account.provider]!()}</p>}
+        {(account.provider === 'chariow' || account.provider === 'maketou') && <HostedGuide provider={account.provider} webhookUrl={account.webhookUrl ?? null} />}
         <div>
           <p className="mb-1.5 text-[13px] font-semibold">{t('1. Mode', '1. Mode')}</p>
           <Segmented
@@ -271,7 +304,7 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
             </div>
           </details>
         )}
-        {account.webhookUrl ? (
+        {account.provider === 'maketou' ? null : account.webhookUrl ? (
           <div>
             <p className="mb-1.5 text-[13px] font-semibold">{t('3. URL de webhook', '3. Webhook URL')}</p>
             <div className="flex items-center gap-2">

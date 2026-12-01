@@ -694,7 +694,7 @@ export function PaymentSection(p: SectionProps) {
   // Rôle non propriétaire : la liste est inaccessible (403), on n'empêche pas le choix.
   const nativeKnownUnavailable = isOwner && accounts.isSuccess && enabledNative.length === 0
   const pay = form.payment
-  const integ = pay.integration ?? { platform: 'chariow' as IntegrationPlatform, url: null, productId: null }
+  const integ = pay.integration ?? { platform: 'chariow' as IntegrationPlatform, url: null, productId: null, freePrice: false }
   const select = (method: PaymentChoice) => set({ payment: { method, integration: method === 'integration' ? integ : null } })
   const setInteg = (patch: Partial<typeof integ>) => set({ payment: { method: 'integration', integration: { ...integ, ...patch } } })
 
@@ -735,6 +735,17 @@ export function PaymentSection(p: SectionProps) {
             ) : (
               <Input label={t('Lien de paiement', 'Payment link')} placeholder="https://…" value={integ.url ?? ''} onChange={(e) => setInteg({ url: nul(e.target.value) })} error={errors['payment.integration.url']} />
             )}
+            {integ.platform === 'maketou' && (
+              <div className="sm:col-span-2">
+                <Switch
+                  label={t('Ce produit est en « Prix libre » sur Maketou', 'This product uses “Free pricing” on Maketou')}
+                  checked={Boolean(integ.freePrice)}
+                  onChange={(v) => setInteg({ freePrice: v })}
+                />
+                <p className="mt-1 text-[13px] text-muted">{t('Coché : le client paie le total affiché sur Zuri (avec les options et la quantité), à condition qu’il dépasse le prix minimum réglé sur Maketou. Décoché : il paie le prix fixé sur Maketou.', 'On: the customer pays the total shown on Zuri (with options and quantity), as long as it is above the minimum price set on Maketou. Off: they pay the price set on Maketou.')}</p>
+              </div>
+            )}
+            {integ.platform === 'chariow' && <p className="text-[13px] text-muted sm:col-span-2">{t('Le client paie le prix fixé sur Chariow : gardez le même prix sur Zuri. Si le montant payé est plus bas, la vente est livrée et signalée dans la commande.', 'The customer pays the price set on Chariow: keep the same price on Zuri. If the amount paid is lower, the sale is delivered and flagged on the order.')}</p>}
             {integ.platform === 'selar' && (
               <Input label={t('Code produit Selar', 'Selar product code')} optional value={form.externalProductId ?? ''} onChange={(e) => set({ externalProductId: nul(e.target.value) })} error={errors.externalProductId} hint={t('Pour rattacher les ventes Selar (webhook) à ce produit.', 'To link Selar sales (webhook) to this product.')} wrapClass="sm:col-span-2" />
             )}

@@ -537,6 +537,8 @@ export const productIntegrationSchema = z
     url: httpUrl.nullable().default(null),
     /** Chariow / Maketou : identifiant du produit chez la plateforme. */
     productId: z.string().trim().max(100).nullable().default(null),
+    /** Maketou : produit réglé en « Prix libre » chez Maketou, le total Zuri est alors imposé au paiement. */
+    freePrice: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     if ((v.platform === 'chariow' || v.platform === 'maketou') && !v.productId) {

@@ -54,15 +54,17 @@ export const paymentRoutes = new Hono<AppEnv>()
   /** URL de webhook par compte : /webhooks/:provider/:webhookToken, répond toujours 200 (pas d'oracle). */
   .post('/webhooks/:provider/:webhookToken', v('param', z.object({ provider: paymentProviderSchema, webhookToken: z.string().min(16).max(64) })), async (c) => {
     const { provider, webhookToken } = c.req.valid('param')
+    // Corps brut gardé : certaines signatures (Chariow) se calculent sur les octets reçus.
     let payload: unknown = null
+    const raw = await c.req.text().catch(() => '')
     const type = c.req.header('content-type') ?? ''
     try {
-      payload = type.includes('application/json') ? await c.req.json() : Object.fromEntries((await c.req.formData()).entries())
+      payload = type.includes('application/json') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw).entries())
     } catch {
       return c.text('OK')
     }
     try {
-      await handleWebhook(provider, webhookToken, payload)
+      await handleWebhook(provider, webhookToken, payload, raw, (n) => c.req.header(n))
     } catch (e) {
       console.error(`[webhook ${provider}]`, e)
     }
