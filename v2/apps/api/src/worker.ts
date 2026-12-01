@@ -45,7 +45,9 @@ await boss.work('onboarding.run', async () => {
 })
 
 await boss.work('domains.refresh', async () => {
-  const { refreshPendingDomains } = await import('./services/custom-domains')
+  const { refreshPendingDomains, syncDomainRoutes } = await import('./services/custom-domains')
+  const r = await syncDomainRoutes().catch((e) => (console.warn('[domaines] routes', (e as Error).message), 0))
+  if (r) console.log(`[domaines] ${r} route(s) de domaine recréée(s)`)
   const n = await refreshPendingDomains()
   if (n) console.log(`[domaines] ${n} domaine(s) personnalisé(s) actif(s)`)
 })

@@ -165,7 +165,8 @@ export async function refreshCustomDomain(store: Store): Promise<Store> {
     throw e
   }
   const state = await withDns(stateOf(host), store.customDomain)
-  const routeId = store.customDomainRouteId ?? (await ensureRoute(store.customDomain))
+  // Toujours revérifiée : la route peut avoir disparu (un déploiement du worker des boutiques remplace ses routes).
+  const routeId = await ensureRoute(store.customDomain)
   const live = isLive(state)
   const [row] = await db
     .update(stores)
@@ -204,6 +205,40 @@ export async function refreshPendingDomains(): Promise<number> {
     }
   }
   return n
+}
+
+/**
+ * Routes des domaines personnalisés, contrôlées toutes les 5 minutes : un déploiement du worker des boutiques
+ * (wrangler deploy) remplace toutes ses routes par celles de sa configuration et efface celles des domaines
+ * des vendeurs. Sans route, Cloudflare envoie la visite vers l'origine de repli : erreur 522 ou 523.
+ * Une seule lecture de la liste des routes, puis création de celles qui manquent.
+ */
+export async function syncDomainRoutes(): Promise<number> {
+  if (!customDomainsEnabled()) return 0
+  const list = await db
+    .select({ id: stores.id, domain: stores.customDomain })
+    .from(stores)
+    .where(and(isNotNull(stores.customDomain), isNotNull(stores.customDomainCfId), isNull(stores.closedAt)))
+  if (!list.length) return 0
+  const z = await zone()
+  const routes = await cf<{ id: string; pattern: string; script?: string }[]>(`/zones/${z}/workers/routes`)
+  const byPattern = new Map(routes.map((r) => [r.pattern, r]))
+  let fixed = 0
+  for (const s of list) {
+    const pattern = `${s.domain}/*`
+    const found = byPattern.get(pattern)
+    if (found?.script === env.STOREFRONT_WORKER) continue
+    try {
+      const routeId = found
+        ? (await cf(`/zones/${z}/workers/routes/${found.id}`, { method: 'PUT', body: { pattern, script: env.STOREFRONT_WORKER } }), found.id)
+        : (await cf<{ id: string }>(`/zones/${z}/workers/routes`, { method: 'POST', body: { pattern, script: env.STOREFRONT_WORKER } })).id
+      await db.update(stores).set({ customDomainRouteId: routeId }).where(eq(stores.id, s.id))
+      fixed++
+    } catch (e) {
+      console.warn('[domaines] route', s.domain, (e as Error).message)
+    }
+  }
+  return fixed
 }
 
 /** Ce que le vendeur doit faire chez son registraire. */

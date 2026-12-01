@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
 import { stores, users } from '../src/db/schema'
 import { env } from '../src/lib/env'
-import { isApex, normalizeDomain, refreshPendingDomains } from '../src/services/custom-domains'
+import { isApex, normalizeDomain, refreshPendingDomains, syncDomainRoutes } from '../src/services/custom-domains'
 import { Client } from './helpers'
 
 /** Domaines personnalisés : Cloudflare for SaaS simulé (nom d'hôte, route, certificat). */
@@ -70,6 +70,11 @@ describe('domaines personnalisés', () => {
     expect(await refreshPendingDomains()).toBe(1)
     const [s] = await db.select().from(stores).where(eq(stores.id, id))
     expect(s!.customDomainVerifiedAt).not.toBeNull()
+
+    // Route effacée par un déploiement du worker des boutiques (erreur 522) : recréée par la tâche.
+    calls.length = 0
+    expect(await syncDomainRoutes()).toBe(1)
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/workers/routes'))?.body).toEqual({ pattern: 'www.maboutique-test.com/*', script: 'zuri-storefront' })
 
     // Retrait : nom d'hôte et route supprimés chez Cloudflare.
     calls.length = 0
