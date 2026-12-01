@@ -121,7 +121,7 @@ export interface Product {
   content: ProductContent
   /** Suit le schéma partagé (modèle de paiement géré par @zuri/shared). */
   payment: ProductInput['payment']
-  delivery: { type: 'file'; filePath: string | null } | { type: 'external_url'; url: string } | null
+  delivery: { type: 'file'; filePath: string | null; content?: string } | { type: 'external_url'; url: string; content?: string } | { type: 'content'; content: string } | null
   externalProductId: string | null
   category: string | null
   sku: string | null

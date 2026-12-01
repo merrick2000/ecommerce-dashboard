@@ -18,6 +18,7 @@ import { answerFunnelOffer, createPublicOrder, normalizePhone } from '../service
 import { arrivalEvent } from '../jobs/handlers'
 import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
+import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
 import { rateBetween, rates } from '../services/fx'
 import { planForStore, storeCartAllowed, storeOnlinePayments, storeOwner } from '../services/platform'
 import { referralCodeFor } from '../services/referrals'
@@ -375,6 +376,8 @@ export const publicRoutes = new Hono<AppEnv>()
       eventId: order.eventId,
       pixelEvent: arrivalEvent(order, cfg?.codPurchaseOn),
       canDownload: order.kind !== 'physical' && order.paymentStatus === 'paid',
+      // Fenêtre d'accès au produit digital (ouverte au premier clic sur « Accéder ») et adresse de l'email, masquée.
+      access: order.kind !== 'physical' && order.paymentStatus === 'paid' ? { ...accessState(order), email: maskEmail(order.customerEmail) } : null,
       // Thème + pixels : la page commande garde l'apparence de la boutique et peut déclarer l'achat une fois payé.
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       template: cfg?.settings.template ?? DEFAULT_CHECKOUT.template,
@@ -382,22 +385,47 @@ export const publicRoutes = new Hono<AppEnv>()
       createdAt: order.createdAt,
     })
   })
+  /**
+   * Accès au produit digital : le premier clic ouvre la page pour quelques minutes (DIGITAL_ACCESS_MINUTES),
+   * ensuite elle se referme ; le contenu reste disponible par email (send-access).
+   */
   .post('/orders/:token/download', rateLimit({ key: 'download', limit: 20, windowSec: 600 }), v('param', z.object({ token: z.string().min(20).max(64) })), async (c) => {
-    const [order] = await db.select().from(orders).where(eq(orders.accessToken, c.req.valid('param').token)).limit(1)
+    let [order] = await db.select().from(orders).where(eq(orders.accessToken, c.req.valid('param').token)).limit(1)
     if (!order) throw notFound('Commande')
     if (order.paymentStatus !== 'paid') throw badRequest('Paiement non confirmé', 'not_paid')
-    // Toutes les lignes digitales (produit, order bump, upsells) ; un pack livre chacun des produits inclus.
-    const lines = await db.select({ productId: orderItems.productId, bundle: orderItems.bundle }).from(orderItems).where(and(eq(orderItems.orderId, order.id), eq(orderItems.productType, 'digital')))
-    const ids = [...new Set(lines.flatMap((l) => (l.bundle?.length ? l.bundle.map((b) => b.productId) : l.productId ? [l.productId] : [])))]
-    const rows = ids.length ? await db.select({ productId: products.id, name: products.name, delivery: products.delivery }).from(products).where(inArray(products.id, ids)) : []
-    const links = rows.flatMap((r) => {
-      if (!r.delivery) return []
-      if (r.delivery.type === 'external_url') return [{ name: r.name, url: r.delivery.url, external: true }]
-      return r.delivery.filePath ? [{ name: r.name, url: signedUrl(r.delivery.filePath, 1800), external: false }] : []
-    })
-    if (rows[0]) await db.insert(downloads).values({ orderId: order.id, productId: rows[0].productId, ipHash: sha256(clientIp((n) => c.req.header(n))) })
     c.header('Cache-Control', 'no-store')
-    return c.json({ links, expiresIn: 1800 })
+    if (!order.accessOpenedAt) {
+      // Premier accès (une seule fois, même avec deux clics simultanés).
+      const [opened] = await db.update(orders).set({ accessOpenedAt: new Date() }).where(and(eq(orders.id, order.id), isNull(orders.accessOpenedAt))).returning()
+      order = opened ?? (await db.select().from(orders).where(eq(orders.id, order.id)).limit(1))[0]!
+    }
+    const access = accessState(order)
+    if (access.expired) throw new HttpError(410, 'Accès expiré : recevez le contenu par email', 'access_expired')
+    const items = await digitalItems(order, 'page')
+    if (items[0]) await db.insert(downloads).values({ orderId: order.id, productId: items[0].productId, ipHash: sha256(clientIp((n) => c.req.header(n))) })
+    return c.json({ items, links: items.filter((i) => i.url).map((i) => ({ name: i.name, url: i.url, external: i.external })), expiresAt: access.expiresAt, minutes: access.minutes })
+  })
+  /** Le contenu digital par email (adresse de la commande uniquement), à tout moment après paiement. */
+  .post('/orders/:token/send-access', rateLimit({ key: 'send-access', limit: 3, windowSec: 900 }), v('param', z.object({ token: z.string().min(20).max(64) })), async (c) => {
+    const [order] = await db.select().from(orders).where(eq(orders.accessToken, c.req.valid('param').token)).limit(1)
+    if (!order) throw notFound('Commande')
+    if (order.paymentStatus !== 'paid' || order.kind === 'physical') throw badRequest('Paiement non confirmé', 'not_paid')
+    if (!order.customerEmail) throw badRequest('Aucun email sur cette commande : contactez le vendeur', 'no_email')
+    await enqueue('order.digital_email', { orderId: order.id })
+    return c.json({ sent: true, email: maskEmail(order.customerEmail) })
+  })
+  /** Lien de téléchargement de l'email : signé, valable EMAIL_LINK_DAYS jours, redirige vers une adresse courte. */
+  .get('/orders/:token/file/:productId', v('param', z.object({ token: z.string().min(20).max(64), productId: z.string().max(40) })), v('query', z.object({ exp: z.coerce.number(), sig: z.string().max(100) })), async (c) => {
+    const { token, productId } = c.req.valid('param')
+    const { exp, sig } = c.req.valid('query')
+    if (!verifyFileLink(token, productId, exp, sig)) throw new HttpError(410, 'Lien expiré : demandez un nouvel email depuis votre page de commande', 'link_expired')
+    const [order] = await db.select().from(orders).where(eq(orders.accessToken, token)).limit(1)
+    if (!order || order.paymentStatus !== 'paid') throw notFound('Commande')
+    const url = await fileForProduct(order, productId)
+    if (!url) throw notFound('Fichier')
+    await db.insert(downloads).values({ orderId: order.id, productId, ipHash: sha256(clientIp((n) => c.req.header(n))) })
+    c.header('Cache-Control', 'no-store')
+    return c.redirect(url, 302)
   })
   /** Panier abandonné : coordonnées laissées dans le formulaire. */
   .post('/leads', rateLimit({ key: 'lead', limit: 20, windowSec: 600 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, email: z.string().trim().toLowerCase().email().optional(), phone: z.string().max(30).optional(), name: z.string().max(120).optional(), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })), async (c) => {

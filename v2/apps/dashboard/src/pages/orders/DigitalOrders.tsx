@@ -112,6 +112,8 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
   }
   const copyAccess = async () => {
     const r = await api.get<{ customerUrl: string }>(`/stores/${storeId}/orders/${order.id}`)
+    // Lien d'accès partagé par le vendeur : la page (fermée 5 min après le premier accès) est rouverte.
+    if (paid) await api.post(`/stores/${storeId}/orders/${order.id}/reopen-access`).catch(() => null)
     await navigator.clipboard?.writeText(r.customerUrl)
     toast.success(paid ? t('Lien d’accès copié', 'Access link copied') : t('Lien de paiement copié', 'Payment link copied'))
   }

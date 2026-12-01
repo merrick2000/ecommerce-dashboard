@@ -428,7 +428,7 @@ export const products = pgTable(
     content: jsonb('content').$type<ProductContent>().notNull(),
     payment: jsonb('payment').$type<ProductPayment>().notNull(),
     /** Digital : livraison. */
-    delivery: jsonb('delivery').$type<{ type: 'file'; filePath: string | null } | { type: 'external_url'; url: string } | null>(),
+    delivery: jsonb('delivery').$type<{ type: 'file'; filePath: string | null; content?: string } | { type: 'external_url'; url: string; content?: string } | { type: 'content'; content: string } | null>(),
     /** Pack : liste des produits inclus (null = produit simple). */
     bundle: jsonb('bundle').$type<Bundle | null>(),
     /** Tunnel de vente : order bump, upsells, downsells, page de remerciement. */
@@ -595,6 +595,8 @@ export const orders = pgTable(
     poChargedCurrency: varchar('po_charged_currency', { length: 5 }),
     /** Dernière vérification serveur de la session (réconciliation toutes les 15 min). */
     poCheckedAt: ts('po_checked_at'),
+    /** Produit digital : premier clic sur « Accéder ». La page d'accès reste ouverte DIGITAL_ACCESS_MINUTES ensuite. */
+    accessOpenedAt: ts('access_opened_at'),
     /** Coût réel du livreur pour cette commande (copié de la zone à la création, modifiable). */
     deliveryCost: money('delivery_cost'),
     /** Coût du retour si la commande est refusée (copié de la zone, modifiable). */

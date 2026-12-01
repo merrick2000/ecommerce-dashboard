@@ -138,6 +138,8 @@ export interface PublicOrder {
   eventId: string | null
   pixelEvent?: 'Purchase' | 'Lead'
   canDownload: boolean
+  /** Produit digital payé : page d'accès ouverte quelques minutes après le premier clic, email masqué. */
+  access?: { minutes: number; openedAt: string | null; expiresAt: string | null; expired: boolean; email: string | null } | null
   createdAt: string
 }
 

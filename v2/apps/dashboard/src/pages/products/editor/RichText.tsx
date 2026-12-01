@@ -27,6 +27,7 @@ import {
   ListOrdered,
   Loader2,
   Minus,
+  MousePointerClick,
   Pilcrow,
   Quote,
   Redo2,
@@ -38,6 +39,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Dialog } from '@/components/Dialog'
 import { CtaContext, CtaSlot, INSERT_CTA_EVENT, type CtaLabel } from './ctaSlot'
+import { ActionButton, ActionDialog } from './actionButton'
 import { useToast } from '@/components/Toast'
 import { Button, cx } from '@/components/ui'
 import { useStoreId } from '@/hooks/auth'
@@ -274,8 +276,9 @@ function useActions(editor: Editor) {
   return { chain, setLink, pickImage: () => file.current?.click(), uploading, imageInput }
 }
 
-function Toolbar({ editor, images = [] }: { editor: Editor; images?: string[] }) {
+function Toolbar({ editor, images = [], actions }: { editor: Editor; images?: string[]; actions?: boolean }) {
   const [picker, setPicker] = useState(false)
+  const [addAction, setAddAction] = useState(false)
   const s = useFormatState(editor)
   const a = useActions(editor)
   return (
@@ -342,6 +345,14 @@ function Toolbar({ editor, images = [] }: { editor: Editor; images?: string[] })
       <Tool label={t('Lien', 'Link')} active={s.link} onClick={a.setLink}>
         <Link2 className="size-4" />
       </Tool>
+      {actions && (
+        <>
+          <Tool label={t('Ajouter un bouton (télécharger, lien, WhatsApp)', 'Add a button (download, link, WhatsApp)')} onClick={() => setAddAction(true)}>
+            <MousePointerClick className="size-4" />
+          </Tool>
+          {addAction && <ActionDialog open onClose={() => setAddAction(false)} onSave={(v) => a.chain().insertContent({ type: 'actionButton', attrs: v }).run()} />}
+        </>
+      )}
       <Tool label={t('Insérer une image', 'Insert an image')} onClick={() => (images.length ? setPicker(true) : a.pickImage())} disabled={a.uploading}>
         {a.uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
       </Tool>
@@ -432,12 +443,13 @@ function SelectionMenu({ editor }: { editor: Editor }) {
 }
 
 /** Éditeur riche (HTML). Une valeur changée de l'extérieur (réécriture IA, image retirée) est reprise sans recréer l'éditeur. */
-export default function RichText({ value, onChange, placeholder, label, images, ctas }: { value: string; onChange: (html: string) => void; placeholder?: string; label: string; /** Photos déjà dans le produit, proposées à l'insertion d'une image. */ images?: string[]; /** Boutons du produit, à placer dans le texte par glisser-déposer. */ ctas?: CtaLabel[] }) {
+export default function RichText({ value, onChange, placeholder, label, images, ctas, actions }: { value: string; onChange: (html: string) => void; placeholder?: string; label: string; /** Photos déjà dans le produit, proposées à l'insertion d'une image. */ images?: string[]; /** Boutons du produit, à placer dans le texte par glisser-déposer. */ ctas?: CtaLabel[]; /** Boutons d'action (télécharger, lien, WhatsApp) : texte de livraison d'un produit digital. */ actions?: boolean }) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto', 'tel'] } }),
       SizedImage.configure({ inline: false }),
       CtaSlot,
+      ...(actions ? [ActionButton] : []),
       TextStyle,
       Color,
       BackgroundColor,
@@ -475,7 +487,7 @@ export default function RichText({ value, onChange, placeholder, label, images, 
   if (!editor) return null
   return (
     <div className="rounded-lg border border-line-strong bg-surface focus-within:ring-2 focus-within:ring-accent/40">
-      <Toolbar editor={editor} images={images} />
+      <Toolbar editor={editor} images={images} actions={actions} />
       <CtaContext.Provider value={ctas ?? []}>
         <EditorContent editor={editor} />
       </CtaContext.Provider>

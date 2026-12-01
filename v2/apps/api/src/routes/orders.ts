@@ -14,7 +14,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { db } from '../db/client'
 import { customers, deliveryZones, downloads, orderEvents, orderItems, orders, paymentTransactions, productVariants, products, storeMembers, users, type Order } from '../db/schema'
-import { customerMailOpts, emailOrder, loadOrder, orderUrl } from '../jobs/handlers'
+import { customerMailOpts, digitalAccessEmail, emailOrder, loadOrder, orderUrl } from '../jobs/handlers'
 import { customerDigitalEmail, customerPaymentReminderEmail } from '../services/order-emails'
 import { sendEmail } from '../services/notify'
 import { can, loadAccess, requirePermission } from '../lib/auth'
@@ -414,6 +414,17 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   /** Commande saisie à la main (WhatsApp, téléphone, boutique physique). */
+  /** Produit digital : rouvrir la page d'accès (le vendeur copie le lien ou l'envoie sur WhatsApp). */
+  .post('/:id/reopen-access', requirePermission('orders.update'), v('param', idParam), async (c) => {
+    const { id } = c.req.valid('param')
+    const order = await loadScopedOrder(c.get('access'), c.get('store').id, id)
+    if (order.kind === 'physical') throw badRequest('Réservé aux produits digitaux', 'not_digital')
+    if (order.accessOpenedAt) {
+      await db.update(orders).set({ accessOpenedAt: null }).where(eq(orders.id, order.id))
+      await db.insert(orderEvents).values({ orderId: order.id, type: 'access_reopened', message: 'Page d’accès rouverte', userId: c.get('user').id })
+    }
+    return c.json({ ok: true })
+  })
   /** Produit digital : renvoyer l'accès au client (avec correction de l'email si besoin). */
   .post('/:id/resend-access', requirePermission('orders.update'), v('param', idParam), v('json', z.object({ email: z.string().trim().toLowerCase().email().optional() })), async (c) => {
     const { id } = c.req.valid('param')
@@ -422,9 +433,10 @@ export const orderRoutes = new Hono<AppEnv>()
     if (order.kind === 'physical') throw badRequest('Réservé aux produits digitaux', 'not_digital')
     const email = c.req.valid('json').email ?? order.customerEmail
     if (!email) throw badRequest('Indique l’email du client', 'email_required')
-    if (email !== order.customerEmail) await db.update(orders).set({ customerEmail: email }).where(eq(orders.id, order.id))
+    // Renvoi par le vendeur : l'email est mis à jour si corrigé, et la page d'accès est rouverte.
+    await db.update(orders).set({ customerEmail: email, accessOpenedAt: null }).where(eq(orders.id, order.id))
     const o = (await loadOrder(order.id))!
-    const mail = customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store.slug, o.order.accessToken) })
+    const mail = await digitalAccessEmail(o)
     await sendEmail(email, mail.subject, mail.html, customerMailOpts(o))
     await db.insert(orderEvents).values({ orderId: order.id, type: 'access_resent', message: `Accès renvoyé à ${email}`, userId: c.get('user').id })
     return c.json({ ok: true, email })

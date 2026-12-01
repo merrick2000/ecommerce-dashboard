@@ -469,7 +469,7 @@ function DigitalDelivery(p: SectionProps) {
     setProgress(0)
     try {
       const r = await uploadFile(storeId, f, setProgress)
-      set({ delivery: { type: 'file', filePath: r.key } })
+      set({ delivery: { type: 'file', filePath: r.key, content: d.content } })
       setUploaded({ name: r.name, size: r.size })
       toast.success(t('Fichier envoyé', 'File uploaded'))
     } catch (e) {
@@ -487,13 +487,17 @@ function DigitalDelivery(p: SectionProps) {
         <Segmented
           label={t('Mode de livraison', 'Delivery method')}
           value={d.type}
-          onChange={(type) => set({ delivery: type === 'file' ? { type: 'file', filePath: null } : { type: 'external_url', url: '' } })}
+          onChange={(type) => {
+            const content = d.content ?? ''
+            set({ delivery: type === 'file' ? { type: 'file', filePath: null, content } : type === 'external_url' ? { type: 'external_url', url: '', content } : { type: 'content', content } })
+          }}
           options={[
             { value: 'file', label: t('Fichier', 'File') },
             { value: 'external_url', label: t('Lien externe', 'External link') },
+            { value: 'content', label: t('Texte seulement', 'Text only') },
           ]}
         />
-        {d.type === 'file' ? (
+        {d.type === 'content' ? null : d.type === 'file' ? (
           <Field label={t('Fichier à télécharger', 'File to download')} error={uploadError ?? errors['delivery.filePath']} hint={t('PDF, ZIP, vidéo… 500 Mo max. Stocké en privé, lien signé après paiement.', 'PDF, ZIP, video… 500 MB max. Stored privately, signed link after payment.')}>
             {busy && sending ? (
               <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3" role="status" aria-live="polite">
@@ -528,8 +532,27 @@ function DigitalDelivery(p: SectionProps) {
             <input ref={input} type="file" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
           </Field>
         ) : (
-          <Input label={t('Lien d’accès', 'Access link')} placeholder="https://drive.google.com/…" value={d.url} onChange={(e) => set({ delivery: { type: 'external_url', url: e.target.value } })} error={errors['delivery.url']} hint={t('Google Drive, Notion, espace membre…', 'Google Drive, Notion, members area…')} />
+          <Input label={t('Lien d’accès', 'Access link')} placeholder="https://drive.google.com/…" value={d.url} onChange={(e) => set({ delivery: { type: 'external_url', url: e.target.value, content: d.content } })} error={errors['delivery.url']} hint={t('Google Drive, Notion, espace membre…', 'Google Drive, Notion, members area…')} />
         )}
+        <Field
+          label={d.type === 'content' ? t('Contenu livré', 'Delivered content') : t('Message et boutons', 'Message and buttons')}
+          optional={d.type !== 'content'}
+          error={errors['delivery.content']}
+          hint={t(
+            'Affiché sur la page d’accès et envoyé par email : explications, liens, boutons pour télécharger, vous écrire sur WhatsApp ou rejoindre un groupe ou une chaîne. Après le premier accès, la page reste ouverte 5 minutes ; l’email, lui, reste.',
+            'Shown on the access page and sent by email: instructions, links, buttons to download, message you on WhatsApp or join a group or channel. After the first access, the page stays open for 5 minutes; the email stays.',
+          )}
+        >
+          <Suspense fallback={<Skeleton className="h-40 rounded-lg" />}>
+          <RichText
+            label={t('Contenu livré', 'Delivered content')}
+            placeholder={t('Ex. Merci pour votre achat ! Voici comment accéder à votre formation…', 'E.g. Thank you for your purchase! Here is how to access your course…')}
+            value={d.content ?? ''}
+            onChange={(content) => set({ delivery: { ...d, content } as typeof d })}
+            actions
+          />
+          </Suspense>
+        </Field>
       </div>
     </Card>
   )

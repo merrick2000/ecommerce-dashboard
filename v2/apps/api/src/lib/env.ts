@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** Tests seulement : date de référence du calcul des formules (voir planNow). Ignorée hors NODE_ENV=test. */
+  ZURI_PLAN_NOW: z.string().datetime({ offset: true }).optional(),
   PORT: z.coerce.number().default(8787),
   DATABASE_URL: z.string().url(),
   APP_KEY: z.string().refine((k) => Buffer.from(k, 'base64').length === 32, 'APP_KEY doit faire 32 octets en base64'),

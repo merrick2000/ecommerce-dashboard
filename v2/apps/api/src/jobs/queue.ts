@@ -7,6 +7,7 @@ import type { NotifyData } from '../services/notifications'
 /** Tâches asynchrones. Les données transportées restent minimales (des IDs), le worker relit la base. */
 export interface JobPayloads {
   'order.paid': { orderId: string }
+  'order.digital_email': { orderId: string }
   'order.notify-new': { orderId: string }
   /** Email au client : commande confirmée ou colis en route. */
   'order.customer-status': { orderId: string; status: 'confirmed' | 'shipped' }
@@ -33,7 +34,7 @@ export interface JobPayloads {
   'activation.campaign': Record<string, never>
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['order.paid', 'order.notify-new', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'order.capi-lead', 'lead.capi', 'domains.refresh']
+export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null

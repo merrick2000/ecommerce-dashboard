@@ -1,6 +1,8 @@
 // Préchargé par bunfig.toml : base de test isolée, migrée et vidée avant la suite.
 process.env.NODE_ENV = 'test'
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://sellit:sellit@127.0.0.1:5440/sellit_test'
+// Formules calculées comme pendant la période de lancement (date de rédaction des tests), quel que soit le jour.
+process.env.ZURI_PLAN_NOW ??= '2026-11-15T12:00:00Z'
 process.env.APP_KEY ??= Buffer.alloc(32, 7).toString('base64')
 process.env.GOOGLE_CLIENT_ID ??= 'test-client.apps.googleusercontent.com'
 process.env.GOOGLE_CLIENT_SECRET ??= 'test-secret'

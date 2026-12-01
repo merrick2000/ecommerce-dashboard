@@ -24,7 +24,7 @@ import { badRequest, HttpError, notFound } from '../lib/errors'
 import { closeWithdrawal, notifyWithdrawal, reviewWithdrawal, saveWalletConfig, walletBalances, walletConfig } from '../services/wallet'
 import { v } from '../lib/validate'
 import { extendSubscription } from '../services/billing'
-import { getSetting, setSetting } from '../services/platform'
+import { getSetting, planNow, setSetting } from '../services/platform'
 import { env } from '../lib/env'
 import { resetFirecrawlKeyCache } from '../services/page-fetch'
 import { platformPo, po, PoError } from '../services/po'
@@ -171,7 +171,7 @@ export const adminRoutes = new Hono<AppEnv>()
         stage,
         nudges,
         emailOptOut: Boolean(x.emailOptOutAt),
-        plan: effectivePlan({ createdAt: x.createdAt, subscription: subPlan && subEnd ? { plan: subPlan, currentPeriodEnd: subEnd } : null }),
+        plan: effectivePlan({ createdAt: x.createdAt, subscription: subPlan && subEnd ? { plan: subPlan, currentPeriodEnd: subEnd } : null, now: planNow() }),
       })),
     })
   })
@@ -187,7 +187,7 @@ export const adminRoutes = new Hono<AppEnv>()
     const [parent] = x.referredBy ? await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, x.referredBy)).limit(1) : []
     const [{ referred } = { referred: 0 }] = await db.select({ referred: dsql<number>`count(*)::int` }).from(users).where(eq(users.referredBy, id))
     const { passwordHash, ...safe } = x
-    return c.json({ user: safe, stores: ownStores, payments, subscription: sub ?? null, plan: effectivePlan({ createdAt: x.createdAt, subscription: sub ?? null }), stage, nudges, referral: { parent: parent ?? null, referred } })
+    return c.json({ user: safe, stores: ownStores, payments, subscription: sub ?? null, plan: effectivePlan({ createdAt: x.createdAt, subscription: sub ?? null, now: planNow() }), stage, nudges, referral: { parent: parent ?? null, referred } })
   })
   .patch('/users/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ disabled: z.boolean().optional(), features: z.record(z.string(), z.boolean()).optional() })), async (c) => {
     const id = c.req.valid('param').id

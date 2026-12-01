@@ -82,6 +82,8 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
             paymentStatus={o.paymentStatus}
             fulfillmentStatus={o.fulfillmentStatus}
             canDownload={o.canDownload}
+            access={o.access ?? null}
+            storeWhatsapp={store.supportPhone}
             t={t}
             pt={T.pay}
             gateway={o.paymentGateway}

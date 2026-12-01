@@ -26,9 +26,20 @@ export interface OrderLiveProps {
   paymentStatus: string
   fulfillmentStatus: string
   canDownload: boolean
+  access?: { minutes: number; openedAt: string | null; expiresAt: string | null; expired: boolean; email: string | null } | null
+  storeWhatsapp?: string | null
   t: OrderStrings
   pt: PayStrings
   gateway?: PaymentGateway
+}
+
+/** Produit livré : fichier ou lien, et texte libre du vendeur (HTML nettoyé par le serveur). */
+interface DigitalItem {
+  productId: string
+  name: string
+  url: string | null
+  external: boolean
+  content: string | null
 }
 
 const POLL_MS = 4000
@@ -37,7 +48,11 @@ const POLL_MAX_MS = 3 * 60_000
 export default function OrderLive(p: OrderLiveProps) {
   const pendingOnline = p.paymentStatus === 'pending' && p.paymentMethod !== 'cod'
   const [showPay, setShowPay] = useState(false)
-  const [links, setLinks] = useState<{ name: string; url: string }[] | null>(null)
+  const [items, setItems] = useState<DigitalItem[] | null>(null)
+  const [expiresAt, setExpiresAt] = useState<number | null>(p.access?.expiresAt && !p.access.expired ? Date.parse(p.access.expiresAt) : null)
+  const [expired, setExpired] = useState(!!p.access?.expired)
+  const [now, setNow] = useState(Date.now())
+  const [mail, setMail] = useState<{ busy: boolean; sent: string | null; error: string | null }>({ busy: false, sent: null, error: null })
   const [dlBusy, setDlBusy] = useState(false)
   const [dlError, setDlError] = useState<string | null>(null)
   const [stalled, setStalled] = useState(false)
@@ -72,35 +87,100 @@ export default function OrderLive(p: OrderLiveProps) {
   const download = async () => {
     setDlBusy(true)
     setDlError(null)
-    const r = await api<{ links: { name: string; url: string }[] }>(`/orders/${p.token}/download`, { body: {} })
+    const r = await api<{ items: DigitalItem[]; expiresAt: string | null }>(`/orders/${p.token}/download`, { body: {} })
     setDlBusy(false)
+    if (r.error?.code === 'access_expired') return setExpired(true)
     if (!r.ok || !r.data) return setDlError(r.error?.error ?? p.pt.failed)
-    setLinks(r.data.links)
-    // Un seul lien : on l'ouvre directement (même onglet, pas de pop-up bloquée après await).
-    if (r.data.links.length === 1) location.href = r.data.links[0]!.url
+    setItems(r.data.items)
+    if (r.data.expiresAt) setExpiresAt(Date.parse(r.data.expiresAt))
+    // Un seul fichier sans texte : téléchargement direct (même onglet, pas de pop-up bloquée après await).
+    const only = r.data.items.length === 1 ? r.data.items[0]! : null
+    if (only?.url && !only.content && !only.external) location.href = only.url
   }
+  // Accès déjà ouvert (retour sur la page dans les minutes qui suivent) : le contenu se réaffiche.
+  useEffect(() => {
+    if (p.canDownload && expiresAt && !expired) void download()
+  }, [])
+  // Compte à rebours, puis la page se referme.
+  useEffect(() => {
+    if (!expiresAt || expired) return
+    const id = setInterval(() => {
+      const n = Date.now()
+      setNow(n)
+      if (n >= expiresAt) {
+        setExpired(true)
+        setItems(null)
+      }
+    }, 1000)
+    return () => clearInterval(id)
+  }, [expiresAt, expired])
+  const sendByEmail = async () => {
+    setMail({ busy: true, sent: null, error: null })
+    const r = await api<{ email: string }>(`/orders/${p.token}/send-access`, { body: {} })
+    setMail({ busy: false, sent: r.ok && r.data ? r.data.email : null, error: r.ok ? null : (r.error?.error ?? p.pt.failed) })
+  }
+  const left = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 1000)) : 0
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  const email = p.access?.email ?? null
+  const wa = p.storeWhatsapp ? `https://wa.me/${p.storeWhatsapp.replace(/\D/g, '')}` : null
+  const emailBlock = email ? (
+    mail.sent ? (
+      <p class="notice ok">{p.t.emailSent.replace('{email}', mail.sent)}</p>
+    ) : (
+      <button type="button" class="btn btn-ghost btn-block" onClick={sendByEmail} disabled={mail.busy}>
+        {p.t.sendEmailTo.replace('{email}', email)}
+      </button>
+    )
+  ) : (
+    <>
+      <p class="muted small">{p.t.noEmail}</p>
+      {wa && (
+        <a class="btn btn-ghost btn-block" href={wa} target="_blank" rel="noopener">
+          {p.t.contactSeller}
+        </a>
+      )}
+    </>
+  )
 
   return (
     <div class="live">
       {p.canDownload && (
         <div class="dl">
-          <button type="button" class="btn btn-block btn-lg" onClick={download} disabled={dlBusy}>
-            ⬇ {dlBusy ? p.t.downloading : p.t.download}
-          </button>
-          {dlError && <p class="err">{dlError}</p>}
-          {links && links.length > 0 && (
-            <ul class="links">
-              {links.map((l) => (
-                <li key={l.url}>
-                  <span>{l.name}</span>
-                  <a class="btn btn-ghost" href={l.url} target="_blank" rel="noopener">
-                    {p.t.open}
-                  </a>
-                </li>
+          {expired ? (
+            <>
+              <p class="notice warn">{p.t.accessExpired}</p>
+              {emailBlock}
+            </>
+          ) : items ? (
+            <>
+              {expiresAt && (
+                <p class="access-left" aria-live="off">
+                  {p.t.accessLeft.replace('{time}', clock)}
+                </p>
+              )}
+              {items.map((it) => (
+                <div class="dl-item" key={it.productId}>
+                  {items.length > 1 && <h3 class="dl-name">{it.name}</h3>}
+                  {it.content && <div class="dl-content" dangerouslySetInnerHTML={{ __html: it.content }} />}
+                  {it.url && (
+                    <a class="btn btn-block" href={it.url} target="_blank" rel="noopener">
+                      {it.external ? p.t.open : p.t.download}
+                    </a>
+                  )}
+                </div>
               ))}
-            </ul>
+              {mail.error && <p class="err">{mail.error}</p>}
+              {email && emailBlock}
+            </>
+          ) : (
+            <>
+              <button type="button" class="btn btn-block btn-lg" onClick={download} disabled={dlBusy}>
+                {dlBusy ? p.t.downloading : p.t.accessOpen}
+              </button>
+              <p class="muted small">{p.t.accessNote.replace('{min}', String(p.access?.minutes ?? 5))}</p>
+            </>
           )}
-          {links && <p class="muted small">{p.t.linksExpire}</p>}
+          {dlError && <p class="err">{dlError}</p>}
         </div>
       )}
 

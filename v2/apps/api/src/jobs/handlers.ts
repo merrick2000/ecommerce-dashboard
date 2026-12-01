@@ -1,7 +1,9 @@
 import { buyerLang } from '@zuri/shared/lang'
+import { DIGITAL_ACCESS_MINUTES } from '@zuri/shared'
+import { digitalItems, EMAIL_LINK_DAYS } from '../services/digital-access'
 import { and, asc, eq, gte, inArray, isNull, lte, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { checkoutSettings, deliveryZones, leads, orderItems, orders, products, promoCodes, stores, users } from '../db/schema'
+import { checkoutSettings, deliveryZones, leads, orderEvents, orderItems, orders, products, promoCodes, stores, users } from '../db/schema'
 import { decrypt } from '../lib/crypto'
 import { env } from '../lib/env'
 import { abandonedCartEmail, formatMoney } from '../services/emails'
@@ -74,10 +76,23 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
   }
 }
 
+/** Email d'accès digital : tout le contenu livré (texte libre, boutons, téléchargements signés). */
+export async function digitalAccessEmail(o: Loaded) {
+  return customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store.slug, o.order.accessToken), delivery: await digitalItems(o.order, 'email'), accessMinutes: DIGITAL_ACCESS_MINUTES, linkDays: EMAIL_LINK_DAYS })
+}
+
 /** Email client adapté : accès au produit (digital payé) ou confirmation de commande (physique). */
 async function customerConfirmation(o: Loaded) {
-  const data = await emailOrder(o)
-  return o.order.kind === 'digital' && o.order.paymentStatus === 'paid' ? customerDigitalEmail({ ...data, accessUrl: orderUrl(o.store.slug, o.order.accessToken) }) : customerOrderEmail(data)
+  return o.order.kind === 'digital' && o.order.paymentStatus === 'paid' ? digitalAccessEmail(o) : customerOrderEmail(await emailOrder(o))
+}
+
+/** Le client redemande son produit depuis la page de commande (accès expiré) : email à l'adresse de la commande. */
+export async function handleDigitalEmail({ orderId }: { orderId: string }) {
+  const o = await loadOrder(orderId)
+  if (!o?.order.customerEmail || o.order.paymentStatus !== 'paid') return
+  const mail = await digitalAccessEmail(o)
+  await sendEmail(o.order.customerEmail, mail.subject, mail.html, customerMailOpts(o))
+  await db.insert(orderEvents).values({ orderId, type: 'access_resent', message: `Produit renvoyé par email à la demande du client (${o.order.customerEmail})` })
 }
 
 /** Bilan du jour de la boutique (fuseau de la boutique), pour l'email « nouvelle vente ». */

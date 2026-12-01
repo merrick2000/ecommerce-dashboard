@@ -24,8 +24,15 @@ export function toRow(input: ProductInput, storeId: string, baseCurrency: string
       // Page HTML libre : l'original est gardé pour l'édition, la version servie est nettoyée ici.
       customPage: input.content.customPage ? { ...input.content.customPage, ...sanitizeCustomPage(input.content.customPage.source) } : null,
     },
-    delivery: input.type === 'digital' ? input.delivery : null,
+    delivery: input.type === 'digital' && input.delivery ? cleanDelivery(input.delivery) : null,
   }
+}
+
+/** Contenu libre de la livraison digitale : HTML nettoyé (liens et boutons gardés, scripts retirés). */
+function cleanDelivery(d: NonNullable<ProductInput['delivery']>): NonNullable<ProductInput['delivery']> {
+  if (d.type === 'content') return { type: 'content', content: sanitizeHtml(d.content) }
+  const content = d.content?.trim() ? sanitizeHtml(d.content) : undefined
+  return { ...d, content }
 }
 
 export async function syncVariants(tx: Tx, productId: string, variants: ProductInput['variants']) {

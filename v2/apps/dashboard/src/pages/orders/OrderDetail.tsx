@@ -694,7 +694,7 @@ function DigitalActions({ order, canUpdate }: { order: Order; canUpdate: boolean
   const { storeId } = useCurrentStore()
   const toast = useToast()
   const qc = useQueryClient()
-  const extra = order as Order & { customerUrl?: string; downloads?: { at: string }[] }
+  const extra = order as Order & { customerUrl?: string; downloads?: { at: string }[]; accessOpenedAt?: string | null }
   const [email, setEmail] = useState(order.customerEmail ?? '')
   const [open, setOpen] = useState(false)
   const paid = order.paymentStatus === 'paid'
@@ -712,8 +712,11 @@ function DigitalActions({ order, canUpdate }: { order: Order; canUpdate: boolean
     onSuccess: (r) => toast.success(r.emailed ? t('Lien de paiement envoyé par email', 'Payment link sent by email') : t('Pas d’email pour ce client', 'No email for this customer')),
     onError: (e) => toast.error(e),
   })
+  // Lien d'accès partagé par le vendeur : la page (fermée quelques minutes après le premier accès) est rouverte.
+  const reopen = () => api.post(`/stores/${storeId}/orders/${order.id}/reopen-access`).then(() => void qc.invalidateQueries({ queryKey: ['store', storeId, 'orders', 'detail', order.id] })).catch(() => null)
   const copy = async () => {
     if (!extra.customerUrl) return
+    if (paid) await reopen()
     await navigator.clipboard?.writeText(extra.customerUrl)
     toast.success(paid ? t('Lien d’accès copié', 'Access link copied') : t('Lien de paiement copié', 'Payment link copied'))
   }
@@ -739,7 +742,7 @@ function DigitalActions({ order, canUpdate }: { order: Order; canUpdate: boolean
               <Button variant="primary" loading={payLink.isPending} onClick={() => payLink.mutate()}>{t('Relancer le paiement par email', 'Send a payment reminder by email')}</Button>
             ) : null}
             {wa && (
-              <a href={wa} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-2">
+              <a href={wa} target="_blank" rel="noopener" onClick={() => paid && void reopen()} className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-2">
                 <Send className="size-4" /> WhatsApp
               </a>
             )}
@@ -757,6 +760,16 @@ function DigitalActions({ order, canUpdate }: { order: Order; canUpdate: boolean
                   'Pas encore téléchargé. Si le client dit ne rien avoir reçu, renvoie l’accès ou envoie-lui le lien par WhatsApp.',
                   'Not downloaded yet. If the customer says they got nothing, resend the access or send them the link on WhatsApp.',
                 )}
+          </p>
+        )}
+        {paid && extra.accessOpenedAt && (
+          <p className="text-sm text-muted">
+            {Date.now() - new Date(extra.accessOpenedAt).getTime() > 5 * 60_000
+              ? t(
+                  `Page d’accès ouverte le ${dateTime(extra.accessOpenedAt)}, maintenant fermée : le client peut recevoir son produit par email. Renvoyer l’accès, copier le lien ou l’envoyer sur WhatsApp la rouvre 5 minutes.`,
+                  `Access page opened on ${dateTime(extra.accessOpenedAt)}, now closed: the customer can get the product by email. Resending the access, copying the link or sending it on WhatsApp reopens it for 5 minutes.`,
+                )
+              : t(`Page d’accès ouverte le ${dateTime(extra.accessOpenedAt)} (5 minutes).`, `Access page opened on ${dateTime(extra.accessOpenedAt)} (5 minutes).`)}
           </p>
         )}
       </div>

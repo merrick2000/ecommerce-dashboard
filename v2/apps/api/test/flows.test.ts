@@ -265,6 +265,54 @@ describe('commande digitale', () => {
     expect(dl.body.links[0]).toMatchObject({ url: 'https://drive.example.com/ebook', external: true })
   })
 
+  test('accès : contenu libre nettoyé, page ouverte 5 minutes puis fermée, produit par email, réouverture par le vendeur', async () => {
+    const html = '<p>Bienvenue !</p><p class="dl-btn-row"><a class="dl-btn dl-btn-wa" href="https://chat.whatsapp.com/abc" target="_blank">Rejoindre le groupe</a></p><script>alert(1)</script>'
+    const prod = await owner.post(`/api/stores/${digStoreId}/products`, { type: 'digital', name: 'Groupe privé', isActive: true, price: 3000, delivery: { type: 'content', content: html } })
+    expect(prod.status).toBe(201)
+    const [row] = await db.select({ delivery: products.delivery }).from(products).where(eq(products.id, prod.body.id))
+    expect(row!.delivery).toMatchObject({ type: 'content' })
+    expect((row!.delivery as { content: string }).content).not.toContain('<script')
+    expect((row!.delivery as { content: string }).content).toContain('dl-btn-wa')
+
+    const r = await visitor.post('/api/v1/orders', { storeSlug: 'ma-boutique-digitale', productId: prod.body.id, customerName: 'Awa', customerPhone: '+22961000002', customerEmail: 'awa@test.dev' })
+    const token = r.body.order.token
+    const [o] = await db.select().from(orders).where(eq(orders.accessToken, token))
+    await owner.post(`/api/stores/${digStoreId}/orders/${o!.id}/payment`, { paymentStatus: 'paid' })
+
+    const before = await visitor.get(`/api/v1/orders/${token}`)
+    expect(before.body.access).toMatchObject({ minutes: 5, openedAt: null, expired: false, email: 'a**@test.dev' })
+    const dl = await visitor.post(`/api/v1/orders/${token}/download`)
+    expect(dl.status).toBe(200)
+    expect(dl.body.items[0]).toMatchObject({ name: 'Groupe privé', url: null })
+    expect(dl.body.items[0].content).toContain('chat.whatsapp.com/abc')
+    expect(dl.body.expiresAt).toBeTruthy()
+
+    // 6 minutes plus tard : page fermée, mais le produit part toujours par email.
+    await db.update(orders).set({ accessOpenedAt: new Date(Date.now() - 6 * 60_000) }).where(eq(orders.id, o!.id))
+    const late = await visitor.post(`/api/v1/orders/${token}/download`)
+    expect(late.status).toBe(410)
+    expect(late.body.code).toBe('access_expired')
+    expect((await visitor.get(`/api/v1/orders/${token}`)).body.access.expired).toBe(true)
+    const mail = await visitor.post(`/api/v1/orders/${token}/send-access`)
+    expect(mail.body).toEqual({ sent: true, email: 'a**@test.dev' })
+    expect(enqueued.some((j) => j.name === 'order.digital_email' && (j.data as any).orderId === o!.id)).toBe(true)
+
+    // Le vendeur copie le lien : la page se rouvre.
+    expect((await owner.post(`/api/stores/${digStoreId}/orders/${o!.id}/reopen-access`)).status).toBe(200)
+    expect((await visitor.post(`/api/v1/orders/${token}/download`)).status).toBe(200)
+  })
+
+  test('lien de téléchargement de l’email : signé, refusé s’il est modifié', async () => {
+    const { emailFileUrl, verifyFileLink } = await import('../src/services/digital-access')
+    const u = new URL(emailFileUrl('tok_abcdefghijklmnopqrstu', 'prd_1'))
+    const exp = Number(u.searchParams.get('exp'))
+    const sig = u.searchParams.get('sig')!
+    expect(verifyFileLink('tok_abcdefghijklmnopqrstu', 'prd_1', exp, sig)).toBe(true)
+    expect(verifyFileLink('tok_abcdefghijklmnopqrstu', 'prd_2', exp, sig)).toBe(false)
+    expect(verifyFileLink('tok_abcdefghijklmnopqrstu', 'prd_1', exp + 1, sig)).toBe(false)
+    expect(verifyFileLink('tok_abcdefghijklmnopqrstu', 'prd_1', Math.floor(Date.now() / 1000) - 10, sig)).toBe(false)
+  })
+
   test('produit inactif : commande impossible', async () => {
     await db.update(products).set({ isActive: false }).where(eq(products.id, digitalId))
     const r = await visitor.post('/api/v1/orders', { storeSlug: 'ma-boutique-digitale', productId: digitalId, customerName: 'Kossi', customerPhone: '+22961000000', customerEmail: 'k@test.dev' })

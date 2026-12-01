@@ -486,10 +486,20 @@ export const productContentSchema = z.object({
 export const CUSTOM_PAGE_TOKENS = ['formulaire', 'bouton', 'prix', 'prix_barre', 'nom', 'boutique', 'pack', 'urgence', 'whatsapp'] as const
 export type ProductContent = z.infer<typeof productContentSchema>
 
+/**
+ * Livraison d'un produit digital : un fichier, un lien externe, ou seulement un contenu libre.
+ * `content` : texte riche (HTML nettoyé par le serveur) montré sur la page d'accès et dans l'email :
+ * explications, liens, boutons (télécharger, écrire sur WhatsApp, rejoindre un groupe ou une chaîne).
+ */
+const deliveryContent = z.string().max(50_000).optional()
 export const digitalDeliverySchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('file'), filePath: z.string().max(500).nullable().default(null) }),
-  z.object({ type: z.literal('external_url'), url: httpUrl }),
+  z.object({ type: z.literal('file'), filePath: z.string().max(500).nullable().default(null), content: deliveryContent }),
+  z.object({ type: z.literal('external_url'), url: httpUrl, content: deliveryContent }),
+  z.object({ type: z.literal('content'), content: z.string().min(1, 'Ajoutez le contenu à livrer').max(50_000) }),
 ])
+export type DigitalDelivery = z.infer<typeof digitalDeliverySchema>
+/** Durée pendant laquelle la page d'accès reste ouverte après le premier clic sur « Accéder » (le contenu part aussi par email). */
+export const DIGITAL_ACCESS_MINUTES = 5
 
 /**
  * Mode de paiement d'un produit, UN SEUL choix :

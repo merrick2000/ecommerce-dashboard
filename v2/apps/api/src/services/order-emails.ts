@@ -270,35 +270,73 @@ ${steps(
 }
 
 /** Produit digital payé : accès immédiat, reçu détaillé. */
-export function customerDigitalEmail(o: EmailOrder & { accessUrl: string }) {
+/** Produit digital livré par email : texte libre du vendeur, boutons, téléchargements. */
+export interface DigitalEmailItem {
+  name: string
+  url: string | null
+  external: boolean
+  content: string | null
+}
+
+/**
+ * Texte libre du vendeur (HTML déjà nettoyé à l'enregistrement) adapté aux messageries : les boutons
+ * (liens de classe dl-btn, posés depuis l'éditeur) reçoivent un style en ligne, seul compris par les emails.
+ */
+function emailContent(html: string, color: string): string {
+  const c = /^#[0-9a-f]{6}$/i.test(color) ? color : '#f59e0b'
+  const tone = (cls: string) => (/dl-btn-wa/.test(cls) ? '#16a34a' : /dl-btn-dark/.test(cls) ? '#111827' : c)
+  return html
+    .replace(/<a ([^>]*class="[^"]*dl-btn[^"]*"[^>]*)>/g, (_m, attrs: string) => {
+      const cls = /class="([^"]*)"/.exec(attrs)?.[1] ?? ''
+      const bg = tone(cls)
+      return `<a ${attrs.replace(/\sstyle="[^"]*"/, '')} style="background:${bg};color:${onColor(bg)};text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700;font-size:15px;display:inline-block;margin:4px 0">`
+    })
+    .replace(/<img /g, '<img style="max-width:100%;height:auto;border-radius:8px" ')
+}
+
+export function customerDigitalEmail(o: EmailOrder & { accessUrl: string; delivery?: DigitalEmailItem[]; accessMinutes?: number; linkDays?: number }) {
   const lang = L(o)
   const m = (n: number) => money(n, o.currency, lang)
   const name = first(o.customerName)
   const products = o.items.flatMap((i) => (i.bundle?.length ? i.bundle : [i.name]))
   const many = products.length > 1
+  const items = o.delivery ?? []
+  const blocks = items
+    .map((it) => {
+      const action = it.url
+        ? btn(it.url, it.external ? t(o, 'Ouvrir mon accès', 'Open my access') : t(o, 'Télécharger', 'Download'), o.color)
+        : ''
+      return `<div style="border:1px solid #e5e7eb;border-radius:12px;padding:16px 18px;margin:0 0 16px">
+${items.length > 1 ? `<p style="margin:0 0 8px;font-weight:700;color:#111827">${e(it.name)}</p>` : ''}
+${it.content ? `<div style="font-size:15px;line-height:1.6;color:#374151">${emailContent(it.content, o.color)}</div>` : ''}
+${action ? `<div style="margin:10px 0 0">${action}</div>` : ''}
+</div>`
+    })
+    .join('')
+  const days = o.linkDays ?? 30
   return {
     subject: `${t(o, 'Votre accès est prêt', 'Your access is ready')} · ${o.items[0]?.name ?? o.orderNumber}`,
     html: layout({
       lang,
       storeName: o.storeName,
       color: o.color,
-      preheader: t(o, `Paiement confirmé. Accédez à ${many ? 'vos produits' : 'votre produit'} en un clic.`, `Payment confirmed. Access your ${many ? 'products' : 'product'} in one click.`),
+      preheader: t(o, `Paiement confirmé. ${many ? 'Vos produits sont' : 'Votre produit est'} dans cet email.`, `Payment confirmed. Your ${many ? 'products are' : 'product is'} in this email.`),
       inner: `${hero(
         t(o, `Merci ${name} ! Votre accès est prêt`, `Thank you ${name}! Your access is ready`),
         t(
           o,
-          `Votre paiement de <strong>${m(o.total)}</strong> est confirmé. ${many ? `Vos ${products.length} produits sont disponibles` : 'Votre produit est disponible'} tout de suite.`,
-          `Your payment of <strong>${m(o.total)}</strong> is confirmed. ${many ? `Your ${products.length} products are` : 'Your product is'} available right now.`,
+          `Votre paiement de <strong>${m(o.total)}</strong> est confirmé. ${many ? 'Vos produits sont' : 'Votre produit est'} juste en dessous.`,
+          `Your payment of <strong>${m(o.total)}</strong> is confirmed. Your ${many ? 'products are' : 'product is'} right below.`,
         ),
       )}
-<div style="margin:0 0 20px">${btn(o.accessUrl, many ? t(o, 'Accéder à mes produits', 'Access my products') : t(o, 'Accéder à mon produit', 'Access my product'), o.color)}</div>
+${blocks || `<div style="margin:0 0 20px">${btn(o.accessUrl, many ? t(o, 'Accéder à mes produits', 'Access my products') : t(o, 'Accéder à mon produit', 'Access my product'), o.color)}</div>`}
 ${itemsTable(o, true)}
 ${totals(o, t(o, 'Payé', 'Paid'))}
 ${box(
   t(
     o,
-    `Gardez cet email : le bouton ci-dessus vous permet de retrouver et retélécharger ${many ? 'vos produits' : 'votre produit'} à tout moment.<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)}</span>`,
-    `Keep this email: the button above lets you find and download your ${many ? 'products' : 'product'} again at any time.<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)}</span>`,
+    `Gardez cet email : il contient ${many ? 'vos produits' : 'votre produit'}. Les boutons de téléchargement restent valables ${days} jours.${o.accessMinutes ? ` La page de votre commande, elle, ne reste ouverte que ${o.accessMinutes} minutes après le premier accès.` : ''}<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)}</span>`,
+    `Keep this email: it contains your ${many ? 'products' : 'product'}. Download buttons stay valid for ${days} days.${o.accessMinutes ? ` Your order page only stays open for ${o.accessMinutes} minutes after the first access.` : ''}<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)}</span>`,
   ),
 )}`,
       footer: supportFooter(o),

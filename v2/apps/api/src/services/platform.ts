@@ -12,6 +12,13 @@ import { HttpError } from '../lib/errors'
 
 export type SettingKey = 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app'
 
+/**
+ * Date de référence du calcul des formules. Toujours l'heure réelle, sauf dans les tests (ZURI_PLAN_NOW
+ * fixé par test/setup.ts) : ils ont été écrits pendant la période de lancement et ne doivent pas
+ * changer de résultat avec le calendrier.
+ */
+export const planNow = () => (env.NODE_ENV === 'test' && env.ZURI_PLAN_NOW ? new Date(env.ZURI_PLAN_NOW) : new Date())
+
 export async function getSetting<T>(key: SettingKey, fallback: T): Promise<T> {
   const [row] = await db.select({ value: platformSettings.value }).from(platformSettings).where(eq(platformSettings.key, key)).limit(1)
   return (row?.value as T) ?? fallback
@@ -48,7 +55,7 @@ export async function storeCartAllowed(storeId: string): Promise<boolean> {
 
 export async function planForUser(user: Pick<User, 'id' | 'createdAt'>): Promise<EffectivePlan> {
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, user.id)).limit(1)
-  return effectivePlan({ createdAt: user.createdAt, subscription: sub ?? null })
+  return effectivePlan({ createdAt: user.createdAt, subscription: sub ?? null, now: planNow() })
 }
 
 /** Propriétaire d'une boutique (sa formule s'applique à la boutique). */
@@ -64,8 +71,8 @@ export async function storeOwner(storeId: string) {
 
 export async function planForStore(storeId: string): Promise<EffectivePlan> {
   const owner = await storeOwner(storeId)
-  if (!owner) return effectivePlan({ createdAt: new Date(), subscription: null })
-  if (owner.isPlatformAdmin) return { ...effectivePlan({ createdAt: owner.createdAt }), plan: 'business', reason: 'subscription', limits: { stores: null, products: null, ordersPerMonth: null, members: null }, features: PLANS.business.features }
+  if (!owner) return effectivePlan({ createdAt: new Date(), subscription: null, now: planNow() })
+  if (owner.isPlatformAdmin) return { ...effectivePlan({ createdAt: owner.createdAt, now: planNow() }), plan: 'business', reason: 'subscription', limits: { stores: null, products: null, ordersPerMonth: null, members: null }, features: PLANS.business.features }
   return planForUser(owner)
 }
 
