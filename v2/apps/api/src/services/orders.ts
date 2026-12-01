@@ -33,7 +33,8 @@ import { badRequest, conflict, notFound } from '../lib/errors'
 import { ValidationError } from '../lib/validate'
 import { enqueue } from '../jobs/queue'
 import { displayPrice, quote, roundMoney, shippingFee } from './pricing'
-import { fxRate, orderFx } from './fx'
+import { convertProduct, convertPromoRule, convertVariant, liveRate, orderCurrency, storeAmount } from './visitor-currency'
+import { fxRate, orderFx, rates } from './fx'
 
 /** Normalise un numéro pour en faire une clé client stable (+229 97 00 00 00 → +22997000000). */
 export function normalizePhone(phone: string): string {
@@ -145,6 +146,12 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     }
     const paymentMethod: PaymentMethod = choice === 'cod' ? 'cod' : choice === 'integration' ? 'external' : 'mobile_money'
 
+    // Devise du client (prix fixé par le vendeur, sinon taux du jour si la boutique l'a choisi) : tout est recalculé ici.
+    const hasOrchestrator = choice === 'native' && input.currency && input.currency !== store.currency ? Boolean(await (await import('./po')).poAccount(store.id)) : false
+    const money = await orderCurrency(store, product, input.currency, hasOrchestrator)
+    const sold = convertProduct(product, money.factor, money.current)
+    const inMoney = <N extends number | null | undefined>(n: N) => storeAmount(n, money.fx, money.current)
+
     if (!isPhysical && !input.customerEmail) throw badRequest('Email requis pour recevoir le produit', 'email_required')
 
     // Formulaire effectif (produit, sinon boutique) : le serveur revérifie ce que le storefront a validé.
@@ -179,15 +186,17 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         .limit(1)
     }
 
+    // Livraison dans la devise de la commande (le vendeur la fixe dans celle de la boutique).
+    const zoneRule = zone ? { fee: inMoney(zone.fee), freeAbove: inMoney(zone.freeAbove) } : null
     const q = quote({
-      product,
-      variant: variant ?? null,
-      storeCurrency: store.currency,
+      product: sold,
+      variant: convertVariant(variant, money.factor, money.current),
+      storeCurrency: money.current,
       quantity: isPhysical ? input.quantity : 1,
       offerId: input.offerId,
-      promoCode: promo ?? null,
+      promoCode: convertPromoRule(promo, money.fx, money.current),
       productId: product.id,
-      zone: zone ?? null,
+      zone: zoneRule,
     })
 
     // Stock : réservé à la commande, rendu en cas d'annulation/retour (pack : chaque produit inclus).
@@ -199,7 +208,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     if (bumpOffer) {
       const loaded = await loadOfferProduct(tx, store.id, bumpOffer)
       const line = await reserveLine(tx, store.id, loaded.product, loaded.variant, 1)
-      bump = { offer: bumpOffer, ...loaded, line, price: roundMoney(bumpOffer.price, q.currency) }
+      bump = { offer: bumpOffer, ...loaded, line, price: roundMoney(inMoney(bumpOffer.price), q.currency) }
     }
     const bumpAmount = bump?.price ?? 0
 
@@ -214,7 +223,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       if (p2.payment.method !== product.payment.method) throw badRequest('Ces produits ne se paient pas de la même façon : commandez-les séparément', 'cart_payment_mismatch')
       const v2 = it.variantId ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, it.variantId), eq(productVariants.productId, p2.id))).for('update').limit(1))[0] : undefined
       if (it.variantId && (!v2 || !v2.isActive)) throw badRequest('Une variante du panier est indisponible', 'cart_item_unavailable')
-      const unit = displayPrice(p2, store.currency, v2 ?? null)
+      const m2 = await orderCurrency(store, p2, money.current, hasOrchestrator)
+      const unit = displayPrice(convertProduct(p2, m2.factor, m2.current), m2.current, convertVariant(v2, m2.factor, m2.current))
       if (unit.currency !== q.currency) throw badRequest('Produits dans des devises différentes : commandez-les séparément', 'cart_currency')
       const quantity = isPhysical ? it.quantity : 1
       const line = await reserveLine(tx, store.id, p2, v2 ?? null, quantity)
@@ -223,7 +233,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     }
     const extraAmount = extras.reduce((sum, x) => sum + x.total, 0)
     // Livraison offerte au-delà d'un montant : calculée sur tout le panier.
-    const shipping = extras.length && zone ? shippingFee(zone, q.subtotal - q.discount + extraAmount + bumpAmount) : q.shippingFee
+    const shipping = extras.length && zoneRule ? shippingFee(zoneRule, q.subtotal - q.discount + extraAmount + bumpAmount) : q.shippingFee
 
     const phone = normalizePhone(input.customerPhone)
     const customer = await upsertCustomer(tx, store.id, {
@@ -248,8 +258,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         address: input.address ?? null,
         deliveryZoneId: zone?.id ?? null,
         // Coûts réels (bénéfice) : ce que le livreur facture, et un éventuel retour.
-        deliveryCost: isPhysical ? (zone?.courierCost ?? null) : null,
-        returnCost: isPhysical ? (zone?.returnCost ?? null) : null,
+        deliveryCost: isPhysical ? inMoney(zone?.courierCost ?? null) : null,
+        returnCost: isPhysical ? inMoney(zone?.returnCost ?? null) : null,
         customerNote: input.note ?? null,
         kind: product.type,
         subtotal: roundMoney(q.subtotal + bumpAmount + extraAmount, q.currency),
@@ -594,7 +604,10 @@ export async function answerFunnelOffer(token: string, input: { offerId: string;
     if (input.accept) {
       const loaded = await loadOfferProduct(tx, order.storeId, found.offer)
       const line = await reserveLine(tx, order.storeId, loaded.product, loaded.variant, 1)
-      const price = roundMoney(found.offer.price, order.currency)
+      // Prix fixé dans la devise de la boutique : converti au taux du jour si la commande est dans celle du client.
+      const [st] = await tx.select({ currency: stores.currency }).from(stores).where(eq(stores.id, order.storeId)).limit(1)
+      const fx = st && st.currency !== order.currency ? (liveRate(await rates(), st.currency, order.currency) ?? 1 / Number(order.fxRate ?? 1)) : 1
+      const price = roundMoney(found.offer.price * fx, order.currency)
       await tx.insert(orderItems).values({
         orderId: order.id,
         productId: loaded.product.id,

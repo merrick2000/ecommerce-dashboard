@@ -11,13 +11,14 @@ import { dict } from '../../lib/i18n'
 import type { CatalogData } from '../../lib/types'
 import { canonicalRedirect, canonicalStoreUrl, img, storeUrl } from '../../lib/urls'
 import { storeJsonLd } from '../../lib/structured'
+import { currencyQuery, visitorCurrency } from '../../lib/visitor-currency'
 
 export const prerender = false
 
 const { slug = '' } = Astro.params
 let d: CatalogData
 try {
-  d = await apiGet<CatalogData>(`/stores/${encodeURIComponent(slug)}`)
+  d = await apiGet<CatalogData>(`/stores/${encodeURIComponent(slug)}${currencyQuery(Astro.request)}`)
 } catch (e) {
   if (e instanceof ApiError && (e.status === 404 || e.status === 410)) return Astro.rewrite('/404')
   throw e
@@ -101,7 +102,7 @@ const catUrl = (c: string | null) => storeUrl(Astro.locals, c ? `/?cat=${encodeU
       )
     }
   </main>
-  {cart && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} />}
+  {cart && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} currency={visitorCurrency(Astro.request).wanted} />}
   <Footer store={store} />
   <script is:inline type="application/json" id="sf-track" set:html={jsonForScript(trackCfg)} />
   <script is:inline type="application/json" id="sf-cart-cfg" set:html={jsonForScript({ storeId: store.id, added: t.cart.added, add: t.cart.add })} />

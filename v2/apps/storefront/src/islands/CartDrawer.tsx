@@ -8,7 +8,7 @@ import { api } from '../client/http'
 import { money, roundMoney } from '../lib/format'
 import type { CartStrings } from '../lib/i18n'
 
-export default function CartDrawer({ storeId, slug, locale, productBase, t }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings }) {
+export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings; currency?: string | null }) {
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(false)
   const [lines, setLines] = useState<CartLine[] | null>(null)
@@ -16,7 +16,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t }: { 
   const load = async () => {
     const items = readCart(storeId)
     if (!items.length) return setLines([])
-    const r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: slug, items } })
+    const r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: slug, ...(wanted ? { currency: wanted } : {}), items } })
     setLines(r.ok && r.data ? r.data : [])
   }
 

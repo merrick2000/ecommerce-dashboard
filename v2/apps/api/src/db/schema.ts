@@ -251,6 +251,8 @@ export const stores = pgTable('stores', {
   pauseMessage: varchar('pause_message', { length: 300 }),
   /** Mention « Boutique créée avec Zuri » retirée (prise en compte seulement si la formule le permet). */
   hideBranding: boolean('hide_branding').notNull().default(false),
+  /** Prix convertis au taux du jour dans la devise du pays du visiteur (les prix fixés par le vendeur passent toujours avant). */
+  autoCurrency: boolean('auto_currency').notNull().default(false),
   closedAt: ts('closed_at'),
   /** Portefeuille (produits digitaux) : Zuri encaisse pour la boutique et lui reverse ; ouvert par le super admin. */
   walletEnabled: boolean('wallet_enabled').notNull().default(false),

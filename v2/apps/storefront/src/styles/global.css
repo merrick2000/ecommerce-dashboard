@@ -1306,6 +1306,43 @@ textarea.input {
   font-size: 0.85rem;
   font-weight: 500;
 }
+.summary .cur-row {
+  align-items: center;
+}
+.cur-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.cur-switch button {
+  min-width: 52px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cur-switch button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cur-suggest {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

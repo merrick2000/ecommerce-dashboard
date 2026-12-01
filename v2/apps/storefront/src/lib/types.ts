@@ -108,6 +108,8 @@ export interface CheckoutData {
   orderForm: OrderForm
   tracking: { facebookPixelId: string | null; tiktokPixelId: string | null }
   onlinePaymentEnabled: boolean
+  /** Devise des montants (choix du visiteur ou de son pays, si le produit s'y vend) et devises proposées. */
+  currency?: { current: string; store: string; options: string[]; converted: boolean }
 }
 
 export type PublicMarketingPopup = Omit<MarketingPopup, 'scope' | 'productIds' | 'promoCode'> & {

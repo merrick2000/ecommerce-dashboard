@@ -22,7 +22,8 @@ import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } 
 import { rateBetween, rates } from '../services/fx'
 import { planForStore, storeCartAllowed, storeOnlinePayments, storeOwner } from '../services/platform'
 import { referralCodeFor } from '../services/referrals'
-import { displayPrice, evaluatePromoCode } from '../services/pricing'
+import { displayPrice, evaluatePromoCode, roundMoney } from '../services/pricing'
+import { chooseCurrency, convertProduct, convertPromoRule, convertVariant, liveRate, orderCurrency } from '../services/visitor-currency'
 import { publicUrl, signedUrl } from '../services/storage'
 import { storeCatalog } from '../services/catalog-feed'
 import { checkPreviewToken } from '../services/preview'
@@ -108,7 +109,9 @@ const publicStore = async (s: typeof stores.$inferSelect) => {
  * Données publiques des liens d'un produit : contenu du pack et offres du tunnel
  * (nom, image, prix normal pour afficher l'économie). Rien d'autre ne sort (ni coût, ni stock exact).
  */
-async function publicLinks(store: typeof stores.$inferSelect, product: typeof products.$inferSelect) {
+async function publicLinks(store: typeof stores.$inferSelect, product: typeof products.$inferSelect, money: { current: string; fx: number } = { current: store.currency, fx: 1 }) {
+  // Montants du pack et du tunnel dans la devise affichée (taux du jour : ce sont des prix de la boutique).
+  const cv = (n: number) => (money.fx === 1 ? n : roundMoney(n * money.fx, money.current))
   const bundleItems = product.bundle?.items ?? []
   const f = product.funnel
   const offers = f ? [f.bump, ...f.upsells.flatMap((u) => [u, u.downsell])].filter((o): o is NonNullable<typeof o> => !!o) : []
@@ -131,7 +134,7 @@ async function publicLinks(store: typeof stores.$inferSelect, product: typeof pr
             const p = byId.get(i.productId)
             if (!p) return null
             const v = i.variantId ? vars.find((x) => x.id === i.variantId) : null
-            return { productId: p.id, name: v ? `${p.name} (${v.name})` : p.name, quantity: i.quantity, image: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(p, store.currency, v ?? null).effective }
+            return { productId: p.id, name: v ? `${p.name} (${v.name})` : p.name, quantity: i.quantity, image: publicUrl(p.thumbnail ?? p.coverImage), price: cv(displayPrice(p, store.currency, v ?? null).effective) }
           })
           .filter((x): x is NonNullable<typeof x> => !!x),
         inStock: bundleItems.every((i) => {
@@ -144,8 +147,9 @@ async function publicLinks(store: typeof stores.$inferSelect, product: typeof pr
     const p = byId.get(o.productId)
     if (!p || !stockOk(p, o.variantId, 1)) return null
     const v = o.variantId ? vars.find((x) => x.id === o.variantId) : null
-    const regular = displayPrice(p, store.currency, v ?? null).effective
-    return { id: o.id, title: o.title, text: o.text, price: o.price, regularPrice: regular > o.price ? regular : null, productName: v ? `${p.name} (${v.name})` : p.name, image: publicUrl(o.image ?? p.thumbnail ?? p.coverImage), acceptLabel: o.acceptLabel || null, declineLabel: o.declineLabel || null }
+    const regular = cv(displayPrice(p, store.currency, v ?? null).effective)
+    const price = cv(o.price)
+    return { id: o.id, title: o.title, text: o.text, price, regularPrice: regular > price ? regular : null, productName: v ? `${p.name} (${v.name})` : p.name, image: publicUrl(o.image ?? p.thumbnail ?? p.coverImage), acceptLabel: o.acceptLabel || null, declineLabel: o.declineLabel || null }
   }
   const funnel = f
     ? {
@@ -202,28 +206,41 @@ export const publicRoutes = new Hono<AppEnv>()
       store: await publicStore(store),
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       cartEnabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)),
-      products: rows.map((p) => ({ id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(p, store.currency) })),
+      // Prix dans la devise du visiteur, produit par produit (ceux qui ne s'y vendent pas restent dans la devise de la boutique).
+      products: await (async () => {
+        const hasOrchestrator = rows.some((p) => p.payment.method === 'native') ? Boolean(await poAccount(store.id)) : false
+        const r = await rates()
+        return Promise.all(
+          rows.map(async (p) => {
+            const m = await chooseCurrency(store, p, { wanted: c.req.query('cur'), visitor: c.req.query('vcur'), hasOrchestrator, r })
+            return { id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(convertProduct(p, m.factor, m.current), m.current) }
+          }),
+        )
+      })(),
     })
   })
   /** Panier : lignes recalculées avec les prix et la disponibilité réels (le navigateur ne garde que les identifiants). */
   .post(
     '/cart/lines',
     rateLimit({ key: 'cart', limit: 60, windowSec: 300 }),
-    v('json', z.object({ storeSlug: z.string().max(60), items: z.array(z.object({ productId: productIdSchema, variantId: z.coerce.number().int().positive().nullable().optional(), quantity: z.coerce.number().int().min(1).max(50).default(1) })).max(20) })),
+    v('json', z.object({ storeSlug: z.string().max(60), currency: z.string().regex(/^[A-Z]{3}$/).optional(), items: z.array(z.object({ productId: productIdSchema, variantId: z.coerce.number().int().positive().nullable().optional(), quantity: z.coerce.number().int().min(1).max(50).default(1) })).max(20) })),
     async (c) => {
-      const { storeSlug, items } = c.req.valid('json')
+      const { storeSlug, items, currency } = c.req.valid('json')
       const store = await storeBySlug(storeSlug)
+      const hasOrchestrator = currency && currency !== store.currency ? Boolean(await poAccount(store.id)) : false
       const ids = [...new Set(items.map((i) => i.productId))]
       const rows = ids.length ? await db.select().from(products).where(and(inArray(products.id, ids), eq(products.storeId, store.id))) : []
       const vids = items.map((i) => i.variantId).filter((x): x is number => !!x)
       const vrows = vids.length ? await db.select().from(productVariants).where(inArray(productVariants.id, vids)) : []
       return c.json(
-        items.map((i) => {
+        await Promise.all(items.map(async (i) => {
           const p = rows.find((r) => r.id === i.productId)
           const v = i.variantId ? vrows.find((x) => x.id === i.variantId && x.productId === i.productId) : undefined
           const available = Boolean(p?.isActive && (!i.variantId || v?.isActive))
           if (!p) return { productId: i.productId, variantId: i.variantId ?? null, available: false }
-          const price = displayPrice(p, store.currency, v ?? null)
+          // Même devise que la commande en cours (si ce produit s'y vend), sinon celle de la boutique.
+          const m = await orderCurrency(store, p, currency, hasOrchestrator)
+          const price = displayPrice(convertProduct(p, m.factor, m.current), m.current, convertVariant(v, m.factor, m.current))
           const quantity = p.type === 'physical' ? i.quantity : 1
           return {
             productId: p.id,
@@ -239,7 +256,7 @@ export const publicRoutes = new Hono<AppEnv>()
             currency: price.currency,
             available,
           }
-        }),
+        })),
       )
     },
   )
@@ -269,7 +286,11 @@ export const publicRoutes = new Hono<AppEnv>()
     // Payment Orchestrator (compte de la boutique, ou de la plateforme pour le super admin) : passe avant les autres moyens.
     const poAcc = product.payment.method === 'native' ? await poAccount(store.id) : null
     const onlinePaymentEnabled = Boolean(poAcc) || (providers.some((p) => (NATIVE_PROVIDERS as readonly string[]).includes(p.provider)) && (await storeOnlinePayments(store.id)))
-    const { bundle, funnel } = await publicLinks(store, product)
+    // Devise du visiteur : son choix (cur) ou celle de son pays (vcur), si le produit s'y vend (voir visitor-currency).
+    const money = await chooseCurrency(store, product, { wanted: c.req.query('cur'), visitor: c.req.query('vcur'), hasOrchestrator: Boolean(poAcc) })
+    const sold = convertProduct(product, money.factor, money.current)
+    const zoneMoney = (n: number | null) => (n == null || money.fx === 1 ? n : roundMoney(Number(n) * money.fx, money.current))
+    const { bundle, funnel } = await publicLinks(store, product, money)
     c.header('Cache-Control', preview ? 'private, no-store' : 'public, max-age=30, stale-while-revalidate=120')
     return c.json({
       store: await publicStore(store),
@@ -285,10 +306,10 @@ export const publicRoutes = new Hono<AppEnv>()
         description: product.description,
         coverImage: publicUrl(product.coverImage),
         thumbnail: publicUrl(product.thumbnail),
-        price: displayPrice(product, store.currency),
-        promo: product.promo,
-        compareAtPrice: product.compareAtPrice,
-        offers: product.offers,
+        price: displayPrice(sold, money.current),
+        promo: sold.promo,
+        compareAtPrice: sold.compareAtPrice,
+        offers: sold.offers,
         content: {
           ...product.content,
           gallery: product.content.gallery.map((g) => publicUrl(g)),
@@ -302,14 +323,16 @@ export const publicRoutes = new Hono<AppEnv>()
           platform: product.payment.method === 'integration' ? (product.payment.integration?.platform ?? null) : null,
         },
         variantLabel: product.variantLabel,
-        variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(product, store.currency, vr) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0 })),
+        variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0 })),
         inStock: bundle ? bundle.inStock : !product.trackInventory || product.stock == null || product.stock > 0,
         /** Pack : produits inclus (pour la page de vente). */
         bundle: bundle?.items ?? null,
       },
       /** Tunnel : order bump et offres après commande, avec les infos produit nécessaires à l'affichage. */
       funnel,
-      zones,
+      zones: zones.map((z) => ({ ...z, fee: zoneMoney(z.fee) ?? 0, freeAbove: zoneMoney(z.freeAbove) })),
+      /** Devise des montants ci-dessus et devises que le client peut choisir. */
+      currency: { current: money.current, store: money.store, options: money.options, converted: money.converted },
       // Panier en observation : masqué tant qu'il n'est pas ouvert pour le propriétaire de la boutique.
       checkout: { ...withCheckoutDefaults(cfg?.settings), marketingPopups: [], cart: { enabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)) } },
       /** Popups marketing qui visent ce produit, codes promo vérifiés. */
@@ -322,13 +345,18 @@ export const publicRoutes = new Hono<AppEnv>()
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
     })
   })
-  .post('/promo/check', rateLimit({ key: 'promo', limit: 30, windowSec: 300 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, code: z.string().trim().toUpperCase().max(30), subtotal: z.coerce.number().min(0) })), async (c) => {
+  .post('/promo/check', rateLimit({ key: 'promo', limit: 30, windowSec: 300 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, code: z.string().trim().toUpperCase().max(30), subtotal: z.coerce.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/).optional() })), async (c) => {
     const body = c.req.valid('json')
     const store = await storeBySlug(body.storeSlug)
     const [rule] = await db.select().from(promoCodes).where(and(eq(promoCodes.storeId, store.id), eq(promoCodes.code, body.code))).limit(1)
     if (!rule) return c.json({ ok: false, reason: 'Code invalide' })
-    const res = evaluatePromoCode(rule, body.subtotal, [body.productId], store.currency)
-    return c.json(res.ok ? { ...res, code: rule.code, type: rule.type, value: rule.value } : res)
+    // Sous-total dans la devise affichée au client : montant fixe et minimum convertis au taux du jour.
+    const cur = body.currency && body.currency !== store.currency ? body.currency : store.currency
+    const fx = cur === store.currency ? 1 : liveRate(await rates(), store.currency, cur)
+    if (fx == null) return c.json({ ok: false, reason: 'Code invalide' })
+    const seen = convertPromoRule(rule, fx, cur)!
+    const res = evaluatePromoCode(seen, body.subtotal, [body.productId], cur)
+    return c.json(res.ok ? { ...res, code: rule.code, type: rule.type, value: seen.value } : res)
   })
   .post('/orders', rateLimit({ key: 'order', limit: 15, windowSec: 600 }), v('json', publicOrderCreateSchema), async (c) => {
     const { order, promoError } = await createPublicOrder(c.req.valid('json'), {

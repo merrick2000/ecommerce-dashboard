@@ -18,6 +18,7 @@ import { breadcrumbJsonLd, productJsonLd } from '../../../lib/structured'
 import { popupTriggers, STICKY_CTA_DEFAULTS } from '@zuri/shared'
 import { POPUP_TEXTS } from '@zuri/shared/popup-render'
 import { dialFor } from '../../../client/phone'
+import { currencyQuery } from '../../../lib/visitor-currency'
 import { interpolate } from '@zuri/shared/form-runtime'
 
 export const prerender = false
@@ -30,7 +31,7 @@ if (!/^(prd_[0-9A-Za-z]{8,32}|\d{1,10})$/.test(productId)) return Astro.rewrite(
 const previewToken = Astro.url.searchParams.get('preview')
 let d: CheckoutData
 try {
-  d = await apiGet<CheckoutData>(`/checkout/${encodeURIComponent(slug)}/${productId}${previewToken ? `?preview=${encodeURIComponent(previewToken)}` : ''}`)
+  d = await apiGet<CheckoutData>(`/checkout/${encodeURIComponent(slug)}/${productId}${previewToken ? `?preview=${encodeURIComponent(previewToken)}` : ''}${currencyQuery(Astro.request, previewToken ? '&' : '?')}`)
 } catch (e) {
   if (e instanceof ApiError && (e.status === 404 || e.status === 410 || e.status === 422)) return Astro.rewrite('/404')
   throw e
@@ -208,7 +209,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
     )
   }
 
-  {checkout.cart?.enabled && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} />}
+  {checkout.cart?.enabled && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} currency={d.currency?.current} />}
   <Footer store={store} />
   {mktCfg && <script is:inline type="application/json" id="sf-mkt" set:html={jsonForScript(mktCfg)} />}
 

@@ -24,6 +24,7 @@ const toForm = (s: Store) => ({
   supportPhone: s.supportPhone ?? '',
   supportEmail: s.supportEmail ?? '',
   hideBranding: Boolean(s.hideBranding),
+  autoCurrency: Boolean(s.autoCurrency),
 })
 
 function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
@@ -70,6 +71,25 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
             <Select label={t('Devise', 'Currency')} value={form.currency} onChange={(e) => set({ currency: e.target.value })} options={CURRENCIES.map((c) => ({ value: c, label: `${c} | ${CURRENCY_NAME[c] ?? c}` }))} error={errors.currency} />
             <Select label={t('Langue', 'Language')} value={form.locale} onChange={(e) => set({ locale: e.target.value })} options={LOCALES.map((l) => ({ value: l, label: l === 'fr' ? 'Français' : 'English' }))} />
             <Select label={t('Pays', 'Country')} value={form.country} onChange={(e) => set({ country: e.target.value })} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} />
+          </div>
+        </Card>
+
+        <Card
+          collapsible
+          title={t('Prix dans la devise du visiteur', 'Prices in the visitor’s currency')}
+          summary={form.autoCurrency ? t('Conversion automatique', 'Automatic conversion') : t('Prix fixés seulement', 'Set prices only')}
+          description={t('La boutique détecte le pays du visiteur. S’il vient d’un pays où vous avez fixé un prix (dans la fiche produit, « Prix dans d’autres devises »), il voit et paie ce prix. Il peut aussi choisir lui-même sa devise dans le formulaire de commande.', 'The store detects the visitor’s country. If they come from a country where you set a price (on the product page, “Prices in other currencies”), they see and pay that price. They can also pick their currency in the order form.')}
+          actions={<Switch checked={form.autoCurrency} onChange={(on) => set({ autoCurrency: on })} ariaLabel={t('Convertir automatiquement les prix', 'Convert prices automatically')} />}
+        >
+          <div className="space-y-2 text-[13px] text-muted">
+            <p>
+              {form.autoCurrency
+                ? t('Activé : pour les autres pays, vos prix sont convertis au taux du jour dans la devise du visiteur. Les prix que vous avez fixés passent toujours en premier.', 'On: for other countries, your prices are converted at today’s rate into the visitor’s currency. Prices you set always come first.')
+                : t('Désactivé : seuls les prix que vous avez fixés s’appliquent. Les visiteurs des autres pays voient vos prix en', 'Off: only the prices you set apply. Visitors from other countries see your prices in')}
+              {!form.autoCurrency && <> {form.currency === 'XOF' || form.currency === 'XAF' ? 'FCFA' : form.currency}.</>}
+            </p>
+            <p>{t('Livraison, offres par quantité et codes promo suivent la même devise. Le tableau de bord affiche toujours l’équivalent dans votre devise.', 'Delivery, quantity offers and promo codes follow the same currency. Your dashboard always shows the equivalent in your currency.')}</p>
+            <p>{t('Concerne le paiement à la livraison, le paiement en ligne par Payment Orchestrator et les liens de paiement. Les autres moyens de paiement en ligne et Chariow ou Maketou restent dans votre devise.', 'Applies to cash on delivery, online payment through Payment Orchestrator and payment links. Other online payment methods and Chariow or Maketou stay in your currency.')}</p>
           </div>
         </Card>
 

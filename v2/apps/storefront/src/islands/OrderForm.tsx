@@ -55,7 +55,12 @@ export interface OrderFormProps {
   /** Panier activé par le vendeur : bouton « Ajouter au panier », autres produits ajoutés à la commande. */
   cartEnabled?: boolean
   ct?: CartStrings
+  /** Devises proposées au client (celle de la boutique en premier) et prix converti au taux du jour (non fixé par le vendeur). */
+  currencies?: { options: string[]; converted: boolean }
 }
+
+/** Nom court d'une devise pour le sélecteur. */
+const curName = (c: string) => (c === 'XOF' || c === 'XAF' ? 'FCFA' : c)
 
 /** Champs intégrés, « form » (erreur générale) ou clé d'un champ personnalisé (« cf_xxxx »). */
 type Field = string
@@ -77,11 +82,13 @@ export default function OrderForm(p: OrderFormProps) {
   const [name, setName] = useState('')
   // Pays de l'indicatif : celui de la boutique au départ, puis celui du visiteur (détecté) ou son dernier choix.
   const [cc, setCc] = useState(p.country)
+  // Pays changé à la main dans le formulaire : on propose alors la devise de ce pays (jamais d'office à l'arrivée).
+  const [ccTouched, setCcTouched] = useState(false)
   // Prix indicatif dans la devise du pays choisi (détecté à l'arrivée, puis celui que le client choisit) :
   // la page de paiement convertit avec les mêmes taux et le même arrondi, le montant débité est fixé par elle.
   const [fx, setFx] = useState<{ rates: Record<string, number>; countryCurrency: Record<string, string> } | null>(null)
   useEffect(() => {
-    if (p.method !== 'native') return
+    if (p.method !== 'native' && (p.currencies?.options.length ?? 0) < 2) return
     let alive = true
     fetch(`/api/v1/fx?from=${encodeURIComponent(p.currency)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -92,7 +99,10 @@ export default function OrderForm(p: OrderFormProps) {
     }
   }, [p.currency, p.method])
   const localCurrency = fx?.countryCurrency[cc]
-  const localRate = localCurrency && localCurrency !== p.currency ? fx?.rates[localCurrency] : undefined
+  // Devise du pays choisi proposée par la boutique : on propose de basculer (sinon estimation « Soit environ »).
+  const curOptions = p.currencies?.options ?? []
+  const suggestCur = ccTouched && localCurrency && localCurrency !== p.currency && curOptions.includes(localCurrency) ? localCurrency : null
+  const localRate = p.method === 'native' && !suggestCur && localCurrency && localCurrency !== p.currency ? fx?.rates[localCurrency] : undefined
   const [geo, setGeo] = useState<string | null>(null)
   const dial = dialFor(cc)
   const [phone, setPhone] = useState('')
@@ -145,7 +155,7 @@ export default function OrderForm(p: OrderFormProps) {
   const loadCart = async () => {
     const items = readCart(p.storeId)
     if (!items.length) return setCartLines([])
-    const r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: p.slug, items } })
+    const r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: p.slug, currency: p.currency, items } })
     setCartLines(r.ok && r.data ? r.data : [])
   }
   useEffect(() => {
@@ -233,7 +243,7 @@ export default function OrderForm(p: OrderFormProps) {
     if (!code) return
     setPromoInput(code)
     setPromo({ code, status: 'checking', discount: 0, subtotal: forSubtotal })
-    const r = await api<{ ok: true; discount: number } | { ok: false; reason: string }>('/promo/check', { body: { storeSlug: p.slug, productId: p.productId, code, subtotal: forSubtotal } })
+    const r = await api<{ ok: true; discount: number } | { ok: false; reason: string }>('/promo/check', { body: { storeSlug: p.slug, productId: p.productId, code, subtotal: forSubtotal, currency: p.currency } })
     if (r.ok && r.data?.ok) setPromo({ code, status: 'ok', discount: r.data.discount, subtotal: forSubtotal })
     else setPromo({ code, status: 'bad', discount: 0, subtotal: forSubtotal, reason: (r.data && !r.data.ok && r.data.reason) || t.promoInvalid })
   }
@@ -299,6 +309,15 @@ export default function OrderForm(p: OrderFormProps) {
   const saveBuyer = () =>
     setJSON('sf_buyer', { name: name.trim(), phone: phone.trim(), dial, cc, email: email.trim(), address: address.trim(), cityKey, city: picked?.city ?? cityText.trim() } satisfies Buyer)
 
+  // Changement de devise : choix retenu pour toute la boutique, page rechargée avec les prix de cette devise
+  // (coordonnées déjà saisies gardées).
+  const switchCurrency = (c: string) => {
+    if (p.preview) return
+    saveBuyer()
+    document.cookie = `sf_cur=${c}; path=/; max-age=31536000; samesite=lax`
+    location.reload()
+  }
+
   const submit = async (ev: Event) => {
     ev.preventDefault()
     if (busyRef.current) return
@@ -321,6 +340,7 @@ export default function OrderForm(p: OrderFormProps) {
     const payload: PublicOrderCreate = {
       storeSlug: p.slug,
       productId: p.productId,
+      currency: p.currency,
       variantId: physical && variant ? variant.id : null,
       offerId: physical && offer ? offer.id : null,
       quantity,
@@ -565,6 +585,20 @@ export default function OrderForm(p: OrderFormProps) {
   function summary() {
     return (
       <dl class="summary">
+        {curOptions.length > 1 && (
+          <div class="cur-row">
+            <dt>{t.curLabel}</dt>
+            <dd>
+              <span class="cur-switch" role="group" aria-label={t.curLabel}>
+                {curOptions.map((c) => (
+                  <button type="button" key={c} class={c === p.currency ? 'on' : ''} aria-pressed={c === p.currency} onClick={() => c !== p.currency && switchCurrency(c)}>
+                    {curName(c)}
+                  </button>
+                ))}
+              </span>
+            </dd>
+          </div>
+        )}
         <div>
           <dt>
             {t.subtotal}
@@ -616,6 +650,20 @@ export default function OrderForm(p: OrderFormProps) {
         {localRate && localCurrency && total > 0 && (
           <div class="fx-approx">
             <dd>{t.fxApprox.replace('{amount}', money(Math.ceil(total * localRate), localCurrency, p.locale))}</dd>
+          </div>
+        )}
+        {p.currencies?.converted && (
+          <div class="fx-approx">
+            <dd>{t.curConverted}</dd>
+          </div>
+        )}
+        {suggestCur && (
+          <div class="fx-approx">
+            <dd>
+              <button type="button" class="cur-suggest" onClick={() => switchCurrency(suggestCur)}>
+                {t.curSwitch.replace('{cur}', curName(suggestCur))}
+              </button>
+            </dd>
           </div>
         )}
       </dl>
@@ -818,7 +866,7 @@ export default function OrderForm(p: OrderFormProps) {
               {lbl(f, t.phone)}
             </label>
             <div class="tel">
-              <CountryPicker value={cc} onChange={setCc} locale={p.locale} top={[...(geo ? [geo] : []), p.country]} t={{ label: t.countryLabel, search: t.countrySearch, none: t.countryNone }} />
+              <CountryPicker value={cc} onChange={(v) => (setCc(v), setCcTouched(true))} locale={p.locale} top={[...(geo ? [geo] : []), p.country]} t={{ label: t.countryLabel, search: t.countrySearch, none: t.countryNone }} />
               <input
                 id="sf-phone"
                 class="input"

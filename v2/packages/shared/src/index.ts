@@ -700,6 +700,8 @@ export const storeUpdateSchema = storeCreateSchema.omit({ kind: true }).partial(
   customDomain: z.string().trim().max(300).nullable().optional(),
   /** Retirer la mention « Boutique créée avec Zuri » (formule Pro ou Business). */
   hideBranding: z.boolean().optional(),
+  /** Prix convertis au taux du jour dans la devise du visiteur (les prix fixés par le vendeur passent toujours avant). */
+  autoCurrency: z.boolean().optional(),
   supportPhone: phone.nullable().optional(),
   supportEmail: z.string().email().nullable().optional(),
   timezone: timezoneSchema.optional(),
@@ -998,6 +1000,8 @@ export const publicOrderCreateSchema = z
     variantId: z.coerce.number().int().positive().nullable().optional(),
     offerId: z.string().max(40).nullable().optional(),
     quantity: z.coerce.number().int().min(1).max(50).default(1),
+    /** Devise affichée au client (son choix ou celle de son pays) : retenue seulement si le produit s'y vend. */
+    currency: z.string().regex(/^[A-Z]{3}$/).optional(),
     customerName: z.string().trim().min(2).max(120),
     customerEmail: z.string().trim().toLowerCase().email().nullable().optional(),
     customerPhone: phone,

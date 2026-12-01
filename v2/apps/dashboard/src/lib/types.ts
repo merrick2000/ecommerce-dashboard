@@ -38,6 +38,7 @@ export interface Store {
   customDomainsEnabled?: boolean
   /** Mention « Boutique créée avec Zuri » retirée par le vendeur. */
   hideBranding?: boolean
+  autoCurrency?: boolean
   /** La formule du propriétaire permet-elle de retirer la mention (Pro, Business) ? */
   brandingRemovable?: boolean
   customDomainSetup?: { target: string; apex: boolean; recordName: string; recordType: 'CNAME'; wwwAlternative: string | null } | null

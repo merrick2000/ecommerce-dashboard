@@ -127,7 +127,7 @@ export function GeneralSection(p: SectionProps) {
         </div>
       </Card>
 
-      <Card collapsible title={t('Prix dans d’autres devises', 'Prices in other currencies')} description={t('Pour les clients d’autres pays (sinon le prix de base s’applique).', 'For customers in other countries (otherwise the base price applies).')}>
+      <Card collapsible title={t('Prix dans d’autres devises', 'Prices in other currencies')} description={t('Les visiteurs de ces pays voient et paient ce prix, et peuvent aussi choisir leur devise. Pour les autres pays : votre prix de base, ou une conversion au taux du jour si vous l’activez dans Paramètres, Boutique.', 'Visitors from these countries see and pay this price, and can also pick their currency. Other countries: your base price, or a conversion at today’s rate if you turn it on in Settings, Store.')}>
         <ListEditor<Form['currencyPrices'][number]>
           items={form.currencyPrices}
           onChange={(currencyPrices) => set({ currencyPrices })}

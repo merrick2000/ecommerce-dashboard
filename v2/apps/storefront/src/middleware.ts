@@ -8,6 +8,7 @@
 import { env } from 'cloudflare:workers'
 import { defineMiddleware } from 'astro:middleware'
 import { isPlatformHost, normalizeHost, resolveHost } from './lib/resolve'
+import { visitorCurrency } from './lib/visitor-currency'
 
 const PASS_THROUGH = /^\/(api\/|_astro\/|_server-islands\/|favicon|robots\.txt|404$|500$)/
 // Pages de vente (identifiant prd_… ou ancien numérique) et catalogue. Jamais /apercu ni /order/….
@@ -74,7 +75,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const useCache = ctx.request.method === 'GET' && CACHEABLE.test(internalPath) && !import.meta.env.DEV && env.EDGE_CACHE !== 'off' && typeof caches !== 'undefined'
   if (!useCache) return withSecurityHeaders(await render())
 
-  const key = new Request(`${url.protocol}//${host}${url.pathname}`, { method: 'GET' })
+  // Une copie par devise du visiteur (son choix ou celle de son pays) : les prix diffèrent d'une devise à l'autre.
+  const cur = visitorCurrency(ctx.request)
+  const key = new Request(`${url.protocol}//${host}${url.pathname}?cur=${cur.wanted ?? ''}&vcur=${cur.visitor ?? ''}`, { method: 'GET' })
   const cache = (caches as unknown as { default: Cache }).default
   try {
     const hit = await cache.match(key)

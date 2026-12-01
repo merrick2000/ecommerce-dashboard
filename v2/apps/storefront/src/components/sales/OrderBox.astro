@@ -65,6 +65,7 @@ const m = (n: number) => money(n, price.currency, store.locale)
         gateway={d.paymentGateway ?? { kind: 'direct' }}
         cartEnabled={Boolean(checkout.cart?.enabled)}
         ct={T.cart}
+        currencies={d.currency ? { options: d.currency.options, converted: d.currency.converted } : undefined}
       />
     ) : (
       <div class="notice warn soldout">
