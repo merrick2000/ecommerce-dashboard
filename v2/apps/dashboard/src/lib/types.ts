@@ -421,4 +421,7 @@ export interface UploadedFile {
 export interface IntegrationsInfo {
   webhookUrl: string
   hasSecret: boolean
+  /** Adresse à coller dans Selar (contient le secret). */
+  selarUrl: string | null
+  selarLastEvent: { at: string; payload: unknown; result: string; orderId?: string | null } | null
 }

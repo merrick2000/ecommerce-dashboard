@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Boîte mail de Zuri : Cloudflare (Email Routing, règle « Envoyer à un Worker ») passe ici chaque email reçu
+  // sur @zurisell.store ; il est transmis à l'API et apparaît dans Super admin, Messages.
+  "name": "zuri-mail",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "API_ORIGIN": "https://api-origin.zurisell.store"
+  }
+  // Secret partagé avec l'API : `wrangler secret put EDGE_SECRET` (même valeur que EDGE_SECRET côté API).
+  // Facultatif : `wrangler secret put FALLBACK_TO` (adresse vérifiée chez Cloudflare) reçoit une copie si l'API ne répond pas.
+}

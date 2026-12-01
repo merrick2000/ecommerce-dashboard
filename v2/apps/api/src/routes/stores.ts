@@ -49,7 +49,7 @@ export function withCheckoutDefaults(settings: unknown) {
 }
 
 /** Jamais de secret (même chiffré) dans une réponse. */
-const storeView = ({ integrationSecretEnc, customDomainCfId: _cf, customDomainRouteId: _rt, ...rest }: typeof stores.$inferSelect) => ({
+const storeView = ({ integrationSecretEnc, selarLastEvent: _selar, customDomainCfId: _cf, customDomainRouteId: _rt, ...rest }: typeof stores.$inferSelect) => ({
   ...rest,
   hasIntegrationSecret: Boolean(integrationSecretEnc),
   /** Domaine personnalisé : disponible sur la plateforme, et réglage à faire chez le registraire. */
@@ -257,7 +257,13 @@ const storeScoped = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   .get('/integrations', requirePermission('integrations.manage'), (c) =>
-    c.json({ webhookUrl: `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/external`, hasSecret: Boolean(c.get('store').integrationSecretEnc) }),
+    c.json({
+      webhookUrl: `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/external`,
+      hasSecret: Boolean(c.get('store').integrationSecretEnc),
+      /** Adresse à coller dans Selar (Intégrations, Webhook) : elle contient le secret, réservée au propriétaire. */
+      selarUrl: c.get('store').integrationSecretEnc ? `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/selar/${c.get('store').id}/${decrypt(c.get('store').integrationSecretEnc!)}` : null,
+      selarLastEvent: c.get('store').selarLastEvent ?? null,
+    }),
   )
   .post('/integrations/secret', requirePermission('integrations.manage'), async (c) => c.json({ secret: await rotateIntegrationSecret(c.get('store').id) }))
   .route('/launch', launchRoutes)

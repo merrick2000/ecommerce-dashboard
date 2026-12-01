@@ -4,7 +4,7 @@
  */
 import { fxFactor, fxFactorToColumn, rates } from '../services/fx'
 import { effectivePlan, PLAN_IDS, type PlanId } from '@zuri/shared'
-import { and, desc, eq, ilike, inArray, isNotNull, or, sql as dsql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNotNull, or, sql as dsql, type SQL, isNull } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
@@ -426,20 +426,34 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   /** Messages reçus par la page contact du site. */
-  .get('/messages', v('query', page.extend({ status: z.enum(['new', 'done', 'all']).default('new') })), async (c) => {
+  .get('/messages', v('query', page.extend({ status: z.enum(['new', 'done', 'all']).default('new'), box: z.string().max(60).optional() })), async (c) => {
     const q = c.req.valid('query')
+    const { MAIL_DOMAIN, mailBoxes, rootSendingOk, withLinks } = await import('../services/mailbox')
     const conds: SQL[] = []
     if (q.status !== 'all') conds.push(eq(contactMessages.status, q.status))
-    if (q.q) conds.push(or(ilike(contactMessages.email, like(q.q)), ilike(contactMessages.name, like(q.q)), ilike(contactMessages.message, like(q.q)))!)
+    // Boîte : contact@ regroupe aussi le formulaire du site et les anciens messages sans boîte.
+    if (q.box) conds.push(q.box === 'contact' ? or(eq(contactMessages.mailbox, `contact@${MAIL_DOMAIN}`), isNull(contactMessages.mailbox))! : eq(contactMessages.mailbox, `${q.box}@${MAIL_DOMAIN}`))
+    if (q.q) conds.push(or(ilike(contactMessages.email, like(q.q)), ilike(contactMessages.name, like(q.q)), ilike(contactMessages.message, like(q.q)), ilike(contactMessages.subject, like(q.q)))!)
     const where = conds.length ? and(...conds) : undefined
     const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(contactMessages).where(where)
     const [counts] = await db.select({ new: dsql<number>`count(*) filter (where status = 'new')::int`, done: dsql<number>`count(*) filter (where status = 'done')::int` }).from(contactMessages)
-    const data = await db.select().from(contactMessages).where(where).orderBy(desc(contactMessages.createdAt)).limit(q.pageSize).offset((q.page - 1) * q.pageSize)
+    const data = await db.select().from(contactMessages).where(where).orderBy(desc(contactMessages.lastAt)).limit(q.pageSize).offset((q.page - 1) * q.pageSize)
     // Le compte Zuri lié à l'email, s'il existe (pour ouvrir sa fiche).
     const emails = [...new Set(data.map((m) => m.email))]
     const accounts = emails.length ? await db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, emails)) : []
     const byEmail = new Map(accounts.map((a) => [a.email, a.id]))
-    return c.json({ total, page: q.page, pageSize: q.pageSize, counts: counts ?? { new: 0, done: 0 }, mailboxUrl: env.GENTLEMAIL_URL ?? null, data: data.map(({ ip: _ip, ...m }) => ({ ...m, userId: byEmail.get(m.email) ?? null })) })
+    return c.json({
+      total,
+      page: q.page,
+      pageSize: q.pageSize,
+      counts: counts ?? { new: 0, done: 0 },
+      mailboxUrl: env.GENTLEMAIL_URL ?? null,
+      /** Boîtes de zurisell.store, et envoi depuis le domaine principal accepté par Resend. */
+      boxes: await mailBoxes(),
+      domain: MAIL_DOMAIN,
+      rootSending: rootSendingOk(),
+      data: data.map(({ ip: _ip, ...m }) => ({ ...m, attachments: withLinks(m.attachments), replies: m.replies.map((r) => ({ ...r, attachments: withLinks(r.attachments) })), userId: byEmail.get(m.email) ?? null })),
+    })
   })
   .patch('/messages/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ status: z.enum(['new', 'done']) })), async (c) => {
     const { status } = c.req.valid('json')
@@ -455,22 +469,51 @@ export const adminRoutes = new Hono<AppEnv>()
     const [m] = await db.select().from(contactMessages).where(eq(contactMessages.id, c.req.valid('param').id)).limit(1)
     if (!m) throw new HttpError(404, 'Message introuvable', 'not_found')
     const { body } = c.req.valid('json')
-    const { contactInfo } = await import('./site')
-    const { layout } = await import('../services/emails')
-    const contact = (await contactInfo()).email
-    const mailDomain = (env.MAIL_FROM.match(/<([^>]+)>/)?.[1] ?? env.MAIL_FROM).split('@')[1]?.trim().toLowerCase()
-    const [local, domain] = contact.toLowerCase().split('@')
+    const { sendFromBox } = await import('../services/mailbox')
     const en = m.lang === 'en'
-    const quote = `<p style="margin-top:24px;color:#71717a;font-size:13px">${en ? `On ${m.createdAt.toISOString().slice(0, 10)}, you wrote:` : `Le ${m.createdAt.toISOString().slice(0, 10)}, vous avez écrit :`}</p>
-<blockquote style="margin:0;padding:8px 12px;border-left:3px solid #e4e4e7;color:#52525b;white-space:pre-wrap">${escapeHtml(m.message.slice(0, 4000))}</blockquote>`
-    const ok = await sendEmail(m.email, en ? 'Re: your message to Zuri' : 'Re: votre message à Zuri', layout('Zuri', `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>${quote}`, undefined, en ? 'en' : 'fr'), { fromName: 'Zuri', localPart: domain === mailDomain ? local : 'contact', replyTo: contact })
-    if (!ok) throw new HttpError(502, 'L’email n’a pas pu partir (adresse du client refusée). Réessaie ou réponds par WhatsApp.', 'send_failed')
+    // Dernier message du correspondant cité en dessous.
+    const lastIn = [...m.replies].reverse().find((r) => r.dir === 'in')
+    const quoted = lastIn ? { at: lastIn.at, body: lastIn.body } : { at: m.createdAt.toISOString(), body: m.message }
+    const quote = `<p style="margin-top:24px;color:#71717a;font-size:13px">${en ? `On ${quoted.at.slice(0, 10)}, you wrote:` : `Le ${quoted.at.slice(0, 10)}, vous avez écrit :`}</p>
+<blockquote style="margin:0;padding:8px 12px;border-left:3px solid #e4e4e7;color:#52525b;white-space:pre-wrap">${escapeHtml(quoted.body.slice(0, 4000))}</blockquote>`
+    const box = (m.mailbox ?? 'contact@').split('@')[0] || 'contact'
+    const subject = m.subject ? (/^\s*re\s*:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : en ? 'Re: your message to Zuri' : 'Re: votre message à Zuri'
+    const sent = await sendFromBox({ box, to: m.email, subject, text: body, threadId: m.id, quoteHtml: quote })
+    if (!sent.ok) throw new HttpError(502, 'L’email n’a pas pu partir (adresse du correspondant refusée). Réessaie ou réponds par WhatsApp.', 'send_failed')
     const by = c.get('user').name || c.get('user').email
     await db
       .update(contactMessages)
-      .set({ replies: dsql`${contactMessages.replies} || ${JSON.stringify([{ at: new Date().toISOString(), body, by }])}::jsonb`, status: 'done', handledAt: new Date() })
+      .set({ replies: dsql`${contactMessages.replies} || ${JSON.stringify([{ at: new Date().toISOString(), body, by, dir: 'out', from: sent.from }])}::jsonb`, status: 'done', handledAt: new Date(), lastAt: new Date() })
       .where(eq(contactMessages.id, m.id))
-    return c.json({ ok: true })
+    return c.json({ ok: true, from: sent.from })
+  })
+  /** Nouvel email écrit depuis le super admin, au nom d'une boîte : la réponse revient dans la même conversation. */
+  .post(
+    '/messages/compose',
+    v('json', z.object({ box: z.string().trim().toLowerCase().max(40), to: z.string().trim().toLowerCase().email('Adresse invalide').max(255), subject: z.string().trim().min(1, 'Objet requis').max(300), body: z.string().trim().min(2, 'Message trop court').max(10_000) })),
+    async (c) => {
+      const input = c.req.valid('json')
+      const { MAIL_DOMAIN, mailBoxes, sendFromBox } = await import('../services/mailbox')
+      if (!(await mailBoxes()).includes(input.box)) throw new HttpError(400, 'Boîte inconnue : ajoute-la dans les réglages de la boîte mail', 'unknown_box')
+      const by = c.get('user').name || c.get('user').email
+      const [row] = await db
+        .insert(contactMessages)
+        .values({ name: input.to, email: input.to, message: input.body, subject: input.subject, mailbox: `${input.box}@${MAIL_DOMAIN}`, page: `envoyé : ${input.box}@${MAIL_DOMAIN}`, source: 'sent', status: 'done', handledAt: new Date(), replies: [] })
+        .returning()
+      const sent = await sendFromBox({ box: input.box, to: input.to, subject: input.subject, text: input.body, threadId: row!.id })
+      if (!sent.ok) {
+        await db.delete(contactMessages).where(eq(contactMessages.id, row!.id))
+        throw new HttpError(502, 'L’email n’a pas pu partir (adresse refusée).', 'send_failed')
+      }
+      await db.update(contactMessages).set({ page: `envoyé par ${by} : ${sent.from.replace(/^.*</, '').replace('>', '')}`.slice(0, 200) }).where(eq(contactMessages.id, row!.id))
+      return c.json({ ok: true, id: row!.id, from: sent.from }, 201)
+    },
+  )
+  /** Boîtes de la boîte mail (partie avant @zurisell.store). */
+  .put('/messages/boxes', v('json', z.object({ boxes: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._-]{0,40}$/, 'Adresse invalide (lettres, chiffres, point, tiret)')).max(20) })), async (c) => {
+    await setSetting('mail.boxes', [...new Set(c.req.valid('json').boxes)])
+    const { mailBoxes } = await import('../services/mailbox')
+    return c.json({ boxes: await mailBoxes() })
   })
   /** Payment Orchestrator de la plateforme : test de la clé (GET /ping). */
   .post('/po/test', async (c) => {

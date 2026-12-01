@@ -747,7 +747,7 @@ export function PaymentSection(p: SectionProps) {
             )}
             {integ.platform === 'chariow' && <p className="text-[13px] text-muted sm:col-span-2">{t('Le client paie le prix fixé sur Chariow : gardez le même prix sur Zuri. Si le montant payé est plus bas, la vente est livrée et signalée dans la commande.', 'The customer pays the price set on Chariow: keep the same price on Zuri. If the amount paid is lower, the sale is delivered and flagged on the order.')}</p>}
             {integ.platform === 'selar' && (
-              <Input label={t('Code produit Selar', 'Selar product code')} optional value={form.externalProductId ?? ''} onChange={(e) => set({ externalProductId: nul(e.target.value) })} error={errors.externalProductId} hint={t('Pour rattacher les ventes Selar (webhook) à ce produit.', 'To link Selar sales (webhook) to this product.')} wrapClass="sm:col-span-2" />
+              <Input label={t('Code produit Selar', 'Selar product code')} optional value={form.externalProductId ?? ''} onChange={(e) => set({ externalProductId: nul(e.target.value) })} error={errors.externalProductId} hint={t('Facultatif : Zuri reconnaît déjà le produit grâce à son lien Selar. Utile seulement si le code de la vente diffère (voir Connexions, Intégrations).', 'Optional: Zuri already recognises the product from its Selar link. Only useful if the sale code differs (see Connections, Integrations).')} wrapClass="sm:col-span-2" />
             )}
           </div>
         </ChoiceCard>

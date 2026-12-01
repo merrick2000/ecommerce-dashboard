@@ -36,6 +36,8 @@ const schema = z.object({
   CART_ENABLED: z.string().optional(),
   /** Secret des webhooks GentleMail (boîte contact@) : sans lui, la réception des emails est désactivée. */
   GENTLEMAIL_WEBHOOK_SECRET: z.string().optional(),
+  /** Secret des emails transmis par le worker apps/mail (sinon EDGE_SECRET, déjà partagé avec les workers). */
+  MAIL_INBOUND_SECRET: z.string().min(16).optional(),
   /** Adresse de l'interface GentleMail (lien « Ouvrir dans la boîte » du super admin). */
   GENTLEMAIL_URL: z.string().url().optional(),
   /** Firecrawl (rendu JavaScript + proxys anti-blocage) : secours de l'import de produit par lien. */

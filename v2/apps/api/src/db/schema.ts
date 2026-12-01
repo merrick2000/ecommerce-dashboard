@@ -242,6 +242,8 @@ export const stores = pgTable('stores', {
   supportEmail: varchar('support_email', { length: 255 }),
   /** Secret (chiffré) des webhooks d'intégration entrants (ventes Selar via n8n…). */
   integrationSecretEnc: text('integration_secret_enc'),
+  /** Dernier message reçu de Selar (contenu brut tronqué et ce que Zuri en a fait) : écran de vérification. */
+  selarLastEvent: jsonb('selar_last_event').$type<{ at: string; payload: unknown; result: string; orderId?: string | null } | null>(),
   /** Boutique de produits physiques (livrés, paiement à la livraison possible) OU de produits digitaux : jamais les deux. */
   kind: varchar('kind', { length: 10 }).$type<ProductType>().notNull().default('physical'),
   /** active | paused (boutique fermée temporairement, aucune commande) | closed (fermée définitivement). */
@@ -901,6 +903,10 @@ export const billingPayments = pgTable(
 // ─── Contact et accompagnement des vendeurs ──────────────────────────────────
 
 /** Messages envoyés depuis la page contact du site (lus dans le super admin). */
+/** Pièce jointe d'un email (fichier privé dans le stockage). */
+export type MailAttachment = { name: string; type: string; size: number; key: string }
+export type MailReply = { at: string; body: string; by: string; dir?: 'in' | 'out'; html?: string | null; attachments?: MailAttachment[]; mid?: string | null; from?: string | null }
+
 export const contactMessages = pgTable(
   'contact_messages',
   {
@@ -920,11 +926,22 @@ export const contactMessages = pgTable(
     /** new | done */
     status: varchar('status', { length: 10 }).notNull().default('new'),
     handledAt: ts('handled_at'),
-    /** Réponses envoyées depuis le super admin (de contact@zurisell.store). */
-    replies: jsonb('replies').$type<{ at: string; body: string; by: string }[]>().notNull().default([]),
+    /**
+     * Suite de la conversation : réponses envoyées depuis le super admin (dir « out ») et réponses reçues du
+     * correspondant (dir « in »). Anciennes réponses sans dir : envoyées.
+     */
+    replies: jsonb('replies').$type<MailReply[]>().notNull().default([]),
+    /** Boîte de Zuri concernée (ex. contact@zurisell.store) : celle qui a reçu, ou qui a écrit en premier. */
+    mailbox: varchar('mailbox', { length: 120 }),
+    subject: varchar('subject', { length: 300 }),
+    /** Version HTML de l'email reçu (affichée dans un cadre isolé, sans script). */
+    html: text('html'),
+    attachments: jsonb('attachments').$type<MailAttachment[]>().notNull().default([]),
+    /** Dernière activité (message reçu ou envoyé) : tri de la boîte. */
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },
-  (t) => [index('contact_messages_status_idx').on(t.status, t.createdAt)],
+  (t) => [index('contact_messages_status_idx').on(t.status, t.createdAt), index('contact_messages_last_idx').on(t.lastAt)],
 )
 
 /** Emails d'accompagnement déjà envoyés à un vendeur (une fois par étape). */

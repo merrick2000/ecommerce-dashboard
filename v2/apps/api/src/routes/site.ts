@@ -5,6 +5,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { desc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { db } from '../db/client'
 import { contactMessages, sellerReviews, users } from '../db/schema'
@@ -18,6 +19,19 @@ import { sendEmail } from '../services/notify'
 import { checkUnsubscribe, optOut } from '../services/onboarding'
 import { enqueue } from '../jobs/queue'
 import { getSetting } from '../services/platform'
+
+/** Email transmis par le worker apps/mail (déjà décodé : texte, HTML, pièces jointes en base64). */
+const inboundMailSchema = z.object({
+  from: z.object({ address: z.string().max(320), name: z.string().max(200).nullish() }),
+  to: z.array(z.string().max(320)).max(50),
+  cc: z.array(z.string().max(320)).max(50).optional(),
+  subject: z.string().max(1000).nullish(),
+  text: z.string().nullish(),
+  html: z.string().nullish(),
+  messageId: z.string().max(1000).nullish(),
+  inReplyTo: z.string().max(1000).nullish(),
+  attachments: z.array(z.object({ filename: z.string().max(300).nullish(), mimeType: z.string().max(200).nullish(), content: z.string() })).max(30).optional(),
+})
 
 export const DEFAULT_CONTACT_EMAIL = 'contact@zurisell.store'
 
@@ -88,6 +102,25 @@ export const siteRoutes = new Hono<AppEnv>()
       return c.json({ ok: true }, 201)
     },
   )
+  /**
+   * Boîte mail de Zuri : chaque email reçu sur @zurisell.store arrive du worker apps/mail (Cloudflare).
+   * Signature HMAC-SHA256 du corps brut avec le secret partagé des workers, horodatage à 5 minutes près.
+   */
+  .post('/webhooks/mail', bodyLimit({ maxSize: 25 * 1024 * 1024 }), async (c) => {
+    const secret = env.MAIL_INBOUND_SECRET ?? env.EDGE_SECRET
+    if (!secret) return c.json({ error: 'Non configuré', code: 'not_configured' }, 404)
+    const raw = await c.req.text()
+    const ts = c.req.header('x-mail-timestamp') ?? ''
+    const sig = c.req.header('x-mail-signature') ?? ''
+    if (!/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return c.json({ error: 'Horodatage invalide' }, 401)
+    const expected = createHmac('sha256', secret).update(`${ts}.${raw}`).digest('hex')
+    if (expected.length !== sig.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) return c.json({ error: 'Signature invalide' }, 401)
+    const parsed = inboundMailSchema.safeParse(JSON.parse(raw))
+    if (!parsed.success) return c.json({ error: 'Email illisible' }, 400)
+    const { receiveMail } = await import('../services/mailbox')
+    const id = await receiveMail(parsed.data)
+    return c.json({ ok: true, id })
+  })
   /**
    * GentleMail : chaque email reçu sur une boîte (ex. contact@zurisell.store) arrive dans l'onglet Messages
    * du super admin. Signature HMAC-SHA256 vérifiée sur le corps brut, horodatage à 5 minutes près, un seul
