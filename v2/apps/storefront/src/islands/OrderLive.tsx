@@ -28,6 +28,7 @@ export interface OrderLiveProps {
   canDownload: boolean
   access?: { minutes: number; openedAt: string | null; expiresAt: string | null; expired: boolean; email: string | null } | null
   storeWhatsapp?: string | null
+  orderNumber?: string
   t: OrderStrings
   pt: PayStrings
   gateway?: PaymentGateway
@@ -203,9 +204,9 @@ export default function OrderLive(p: OrderLiveProps) {
         <div class="pending">
           {p.externalPayment ? (
             <>
-              <p class="notice" aria-live="polite">{p.t.extWaiting.replace('{platform}', platformName(p.externalPayment.platform, p.locale))}</p>
+              <p class="notice" aria-live="polite">{p.t.extWaiting}</p>
               <button type="button" class="btn btn-block btn-lg" disabled={extBusy} onClick={payExternal}>
-                {extBusy ? p.t.extPaying : p.t.extPay.replace('{platform}', platformName(p.externalPayment.platform, p.locale))}
+                {extBusy ? p.t.extPaying : p.t.finish}
               </button>
               {extError && <p class="err">{extError}</p>}
             </>
@@ -228,7 +229,12 @@ export default function OrderLive(p: OrderLiveProps) {
                 {p.t.finish}
               </button>
             ))}
-          {stalled && (
+          {wa && (
+            <a class="btn btn-block btn-wa" href={`${wa}?text=${encodeURIComponent(p.t.payHelpMessage.replace('{n}', p.orderNumber ?? ''))}`} target="_blank" rel="noopener">
+              <WaIcon /> {p.t.payHelp}
+            </a>
+          )}
+          {stalled && !p.externalPayment && (
             <button type="button" class="btn btn-ghost btn-block" onClick={() => (setStalled(false), poll(Date.now()))}>
               {p.pt.checkAgain}
             </button>
@@ -239,5 +245,8 @@ export default function OrderLive(p: OrderLiveProps) {
   )
 }
 
-const PLATFORMS: Record<string, string> = { selar: 'Selar', chariow: 'Chariow', maketou: 'Maketou' }
-const platformName = (k: string | null, locale?: string | null) => (k && PLATFORMS[k]) || (locale?.startsWith('en') ? 'the payment page' : 'la page de paiement')
+const WaIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1l-.9 1.2c-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2c2.6 0 5.1 1 6.9 2.9 1.8 1.8 2.9 4.3 2.9 6.9 0 5.4-4.4 9.8-9.8 9.8zm8.3-18.1C18.1 1.5 15.1.2 12 .2 5.5.2.2 5.5.2 12c0 2.1.5 4.1 1.6 5.9L.1 24l6.3-1.6c1.7.9 3.7 1.4 5.6 1.4 6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.1-3.5-8.3z" />
+  </svg>
+)

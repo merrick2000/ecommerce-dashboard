@@ -2050,6 +2050,20 @@ textarea.input {
   background: #25d366;
   color: #fff;
 }
+.btn-wa {
+  background: #25d366;
+  color: #fff;
+  border-color: #25d366;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.btn-wa:hover {
+  background: #1fb857;
+  color: #fff;
+}
 
 /* ─── Panier ─── */
 .cart-pill {

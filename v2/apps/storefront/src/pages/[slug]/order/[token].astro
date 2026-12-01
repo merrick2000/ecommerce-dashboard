@@ -88,6 +88,7 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
             pt={T.pay}
             gateway={o.paymentGateway}
             externalPayment={o.externalPayment ?? null}
+            orderNumber={o.orderNumber}
           />
         </section>
 

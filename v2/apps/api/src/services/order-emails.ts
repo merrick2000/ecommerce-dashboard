@@ -381,8 +381,6 @@ ${totals(o, o.cod ? t(o, 'À payer à la livraison', 'To pay on delivery') : t(o
 }
 
 /** Paiement en attente ou refusé : lien pour finaliser, envoyé par le vendeur depuis Zuri. */
-const PAY_PLATFORMS: Record<string, string> = { selar: 'Selar', chariow: 'Chariow', maketou: 'Maketou' }
-
 /**
  * Relance d'une commande pas encore payée. Le moyen de paiement est celui de la commande : Mobile Money,
  * ou la plateforme du vendeur (Selar, Chariow…), jamais un moyen que le client ne verra pas sur la page.
@@ -391,13 +389,12 @@ export function customerPaymentReminderEmail(o: EmailOrder & { payUrl: string; p
   const lang = L(o)
   const m = (n: number) => money(n, o.currency, lang)
   const name = first(o.customerName)
-  const platform = o.platform ? (PAY_PLATFORMS[o.platform] ?? null) : null
   const what = o.items.length === 1 ? `<strong>${escapeHtml(o.items[0]!.name)}</strong>` : t(o, `vos ${o.items.length} articles`, `your ${o.items.length} items`)
-  const via = platform
-    ? t(o, `Le paiement se fait sur <strong>${platform}</strong>, la page de paiement sécurisée de la boutique.`, `Payment is made on <strong>${platform}</strong>, the store’s secure payment page.`)
-    : o.platform
-      ? t(o, 'Le paiement se fait sur la page de paiement sécurisée de la boutique.', 'Payment is made on the store’s secure payment page.')
-      : t(o, 'Vous payez avec votre Mobile Money, directement depuis votre téléphone.', 'You pay with your Mobile Money, right from your phone.')
+  const via = o.platform
+    ? t(o, 'Le paiement se fait en ligne, sur une page sécurisée.', 'Payment is made online, on a secure page.')
+    : t(o, 'Vous payez avec votre Mobile Money, directement depuis votre téléphone.', 'You pay with your Mobile Money, right from your phone.')
+  // WhatsApp de la boutique (si renseigné), avec un message prêt à envoyer.
+  const wa = o.support.phone && digits(o.support.phone).length >= 8 ? `https://wa.me/${digits(o.support.phone)}?text=${encodeURIComponent(t(o, `Bonjour, j’ai besoin d’aide pour finaliser le paiement de ma commande ${o.orderNumber}.`, `Hello, I need help completing the payment for my order ${o.orderNumber}.`))}` : null
   const next = o.digital
     ? t(o, 'Dès que le paiement est confirmé, vous recevez votre accès par email.', 'As soon as payment is confirmed, you receive your access by email.')
     : t(o, 'Dès que le paiement est confirmé, la boutique prépare votre commande.', 'As soon as payment is confirmed, the store prepares your order.')
@@ -412,7 +409,7 @@ export function customerPaymentReminderEmail(o: EmailOrder & { payUrl: string; p
         t(o, `${name}, il ne reste qu’une étape`, `${name}, just one step left`),
         t(o, `Votre commande de ${what} est bien enregistrée. Il ne manque que le paiement de <strong>${m(o.total)}</strong>.`, `Your order for ${what} is saved. Only the <strong>${m(o.total)}</strong> payment is missing.`) + `<br>${via}`,
       )}
-<div style="margin:0 0 12px">${btn(o.payUrl, platform ? t(o, `Payer sur ${platform}`, `Pay on ${platform}`) : t(o, 'Finaliser mon paiement', 'Complete my payment'), o.color)}</div>
+<div style="margin:0 0 12px">${btn(o.payUrl, t(o, 'Finaliser mon paiement', 'Complete my payment'), o.color)}${wa ? btn(wa, t(o, 'Écrire à la boutique sur WhatsApp', 'Message the store on WhatsApp'), '#25d366') : ''}</div>
 <p style="margin:0 0 20px;font-size:13px;color:#6b7280">${next}</p>
 ${itemsTable(o, true)}
 ${totals(o, t(o, 'À payer', 'To pay'))}`,
