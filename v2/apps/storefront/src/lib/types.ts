@@ -127,6 +127,8 @@ export interface PublicOrder {
   orderNumber: string
   /** Paiement sur une plateforme (Selar, Chariow…) pas encore confirmé : lien pour y retourner. */
   externalPayment?: { platform: string | null; url: string | null } | null
+  /** WhatsApp à proposer : boutique, sinon produit. */
+  whatsapp?: string | null
   paymentGateway?: PaymentGateway
   store: PublicStore | null
   customerName: string

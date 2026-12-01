@@ -389,15 +389,19 @@ export const publicRoutes = new Hono<AppEnv>()
     const poAcc = order.paymentStatus === 'pending' && order.paymentMethod === 'mobile_money' ? await poAccount(order.storeId) : null
     // Paiement sur une plateforme (Selar, Chariow, Maketou…) pas encore confirmé : la page propose d'y retourner.
     let externalPayment: { platform: string | null; url: string | null } | null = null
+    const pid = items.find((i) => i.productId)?.productId
+    const [prod] = pid ? await db.select({ payment: products.payment, content: products.content }).from(products).where(eq(products.id, pid)).limit(1) : []
+    // WhatsApp à proposer au client : celui de la boutique, sinon celui réglé sur le produit.
+    const waProduct = prod?.content?.whatsapp?.enabled && prod.content.whatsapp.phone ? prod.content.whatsapp.phone : null
+    const whatsapp = store?.supportPhone || waProduct || null
     if (order.paymentStatus !== 'paid' && order.paymentMethod === 'external') {
-      const pid = items.find((i) => i.productId)?.productId
-      const [prod] = pid ? await db.select({ payment: products.payment }).from(products).where(eq(products.id, pid)).limit(1) : []
       const integ = prod?.payment.method === 'integration' ? prod.payment.integration : null
       externalPayment = { platform: integ?.platform ?? order.paymentProvider ?? null, url: integ?.url ?? null }
     }
     return c.json({
       orderNumber: order.orderNumber,
       externalPayment,
+      whatsapp,
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
       store: store ? await publicStore(store) : null,
       customerName: order.customerName,

@@ -32,7 +32,9 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof loadOrder>>>
 /** Données communes aux emails de commande : photos des produits, couleur de la boutique, délai, moyen de paiement réel. */
 export async function emailOrder(o: Loaded): Promise<EmailOrder> {
   const ids = [...new Set(o.items.map((i) => i.productId).filter((x): x is string => !!x))]
-  const imgs = ids.length ? await db.select({ id: products.id, thumbnail: products.thumbnail, cover: products.coverImage }).from(products).where(inArray(products.id, ids)) : []
+  const imgs = ids.length ? await db.select({ id: products.id, thumbnail: products.thumbnail, cover: products.coverImage, content: products.content }).from(products).where(inArray(products.id, ids)) : []
+  // Contact du client : téléphone de la boutique, sinon WhatsApp réglé sur le produit.
+  const waProduct = imgs.map((p) => p.content?.whatsapp).find((w) => w?.enabled && w.phone)?.phone ?? null
   const img = new Map(imgs.map((p) => [p.id, publicUrl(p.thumbnail ?? p.cover)]))
   const [zone] = o.order.deliveryZoneId ? await db.select({ eta: deliveryZones.etaLabel }).from(deliveryZones).where(eq(deliveryZones.id, o.order.deliveryZoneId)).limit(1) : []
   const order = o.order
@@ -69,7 +71,7 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
     cod: order.paymentMethod === 'cod',
     digital: order.kind === 'digital',
     paymentLabel,
-    support: { phone: o.store.supportPhone, email: o.store.supportEmail },
+    support: { phone: o.store.supportPhone || waProduct, email: o.store.supportEmail },
     trackUrl: orderUrl(o.store, order.accessToken),
     etaLabel: zone?.eta ?? null,
     lang: en ? 'en' : 'fr',
