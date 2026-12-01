@@ -2,7 +2,7 @@ import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
 import { LangSwitch } from '@/components/LangSwitch'
 import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle } from 'lucide-react'
-import { crispCompact, crispIdentify, crispReady, crispReset, openCrisp } from '@/lib/crisp'
+import { chatCompact, chatIdentify, chatReady, chatReset, openLiveChat } from '@/lib/livechat'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Announcements } from '@/components/Announcements'
@@ -224,25 +224,25 @@ export function AppShell() {
     return <Navigate to="/" replace />
   }
 
-  // Chat Crisp : conversation identifiée (vendeur, boutique) ; bulle cachée sur téléphone (barre du bas).
-  const [chat, setChat] = useState(crispReady)
+  // Chat en direct : conversation identifiée (vendeur, boutique) ; bulle cachée sur téléphone (barre du bas).
+  const [chat, setChat] = useState(chatReady)
   useEffect(() => {
     const on = () => setChat(true)
-    window.addEventListener('crisp:ready', on)
-    return () => window.removeEventListener('crisp:ready', on)
+    window.addEventListener('livechat:ready', on)
+    return () => window.removeEventListener('livechat:ready', on)
   }, [])
   useEffect(() => {
-    if (chat && me) crispIdentify(me, store)
+    if (chat && me) chatIdentify(me, store)
   }, [chat, me, store])
   useEffect(() => {
     if (!chat) return
     const mq = window.matchMedia('(min-width: 1024px)')
-    const apply = () => crispCompact(!mq.matches)
+    const apply = () => chatCompact(!mq.matches)
     apply()
     mq.addEventListener('change', apply)
     return () => {
       mq.removeEventListener('change', apply)
-      crispCompact(false)
+      chatCompact(false)
     }
   }, [chat])
 
@@ -251,7 +251,7 @@ export function AppShell() {
   const doLogout = () =>
     logout.mutate(undefined, {
       onSuccess: () => {
-        crispReset()
+        chatReset()
         navigate('/login', { replace: true })
       },
       onError: (e) => toast.error(e),
@@ -434,7 +434,7 @@ export function AppShell() {
               type="button"
               onClick={() => {
                 setMoreOpen(false)
-                openCrisp()
+                openLiveChat()
               }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[15px] font-medium hover:bg-surface-2"
             >

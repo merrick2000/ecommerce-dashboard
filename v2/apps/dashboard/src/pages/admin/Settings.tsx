@@ -15,7 +15,7 @@ interface PlatformSettings {
   urlImport: boolean
   cartEnabled: boolean
   cartEnv: boolean
-  contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null }; crisp?: CrispConf | null }
+  contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null }; livechat?: LiveChatConf | null }
   ai: { configured: boolean }
   billingPromo: BillingPromo
   firecrawl: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null }
@@ -41,11 +41,11 @@ export default function AdminSettings() {
       </Card>
       <Card
         collapsible
-        title={t('Chat en direct (Crisp)', 'Live chat (Crisp)')}
-        summary={data.contact.crisp ? [data.contact.crisp.site && t('site', 'site'), data.contact.crisp.app && t('tableau de bord', 'dashboard')].filter(Boolean).join(t(' et ', ' and ')) || t('Désactivé', 'Off') : t('Non configuré', 'Not set up')}
-        description={t('Une bulle de discussion pour répondre aux visiteurs et aux vendeurs. Crée un compte gratuit sur crisp.chat, puis copie l’identifiant du site (Réglages, Configuration du site, Installer la bulle : la suite de chiffres et de lettres après CRISP_WEBSITE_ID). Tu réponds depuis crisp.chat ou l’application Crisp sur ton téléphone. Les vendeurs arrivent identifiés (nom, email, boutique).', 'A chat bubble to answer visitors and sellers. Create a free account on crisp.chat, then copy the website ID (Settings, Website settings, Setup instructions: the code after CRISP_WEBSITE_ID). Reply from crisp.chat or the Crisp phone app. Sellers arrive identified (name, email, store).')}
+        title={t('Chat en direct (Tawk.to)', 'Live chat (Tawk.to)')}
+        summary={data.contact.livechat ? [data.contact.livechat.site && t('site', 'site'), data.contact.livechat.app && t('tableau de bord', 'dashboard')].filter(Boolean).join(t(' et ', ' and ')) || t('Désactivé', 'Off') : t('Non configuré', 'Not set up')}
+        description={t('Une bulle de discussion pour répondre aux visiteurs et aux vendeurs. Crée un compte gratuit sur tawk.to, puis va dans Administration, Canaux, Widget de chat : copie le « Code du widget » et colle-le ici en entier, Zuri garde seulement l’identifiant. Tu réponds depuis tawk.to ou l’application Tawk.to sur ton téléphone. Les vendeurs arrivent identifiés (nom, email, boutique).', 'A chat bubble to answer visitors and sellers. Create a free account on tawk.to, then go to Administration, Channels, Chat widget: copy the “Widget code” and paste it here in full, Zuri keeps only the ID. Reply from tawk.to or the Tawk.to phone app. Sellers arrive identified (name, email, store).')}
       >
-        <CrispSettings crisp={data.contact.crisp ?? null} onSave={(crisp) => put({ crisp }, t('Chat en direct enregistré', 'Live chat saved'))} saving={save.isPending} />
+        <LiveChatSettings conf={data.contact.livechat ?? null} onSave={(livechat) => put({ livechat }, t('Chat en direct enregistré', 'Live chat saved'))} saving={save.isPending} />
       </Card>
       <Card
         collapsible
@@ -329,23 +329,25 @@ function ContactSettings({ contact, onSave, saving }: { contact: PlatformSetting
   )
 }
 
-type CrispConf = { id: string | null; site: boolean; app: boolean }
+type LiveChatConf = { id: string | null; site: boolean; app: boolean }
 
-function CrispSettings({ crisp, onSave, saving }: { crisp: CrispConf | null; onSave: (body: CrispConf) => void; saving: boolean }) {
-  const [id, setId] = useState(crisp?.id ?? '')
-  const [site, setSite] = useState(crisp?.site ?? true)
-  const [app, setApp] = useState(crisp?.app ?? true)
+/** Identifiant Tawk.to « propriété/widget », retrouvé dans le code complet ou dans le lien direct du chat. */
+const tawkId = (raw: string) => raw.match(/([0-9a-f]{24})\/([A-Za-z0-9]{4,30})/i)?.slice(1, 3).join('/') ?? null
+
+function LiveChatSettings({ conf, onSave, saving }: { conf: LiveChatConf | null; onSave: (body: LiveChatConf) => void; saving: boolean }) {
+  const [raw, setRaw] = useState(conf?.id ?? '')
+  const [site, setSite] = useState(conf?.site ?? true)
+  const [app, setApp] = useState(conf?.app ?? true)
+  const id = tawkId(raw)
   return (
     <form
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault()
-        // Collage du code entier accepté : on garde l'identifiant.
-        const found = id.trim().match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0]
-        onSave({ id: found ?? (id.trim() || null), site, app })
+        onSave({ id: raw.trim() ? (id ?? raw.trim()) : null, site, app })
       }}
     >
-      <Input label={t('Identifiant du site Crisp', 'Crisp website ID')} optional value={id} onChange={(e) => setId(e.target.value)} placeholder="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d" hint={t('Laisse vide pour retirer la bulle partout.', 'Leave empty to remove the bubble everywhere.')} />
+      <Textarea label={t('Code du widget Tawk.to', 'Tawk.to widget code')} optional rows={3} value={raw} onChange={(e) => setRaw(e.target.value)} placeholder="<script> … https://embed.tawk.to/64a1b2c3d4e5f6a7b8c9d0e1/1h2j3k4l5 … </script>" hint={raw.trim() ? (id ? t(`Identifiant trouvé : ${id}`, `ID found: ${id}`) : t('Identifiant introuvable : colle le code complet du widget.', 'ID not found: paste the full widget code.')) : t('Laisse vide pour retirer la bulle partout.', 'Leave empty to remove the bubble everywhere.')} />
       <Switch label={t('Sur le site zurisell.store (visiteurs)', 'On zurisell.store (visitors)')} checked={site} onChange={setSite} />
       <Switch label={t('Dans le tableau de bord (vendeurs)', 'In the dashboard (sellers)')} checked={app} onChange={setApp} />
       <Button type="submit" variant="primary" loading={saving}>
