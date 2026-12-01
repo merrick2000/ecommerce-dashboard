@@ -17,10 +17,11 @@ import { badRequest, notFound } from '../lib/errors'
 import { v } from '../lib/validate'
 import { abandonedCartEmail } from '../services/emails'
 import { sendEmail } from '../services/notify'
+import { type StoreAddress, storeLink } from '../lib/store-url'
 
 const PAGE = 50
 const leadScope = (access: StoreAccess) => (access.productIds ? (access.productIds.length ? inArray(leads.productId, access.productIds) : dsql`false`) : undefined)
-const productUrl = (slug: string, productId: string) => `${env.STOREFRONT_URL.replace(/\/$/, '')}/${slug}/p/${productId}`
+const productUrl = (store: StoreAddress, productId: string) => storeLink(store, `/p/${productId}`)
 
 export const leadRoutes = new Hono<AppEnv>()
   .get('/', requirePermission('orders.view'), v('query', z.object({ q: z.string().max(100).optional(), page: z.coerce.number().int().min(1).default(1), ignored: z.enum(['0', '1']).optional() })), async (c) => {
@@ -55,7 +56,7 @@ export const leadRoutes = new Hono<AppEnv>()
         productId: lead.productId,
         productName,
         price,
-        productUrl: lead.productId ? productUrl(store.slug, lead.productId) : null,
+        productUrl: lead.productId ? productUrl(store, lead.productId) : null,
         reminderCount: lead.reminderCount,
         lastRemindedAt: lead.lastRemindedAt,
         ignoredAt: lead.ignoredAt,
@@ -77,7 +78,7 @@ export const leadRoutes = new Hono<AppEnv>()
     if (!row.lead.productId) throw badRequest('Produit supprimé', 'no_product')
     const step = Math.min(row.lead.reminderCount + 1, 3)
     const en = buyerLang({ phone: row.lead.phone, country: row.lead.country, storeCountry: store.country, storeLocale: store.locale }) === 'en'
-    const mail = abandonedCartEmail({ step, storeName: store.name, name: row.lead.name, product: row.productName ?? (en ? 'your product' : 'votre produit'), url: productUrl(store.slug, row.lead.productId), lang: en ? 'en' : 'fr' })
+    const mail = abandonedCartEmail({ step, storeName: store.name, name: row.lead.name, product: row.productName ?? (en ? 'your product' : 'votre produit'), url: productUrl(store, row.lead.productId), lang: en ? 'en' : 'fr' })
     await sendEmail(row.lead.email, mail.subject, mail.html, { fromName: store.name, replyTo: store.supportEmail })
     await db
       .update(leads)

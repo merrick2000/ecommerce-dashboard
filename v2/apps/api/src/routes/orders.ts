@@ -272,7 +272,7 @@ export const orderRoutes = new Hono<AppEnv>()
       assigneeName,
       allowedTransitions: FULFILLMENT_TRANSITIONS[order.fulfillmentStatus],
       // Produits digitaux : lien client (accès au produit, ou paiement à finaliser) et historique des téléchargements.
-      customerUrl: orderUrl(c.get('store').slug, order.accessToken),
+      customerUrl: orderUrl(c.get('store'), order.accessToken),
       downloads: await db.select({ at: downloads.createdAt, productId: downloads.productId }).from(downloads).where(eq(downloads.orderId, order.id)).orderBy(desc(downloads.createdAt)).limit(50),
     })
   })
@@ -448,10 +448,10 @@ export const orderRoutes = new Hono<AppEnv>()
     if (order.paymentStatus === 'paid') throw badRequest('Cette commande est déjà payée', 'already_paid')
     if (order.paymentMethod === 'cod') throw badRequest('Commande payée à la livraison', 'cod_order')
     const o = (await loadOrder(order.id))!
-    const payUrl = orderUrl(o.store.slug, o.order.accessToken)
+    const payUrl = orderUrl(o.store, o.order.accessToken)
     let emailed = false
     if (c.req.valid('json').email && order.customerEmail) {
-      const mail = customerPaymentReminderEmail({ ...(await emailOrder(o)), payUrl })
+      const mail = customerPaymentReminderEmail({ ...(await emailOrder(o)), payUrl, platform: order.paymentMethod === 'external' ? (order.paymentProvider ?? order.source ?? 'link') : null })
       await sendEmail(order.customerEmail, mail.subject, mail.html, customerMailOpts(o))
       emailed = true
     }

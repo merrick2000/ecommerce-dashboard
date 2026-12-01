@@ -22,6 +22,7 @@ import { markOrderPaid } from './orders'
 import { phoneCountry } from './order-insights'
 import { buyerLang } from '@zuri/shared/lang'
 import { DIAL } from './notify'
+import { type StoreAddress, storeLink } from '../lib/store-url'
 
 export interface PoAccount {
   secretKey: string
@@ -143,9 +144,9 @@ async function loadOrderByToken(token: string) {
   return row
 }
 
-const orderPageUrl = (storeSlug: string, token: string) => `${env.STOREFRONT_URL.replace(/\/$/, '')}/${storeSlug}/order/${token}`
+const orderPageUrl = (store: StoreAddress, token: string) => storeLink(store, `/order/${token}`)
 /** Page de vente (formulaire de commande) du produit : là où revient un client qui abandonne le paiement. */
-const checkoutPageUrl = (storeSlug: string, productId: string) => `${env.STOREFRONT_URL.replace(/\/$/, '')}/${storeSlug}/p/${productId}#commander`
+const checkoutPageUrl = (store: StoreAddress, productId: string) => storeLink(store, `/p/${productId}#commander`)
 
 /**
  * Crée (ou réutilise) la session de paiement d'une commande. Le montant vient de la commande en base.
@@ -208,9 +209,9 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
         },
         // Paiement échoué ou indisponible : bouton « Contacter le vendeur sur WhatsApp » sur la page de paiement.
         support_whatsapp: sellerWhatsapp(store.supportPhone, store.country) ?? undefined,
-        success_url: `${orderPageUrl(store.slug, order.accessToken)}?session={SESSION_ID}`,
+        success_url: `${orderPageUrl(store, order.accessToken)}?session={SESSION_ID}`,
         // Paiement abandonné : retour sur la page de vente du produit, pas sur la commande en attente.
-        cancel_url: mainProduct ? checkoutPageUrl(store.slug, mainProduct) : orderPageUrl(store.slug, order.accessToken),
+        cancel_url: mainProduct ? checkoutPageUrl(store, mainProduct) : orderPageUrl(store, order.accessToken),
         locale: payLocale,
         ...(allowed.length ? { allowed_countries: allowed } : {}),
         ...(s.allowedOperators.length ? { allowed_operators: s.allowedOperators } : {}),

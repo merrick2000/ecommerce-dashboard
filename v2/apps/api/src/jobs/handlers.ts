@@ -15,9 +15,9 @@ import { localMidnight } from '../routes/stats'
 import { sendCapiEvent, sendEmail } from '../services/notify'
 import { notify } from '../services/notifications'
 import { sendAccountNotice, type AccountNotice } from '../services/account'
+import { type StoreAddress, storeLink } from '../lib/store-url'
 
-const storefrontUrl = (slug: string, path = '') => `${env.STOREFRONT_URL.replace(/\/$/, '')}/${slug}${path}`
-export const orderUrl = (slug: string, token: string) => storefrontUrl(slug, `/order/${token}`)
+export const orderUrl = (store: StoreAddress, token: string) => storeLink(store, `/order/${token}`)
 
 export async function loadOrder(orderId: string) {
   const [row] = await db.select({ order: orders, store: stores }).from(orders).innerJoin(stores, eq(stores.id, orders.storeId)).where(eq(orders.id, orderId)).limit(1)
@@ -70,7 +70,7 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
     digital: order.kind === 'digital',
     paymentLabel,
     support: { phone: o.store.supportPhone, email: o.store.supportEmail },
-    trackUrl: orderUrl(o.store.slug, order.accessToken),
+    trackUrl: orderUrl(o.store, order.accessToken),
     etaLabel: zone?.eta ?? null,
     lang: en ? 'en' : 'fr',
   }
@@ -78,7 +78,7 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
 
 /** Email d'accès digital : tout le contenu livré (texte libre, boutons, téléchargements signés). */
 export async function digitalAccessEmail(o: Loaded) {
-  return customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store.slug, o.order.accessToken), delivery: await digitalItems(o.order, 'email'), accessMinutes: DIGITAL_ACCESS_MINUTES, linkDays: EMAIL_LINK_DAYS })
+  return customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store, o.order.accessToken), delivery: await digitalItems(o.order, 'email'), accessMinutes: DIGITAL_ACCESS_MINUTES, linkDays: EMAIL_LINK_DAYS })
 }
 
 /** Email client adapté : accès au produit (digital payé) ou confirmation de commande (physique). */
@@ -126,7 +126,7 @@ async function capiPurchase(o: Loaded, eventName: 'Purchase' | 'Lead' = 'Purchas
     eventName,
     eventId: o.order.eventId,
     eventTime,
-    sourceUrl: o.items[0]?.productId ? storefrontUrl(o.store.slug, `/p/${o.items[0].productId}`) : undefined,
+    sourceUrl: o.items[0]?.productId ? storeLink(o.store, `/p/${o.items[0].productId}`) : undefined,
     value: o.order.total,
     currency: o.order.currency,
     user: {
@@ -256,7 +256,7 @@ export async function handleLeadsRemind() {
       const [code] = await db.select().from(promoCodes).where(and(eq(promoCodes.id, cfg.abandonedCart.promoCodeId), eq(promoCodes.storeId, store.id), eq(promoCodes.isActive, true))).limit(1)
       if (code) promo = { code: code.code, label: code.type === 'percentage' ? `-${code.value}%` : `-${formatMoney(code.value, store.currency)}` }
     }
-    const url = storefrontUrl(store.slug, `/p/${lead.productId}${promo ? `?promo=${encodeURIComponent(promo.code)}` : ''}`)
+    const url = storeLink(store, `/p/${lead.productId}${promo ? `?promo=${encodeURIComponent(promo.code)}` : ''}`)
     const mail = abandonedCartEmail({ step, storeName: store.name, name: lead.name, product: productName, url, promo, lang: buyerLang({ phone: lead.phone, country: lead.country, storeCountry: store.country, storeLocale: store.locale }) })
     await sendEmail(lead.email!, mail.subject, mail.html, { fromName: store.name, replyTo: store.supportEmail })
     const nextDelay = REMINDER_DELAYS_H[step]

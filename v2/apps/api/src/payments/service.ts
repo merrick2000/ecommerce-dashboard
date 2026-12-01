@@ -17,6 +17,7 @@ import { PawaPay } from './providers/pawapay'
 import { PayDunya } from './providers/paydunya'
 import { ROUTING } from './routing'
 import type { HeaderGetter, InitiateResult, PaymentProviderClient, PaymentRequest, ProviderMode } from './types'
+import { type StoreAddress, storeLink } from '../lib/store-url'
 
 type Creds = Partial<Record<ProviderMode, Record<string, string>>>
 const MAX_ATTEMPTS_PER_HOUR = 5
@@ -96,7 +97,7 @@ async function loadPayableOrder(token: string) {
   return { ...row, product: item?.product ?? null }
 }
 
-function buildRequest(order: Order, storeSlug: string, input: { country: string; network: string; phone: string }, account: LoadedAccount, product: Awaited<ReturnType<typeof loadPayableOrder>>['product']): PaymentRequest {
+function buildRequest(order: Order, store: StoreAddress, input: { country: string; network: string; phone: string }, account: LoadedAccount, product: Awaited<ReturnType<typeof loadPayableOrder>>['product']): PaymentRequest {
   const integration = product?.payment.method === 'integration' ? product.payment.integration : null
   return {
     orderId: order.id,
@@ -108,8 +109,8 @@ function buildRequest(order: Order, storeSlug: string, input: { country: string;
     network: input.network,
     customerName: order.customerName,
     customerEmail: order.customerEmail,
-    returnUrl: `${env.STOREFRONT_URL.replace(/\/$/, '')}/${storeSlug}/order/${order.accessToken}`,
-    cancelUrl: product ? `${env.STOREFRONT_URL.replace(/\/$/, '')}/${storeSlug}/p/${product.id}#commander` : undefined,
+    returnUrl: storeLink(store, `/order/${order.accessToken}`),
+    cancelUrl: product ? storeLink(store, `/p/${product.id}#commander`) : undefined,
     webhookUrl: webhookUrl(account.provider, account.webhookToken),
     chariowProductId: integration?.platform === 'chariow' ? integration.productId : null,
     maketouProductId: integration?.platform === 'maketou' ? integration.productId : null,
@@ -128,8 +129,11 @@ export type PublicPaymentResponse =
  * (repli automatique) et limite le nombre de tentatives, l'ancien code permettait
  * de spammer des demandes USSD vers n'importe quel numéro.
  */
-export async function initiatePayment(token: string, input: { country: string; network: string; phone: string }): Promise<PublicPaymentResponse> {
+export async function initiatePayment(token: string, raw: { country: string; network: string; phone?: string }): Promise<PublicPaymentResponse> {
   const { order, store, product } = await loadPayableOrder(token)
+  // Reprise depuis la page commande (paiement sur une plateforme) : le numéro de la commande suffit.
+  const input = { ...raw, phone: raw.phone || order.customerPhone || '' }
+  if (order.paymentMethod !== 'external' && input.phone.length < 6) throw badRequest('Numéro de téléphone requis', 'phone_required')
   if (order.paymentStatus === 'paid') return { status: 'paid' }
   if (order.paymentStatus !== 'pending') throw conflict('Cette commande ne peut plus être payée', 'not_payable')
   if (order.paymentMethod === 'cod') throw badRequest('Cette commande se paie à la livraison', 'cod_order')
@@ -157,7 +161,7 @@ export async function initiatePayment(token: string, input: { country: string; n
 
   const errors: string[] = []
   for (const account of candidates) {
-    const req = buildRequest(order, store.slug, input, account, product)
+    const req = buildRequest(order, store, input, account, product)
     let result: InitiateResult
     try {
       result = await account.client.initiate(req)
@@ -203,7 +207,7 @@ export async function confirmOtp(token: string, otp: string): Promise<PublicPaym
   if (!tx) throw badRequest('Aucun paiement en attente de code', 'no_otp_pending')
   const account = (await loadAccounts(store.id)).find((a) => a.provider === tx.provider)
   if (!account?.client.confirmOtp) throw badRequest('Ce moyen de paiement ne gère pas les codes')
-  const req = buildRequest(order, store.slug, { country: tx.country ?? '', network: tx.network ?? '', phone: tx.phone ?? '' }, account, product)
+  const req = buildRequest(order, store, { country: tx.country ?? '', network: tx.network ?? '', phone: tx.phone ?? '' }, account, product)
   const otpData = ((tx.providerResponse as { otp?: Record<string, unknown> } | null)?.otp ?? {}) as Record<string, unknown>
   const result = await account.client.confirmOtp(req, tx.providerRef ?? '', otp, otpData)
   if (result.status === 'failed') {

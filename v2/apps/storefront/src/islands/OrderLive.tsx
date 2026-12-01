@@ -31,6 +31,7 @@ export interface OrderLiveProps {
   t: OrderStrings
   pt: PayStrings
   gateway?: PaymentGateway
+  externalPayment?: { platform: string | null; url: string | null } | null
 }
 
 /** Produit livré : fichier ou lien, et texte libre du vendeur (HTML nettoyé par le serveur). */
@@ -83,6 +84,20 @@ export default function OrderLive(p: OrderLiveProps) {
       if (timer.current) clearTimeout(timer.current)
     }
   }, [])
+
+  // Paiement sur une plateforme : lien direct (Selar…), sinon session de paiement créée à la demande (Chariow, Maketou).
+  const [extBusy, setExtBusy] = useState(false)
+  const [extError, setExtError] = useState<string | null>(null)
+  const payExternal = async () => {
+    const url = p.externalPayment?.url
+    if (url) return void (location.href = url)
+    setExtBusy(true)
+    setExtError(null)
+    const r = await api<{ status: string; redirectUrl?: string }>(`/orders/${p.token}/pay`, { body: { country: p.storeCountry, network: 'web' }, timeoutMs: 30_000 })
+    if (r.ok && r.data?.status === 'redirect' && r.data.redirectUrl) return void (location.href = r.data.redirectUrl)
+    setExtBusy(false)
+    setExtError(r.error?.error ?? p.pt.failed)
+  }
 
   const download = async () => {
     setDlBusy(true)
@@ -186,10 +201,20 @@ export default function OrderLive(p: OrderLiveProps) {
 
       {pendingOnline && (
         <div class="pending">
-          {!showPay && (
-            <p class="notice" aria-live="polite">
-              {!stalled && <span class="spinner" aria-hidden="true" />} {stalled ? p.pt.stillPending : p.t.waiting}
-            </p>
+          {p.externalPayment ? (
+            <>
+              <p class="notice" aria-live="polite">{p.t.extWaiting.replace('{platform}', platformName(p.externalPayment.platform, p.locale))}</p>
+              <button type="button" class="btn btn-block btn-lg" disabled={extBusy} onClick={payExternal}>
+                {extBusy ? p.t.extPaying : p.t.extPay.replace('{platform}', platformName(p.externalPayment.platform, p.locale))}
+              </button>
+              {extError && <p class="err">{extError}</p>}
+            </>
+          ) : (
+            !showPay && (
+              <p class="notice" aria-live="polite">
+                {!stalled && <span class="spinner" aria-hidden="true" />} {stalled ? p.pt.stillPending : p.t.waiting}
+              </p>
+            )
           )}
           {p.paymentMethod === 'mobile_money' &&
             (showPay ? (
@@ -213,3 +238,6 @@ export default function OrderLive(p: OrderLiveProps) {
     </div>
   )
 }
+
+const PLATFORMS: Record<string, string> = { selar: 'Selar', chariow: 'Chariow', maketou: 'Maketou' }
+const platformName = (k: string | null, locale?: string | null) => (k && PLATFORMS[k]) || (locale?.startsWith('en') ? 'the payment page' : 'la page de paiement')

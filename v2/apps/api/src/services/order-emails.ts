@@ -381,26 +381,39 @@ ${totals(o, o.cod ? t(o, 'À payer à la livraison', 'To pay on delivery') : t(o
 }
 
 /** Paiement en attente ou refusé : lien pour finaliser, envoyé par le vendeur depuis Zuri. */
-export function customerPaymentReminderEmail(o: EmailOrder & { payUrl: string }) {
+const PAY_PLATFORMS: Record<string, string> = { selar: 'Selar', chariow: 'Chariow', maketou: 'Maketou' }
+
+/**
+ * Relance d'une commande pas encore payée. Le moyen de paiement est celui de la commande : Mobile Money,
+ * ou la plateforme du vendeur (Selar, Chariow…), jamais un moyen que le client ne verra pas sur la page.
+ */
+export function customerPaymentReminderEmail(o: EmailOrder & { payUrl: string; platform?: string | null }) {
   const lang = L(o)
   const m = (n: number) => money(n, o.currency, lang)
   const name = first(o.customerName)
+  const platform = o.platform ? (PAY_PLATFORMS[o.platform] ?? null) : null
+  const what = o.items.length === 1 ? `<strong>${escapeHtml(o.items[0]!.name)}</strong>` : t(o, `vos ${o.items.length} articles`, `your ${o.items.length} items`)
+  const via = platform
+    ? t(o, `Le paiement se fait sur <strong>${platform}</strong>, la page de paiement sécurisée de la boutique.`, `Payment is made on <strong>${platform}</strong>, the store’s secure payment page.`)
+    : o.platform
+      ? t(o, 'Le paiement se fait sur la page de paiement sécurisée de la boutique.', 'Payment is made on the store’s secure payment page.')
+      : t(o, 'Vous payez avec votre Mobile Money, directement depuis votre téléphone.', 'You pay with your Mobile Money, right from your phone.')
+  const next = o.digital
+    ? t(o, 'Dès que le paiement est confirmé, vous recevez votre accès par email.', 'As soon as payment is confirmed, you receive your access by email.')
+    : t(o, 'Dès que le paiement est confirmé, la boutique prépare votre commande.', 'As soon as payment is confirmed, the store prepares your order.')
   return {
-    subject: `${t(o, 'Finalisez votre commande', 'Complete your order')} ${o.orderNumber} · ${o.storeName}`,
+    subject: t(o, `${name}, votre commande ${o.orderNumber} vous attend`, `${name}, your order ${o.orderNumber} is waiting`),
     html: layout({
       lang,
       storeName: o.storeName,
       color: o.color,
-      preheader: t(o, `Votre commande vous attend : ${m(o.total)}, paiement par Mobile Money en un instant.`, `Your order is waiting: ${m(o.total)}, pay by Mobile Money in a moment.`),
+      preheader: t(o, `Il ne manque que le paiement de ${m(o.total)} pour finaliser votre commande.`, `Only the ${m(o.total)} payment is missing to complete your order.`),
       inner: `${hero(
-        t(o, `${name}, votre commande vous attend`, `${name}, your order is waiting`),
-        t(
-          o,
-          `Votre paiement de <strong>${m(o.total)}</strong> n’a pas abouti. Vous pouvez le finaliser en un instant par Mobile Money (MTN, Moov, Orange, Wave…).`,
-          `Your payment of <strong>${m(o.total)}</strong> did not go through. You can complete it in a moment by Mobile Money (MTN, Airtel, Orange, M-Pesa…).`,
-        ),
+        t(o, `${name}, il ne reste qu’une étape`, `${name}, just one step left`),
+        t(o, `Votre commande de ${what} est bien enregistrée. Il ne manque que le paiement de <strong>${m(o.total)}</strong>.`, `Your order for ${what} is saved. Only the <strong>${m(o.total)}</strong> payment is missing.`) + `<br>${via}`,
       )}
-<div style="margin:0 0 20px">${btn(o.payUrl, t(o, 'Finaliser mon paiement', 'Complete my payment'), o.color)}</div>
+<div style="margin:0 0 12px">${btn(o.payUrl, platform ? t(o, `Payer sur ${platform}`, `Pay on ${platform}`) : t(o, 'Finaliser mon paiement', 'Complete my payment'), o.color)}</div>
+<p style="margin:0 0 20px;font-size:13px;color:#6b7280">${next}</p>
 ${itemsTable(o, true)}
 ${totals(o, t(o, 'À payer', 'To pay'))}`,
       footer: supportFooter(o),

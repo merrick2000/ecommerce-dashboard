@@ -24,7 +24,7 @@ export const paymentRoutes = new Hono<AppEnv>()
     '/orders/:token/pay',
     rateLimit({ key: 'pay', limit: 10, windowSec: 600 }),
     v('param', tokenParam),
-    v('json', z.object({ country: z.string().length(2).toUpperCase(), network: z.string().min(2).max(20).toLowerCase(), phone: z.string().trim().min(6).max(25) })),
+    v('json', z.object({ country: z.string().length(2).toUpperCase(), network: z.string().min(2).max(20).toLowerCase(), phone: z.string().trim().min(6).max(25).optional() })),
     async (c) => c.json(await initiatePayment(c.req.valid('param').token, c.req.valid('json'))),
   )
   .post('/orders/:token/otp', rateLimit({ key: 'otp', limit: 10, windowSec: 600 }), v('param', tokenParam), v('json', z.object({ otp: z.string().trim().min(3).max(12) })), async (c) =>
