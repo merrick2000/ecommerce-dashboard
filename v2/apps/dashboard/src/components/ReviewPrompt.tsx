@@ -13,7 +13,7 @@ import { t } from '@/lib/i18n'
 export function ReviewPrompt() {
   const qc = useQueryClient()
   const toast = useToast()
-  const { data } = useQuery({ queryKey: ['seller-review'], queryFn: () => api.get<{ ask: boolean }>('/reviews'), staleTime: 10 * 60_000 })
+  const { data } = useQuery({ queryKey: ['seller-review'], queryFn: () => api.get<{ ask: boolean; addWord?: boolean }>('/reviews'), staleTime: 10 * 60_000 })
   const [score, setScore] = useState<number | null>(null)
   const [comment, setComment] = useState('')
   const [consent, setConsent] = useState(true)
@@ -29,6 +29,9 @@ export function ReviewPrompt() {
   })
   const dismiss = useMutation({ mutationFn: () => api.post('/reviews/dismiss'), onSuccess: () => void qc.setQueryData(['seller-review'], { ask: false }) })
 
+  const sentConsent = score != null && score >= 7 && consent
+  // Avis positif envoyé sans texte (maintenant ou avant) : on propose d'ajouter un mot, sans obligation.
+  if ((done && sentConsent && !comment.trim()) || (!done && data?.addWord)) return <AddWord />
   if (done)
     return (
       <div className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
@@ -90,6 +93,55 @@ export function ReviewPrompt() {
           </Button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** « Un mot pour les autres vendeurs ? » : proposé une seule fois après un avis positif sans texte. */
+function AddWord() {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState<'word' | 'skip' | null>(null)
+  const send = useMutation({
+    mutationFn: (comment: string) => api.post('/reviews/word', { comment }),
+    onSuccess: (_r, comment) => {
+      setSent(comment ? 'word' : 'skip')
+      qc.setQueryData(['seller-review'], { ask: false, addWord: false })
+    },
+    onError: (e) => toast.error(e),
+  })
+  if (sent === 'skip') return null
+  if (sent === 'word')
+    return (
+      <div className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
+        <p className="font-semibold">{t('Merci beaucoup.', 'Thank you so much.')}</p>
+        <p className="mt-0.5 text-muted">{t('Votre témoignage apparaîtra bientôt sur zurisell.store, avec le lien de votre boutique.', 'Your testimonial will soon appear on zurisell.store, with your store link.')}</p>
+      </div>
+    )
+  return (
+    <div className="mb-4 rounded-xl border border-accent/30 bg-accent/5 p-4">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Heart className="size-4 text-accent" /> {t('Merci pour votre note. Un mot pour les autres vendeurs ?', 'Thanks for your score. A word for other sellers?')}
+      </p>
+      <p className="mt-1 text-[13px] text-muted">{t('Avec une ou deux phrases, votre témoignage peut apparaître sur zurisell.store avec le lien de votre boutique : de la visibilité en plus pour vous.', 'With one or two sentences, your testimonial can appear on zurisell.store with your store link: extra visibility for you.')}</p>
+      <Textarea
+        wrapClass="mt-3"
+        aria-label={t('Votre témoignage', 'Your testimonial')}
+        rows={3}
+        maxLength={1000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={t('Ex. Je reçois mes commandes sur mon téléphone et mon équipe confirme tout de suite.', 'E.g. I get my orders on my phone and my team confirms them right away.')}
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="primary" disabled={text.trim().length < 10} loading={send.isPending && !!text} onClick={() => send.mutate(text.trim())}>
+          {t('Envoyer', 'Send')}
+        </Button>
+        <Button variant="ghost" disabled={send.isPending} onClick={() => send.mutate('')}>
+          {t('Non merci', 'No thanks')}
+        </Button>
+      </div>
     </div>
   )
 }

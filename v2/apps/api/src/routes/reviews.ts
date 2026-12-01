@@ -28,7 +28,8 @@ export const reviewRoutes = new Hono<AppEnv>()
     const user = c.get('user')
     const [review] = await db.select().from(sellerReviews).where(eq(sellerReviews.userId, user.id)).limit(1)
     // Déjà répondu ou écarté : on ne repose pas la question.
-    if (review) return c.json({ ask: false, review })
+    // Note positive, accord donné, mais aucun texte : on propose une fois d'ajouter un mot (texte vide = « non merci »).
+    if (review) return c.json({ ask: false, review, addWord: review.consent && (review.score ?? 0) >= 7 && review.comment == null && review.status === 'private' })
     return c.json({ ask: (await eligible(user.id)).ok, review: null })
   })
   .post(
@@ -67,6 +68,18 @@ export const reviewRoutes = new Hono<AppEnv>()
       return c.json({ ok: true, status: values.status })
     },
   )
+  /** Mot ajouté après coup à un avis positif (ou refus : texte vide, on ne redemande plus). */
+  .post('/word', v('json', z.object({ comment: z.string().trim().max(1000) })), async (c) => {
+    const user = c.get('user')
+    const { comment } = c.req.valid('json')
+    const [r] = await db.select().from(sellerReviews).where(eq(sellerReviews.userId, user.id)).limit(1)
+    if (!r || r.comment != null || r.status !== 'private') return c.json({ ok: true, status: r?.status ?? null })
+    const publishable = r.consent && (r.score ?? 0) >= 7 && comment.length >= 10
+    const status = publishable ? 'pending' : 'private'
+    await db.update(sellerReviews).set({ comment, status, updatedAt: new Date() }).where(eq(sellerReviews.id, r.id))
+    if (publishable) await enqueue('admin.notify', { title: `Témoignage à valider (${r.score}/10)`, body: `${user.name} : ${comment.slice(0, 120)}`, path: '/admin/reviews', tag: `review-${user.id}` })
+    return c.json({ ok: true, status })
+  })
   /** « Plus tard » : la question n'est plus posée. */
   .post('/dismiss', async (c) => {
     const user = c.get('user')

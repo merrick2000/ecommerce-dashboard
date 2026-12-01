@@ -266,6 +266,15 @@ describe('avis des vendeurs', () => {
     const id = (await admin.get('/api/admin/reviews')).body.data.find((x: { name: string }) => x.name === 'Awa Koné').id
     await seller.post('/api/reviews', { score: 9, comment: 'Très bon outil pour mon équipe de closers.', consent: false })
     expect((await admin.patch(`/api/admin/reviews/${id}`, { status: 'approved' })).status).toBe(400)
+    // Accord donné sans texte : un mot est proposé une seule fois, puis passe en validation.
+    await seller.post('/api/reviews', { score: 10, consent: true })
+    expect((await seller.get('/api/reviews')).body.addWord).toBe(true)
+    expect((await seller.post('/api/reviews/word', { comment: 'Je vends plus depuis que mes clients paient à la livraison.' })).body.status).toBe('pending')
+    expect((await seller.get('/api/reviews')).body.addWord).toBe(false)
+    // « Non merci » : on ne redemande plus.
+    await seller.post('/api/reviews', { score: 9, consent: true })
+    await seller.post('/api/reviews/word', { comment: '' })
+    expect((await seller.get('/api/reviews')).body.addWord).toBe(false)
   })
 })
 
