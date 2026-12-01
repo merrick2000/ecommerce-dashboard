@@ -4,7 +4,7 @@ import { Check, MessageSquareQuote, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, EmptyState, ErrorState, ListSkeleton, Segmented } from '@/components/ui'
+import { Badge, Button, EmptyState, ErrorState, ListSkeleton, Segmented, Textarea } from '@/components/ui'
 import { api } from '@/lib/api'
 import { lmap, t } from '@/lib/i18n'
 import { fdate } from './shared'
@@ -36,10 +36,12 @@ export default function AdminReviews() {
   const qc = useQueryClient()
   const toast = useToast()
   const [status, setStatus] = useState<'all' | 'pending' | 'approved'>('all')
+  const [writing, setWriting] = useState<{ id: number; text: string } | null>(null)
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['admin', 'reviews', status], queryFn: () => api.get<{ nps: number | null; answers: number; pending: number; data: Review[] }>('/admin/reviews', { status }) })
   const mark = useMutation({
-    mutationFn: (v: { id: number; status: 'approved' | 'rejected' }) => api.patch(`/admin/reviews/${v.id}`, { status: v.status }),
+    mutationFn: (v: { id: number; status: 'approved' | 'rejected'; comment?: string }) => api.patch(`/admin/reviews/${v.id}`, { status: v.status, comment: v.comment }),
     onSuccess: (_r, v) => {
+      setWriting(null)
       toast.success(v.status === 'approved' ? t('Témoignage publié sur le site', 'Testimonial published on the site') : t('Témoignage refusé', 'Testimonial rejected'))
       void qc.invalidateQueries({ queryKey: ['admin', 'reviews'] })
       void qc.invalidateQueries({ queryKey: ['admin', 'overview'] })
@@ -94,6 +96,36 @@ export default function AdminReviews() {
               </div>
               {r.comment && <p className="mt-2 text-sm whitespace-pre-wrap">« {r.comment} »</p>}
               <p className="mt-1 text-[13px] text-muted">{[r.publishName, r.publishRole, r.storeUrl].filter(Boolean).join(' · ')}</p>
+              {r.consent && !r.comment && r.status !== 'rejected' && (
+                <div className="mt-3 border-t border-line pt-3">
+                  {writing?.id === r.id ? (
+                    <div className="space-y-2">
+                      <Textarea
+                        label={t('Texte du témoignage', 'Testimonial text')}
+                        hint={t('Écrivez les mots du vendeur (par exemple ce qu’il vous a dit sur WhatsApp), et faites-lui valider avant de publier.', 'Write the seller’s own words (for example what they told you on WhatsApp) and have them approve it before publishing.')}
+                        value={writing.text}
+                        maxLength={1000}
+                        onChange={(e) => setWriting({ id: r.id, text: e.target.value })}
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="primary" disabled={writing.text.trim().length < 10 || mark.isPending} onClick={() => mark.mutate({ id: r.id, status: 'approved', comment: writing.text.trim() })}>
+                          <Check className="size-3.5" /> {t('Publier sur le site', 'Publish on the site')}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setWriting(null)}>
+                          {t('Annuler', 'Cancel')}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[13px] text-muted">{t('Le vendeur accepte d’être cité mais n’a rien écrit : il faut un texte pour l’afficher sur le site.', 'The seller agreed to be quoted but wrote nothing: a text is needed to show it on the site.')}</p>
+                      <Button size="sm" variant="secondary" onClick={() => setWriting({ id: r.id, text: '' })}>
+                        <MessageSquareQuote className="size-3.5" /> {t('Ajouter son texte', 'Add their text')}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
               {r.consent && r.comment && (
                 <div className="mt-3 flex gap-2 border-t border-line pt-3">
                   {r.status !== 'approved' && (
