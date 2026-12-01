@@ -37,11 +37,12 @@ export function buildFrom(mailFrom: string, fromName?: string | null, localPart?
   return `"${name}" <${address}>`
 }
 
-export async function sendEmail(to: string, subject: string, html: string, opts: EmailOptions = {}): Promise<void> {
+/** Renvoie false si Resend refuse l'envoi (adresse invalide…), true sinon. */
+export async function sendEmail(to: string, subject: string, html: string, opts: EmailOptions = {}): Promise<boolean> {
   const from = buildFrom(env.MAIL_FROM, opts.fromName, opts.localPart)
   if (!env.RESEND_API_KEY) {
     console.info(`[mail:dev] ${from} → ${to} | ${subject}`)
-    return
+    return true
   }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -52,6 +53,7 @@ export async function sendEmail(to: string, subject: string, html: string, opts:
   // 4xx (adresse invalide…) : inutile de réessayer. 5xx : on laisse pg-boss réessayer.
   if (res.status >= 500) throw new Error(`Resend ${res.status}`)
   if (!res.ok) console.warn(`[mail] refusé ${res.status}: ${await res.text()}`)
+  return res.ok
 }
 
 export interface CapiEvent {

@@ -1,10 +1,10 @@
 /** Super admin : messages reçus par la page contact du site (zurisell.store/contact). */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Mail, MessageCircle, RotateCcw, Search } from 'lucide-react'
+import { Check, Mail, MessageCircle, RotateCcw, Search, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, buttonClass, EmptyState, ErrorState, Input, ListSkeleton, Segmented } from '@/components/ui'
+import { Badge, Button, buttonClass, EmptyState, ErrorState, Input, ListSkeleton, Segmented, Textarea } from '@/components/ui'
 import { useDebounced } from '@/hooks/useDebounced'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
@@ -21,8 +21,45 @@ interface Message {
   status: 'new' | 'done'
   source: 'form' | 'email'
   handledAt: string | null
+  replies: { at: string; body: string; by: string }[]
   createdAt: string
   userId: number | null
+}
+
+/** Réponse envoyée par Zuri depuis contact@zurisell.store (le client voit cette adresse, pas ton Gmail). */
+function ReplyBox({ m, onDone }: { m: Message; onDone: () => void }) {
+  const toast = useToast()
+  const [body, setBody] = useState('')
+  const send = useMutation({
+    mutationFn: () => api.post(`/admin/messages/${m.id}/reply`, { body: body.trim() }),
+    onSuccess: () => {
+      toast.success(t('Réponse envoyée depuis contact@zurisell.store', 'Reply sent from contact@zurisell.store'))
+      setBody('')
+      onDone()
+    },
+    onError: (e) => toast.error(e),
+  })
+  return (
+    <form
+      className="mt-3 space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (body.trim().length >= 2) send.mutate()
+      }}
+    >
+      <Textarea
+        label={t('Ta réponse', 'Your reply')}
+        rows={4}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        placeholder={m.lang === 'en' ? 'Hello, thanks for your message…' : 'Bonjour, merci pour votre message…'}
+        hint={t(`Envoyée à ${m.email} depuis contact@zurisell.store, avec son message cité en dessous. Sa réponse arrivera sur contact@zurisell.store.`, `Sent to ${m.email} from contact@zurisell.store, with their message quoted below. Their reply will arrive at contact@zurisell.store.`)}
+      />
+      <Button type="submit" size="sm" variant="primary" loading={send.isPending} disabled={body.trim().length < 2}>
+        <Send className="size-3.5" /> {t('Envoyer la réponse', 'Send reply')}
+      </Button>
+    </form>
+  )
 }
 
 export default function AdminMessages() {
@@ -30,6 +67,7 @@ export default function AdminMessages() {
   const toast = useToast()
   const [status, setStatus] = useState<'new' | 'done' | 'all'>('new')
   const [search, setSearch] = useState('')
+  const [openReply, setOpenReply] = useState<number | null>(null)
   const q = useDebounced(search.trim(), 300)
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ['admin', 'messages', status, q],
@@ -101,10 +139,21 @@ export default function AdminMessages() {
                   </span>
                 </div>
                 <p className="mt-3 text-sm whitespace-pre-wrap">{m.message}</p>
+                {m.replies?.map((r) => (
+                  <div key={r.at} className="mt-3 rounded-lg border-l-2 border-accent bg-surface-2 px-3 py-2">
+                    <p className="text-[12px] text-muted">
+                      {t('Réponse de', 'Reply by')} {r.by} · {fdate(r.at, true)}
+                    </p>
+                    <p className="mt-1 text-sm whitespace-pre-wrap">{r.body}</p>
+                  </div>
+                ))}
+                {openReply === m.id && <ReplyBox m={m} onDone={() => (setOpenReply(null), void qc.invalidateQueries({ queryKey: ['admin', 'messages'] }), void qc.invalidateQueries({ queryKey: ['admin', 'overview'] }))} />}
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
-                  <a className={buttonClass('secondary', 'sm')} href={`mailto:${m.email}?subject=${encodeURIComponent('Re: votre message à Zuri')}`}>
-                    <Mail className="size-3.5" /> {t('Répondre par email', 'Reply by email')}
-                  </a>
+                  {openReply !== m.id && (
+                    <Button size="sm" variant="primary" onClick={() => setOpenReply(m.id)}>
+                      <Mail className="size-3.5" /> {m.replies?.length ? t('Répondre encore', 'Reply again') : t('Répondre', 'Reply')}
+                    </Button>
+                  )}
                   {m.source === 'email' && data.mailboxUrl && (
                     <a className={buttonClass('secondary', 'sm')} href={data.mailboxUrl} target="_blank" rel="noopener">
                       <Mail className="size-3.5" /> {t('Ouvrir la boîte mail', 'Open the mailbox')}
@@ -116,7 +165,7 @@ export default function AdminMessages() {
                     </a>
                   )}
                   {m.status === 'new' ? (
-                    <Button size="sm" variant="primary" onClick={() => mark.mutate({ id: m.id, status: 'done' })}>
+                    <Button size="sm" variant="secondary" onClick={() => mark.mutate({ id: m.id, status: 'done' })}>
                       <Check className="size-3.5" /> {t('Marquer traité', 'Mark as handled')}
                     </Button>
                   ) : (

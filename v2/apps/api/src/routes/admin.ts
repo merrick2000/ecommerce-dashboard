@@ -26,6 +26,8 @@ import { v } from '../lib/validate'
 import { extendSubscription } from '../services/billing'
 import { getSetting, planNow, setSetting } from '../services/platform'
 import { env } from '../lib/env'
+import { escapeHtml } from '../lib/sanitize'
+import { sendEmail } from '../services/notify'
 import { resetFirecrawlKeyCache } from '../services/page-fetch'
 import { platformPo, po, PoError } from '../services/po'
 import { decrypt, decryptJson, encrypt, encryptJson } from '../lib/crypto'
@@ -442,6 +444,32 @@ export const adminRoutes = new Hono<AppEnv>()
   .patch('/messages/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ status: z.enum(['new', 'done']) })), async (c) => {
     const { status } = c.req.valid('json')
     await db.update(contactMessages).set({ status, handledAt: status === 'done' ? new Date() : null }).where(eq(contactMessages.id, c.req.valid('param').id))
+    return c.json({ ok: true })
+  })
+  /**
+   * Réponse à un message depuis le super admin : envoyée par Resend au nom de l'adresse de contact
+   * (contact@zurisell.store), le message d'origine cité en dessous. Les réponses du client reviennent sur
+   * cette adresse. La réponse est gardée dans la fiche, qui passe en « traité ».
+   */
+  .post('/messages/:id/reply', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ body: z.string().trim().min(2, 'Réponse trop courte').max(10_000) })), async (c) => {
+    const [m] = await db.select().from(contactMessages).where(eq(contactMessages.id, c.req.valid('param').id)).limit(1)
+    if (!m) throw new HttpError(404, 'Message introuvable', 'not_found')
+    const { body } = c.req.valid('json')
+    const { contactInfo } = await import('./site')
+    const { layout } = await import('../services/emails')
+    const contact = (await contactInfo()).email
+    const mailDomain = (env.MAIL_FROM.match(/<([^>]+)>/)?.[1] ?? env.MAIL_FROM).split('@')[1]?.trim().toLowerCase()
+    const [local, domain] = contact.toLowerCase().split('@')
+    const en = m.lang === 'en'
+    const quote = `<p style="margin-top:24px;color:#71717a;font-size:13px">${en ? `On ${m.createdAt.toISOString().slice(0, 10)}, you wrote:` : `Le ${m.createdAt.toISOString().slice(0, 10)}, vous avez écrit :`}</p>
+<blockquote style="margin:0;padding:8px 12px;border-left:3px solid #e4e4e7;color:#52525b;white-space:pre-wrap">${escapeHtml(m.message.slice(0, 4000))}</blockquote>`
+    const ok = await sendEmail(m.email, en ? 'Re: your message to Zuri' : 'Re: votre message à Zuri', layout('Zuri', `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>${quote}`, undefined, en ? 'en' : 'fr'), { fromName: 'Zuri', localPart: domain === mailDomain ? local : 'contact', replyTo: contact })
+    if (!ok) throw new HttpError(502, 'L’email n’a pas pu partir (adresse du client refusée). Réessaie ou réponds par WhatsApp.', 'send_failed')
+    const by = c.get('user').name || c.get('user').email
+    await db
+      .update(contactMessages)
+      .set({ replies: dsql`${contactMessages.replies} || ${JSON.stringify([{ at: new Date().toISOString(), body, by }])}::jsonb`, status: 'done', handledAt: new Date() })
+      .where(eq(contactMessages.id, m.id))
     return c.json({ ok: true })
   })
   /** Payment Orchestrator de la plateforme : test de la clé (GET /ping). */

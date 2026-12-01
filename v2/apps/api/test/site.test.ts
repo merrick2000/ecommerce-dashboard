@@ -56,8 +56,23 @@ describe('page contact', () => {
     expect((await admin.get('/api/admin/messages')).body.data).toHaveLength(0)
     expect((await admin.get('/api/admin/messages?status=done')).body.data).toHaveLength(1)
     expect((await admin.get('/api/admin/overview')).body.newMessages).toBe(0)
+    // Réponse depuis le super admin : gardée dans la fiche, qui reste traitée.
+    const id = list.body.data[0].id
+    expect((await admin.post(`/api/admin/messages/${id}/reply`, { body: 'x' })).status).toBe(422)
+    expect((await admin.post(`/api/admin/messages/${id}/reply`, { body: 'Bonjour Koffi, bienvenue !' })).status).toBe(200)
+    const done = (await admin.get('/api/admin/messages?status=done')).body.data[0]
+    expect(done.replies).toHaveLength(1)
+    expect(done.replies[0]).toMatchObject({ body: 'Bonjour Koffi, bienvenue !' })
+    expect((await admin.post('/api/admin/messages/999999/reply', { body: 'Bonjour' })).status).toBe(404)
+    // Chat Crisp : identifiant validé, exposé avec ses emplacements.
+    expect((await admin.put('/api/admin/settings', { crisp: { id: 'pas-bon', site: true, app: true } })).status).toBe(422)
+    expect((await admin.put('/api/admin/settings', { crisp: { id: '1A2B3C4D-5e6f-7a8b-9c0d-1e2f3a4b5c6d', site: true, app: false } })).status).toBe(200)
+    expect((await visitor.get('/api/v1/platform/contact')).body.crisp).toEqual({ id: '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d', site: true, app: false })
+    await admin.put('/api/admin/settings', { crisp: { id: null, site: true, app: true } })
+    expect((await visitor.get('/api/v1/platform/contact')).body.crisp).toBeNull()
     // Réservé au super admin.
     expect((await visitor.get('/api/admin/messages')).status).toBe(401)
+    expect((await visitor.post(`/api/admin/messages/${id}/reply`, { body: 'Bonjour' })).status).toBe(401)
   })
 })
 

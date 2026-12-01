@@ -918,6 +918,8 @@ export const contactMessages = pgTable(
     /** new | done */
     status: varchar('status', { length: 10 }).notNull().default('new'),
     handledAt: ts('handled_at'),
+    /** Réponses envoyées depuis le super admin (de contact@zurisell.store). */
+    replies: jsonb('replies').$type<{ at: string; body: string; by: string }[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [index('contact_messages_status_idx').on(t.status, t.createdAt)],
