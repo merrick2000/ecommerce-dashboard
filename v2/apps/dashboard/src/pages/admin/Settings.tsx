@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BillingPromo } from '@zuri/shared'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
+import { CopyButton } from '../settings/PaymentsSettings'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, ErrorState, Input, Select, Skeleton, Switch, Textarea } from '@/components/ui'
+import { Badge, Button, Card, cx, ErrorState, Input, Select, Skeleton, Switch, Textarea } from '@/components/ui'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { LAST_STORE_KEY, writeLocal } from '@/lib/storage'
@@ -11,7 +13,6 @@ import { fdate, fmt } from './shared'
 interface PlatformSettings {
   paymentsOnline: boolean
   billingEnabled: boolean
-  billingAccount: { storeId?: string } | null
   urlImport: boolean
   cartEnabled: boolean
   cartEnv: boolean
@@ -32,7 +33,6 @@ export default function AdminSettings() {
   const put = (body: unknown, msg: string) => save.mutate(body, { onSuccess: () => (toast.success(msg), void qc.invalidateQueries({ queryKey: ['admin', 'settings'] })), onError: (e) => toast.error(e) })
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (isPending) return <Skeleton className="h-96 rounded-xl" />
-  const billingStore = data.myStores.find((s) => s.id === data.billingAccount?.storeId)
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t('Réglages de la plateforme', 'Platform settings')}</h1>
@@ -55,8 +55,13 @@ export default function AdminSettings() {
       >
         <ClaritySettings clarity={data.contact.clarity} onSave={(body) => put(body, t('Clarity enregistré', 'Clarity saved'))} saving={save.isPending} />
       </Card>
-      <Card collapsible title={t('Payment Orchestrator de la plateforme', 'Platform Payment Orchestrator')} description={t('Ton compte payment.zurisell.store : il encaisse les abonnements Zuri et les ventes de tes propres boutiques. Jamais celles des autres vendeurs (ils connectent leur propre compte).', 'Your payment.zurisell.store account: it collects Zuri subscriptions and sales from your own stores. Never other sellers’ sales (they connect their own account).')}>
-        <PoPlatform po={data.po} onSave={(body, msg) => put(body, msg)} />
+      <Card
+        collapsible
+        title={t('Encaissement des abonnements', 'Subscription payments')}
+        summary={!data.po.configured ? t('Non configuré', 'Not set up') : !data.po.webhookSecretSet ? t('Secret de webhook manquant', 'Webhook secret missing') : !data.po.livemode ? t('Mode test', 'Test mode') : data.billingEnabled ? t('En production, ouvert à tous', 'Live, open to all') : t('En production, réservé', 'Live, restricted')}
+        description={t('Les vendeurs paient leur formule par Mobile Money sur ton compte payment.zurisell.store. Il encaisse aussi les ventes de tes propres boutiques, jamais celles des autres vendeurs.', 'Sellers pay their plan by Mobile Money to your payment.zurisell.store account. It also collects sales from your own stores, never other sellers’ sales.')}
+      >
+        <PoPlatform po={data.po} billingEnabled={data.billingEnabled} onSave={(body, msg) => put(body, msg)} />
       </Card>
       <Card collapsible title={t('Offre sur les formules', 'Plan offer')} description={t('Réduction appliquée au paiement des abonnements, affichée sur la page Abonnement, le tableau de bord des vendeurs, le site (tarifs et bandeau) et les emails de relance.', 'Discount applied to subscription payments, shown on the Subscription page, the seller dashboard, the site (pricing and banner) and reminder emails.')}>
         <PromoForm promo={data.billingPromo} billingOpen={data.billingEnabled} onSave={(billingPromo, msg) => put({ billingPromo }, msg)} />
@@ -64,7 +69,6 @@ export default function AdminSettings() {
       <Card collapsible title={t('Ouverture des paiements', 'Payments access')} description={t('Tant que c’est désactivé, seules tes boutiques (et les comptes que tu autorises dans leur fiche) encaissent en ligne. Les autres vendeurs restent en paiement à la livraison.', 'While this is off, only your stores (and the accounts you allow on their page) collect payments online. Other sellers stay on cash on delivery.')}>
         <div className="space-y-3">
           <Switch label={t('Paiement en ligne (Payment Orchestrator, Mobile Money) ouvert à tous les vendeurs', 'Online payment (Payment Orchestrator, Mobile Money) open to all sellers')} checked={data.paymentsOnline} onChange={(v) => put({ paymentsOnline: v }, v ? t('Paiements en ligne ouverts à tous', 'Online payments open to all') : t('Paiements en ligne réservés', 'Online payments restricted'))} />
-          <Switch label={t('Paiement des abonnements ouvert à tous', 'Subscription payment open to all')} checked={data.billingEnabled} onChange={(v) => put({ billingEnabled: v }, v ? t('Abonnements payants ouverts', 'Paid subscriptions open') : t('Abonnements payants réservés', 'Paid subscriptions restricted'))} />
         </div>
       </Card>
       <Card collapsible title={t('Import de produit par lien', 'Product import by link')} description={t('Lecture des pages produit protégées (AliExpress, Amazon…) avec un navigateur distant Firecrawl, puis IA. Chaque import consomme des crédits Firecrawl : tant que c’est fermé, seuls toi et les comptes que tu autorises (fiche du compte) le voient.', 'Reads protected product pages (AliExpress, Amazon…) with a remote Firecrawl browser, then AI. Each import uses Firecrawl credits: while it is closed, only you and the accounts you allow (account page) see it.')}>
@@ -85,27 +89,6 @@ export default function AdminSettings() {
           description={data.cartEnv ? t('Ouvert par la variable CART_ENABLED du serveur.', 'Opened by the server CART_ENABLED variable.') : undefined}
           onChange={(v) => put({ cartEnabled: v }, v ? t('Panier ouvert à tous', 'Cart open to all') : t('Panier réservé', 'Cart restricted'))}
         />
-      </Card>
-      <Card collapsible title={t('Compte d’encaissement des abonnements', 'Subscription collection account')} description={t('Les abonnements sont payés sur les comptes FedaPay, FeexPay ou pawaPay connectés à cette boutique (Paramètres, Paiements).', 'Subscriptions are paid to the FedaPay, FeexPay or pawaPay accounts connected to this store (Settings, Payments).')}>
-        <Select
-          label={t('Boutique qui encaisse', 'Collecting store')}
-          value={data.billingAccount?.storeId ?? ''}
-          onChange={(e) => put({ billingStoreId: e.target.value || null }, t('Compte d’encaissement enregistré', 'Collection account saved'))}
-          options={[{ value: '', label: t('Aucune (paiement désactivé)', 'None (payment off)') }, ...data.myStores.map((s) => ({ value: s.id, label: s.name }))]}
-        />
-        {billingStore && (
-          <div className="mt-3 flex flex-wrap gap-2 text-sm">
-            {billingStore.accounts.length === 0 ? (
-              <span className="text-red-600">{t('Aucun compte FedaPay, FeexPay ou pawaPay connecté sur cette boutique.', 'No FedaPay, FeexPay or pawaPay account connected on this store.')}</span>
-            ) : (
-              billingStore.accounts.map((a) => (
-                <Badge key={a.provider} tone={a.enabled ? 'green' : 'neutral'}>
-                  {a.provider} · {a.mode === 'live' ? t('réel', 'live') : 'test'}
-                </Badge>
-              ))
-            )}
-          </div>
-        )}
       </Card>
       <Card collapsible title={t('Derniers paiements d’abonnement', 'Latest subscription payments')}>
         {payments.data?.length ? (
@@ -231,69 +214,113 @@ function FirecrawlKey({ firecrawl, onSave }: { firecrawl: PlatformSettings['fire
 }
 
 /** Clés du compte Payment Orchestrator de la plateforme (chiffrées en base, prioritaires sur les variables d'environnement). */
-function PoPlatform({ po, onSave }: { po: PlatformSettings['po']; onSave: (body: unknown, msg: string) => void }) {
+function Step({ n, done, title, children }: { n: number; done: boolean; title: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className={cx('mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold', done ? 'bg-emerald-600 text-white' : 'bg-surface-2 text-muted')} aria-hidden>
+        {done ? <Check className="size-3.5" /> : n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">
+          {title} {done && <span className="sr-only">({t('fait', 'done')})</span>}
+        </p>
+        <div className="mt-1.5">{children}</div>
+      </div>
+    </li>
+  )
+}
+
+function PoPlatform({ po, billingEnabled, onSave }: { po: PlatformSettings['po']; billingEnabled: boolean; onSave: (body: unknown, msg: string) => void }) {
   const [secretKey, setSecretKey] = useState('')
   const [webhookSecret, setWebhookSecret] = useState('')
-  const [test, setTest] = useState<string | null>(null)
+  const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
+  const [testing, setTesting] = useState(false)
+  const runTest = async () => {
+    setTesting(true)
+    const r = await api.post<{ ok: boolean; merchant?: { name: string }; livemode?: boolean; error?: string }>('/admin/po/test').catch((e) => ({ ok: false, error: String(e) }) as { ok: false; error: string })
+    setTesting(false)
+    setTest(r.ok ? { ok: true, text: t(`Connecté à « ${r.merchant?.name} » (${r.livemode ? 'production' : 'test'})`, `Connected to "${r.merchant?.name}" (${r.livemode ? 'live' : 'test'})`) } : { ok: false, text: t(`Échec : ${r.error}`, `Failed: ${r.error}`) })
+  }
+  const ready = po.configured && po.webhookSecretSet && po.livemode
   return (
-    <div className="space-y-3">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
-        {po.configured ? (
-          <>
-            <Badge tone="green">{t('configuré', 'configured')}</Badge>
-            <Badge tone={po.livemode ? 'blue' : 'amber'}>{po.livemode ? 'production' : 'test'}</Badge>
-            <code className="text-[12px]">{po.hint}</code>
-            <span className="text-[12px] text-muted">({po.source === 'admin' ? t('enregistré ici', 'saved here') : t('variable d’environnement', 'environment variable')})</span>
-            {!po.webhookSecretSet && <Badge tone="amber">{t('secret de webhook manquant', 'webhook secret missing')}</Badge>}
-          </>
-        ) : (
-          <Badge tone="amber">{t('non configuré : abonnements payés par l’ancien moyen', 'not configured: subscriptions paid the old way')}</Badge>
-        )}
-      </p>
-      <form
-        className="grid gap-2 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const body: Record<string, string> = {}
-          if (secretKey.trim()) body.poSecretKey = secretKey.trim()
-          if (webhookSecret.trim()) body.poWebhookSecret = webhookSecret.trim()
-          if (!Object.keys(body).length) return
-          onSave(body, t('Compte Payment Orchestrator enregistré', 'Payment Orchestrator account saved'))
-          setSecretKey('')
-          setWebhookSecret('')
-        }}
-      >
-        <Input label={t('Clé secrète', 'Secret key')} placeholder={t('sk_test_… puis sk_live_…', 'sk_test_… then sk_live_…')} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
-        <Input label={t('Secret de webhook', 'Webhook secret')} placeholder="whsec_…" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <Button type="submit" variant="primary" disabled={!secretKey.trim() && !webhookSecret.trim()}>
-            {t('Enregistrer', 'Save')}
-          </Button>
-          <Button
-            type="button"
-            disabled={!po.configured}
-            onClick={async () => {
-              setTest('…')
-              const r = await api.post<{ ok: boolean; merchant?: { name: string }; livemode?: boolean; error?: string }>('/admin/po/test').catch((e) => ({ ok: false, error: String(e) }) as { ok: false; error: string })
-              setTest(r.ok ? t(`Connecté à « ${r.merchant?.name} » (${r.livemode ? 'production' : 'test'})`, `Connected to "${r.merchant?.name}" (${r.livemode ? 'production' : 'test'})`) : t(`Échec : ${r.error}`, `Failed: ${r.error}`))
+    <div className="space-y-4">
+      <div className={cx('rounded-lg border p-3 text-sm', ready ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200')}>
+        {!po.configured
+          ? t('Pas encore branché : les vendeurs ne peuvent pas payer leur formule. Suis les étapes ci-dessous.', 'Not connected yet: sellers cannot pay for their plan. Follow the steps below.')
+          : !po.webhookSecretSet
+            ? t('Presque prêt : sans le secret de webhook, un paiement réussi peut mettre plusieurs minutes à activer la formule.', 'Almost ready: without the webhook secret, a successful payment can take several minutes to activate the plan.')
+            : !po.livemode
+              ? t('Branché en mode test : aucun vrai paiement. Remplace la clé sk_test_ par ta clé sk_live_ pour encaisser.', 'Connected in test mode: no real payments. Replace the sk_test_ key with your sk_live_ key to collect.')
+              : billingEnabled
+                ? t('Prêt : les vendeurs paient leur formule par Mobile Money.', 'Ready: sellers pay for their plan by Mobile Money.')
+                : t('Prêt, mais réservé : seuls les comptes que tu autorises peuvent payer. Ouvre-le à tous à l’étape 4.', 'Ready but restricted: only the accounts you allow can pay. Open it to everyone in step 4.')}
+      </div>
+      <ol className="space-y-5">
+        <Step n={1} done={po.configured} title={t('Clé secrète de ton compte payment.zurisell.store', 'Secret key of your payment.zurisell.store account')}>
+          {po.configured && (
+            <p className="mb-2 flex flex-wrap items-center gap-2 text-[13px]">
+              <code>{po.hint}</code>
+              <Badge tone={po.livemode ? 'blue' : 'amber'}>{po.livemode ? 'production' : 'test'}</Badge>
+              {po.source === 'env' && <span className="text-muted">({t('variable d’environnement du serveur', 'server environment variable')})</span>}
+            </p>
+          )}
+          <p className="mb-2 text-[13px] text-muted">{t('Sur payment.zurisell.store : Développeurs, Clés API.', 'On payment.zurisell.store: Developers, API keys.')}</p>
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!secretKey.trim()) return
+              onSave({ poSecretKey: secretKey.trim() }, t('Clé enregistrée', 'Key saved'))
+              setSecretKey('')
+              setTest(null)
             }}
           >
-            {t('Tester la connexion', 'Test the connection')}
-          </Button>
-          {po.source === 'admin' && (
-            <Button type="button" variant="ghost" onClick={() => onSave({ poSecretKey: null, poWebhookSecret: null }, t('Compte Payment Orchestrator retiré', 'Payment Orchestrator account removed'))}>
-              {t('Retirer', 'Remove')}
+            <Input aria-label={t('Clé secrète', 'Secret key')} wrapClass="flex-1" placeholder={po.configured ? t('Nouvelle clé (sk_live_…)', 'New key (sk_live_…)') : 'sk_live_…'} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
+            <Button type="submit" disabled={!secretKey.trim()}>
+              {t('Enregistrer', 'Save')}
             </Button>
-          )}
-          {test && <span className="text-[13px] text-muted">{test}</span>}
-        </div>
-      </form>
-      <div>
-        <p className="mb-1 text-[13px] font-medium">{t('URL de webhook à ajouter dans payment.zurisell.store (Développeurs, Webhooks)', 'Webhook URL to add in payment.zurisell.store (Developers, Webhooks)')}</p>
-        <code className="block truncate rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]" title={po.webhookUrl}>
-          {po.webhookUrl}
-        </code>
-      </div>
+          </form>
+        </Step>
+        <Step n={2} done={po.webhookSecretSet} title={t('Adresse de notification et son secret', 'Notification address and its secret')}>
+          <p className="mb-2 text-[13px] text-muted">{t('Sur payment.zurisell.store : Développeurs, Webhooks, Ajouter. Colle cette adresse, puis copie le secret affiché (whsec_…) ici.', 'On payment.zurisell.store: Developers, Webhooks, Add. Paste this address, then copy the secret shown (whsec_…) here.')}</p>
+          <div className="mb-2 flex items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]" title={po.webhookUrl}>
+              {po.webhookUrl}
+            </code>
+            <CopyButton text={po.webhookUrl} />
+          </div>
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!webhookSecret.trim()) return
+              onSave({ poWebhookSecret: webhookSecret.trim() }, t('Secret de webhook enregistré', 'Webhook secret saved'))
+              setWebhookSecret('')
+            }}
+          >
+            <Input aria-label={t('Secret de webhook', 'Webhook secret')} wrapClass="flex-1" placeholder="whsec_…" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
+            <Button type="submit" disabled={!webhookSecret.trim()}>
+              {t('Enregistrer', 'Save')}
+            </Button>
+          </form>
+        </Step>
+        <Step n={3} done={Boolean(test?.ok)} title={t('Tester la connexion', 'Test the connection')}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" disabled={!po.configured} loading={testing} onClick={() => void runTest()}>
+              {t('Tester', 'Test')}
+            </Button>
+            {test && <span className={cx('text-[13px]', test.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600')}>{test.text}</span>}
+          </div>
+        </Step>
+        <Step n={4} done={billingEnabled} title={t('Ouvrir le paiement des formules à tous les vendeurs', 'Open plan payment to all sellers')}>
+          <Switch label={billingEnabled ? t('Ouvert : tous les vendeurs peuvent payer leur formule', 'Open: every seller can pay for their plan') : t('Réservé : seuls les comptes que tu autorises', 'Restricted: only the accounts you allow')} checked={billingEnabled} disabled={!po.configured} onChange={(v) => onSave({ billingEnabled: v }, v ? t('Abonnements payants ouverts', 'Paid subscriptions open') : t('Abonnements payants réservés', 'Paid subscriptions restricted'))} />
+        </Step>
+      </ol>
+      {po.source === 'admin' && (
+        <Button type="button" size="sm" variant="ghost" onClick={() => onSave({ poSecretKey: null, poWebhookSecret: null }, t('Compte Payment Orchestrator retiré', 'Payment Orchestrator account removed'))}>
+          {t('Débrancher ce compte', 'Disconnect this account')}
+        </Button>
+      )}
     </div>
   )
 }

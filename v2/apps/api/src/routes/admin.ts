@@ -302,7 +302,6 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({
       paymentsOnline: await getSetting('payments.online', false),
       billingEnabled: await getSetting('billing.enabled', false),
-      billingAccount: await getSetting<{ storeId?: string } | null>('billing.account', null),
       urlImport: await getSetting('import.url', false),
       cartEnabled: await getSetting('cart.enabled', false),
       cartEnv: env.CART_ENABLED === 'true',
@@ -329,7 +328,7 @@ export const adminRoutes = new Hono<AppEnv>()
       myStores: myStores.map((s) => ({ ...s, accounts: accounts.filter((a) => a.storeId === s.id && ['fedapay', 'feexpay', 'pawapay'].includes(a.provider)) })),
     })
   })
-  .put('/settings', v('json', z.object({ billingPromo: z.object({ active: z.boolean(), label: z.string().trim().min(2).max(40), percent: z.number().int().min(5, 'Réduction : 5 % minimum').max(90, 'Réduction : 90 % maximum'), endsAt: z.string().datetime({ offset: true, message: 'Date de fin invalide' }) }).optional(), paymentsOnline: z.boolean().optional(), billingEnabled: z.boolean().optional(), billingStoreId: z.string().max(40).nullable().optional(), urlImport: z.boolean().optional(), cartEnabled: z.boolean().optional(), poSecretKey: z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9_-]{8,200}$/, 'Clé secrète invalide (sk_test_… ou sk_live_…)').nullable().optional(), poWebhookSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9_-]{8,200}$/, 'Secret de webhook invalide (whsec_…)').nullable().optional(), firecrawlKey: z.string().trim().regex(/^fc-[A-Za-z0-9]{16,80}$/, 'Clé Firecrawl invalide (fc-…)').nullable().optional(), contactEmail: z.string().trim().toLowerCase().email('Email invalide').max(255).nullable().optional(), contactWhatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide (ex. +229 01 23 45 67)').nullable().optional(), socialLinks: z.array(z.string().trim().url('Lien invalide (https://…)').max(300)).max(10).optional(), claritySite: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), clarityApp: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), livechat: z.object({ id: z.string().trim().regex(/^[0-9a-f]{24}\/[A-Za-z0-9]{4,30}$/i, 'Identifiant Tawk.to invalide (format propriété/widget)').nullable(), site: z.boolean(), app: z.boolean() }).optional() })), async (c) => {
+  .put('/settings', v('json', z.object({ billingPromo: z.object({ active: z.boolean(), label: z.string().trim().min(2).max(40), percent: z.number().int().min(5, 'Réduction : 5 % minimum').max(90, 'Réduction : 90 % maximum'), endsAt: z.string().datetime({ offset: true, message: 'Date de fin invalide' }) }).optional(), paymentsOnline: z.boolean().optional(), billingEnabled: z.boolean().optional(), urlImport: z.boolean().optional(), cartEnabled: z.boolean().optional(), poSecretKey: z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9_-]{8,200}$/, 'Clé secrète invalide (sk_test_… ou sk_live_…)').nullable().optional(), poWebhookSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9_-]{8,200}$/, 'Secret de webhook invalide (whsec_…)').nullable().optional(), firecrawlKey: z.string().trim().regex(/^fc-[A-Za-z0-9]{16,80}$/, 'Clé Firecrawl invalide (fc-…)').nullable().optional(), contactEmail: z.string().trim().toLowerCase().email('Email invalide').max(255).nullable().optional(), contactWhatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide (ex. +229 01 23 45 67)').nullable().optional(), socialLinks: z.array(z.string().trim().url('Lien invalide (https://…)').max(300)).max(10).optional(), claritySite: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), clarityApp: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), livechat: z.object({ id: z.string().trim().regex(/^[0-9a-f]{24}\/[A-Za-z0-9]{4,30}$/i, 'Identifiant Tawk.to invalide (format propriété/widget)').nullable(), site: z.boolean(), app: z.boolean() }).optional() })), async (c) => {
     const body = c.req.valid('json')
     if (body.urlImport !== undefined) await setSetting('import.url', body.urlImport)
     if (body.cartEnabled !== undefined) await setSetting('cart.enabled', body.cartEnabled)
@@ -351,7 +350,6 @@ export const adminRoutes = new Hono<AppEnv>()
     }
     if (body.paymentsOnline !== undefined) await setSetting('payments.online', body.paymentsOnline)
     if (body.billingEnabled !== undefined) await setSetting('billing.enabled', body.billingEnabled)
-    if (body.billingStoreId !== undefined) await setSetting('billing.account', body.billingStoreId ? { storeId: body.billingStoreId } : null)
     return c.json({ ok: true })
   })
   /** Remise à zéro de MON compte (super admin connecté) : boutiques, contenu et fichiers effacés, compte gardé. */
