@@ -5,7 +5,9 @@ import FaqList from '../FaqList.astro'
 import CtaBand from '../CtaBand.astro'
 import LaunchOffer from '../offer/LaunchOffer.astro'
 import { env } from 'cloudflare:workers'
-import { PLANS, LAUNCH, promoActive, promoPrice } from '@zuri/shared'
+import { PLANS, LAUNCH, promoActive, promoPrice, promoPriceIntl } from '@zuri/shared'
+import { visitorCurrency } from '../../../lib/visitor-currency'
+import { waLink } from '../../../lib/contact'
 import { contactInfo } from '../../../lib/contact'
 import { PATHS, toolPath } from '../../../content/seo'
 import type { Faq, Lang } from '../../../content/seo'
@@ -18,20 +20,41 @@ const other: Lang = lang === 'fr' ? 'en' : 'fr'
 const path = { fr: '/tarifs', en: '/en/pricing' }
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
 const signup = `${appOrigin}/register`
-const promoRaw = (await contactInfo()).promo
+const contact = await contactInfo()
+const promoRaw = contact.promo
 const promo = promoActive(promoRaw) ? promoRaw : null
 const fmt = (n: number) => n.toLocaleString('fr-FR').replace(/ | /g, ' ')
+// Devise affichée par défaut : FCFA en zone CFA, euro en zone euro, dollar ailleurs ; le visiteur peut changer.
+type Cur = 'xof' | 'eur' | 'usd'
+const vis = visitorCurrency(Astro.request).visitor
+const defaultCur: Cur = vis === 'XOF' || vis === 'XAF' ? 'xof' : vis === 'EUR' ? 'eur' : vis ? 'usd' : lang === 'fr' ? 'xof' : 'usd'
+const dec = (n: number) => (lang === 'fr' ? n.toFixed(2).replace('.', ',') : n.toFixed(2))
+const cur = {
+  xof: { month: (n: number) => `${fmt(n)} F`, year: (n: number) => (lang === 'fr' ? `${fmt(n)} F` : `${fmt(n).replace(/ /g, ',')} XOF`) },
+  eur: { month: (n: number) => (lang === 'fr' ? `${dec(n)} €` : `€${dec(n)}`), year: (n: number) => (lang === 'fr' ? `${dec(n)} €` : `€${dec(n)}`) },
+  usd: { month: (n: number) => (lang === 'fr' ? `${dec(n)} $` : `$${dec(n)}`), year: (n: number) => (lang === 'fr' ? `${dec(n)} $` : `$${dec(n)}`) },
+}
+const customWa = contact.whatsapp ? waLink(contact.whatsapp, lang === 'fr' ? 'Bonjour, je souhaite une offre sur mesure pour Zuri.' : 'Hello, I would like a custom plan for Zuri.') : null
+const customMail = `mailto:${contact.email}?subject=${encodeURIComponent(lang === 'fr' ? 'Offre sur mesure Zuri' : 'Zuri custom plan')}`
 const dateFmt = (iso: string) => new Date(iso).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 const M = {
   fr: {
     title: 'Tarifs Zuri : boutique en ligne dès 0 F, 0 % de commission',
-    description: 'Prix de Zuri en FCFA : gratuit au lancement, puis dès 4 900 F par mois. Paiement à la livraison, Mobile Money et closers inclus, 0 % de commission.',
+    description: 'Prix de Zuri : formule gratuite, puis dès 4 900 F CFA, 8,99 € ou 9,99 $ par mois. Paiement à la livraison, Mobile Money et closers inclus, 0 % de commission.',
     label: 'Tarifs',
-    h1: 'Des prix en FCFA, sans commission ni appli à payer en plus',
+    h1: 'Des prix simples, sans commission ni appli à payer en plus',
     intro: 'Tout est inclus dans chaque formule : pages de vente rapides, paiement à la livraison, suivi des livraisons, pixel Facebook et TikTok. Tu ne paies jamais de pourcentage sur tes ventes.',
     month: 'par mois',
-    year: (n: string) => `ou ${n} F par an (2 mois offerts)`,
+    year: (n: string) => `ou ${n} par an (2 mois offerts)`,
+    curLabel: 'Afficher les prix en',
+    customName: 'Sur mesure',
+    customPrice: 'Sur devis',
+    customNote: 'Pour les grandes marques et les gros volumes.',
+    customItems: ['Plusieurs marques et boutiques', 'Volumes de commandes élevés', 'Accompagnement dédié et formation de ton équipe', 'Intégrations spécifiques (logistique, ERP, paiement)', 'Conditions et facturation adaptées'],
+    customCta: 'Nous contacter',
+    worldTitle: 'Disponible partout, né en Afrique',
+    worldText: 'Zuri est ouvert aux vendeurs du monde entier qui travaillent en paiement à la livraison ou en Mobile Money. La plateforme est conçue en Afrique, par des Africains : on connaît le terrain, les closers, les livreurs et les clients qui paient en espèces mieux que les outils pensés pour la carte bancaire.',
     free: 'Gratuit',
     popular: 'Le plus choisi',
     cta: 'Créer ma boutique',
@@ -55,23 +78,31 @@ const M = {
     compareText: 'Sur les plateformes facturées en dollars, l’abonnement ne suffit pas : il faut souvent ajouter des applis pour le formulaire de commande, les packs, les avis ou le pixel. Fais le calcul avec ton propre cas :',
     compareLink: 'Calculer le coût réel de Shopify avec les applis',
     payTitle: 'Comment payer ?',
-    payText: 'L’abonnement se règle en FCFA par Mobile Money (Orange Money, MTN, Moov, Wave selon ton pays), sans carte bancaire. Pas d’engagement : tu paies au mois ou à l’année.',
+    payText: 'L’abonnement se règle par Mobile Money (Orange Money, MTN, Moov, Wave selon ton pays), sans carte bancaire. Pas d’engagement : tu paies au mois ou à l’année. Pour l’offre sur mesure, la facturation est définie avec toi.',
     faqs: [
       { q: { fr: 'Zuri prend-il une commission sur mes ventes ?', en: '' }, a: { fr: 'Non. Quelle que soit la formule, Zuri ne prend aucun pourcentage sur tes ventes. Si tu actives le paiement en ligne, seuls les frais de ton prestataire de paiement (FedaPay, FeexPay, pawaPay, PayDunya…) s’appliquent, selon leurs propres tarifs.', en: '' } },
       { q: { fr: 'Faut-il une carte bancaire pour s’inscrire ?', en: '' }, a: { fr: 'Non. L’inscription est gratuite et sans carte. L’abonnement se paie ensuite par Mobile Money.', en: '' } },
       { q: { fr: 'Que se passe-t-il si je ne paie pas après la période gratuite ?', en: '' }, a: { fr: 'Ta boutique reste en ligne et continue de recevoir des commandes, mais tu ne peux plus ajouter de produits tant que tu n’as pas choisi une formule.', en: '' } },
       { q: { fr: 'Puis-je changer de formule ?', en: '' }, a: { fr: 'Oui, à tout moment depuis ton tableau de bord, rubrique Abonnement.', en: '' } },
-      { q: { fr: 'Les prix sont-ils les mêmes dans tous les pays ?', en: '' }, a: { fr: 'Les prix sont fixés en FCFA. Dans les pays hors zone FCFA, le montant est converti au moment du paiement par ton opérateur Mobile Money.', en: '' } },
+      { q: { fr: 'Les prix sont-ils les mêmes dans tous les pays ?', en: '' }, a: { fr: 'En zone FCFA, les prix sont en FCFA. Ailleurs, ils sont affichés en euro ou en dollar (arrondis en ,99) ; le montant est converti au moment du paiement par ton opérateur Mobile Money.', en: '' } },
     ] as Faq[],
   },
   en: {
     title: 'Zuri pricing: online store from free, 0% commission',
-    description: 'Zuri prices: free during launch, then from 4,900 XOF (about 8 USD) a month. Cash on delivery, Mobile Money and closers included. No card needed, 0% commission.',
+    description: 'Zuri pricing: free plan, then from $9.99 (€8.99) a month, plus a custom plan. Cash on delivery, Mobile Money and closers included. No card needed, 0% commission.',
     label: 'Pricing',
     h1: 'Simple prices, no commission, no paid apps to add',
     intro: 'Every plan includes fast sales pages, cash on delivery, delivery tracking, Facebook and TikTok pixels. You never pay a percentage on your sales.',
     month: 'per month',
-    year: (n: string) => `or ${n} XOF a year (2 months free)`,
+    year: (n: string) => `or ${n} a year (2 months free)`,
+    curLabel: 'Show prices in',
+    customName: 'Custom',
+    customPrice: 'Custom quote',
+    customNote: 'For large brands and high volumes.',
+    customItems: ['Several brands and stores', 'High order volumes', 'Dedicated support and team training', 'Custom integrations (logistics, ERP, payments)', 'Tailored terms and invoicing'],
+    customCta: 'Contact us',
+    worldTitle: 'Available worldwide, made in Africa',
+    worldText: 'Zuri is open to sellers anywhere in the world who work with cash on delivery or Mobile Money. The platform is built in Africa, by Africans: we know closers, couriers and cash-paying customers better than tools designed around bank cards.',
     free: 'Free',
     popular: 'Most popular',
     cta: 'Create my store',
@@ -95,13 +126,13 @@ const M = {
     compareText: 'On platforms billed in dollars, the subscription is rarely enough: you often add apps for the order form, bundles, reviews or the pixel. Run the numbers for your own case:',
     compareLink: 'Calculate the real cost of Shopify with apps',
     payTitle: 'How do I pay?',
-    payText: 'You pay by Mobile Money (Orange Money, MTN, Moov, Wave depending on your country), no bank card needed. No commitment: pay monthly or yearly.',
+    payText: 'You pay by Mobile Money (Orange Money, MTN, Moov, Wave depending on your country), no bank card needed. No commitment: pay monthly or yearly. For the custom plan, invoicing is agreed with you.',
     faqs: [
       { q: { fr: '', en: 'Does Zuri take a commission on my sales?' }, a: { fr: '', en: 'No. Whatever the plan, Zuri takes no percentage of your sales. If you turn on online payments, only your payment provider’s fees apply (FedaPay, FeexPay, pawaPay, PayDunya…), at their own rates.' } },
       { q: { fr: '', en: 'Do I need a bank card to sign up?' }, a: { fr: '', en: 'No. Sign up is free and needs no card. The subscription is then paid by Mobile Money.' } },
       { q: { fr: '', en: 'What happens if I do not pay after the free period?' }, a: { fr: '', en: 'Your store stays online and keeps receiving orders, but you cannot add new products until you pick a plan.' } },
       { q: { fr: '', en: 'Can I change plans?' }, a: { fr: '', en: 'Yes, at any time from your dashboard, under Billing.' } },
-      { q: { fr: '', en: 'Are prices the same in every country?' }, a: { fr: '', en: 'Prices are set in XOF (CFA franc). Outside the CFA zone, your Mobile Money operator converts the amount at payment time.' } },
+      { q: { fr: '', en: 'Are prices the same in every country?' }, a: { fr: '', en: 'In the CFA franc zone, prices are in XOF. Elsewhere they are shown in euros or US dollars (rounded to .99); your Mobile Money operator converts the amount at payment time.' } },
     ] as Faq[],
   },
 }[lang]
@@ -117,7 +148,11 @@ const jsonLd = [
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
     url: 'https://zurisell.store/',
-    offers: plans.map((p) => ({ '@type': 'Offer', name: name(p.id, p.name), price: p.priceXof, priceCurrency: 'XOF', url: `https://zurisell.store${path[lang]}` })),
+    offers: plans.flatMap((p) => [
+      { '@type': 'Offer', name: name(p.id, p.name), price: p.priceXof, priceCurrency: 'XOF', url: `https://zurisell.store${path[lang]}` },
+      { '@type': 'Offer', name: name(p.id, p.name), price: p.intl.usd, priceCurrency: 'USD', url: `https://zurisell.store${path[lang]}` },
+      { '@type': 'Offer', name: name(p.id, p.name), price: p.intl.eur, priceCurrency: 'EUR', url: `https://zurisell.store${path[lang]}` },
+    ]),
   },
   {
     '@context': 'https://schema.org',
@@ -137,34 +172,80 @@ const jsonLd = [
   </section>
 
   <div class="mk-wrap">
-    <div class="mk-plans">
-      {
-        plans.map((p) => (
-          <div class={`mk-plan${p.highlight ? ' mk-plan-hl' : ''}`}>
-            {p.highlight && <span class="mk-plan-badge">{M.popular}</span>}
-            <h2 class="mk-plan-name">{name(p.id, p.name)}</h2>
-            <div class="mk-plan-price">
-              {promo && p.priceXof > 0 && <s class="mk-plan-old">{fmt(p.priceXof)} F</s>}
-              <b>{fmt(promoPrice(p.priceXof, promo))} F</b>
-              <span>{M.month}</span>
-            </div>
-            <p class="mk-plan-note">{p.priceXof > 0 ? M.year(fmt(promoPrice(p.priceXof * 10, promo))) : M.freeNote(dateFmt(LAUNCH.freePlanUntil))}</p>
-            {promo && p.priceXof > 0 && <p class="mk-plan-promo">{lang === 'fr' ? `${promo.label} : -${promo.percent} % jusqu’au ${dateFmt(promo.endsAt)}` : `${promo.label}: -${promo.percent}% until ${dateFmt(promo.endsAt)}`}</p>}
-            <ul>
-              <li>{M.stores(p.limits.stores)}</li>
-              <li>{M.products(p.limits.products)}</li>
-              <li>{M.orders(p.limits.ordersPerMonth)}</li>
-              <li>{M.members(p.limits.members)}</li>
-              {M.always.map((x) => <li>{x}</li>)}
-              {p.features.team && <li>{M.team}</li>}
-              {p.features.onlinePayments && <li>{M.online}</li>}
-              {p.features.removeBranding && <li>{M.noBranding}</li>}
-            </ul>
-            <a class={p.highlight ? 'mk-btn mk-btn-amber' : 'mk-btn-ghost'} href={`${signup}?plan=${p.id}`}>{M.cta}</a>
-          </div>
-        ))
-      }
+    <div class="mk-cur-switch" role="group" aria-label={M.curLabel}>
+      <span>{M.curLabel}</span>
+      {(['xof', 'eur', 'usd'] as const).map((c) => (
+        <button type="button" data-set-cur={c} aria-pressed={c === defaultCur ? 'true' : 'false'}>{c === 'xof' ? 'FCFA' : c === 'eur' ? '€ EUR' : '$ USD'}</button>
+      ))}
     </div>
+    <div class="mk-plans" id="mk-plans" data-cur={defaultCur}>
+      {
+        plans.map((p) => {
+          const amounts = { xof: [p.priceXof, p.priceXof * 10], eur: [p.intl.eur, p.intl.eurYear], usd: [p.intl.usd, p.intl.usdYear] } as const
+          const off = (c: Cur, n: number) => (c === 'xof' ? promoPrice(n, promo) : promoPriceIntl(n, promo))
+          return (
+            <div class={`mk-plan${p.highlight ? ' mk-plan-hl' : ''}`}>
+              {p.highlight && <span class="mk-plan-badge">{M.popular}</span>}
+              <h2 class="mk-plan-name">{name(p.id, p.name)}</h2>
+              {(['xof', 'eur', 'usd'] as const).map((c) => (
+                <div class={`mk-cur mk-cur-${c}`}>
+                  <div class="mk-plan-price">
+                    {promo && p.priceXof > 0 && <s class="mk-plan-old">{cur[c].month(amounts[c][0])}</s>}
+                    <b>{p.priceXof > 0 ? cur[c].month(off(c, amounts[c][0])) : cur[c].month(0)}</b>
+                    <span>{M.month}</span>
+                  </div>
+                  <p class="mk-plan-note">{p.priceXof > 0 ? M.year(cur[c].year(off(c, amounts[c][1]))) : M.freeNote(dateFmt(LAUNCH.freePlanUntil))}</p>
+                </div>
+              ))}
+              {promo && p.priceXof > 0 && <p class="mk-plan-promo">{lang === 'fr' ? `${promo.label} : -${promo.percent} % jusqu’au ${dateFmt(promo.endsAt)}` : `${promo.label}: -${promo.percent}% until ${dateFmt(promo.endsAt)}`}</p>}
+              <ul>
+                <li>{M.stores(p.limits.stores)}</li>
+                <li>{M.products(p.limits.products)}</li>
+                <li>{M.orders(p.limits.ordersPerMonth)}</li>
+                <li>{M.members(p.limits.members)}</li>
+                {M.always.map((x) => <li>{x}</li>)}
+                {p.features.team && <li>{M.team}</li>}
+                {p.features.onlinePayments && <li>{M.online}</li>}
+                {p.features.removeBranding && <li>{M.noBranding}</li>}
+              </ul>
+              <a class={p.highlight ? 'mk-btn mk-btn-amber' : 'mk-btn-ghost'} href={`${signup}?plan=${p.id}`}>{M.cta}</a>
+            </div>
+          )
+        })
+      }
+      <div class="mk-plan mk-plan-custom">
+        <h2 class="mk-plan-name">{M.customName}</h2>
+        <div class="mk-plan-price"><b>{M.customPrice}</b></div>
+        <p class="mk-plan-note">{M.customNote}</p>
+        <ul>
+          {M.customItems.map((x) => <li>{x}</li>)}
+        </ul>
+        <a class="mk-btn-ghost" href={customWa ?? customMail} target={customWa ? '_blank' : undefined} rel={customWa ? 'noopener' : undefined}>{M.customCta}</a>
+      </div>
+    </div>
+    <script is:inline>
+      (function () {
+        var box = document.getElementById('mk-plans')
+        var btns = document.querySelectorAll('[data-set-cur]')
+        function set(c) {
+          box.setAttribute('data-cur', c)
+          btns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-cur') === c ? 'true' : 'false') })
+        }
+        try { var saved = localStorage.getItem('zuri-price-cur'); if (saved === 'xof' || saved === 'eur' || saved === 'usd') set(saved) } catch (e) {}
+        btns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            var c = b.getAttribute('data-set-cur')
+            set(c)
+            try { localStorage.setItem('zuri-price-cur', c) } catch (e) {}
+          })
+        })
+      })()
+    </script>
+
+    <section class="mk-block mk-prose">
+      <h2 class="mk-h2-sm">{M.worldTitle}</h2>
+      <p>{M.worldText}</p>
+    </section>
 
     <section class="mk-block">
       <h2 class="mk-h2-sm">{M.timelineTitle}</h2>

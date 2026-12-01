@@ -1238,6 +1238,8 @@ export interface PlanDef {
   name: string
   /** Prix mensuel en FCFA (XOF). 0 = gratuit. */
   priceXof: number
+  /** Prix affichés à l'international (arrondis en .99) : mensuel et annuel (2 mois offerts). */
+  intl: { usd: number; eur: number; usdYear: number; eurYear: number }
   /** Limites (null = illimité). */
   limits: { stores: number | null; products: number | null; ordersPerMonth: number | null; members: number | null }
   /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. */
@@ -1247,10 +1249,10 @@ export interface PlanDef {
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
 }
 export const BILLING_MONTHS = [1, 12] as const
 export const priceFor = (plan: PlanId, months: number) => (months >= 12 ? PLANS[plan].priceXof * 10 : PLANS[plan].priceXof * months)
@@ -1269,6 +1271,9 @@ export interface BillingPromo {
 export const DEFAULT_PROMO: BillingPromo = { active: true, label: 'Black Friday', percent: 30, endsAt: '2026-11-30T23:59:59Z' }
 export const promoActive = (p: BillingPromo | null | undefined, now = Date.now()): p is BillingPromo =>
   !!p && p.active && p.percent > 0 && new Date(p.endsAt).getTime() > now
+/** Prix international après réduction, arrondi en .99 (9,99 $ à -30 % : 6,99 $). */
+export const promoPriceIntl = (amount: number, p: BillingPromo | null | undefined, now = Date.now()) =>
+  amount > 0 && promoActive(p, now) ? Math.max(0.99, Math.round((amount * (100 - p.percent)) / 100) - 0.01) : amount
 /** Prix après réduction, arrondi à 5 F. */
 export const promoPrice = (amount: number, p: BillingPromo | null | undefined, now = Date.now()) =>
   amount > 0 && promoActive(p, now) ? Math.max(5, Math.round((amount * (100 - p.percent)) / 100 / 5) * 5) : amount

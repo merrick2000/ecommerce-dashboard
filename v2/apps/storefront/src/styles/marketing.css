@@ -4212,3 +4212,41 @@ svg {
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+/* ─── Tarifs : choix de la devise (FCFA, euro, dollar) et offre sur mesure ─── */
+.mk-cur-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: var(--muted, #6b6b6b);
+}
+.mk-cur-switch button {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.mk-cur-switch button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+.mk-cur {
+  display: none;
+}
+.mk-plans[data-cur='xof'] .mk-cur-xof,
+.mk-plans[data-cur='eur'] .mk-cur-eur,
+.mk-plans[data-cur='usd'] .mk-cur-usd {
+  display: block;
+}
+.mk-plan-custom {
+  background: var(--surface);
+  border-style: dashed;
+}
