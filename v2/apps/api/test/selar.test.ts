@@ -73,4 +73,43 @@ describe('Selar', () => {
     expect((await owner.get(`/api/stores/${storeId}/integrations`)).body.selarLastEvent.result).toContain('introuvable')
     expect((await db.select().from(orders).where(eq(orders.paymentRef, 'R3'))).length).toBe(0)
   })
+
+  test('format officiel Selar (order.completed) : code du produit, client, test et remboursement', async () => {
+    // Deux produits Selar existent maintenant : la correspondance doit se faire par le code du produit, pas par défaut.
+    const event = (type: string, extra: Record<string, unknown> = {}) => ({
+      id: `evt_${type}`,
+      type,
+      version: '2026-11-01',
+      created_at: '2026-12-01T18:00:08Z',
+      test: false,
+      store: { id: 4821, username: 'boutique', name: 'Nom de la boutique Selar' },
+      data: {
+        order: { code: 'SLR-OFF01', source: 'checkout', currency: 'XOF', total_amount: 10000, merchant_earnings: 9500, paid_at: '2026-12-01T17:59:08Z', receipt_url: 'https://selar.com/receipt/SLR-OFF01' },
+        customer: { name: 'Ada Okafor', first_name: 'Ada', last_name: 'Okafor', email: 'ada@example.com', phone: '+2290160000001', address: null },
+        items: [{ product: { id: 1002, code: 'zzz999', name: 'Autre', type: 'course' }, quantity: 2, unit_amount: 5000, total_amount: 10000, variant: null }],
+      },
+      ...extra,
+    })
+    expect(parseSelarSale(event('order.completed'))).toMatchObject({ status: 'paid', code: 'zzz999', name: 'Ada Okafor', email: 'ada@example.com', amount: 10000, currency: 'XOF', ref: 'SLR-OFF01' })
+
+    // Message de test envoyé depuis Selar : connexion confirmée, aucune commande.
+    const t = await visitor.post(hook, event('order.completed', { test: true }))
+    expect(t.status).toBe(200)
+    expect(t.body.result).toContain('test')
+    expect((await db.select().from(orders).where(eq(orders.paymentRef, 'SLR-OFF01'))).length).toBe(0)
+
+    const r = await visitor.post(hook, event('order.completed'))
+    expect(r.body.result).toContain('Nouvelle commande')
+    const [row] = await db.select().from(orders).where(eq(orders.paymentRef, 'SLR-OFF01'))
+    expect(row).toMatchObject({ paymentStatus: 'paid', customerName: 'Ada Okafor', currency: 'XOF', total: 10000 })
+
+    await visitor.post(hook, event('order.refunded'))
+    expect((await db.select().from(orders).where(eq(orders.paymentRef, 'SLR-OFF01')))[0]!.paymentStatus).toBe('refunded')
+    expect((await visitor.post(hook, event('community.member_joined'))).body.result).toContain('rien à faire')
+  })
+
+  test('adresse avec un ancien code : refus visible pour le vendeur', async () => {
+    await visitor.post(`/api/v1/webhooks/selar/${storeId}/whsec_ancien`, { type: 'order.completed', data: {} })
+    expect((await owner.get(`/api/stores/${storeId}/integrations`)).body.selarLastEvent.result).toContain('n’est plus la bonne')
+  })
 })

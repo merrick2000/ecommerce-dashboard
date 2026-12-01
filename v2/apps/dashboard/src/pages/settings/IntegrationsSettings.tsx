@@ -68,7 +68,7 @@ export function IntegrationsSettings() {
           </li>
           <li>
             <p className="font-medium">{t('Collez-la dans Selar', 'Paste it in Selar')}</p>
-            <p className="mt-1 text-muted">{t('Sur selar.com : Paramètres, Intégrations, Webhook. Collez l’adresse, enregistrez. Selar envoie alors chaque vente à Zuri.', 'On selar.com: Settings, Integrations, Webhook. Paste the address and save. Selar then sends every sale to Zuri.')}</p>
+            <p className="mt-1 text-muted">{t('Sur selar.com : Integrations, puis Webhooks. Ajoutez un endpoint, collez l’adresse, cochez les événements order.completed et order.refunded, enregistrez. Cliquez ensuite sur « Send test event » : le message de test doit apparaître plus bas sur cette page. Les webhooks Selar demandent une formule au-dessus de Starter.', 'On selar.com: Integrations, then Webhooks. Add an endpoint, paste the address, tick the order.completed and order.refunded events, save. Then click “Send test event”: the test message should appear below on this page. Selar webhooks require a plan above Starter.')}</p>
           </li>
           <li>
             <p className="font-medium">{t('Reliez chaque produit à Selar', 'Link each product to Selar')}</p>

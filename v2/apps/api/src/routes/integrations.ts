@@ -38,6 +38,8 @@ const payloadSchema = z.object({
  * information sous ses noms connus (ceux des ventes réelles de la v1 d'abord), à n'importe quelle profondeur.
  */
 export function parseSelarSale(payload: unknown) {
+  const v2 = parseSelarEvent(payload)
+  if (v2) return v2
   const flat = new Map<string, unknown>()
   const walk = (v: unknown, depth: number) => {
     if (!v || typeof v !== 'object' || depth > 4) return
@@ -72,6 +74,41 @@ export function parseSelarSale(payload: unknown) {
   }
 }
 
+type SelarObj = Record<string, unknown>
+const obj = (v: unknown): SelarObj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as SelarObj) : null)
+const str = (v: unknown) => (v == null || v === '' ? null : String(v).trim() || null)
+
+/**
+ * Format officiel des webhooks Selar (selar.com/developers/webhooks, version 2026-11-01) :
+ * { type: 'order.completed' | 'order.refunded' | 'checkout.abandoned' | …, test, data: { order, customer, items[].product{ id, code } } }.
+ */
+function parseSelarEvent(payload: unknown) {
+  const p = obj(payload)
+  const data = obj(p?.data)
+  const type = str(p?.type)
+  if (!p || !data || !type || !/^[a-z_]+\.[a-z_.]+$/.test(type)) return null
+  const order = obj(data.order) ?? obj(data.checkout)
+  const customer = obj(data.customer)
+  const items = Array.isArray(data.items) ? data.items.map(obj).filter((x): x is SelarObj => !!x) : []
+  const product = obj(items[0]?.product)
+  const status = type === 'order.completed' || type === 'subscription.started' ? 'paid' : type === 'order.refunded' ? 'refunded' : type === 'checkout.abandoned' ? 'abandoned' : type.includes('fail') ? 'failed' : 'other'
+  const amount = Number(order?.total_amount ?? items[0]?.total_amount)
+  return {
+    status: status as 'paid' | 'refunded' | 'failed' | 'abandoned' | 'other',
+    test: p.test === true,
+    type,
+    email: str(customer?.email)?.toLowerCase() ?? null,
+    name: str(customer?.name) ?? ([str(customer?.first_name), str(customer?.last_name)].filter(Boolean).join(' ') || null),
+    phone: str(customer?.phone),
+    code: str(product?.code)?.toLowerCase() ?? null,
+    productId: str(product?.id),
+    quantity: Math.max(1, Number(items[0]?.quantity) || 1),
+    amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+    currency: str(order?.currency)?.toUpperCase().slice(0, 5) ?? null,
+    ref: (str(order?.code) ?? str(p.id))?.slice(0, 255) ?? null,
+  }
+}
+
 /**
  * Vente Selar pour une boutique : produit retrouvé par son code Selar (ou son lien), commande en attente du même
  * client créée sur Zuri dans les 2 heures payée (le client est passé par le formulaire puis par Selar), sinon
@@ -79,12 +116,15 @@ export function parseSelarSale(payload: unknown) {
  */
 async function recordSelarSale(store: typeof stores.$inferSelect, payload: unknown): Promise<{ result: string; orderId: string | null }> {
   const sale = parseSelarSale(payload)
+  if ('test' in sale && sale.test) return { result: `Message de test reçu de Selar (${sale.type}) : la connexion fonctionne. Aucune commande créée.`, orderId: null }
+  if (sale.status === 'other') return { result: `Événement Selar « ${'type' in sale ? sale.type : ''} » : rien à faire pour Zuri`, orderId: null }
   if (sale.status === 'abandoned') return { result: 'Panier abandonné sur Selar : ignoré', orderId: null }
   const list = await db.select().from(products).where(eq(products.storeId, store.id))
   const selarProducts = list.filter((p) => p.externalProductId || (p.payment.method === 'integration' && p.payment.integration?.platform === 'selar'))
   const code = sale.code?.toLowerCase()
   const product =
-    (code && selarProducts.find((p) => p.externalProductId?.toLowerCase() === code || p.payment.integration?.url?.toLowerCase().replace(/\/+$/, '').endsWith(`/${code}`))) ||
+    (code && selarProducts.find((p) => p.externalProductId?.toLowerCase() === code || p.payment.integration?.url?.toLowerCase().replace(/\/+$/, '').replace(/\?.*$/, '').endsWith(`/${code}`))) ||
+    ('productId' in sale && sale.productId ? selarProducts.find((p) => p.externalProductId === sale.productId) : undefined) ||
     (selarProducts.length === 1 ? selarProducts[0] : undefined)
   if (!product) return { result: `Produit introuvable (code Selar « ${sale.code ?? 'absent'} ») : renseignez ce code dans l’onglet Paiement du produit`, orderId: null }
 
@@ -143,7 +183,8 @@ async function recordSelarSale(store: typeof stores.$inferSelect, payload: unkno
     })
     .returning()
   if (!order) throw new Error('Création commande échouée')
-  await db.insert(orderItems).values({ orderId: order.id, productId: product.id, productType: product.type, name: product.name, quantity: 1, unitPrice: amount, total: amount })
+  const qty = 'quantity' in sale ? sale.quantity : 1
+  await db.insert(orderItems).values({ orderId: order.id, productId: product.id, productType: product.type, name: product.name, quantity: qty, unitPrice: Math.round((amount / qty) * 100) / 100, total: amount })
   await db.insert(orderEvents).values({ orderId: order.id, type: 'created', message: 'Vente reçue depuis Selar' })
   await markOrderPaid(order.id, { provider: 'selar', ref: sale.ref })
   return { result: `Nouvelle commande ${order.orderNumber} (vente faite directement sur Selar)`, orderId: order.id }
@@ -151,13 +192,17 @@ async function recordSelarSale(store: typeof stores.$inferSelect, payload: unkno
 
 export const integrationRoutes = new Hono<AppEnv>()
   /**
-   * Webhook direct de Selar (Selar, Intégrations, Webhook) : l'adresse porte la boutique et son secret, car Selar
-   * ne signe pas ses envois. Le dernier message reçu est gardé pour l'écran de vérification du vendeur.
+   * Webhook direct de Selar (Selar, Integrations, Webhooks) : l'adresse porte la boutique et son secret (Selar
+   * signe aussi ses envois au format Standard Webhooks, avec un secret propre à Selar que Zuri n'a pas). Le dernier message reçu est gardé pour l'écran de vérification du vendeur.
    */
   .post('/webhooks/selar/:storeId/:secret', rateLimit({ key: 'selar-hook', limit: 120, windowSec: 60 }), async (c) => {
     const { storeId, secret } = c.req.param()
     const [store] = await db.select().from(stores).where(eq(stores.id, storeId.slice(0, 40))).limit(1)
-    if (!store?.integrationSecretEnc || !safeEqual(decrypt(store.integrationSecretEnc), secret)) throw new HttpError(401, 'Non autorisé', 'unauthorized')
+    if (!store?.integrationSecretEnc || !safeEqual(decrypt(store.integrationSecretEnc), secret)) {
+      // Boutique reconnue mais ancien code (adresse régénérée ou mal copiée) : visible dans l'écran du vendeur.
+      if (store) await db.update(stores).set({ selarLastEvent: { at: new Date().toISOString(), payload: null, result: 'Message refusé : l’adresse collée dans Selar n’est plus la bonne. Recopiez l’adresse affichée ici dans Selar.', orderId: null } }).where(eq(stores.id, store.id))
+      throw new HttpError(401, 'Non autorisé', 'unauthorized')
+    }
     const type = c.req.header('content-type') ?? ''
     let payload: unknown
     try {
