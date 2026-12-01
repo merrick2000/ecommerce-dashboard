@@ -28,7 +28,7 @@ const fmt = (n: number) => n.toLocaleString('fr-FR').replace(/ | /g, ' ')
 type Cur = 'xof' | 'eur' | 'usd'
 const vis = visitorCurrency(Astro.request).visitor
 const defaultCur: Cur = vis === 'XOF' || vis === 'XAF' ? 'xof' : vis === 'EUR' ? 'eur' : vis ? 'usd' : lang === 'fr' ? 'xof' : 'usd'
-const dec = (n: number) => (lang === 'fr' ? n.toFixed(2).replace('.', ',') : n.toFixed(2))
+const dec = (n: number) => (n === 0 ? '0' : lang === 'fr' ? n.toFixed(2).replace('.', ',') : n.toFixed(2))
 const cur = {
   xof: { month: (n: number) => `${fmt(n)} F`, year: (n: number) => (lang === 'fr' ? `${fmt(n)} F` : `${fmt(n).replace(/ /g, ',')} XOF`) },
   eur: { month: (n: number) => (lang === 'fr' ? `${dec(n)} €` : `€${dec(n)}`), year: (n: number) => (lang === 'fr' ? `${dec(n)} €` : `€${dec(n)}`) },
