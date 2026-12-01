@@ -62,6 +62,17 @@ export async function sendEmail(to: string, subject: string, html: string, opts:
     console.error('[mail] Resend injoignable depuis le serveur', (lastError as Error)?.message)
     throw new HttpError(503, 'L’email n’a pas pu partir : le service d’envoi est momentanément injoignable. Réessayez dans quelques minutes.', 'mail_unreachable')
   }
+  // Trop de requêtes dans la seconde (10/s par compte Resend) : une seconde d'attente puis nouvel essai.
+  if (res.status === 429) {
+    const why = await res.text()
+    if (/quota/i.test(why)) {
+      console.error(`[mail] quota Resend atteint : ${why}`)
+      throw new HttpError(503, /daily/i.test(why) ? 'Limite d’emails du jour atteinte chez Resend (formule gratuite : 100 par jour). Les envois reprennent à 1 h du matin, heure d’Abidjan, ou passez à une formule payante.' : 'Limite d’emails du mois atteinte chez Resend : passez à une formule supérieure.', 'mail_quota')
+    }
+    await Bun.sleep(Math.min(5, Number(res.headers.get('retry-after')) || 1) * 1000)
+    res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(10_000) })
+    if (res.status === 429) throw new HttpError(503, 'Trop d’emails envoyés en même temps : réessayez dans un instant.', 'mail_rate_limited')
+  }
   // 4xx (adresse invalide…) : inutile de réessayer. 5xx : on laisse pg-boss réessayer.
   if (res.status >= 500) throw new Error(`Resend ${res.status}`)
   if (!res.ok) console.warn(`[mail] refusé ${res.status}: ${await res.text()}`)
