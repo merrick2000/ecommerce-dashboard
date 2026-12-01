@@ -74,17 +74,17 @@ const orgLd =
           '@type': 'Organization',
           '@id': 'https://zurisell.store/#organization',
           name: 'Zuri',
-          alternateName: ['Zuri (zurisell.store)', 'zurisell.store'],
+          alternateName: ['Zurisell', 'ZuriSell', 'Zuri Sell', 'Zuri (zurisell.store)', 'zurisell.store'],
           url: 'https://zurisell.store/',
           logo: 'https://zurisell.store/og/fr/hub/home.jpg',
           description: T.tagline,
-          areaServed: 'Africa',
+          areaServed: 'Worldwide',
           knowsLanguage: ['fr', 'en'],
           email: contact.email,
           contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email: contact.email, ...(contact.whatsapp ? { telephone: contact.whatsapp } : {}), availableLanguage: ['French', 'English'], url: `https://zurisell.store${contactPath}` }],
           ...(contact.socials?.length ? { sameAs: contact.socials } : {}),
         },
-        { '@context': 'https://schema.org', '@type': 'WebSite', '@id': 'https://zurisell.store/#website', name: 'Zuri', url: 'https://zurisell.store/', inLanguage: ['fr', 'en'], publisher: { '@id': 'https://zurisell.store/#organization' } },
+        { '@context': 'https://schema.org', '@type': 'WebSite', '@id': 'https://zurisell.store/#website', name: 'Zuri', alternateName: ['Zurisell', 'zurisell.store'], url: 'https://zurisell.store/', inLanguage: ['fr', 'en'], publisher: { '@id': 'https://zurisell.store/#organization' } },
       ]
     : []
 
@@ -274,7 +274,7 @@ Astro.response.headers.set('Cloudflare-CDN-Cache-Control', cache)
           {footerGuides.map((g) => <a href={guidePath(g.slug[lang], lang)}>{t(g.h1, lang)}</a>)}
         </nav>
       </div>
-      <div class="mk-wrap mk-footer-bottom">© {new Date().getFullYear()} Zuri. {T.bottom} <a href={`mailto:${contact.email}`}>{contact.email}</a>{(contact.socials ?? []).map((u) => <> · <a href={u} rel="me noopener" target="_blank">{(() => { try { return new URL(u).hostname.replace(/^www\./, '').split('.')[0] } catch { return u } })()}</a></>)}</div>
+      <div class="mk-wrap mk-footer-bottom">© {new Date().getFullYear()} Zuri (Zurisell). {T.bottom} <a href={`mailto:${contact.email}`}>{contact.email}</a>{(contact.socials ?? []).map((u) => <> · <a href={u} rel="me noopener" target="_blank">{(() => { try { return new URL(u).hostname.replace(/^www\./, '').split('.')[0] } catch { return u } })()}</a></>)}</div>
     </footer>
     {
       contact.whatsapp && (
