@@ -1,4 +1,5 @@
 import { env } from '../lib/env'
+import { HttpError } from '../lib/errors'
 
 /** Appel à l'API Telegram du bot (si configuré). */
 export async function telegramApi<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
@@ -44,12 +45,23 @@ export async function sendEmail(to: string, subject: string, html: string, opts:
     console.info(`[mail:dev] ${from} → ${to} | ${subject}`)
     return true
   }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, html, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) }),
-    signal: AbortSignal.timeout(10_000),
-  })
+  const body = JSON.stringify({ from, to: [to], subject, html, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) })
+  // Coupure réseau passagère du serveur : trois essais rapprochés avant d'abandonner.
+  let res: Response | null = null
+  let lastError: unknown
+  for (const wait of [0, 1000, 3000]) {
+    if (wait) await Bun.sleep(wait)
+    try {
+      res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(10_000) })
+      break
+    } catch (e) {
+      lastError = e
+    }
+  }
+  if (!res) {
+    console.error('[mail] Resend injoignable depuis le serveur', (lastError as Error)?.message)
+    throw new HttpError(503, 'L’email n’a pas pu partir : le service d’envoi est momentanément injoignable. Réessayez dans quelques minutes.', 'mail_unreachable')
+  }
   // 4xx (adresse invalide…) : inutile de réessayer. 5xx : on laisse pg-boss réessayer.
   if (res.status >= 500) throw new Error(`Resend ${res.status}`)
   if (!res.ok) console.warn(`[mail] refusé ${res.status}: ${await res.text()}`)
