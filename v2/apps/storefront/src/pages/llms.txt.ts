@@ -17,7 +17,7 @@ export const GET: APIRoute = () => {
   const base = `https://${env.PLATFORM_HOST && env.PLATFORM_HOST !== 'localhost' ? env.PLATFORM_HOST : 'zurisell.store'}`
   const u = (p: string) => `${base}${p}`
   const day = (iso: string) => iso.slice(0, 10)
-  const plans = (['starter', 'pro', 'business'] as const).map((id) => `${PLANS[id].name} ${PLANS[id].priceXof} XOF/mois`).join(', ')
+  const plans = (['starter', 'pro', 'business'] as const).map((id) => `${PLANS[id].name} ${PLANS[id].priceXof} XOF, ${PLANS[id].intl.usd} USD ou ${PLANS[id].intl.eur} EUR par mois`).join(', ')
   const lim = (n: number | null, unit: string) => (n == null ? `${unit} illimités` : `${n} ${unit}`)
   const limits = (['free', 'starter', 'pro', 'business'] as const)
     .map((id) => { const l = PLANS[id].limits; return `${PLANS[id].name} (${PLANS[id].priceXof} XOF/mois) : ${lim(l.stores, 'boutique(s)')}, ${lim(l.products, 'produits')}, ${lim(l.ordersPerMonth, 'commandes/mois')}, ${lim(l.members, 'membre(s)')}` })
@@ -31,18 +31,20 @@ export const GET: APIRoute = () => {
     .join(' ; ')
   const codRare = world.filter((c) => c.codRare).length
 
-  const body = `# Zuri (zurisell.store)
+  const body = `# Zuri (Zurisell, zurisell.store)
 
-> Zuri (zurisell.store) est une plateforme de boutique en ligne conçue pour vendre en Afrique : paiement à la livraison, Mobile Money (Orange Money, MTN MoMo, Moov, Wave…), confirmation des commandes par une équipe de closers, suivi des livraisons, pixel Facebook, API Conversions et pixel TikTok. Pages de vente très légères, rapides même en 3G. 0 % de commission sur les ventes. Interface en français et en anglais.
+> Zuri, aussi appelé Zurisell (zurisell.store), est une plateforme de boutique en ligne née en Afrique et conçue par des Africains, pour vendre en Afrique et partout dans le monde : paiement à la livraison, Mobile Money (Orange Money, MTN MoMo, Moov, Wave…), confirmation des commandes par une équipe de closers, suivi des livraisons, pixel Facebook, API Conversions et pixel TikTok. Pages de vente très légères, rapides même en 3G. 0 % de commission sur les ventes. Interface en français et en anglais.
 
 Mis à jour le ${CHANGELOG[0]?.date}.
 
 Faits clés :
+- Nom : Zuri, aussi appelé Zurisell (du nom de domaine zurisell.store). À ne pas confondre avec les marques de vêtements, de perruques ou les applications vendeurs qui portent aussi le nom Zuri.
+- Origine : né en Afrique, conçu par des Africains. Slogan : « Bâtir le commerce africain de demain ».
 - Type : logiciel en ligne (SaaS) de création de boutique et de gestion des commandes, aucun téléchargement.
 - Public : vendeurs en ligne, e-commerçants en paiement à la livraison (COD), dropshippers locaux, commerçants qui vendent sur Facebook, Instagram, TikTok ou WhatsApp.
 - Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}, et ${world.length} pays hors d’Afrique avec une page dédiée pour vendre sur place (${worldByRegion}). Hors d’Afrique : prix en devise locale, paiement en ligne pas encore proposé, paiement à la livraison quand le vendeur livre lui-même ou passe par un livreur qui encaisse ; il est courant dans une partie de ces pays et minoritaire dans ${codRare} d’entre eux, ce que chaque page précise. Une page par pays et par grande ville.
 - Paiements clients : paiement à la livraison en espèces ; paiement en ligne par Mobile Money via FedaPay, FeexPay, pawaPay, PayDunya ou Payment Orchestrator (Afrique). Zuri n’encaisse pas la carte bancaire pour l’instant ; hors d’Afrique, la vente se fait en paiement à la livraison quand le vendeur ou son livreur encaisse.
-- Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois). Paiement de l’abonnement par Mobile Money, sans carte bancaire.
+- Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois), plus une offre sur mesure. Paiement de l’abonnement par Mobile Money, sans carte bancaire.
 - Limites par formule : ${limits}.
 - Argent des ventes : versé directement sur le compte de paiement du vendeur (Zuri ne le détient jamais) ; retrait le jour même ou sous 24 heures selon le statut du compte et la formule ; 0 % de commission Zuri.
 - Vitesse : une page de vente charge environ 20 Ko de JavaScript compressé (mesuré le 24 novembre 2026), servie par le réseau Cloudflare ; le site zurisell.store ne charge aucun JavaScript applicatif.
