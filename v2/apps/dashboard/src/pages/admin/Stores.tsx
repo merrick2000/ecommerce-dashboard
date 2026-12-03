@@ -54,7 +54,7 @@ export default function AdminStores() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label={t('Statut', 'Status')} value={status} onChange={(v) => (setStatus(v), setPage(1))} options={[{ value: '', label: t('Toutes', 'All') }, { value: 'active', label: t('En ligne', 'Live') }, { value: 'paused', label: t('En pause', 'Paused') }, { value: 'closed', label: t('Fermées', 'Closed') }]} />
-          <div className="relative w-56">
+          <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
             <Input aria-label={t('Rechercher', 'Search')} placeholder={t('Nom ou lien', 'Name or link')} className="pl-9" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
           </div>
@@ -65,7 +65,57 @@ export default function AdminStores() {
       ) : isPending ? (
         <ListSkeleton />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <>
+        {/* Mobile : une carte par boutique, l'essentiel d'un coup d'œil. */}
+        <ul className="space-y-2 md:hidden">
+          {data.data.map((s) => (
+            <li key={s.id} className="rounded-xl border border-line bg-surface p-3.5">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <Link to={`/stores/${s.id}`} className="block truncate font-medium hover:underline">
+                    {s.name}
+                  </Link>
+                  <a href={storefrontUrl(s.slug)} target="_blank" rel="noopener" className="flex min-w-0 items-center gap-1 text-[12px] text-muted hover:text-fg">
+                    <span className="truncate">/{s.slug}</span> <ExternalLink className="size-3 shrink-0" />
+                  </a>
+                </div>
+                <StatusBadge status={s.status} />
+              </div>
+              <p className="mt-1 truncate text-[13px] text-muted">{s.owner ?? '-'}</p>
+              <dl className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-surface-2 px-1 py-1.5">
+                  <dt className="text-[11px] text-muted">{t('Produits', 'Products')}</dt>
+                  <dd className="tabular text-sm font-semibold">{s.products}</dd>
+                </div>
+                <div className="rounded-lg bg-surface-2 px-1 py-1.5">
+                  <dt className="text-[11px] text-muted">{t('Commandes', 'Orders')}</dt>
+                  <dd className="tabular text-sm font-semibold">{s.orders}</dd>
+                </div>
+                <div className="rounded-lg bg-surface-2 px-1 py-1.5">
+                  <dt className="text-[11px] text-muted">{t('Livré', 'Delivered')}</dt>
+                  <dd className="tabular truncate text-sm font-semibold">{fmt(s.delivered)} {s.currency === 'XOF' || s.currency === 'XAF' ? 'F' : s.currency}</dd>
+                </div>
+              </dl>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                <span>{s.country} · {t('créée le', 'created')} {fdate(s.createdAt)}</span>
+                <span>· {t('dernière commande', 'last order')} {ago(s.lastOrderAt)}</span>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+                <div className="min-w-0 text-[12px] text-muted">{s.kind === 'digital' ? <WalletCell store={s} /> : s.payments ?? t('COD seul', 'COD only')}</div>
+                {s.status === 'active' ? (
+                  <Button size="sm" onClick={() => act(s.id, 'paused')}>
+                    {t('Pause', 'Pause')}
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => act(s.id, 'active')}>
+                    {t('Rouvrir', 'Reopen')}
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-line bg-surface md:block">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-[12px] text-muted">
               <tr>
@@ -123,6 +173,7 @@ export default function AdminStores() {
             </tbody>
           </table>
         </div>
+        </>
       )}
       {pages > 1 && (
         <div className="mt-4 flex items-center justify-end gap-2">

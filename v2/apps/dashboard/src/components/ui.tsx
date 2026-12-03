@@ -256,7 +256,7 @@ export function Segmented<T extends string>({
       </div>
     )
   return (
-    <div role="radiogroup" aria-label={label} className={cx('inline-flex rounded-lg border border-line-strong bg-surface-2 p-0.5', className)}>
+    <div role="radiogroup" aria-label={label} className={cx('scrollbar-none inline-flex max-w-full overflow-x-auto rounded-lg border border-line-strong bg-surface-2 p-0.5', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -365,8 +365,8 @@ function StaticCard({ children, className, title, actions, description }: CardPr
   return (
     <section className={cx('rounded-xl border border-line bg-surface', className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <div className="min-w-0">
+        <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1 basis-40">
             {title && <h2 className="text-[15px] font-semibold">{title}</h2>}
             {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
           </div>
@@ -412,7 +412,7 @@ function CollapsibleCard({ children, className, title, actions, description, def
           <ChevronDown className={cx('size-4 shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} aria-hidden />
         </button>
         {/* Réglage dans l'en-tête (ex. affichage des témoignages) : largeur limitée, le titre garde sa place. */}
-        {actions && <div className="flex w-40 max-w-[45%] shrink-0 justify-end sm:w-48">{actions}</div>}
+        {actions && <div className="flex max-w-[45%] shrink-0 justify-end sm:w-48">{actions}</div>}
       </header>
       <div id={bodyId} className={cx('grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
         <div ref={body} className="min-h-0 overflow-hidden" inert={!open}>

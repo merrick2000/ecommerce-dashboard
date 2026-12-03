@@ -20,6 +20,7 @@ self.addEventListener('push', (event) => {
         visible.postMessage({ type: 'zuri:push', payload: data })
         return
       }
+      const sub = data.sound === 'subscription'
       await self.registration.showNotification(title, {
         body: data.body || '',
         icon: '/icon-192.png',
@@ -27,7 +28,9 @@ self.addEventListener('push', (event) => {
         tag: data.tag || undefined,
         renotify: Boolean(data.tag),
         data: { url },
-        vibrate: [80, 40, 80],
+        // Nouvel abonnement : vibration plus longue et notification qui reste affichée jusqu'au clic.
+        vibrate: sub ? [120, 60, 120, 60, 400] : [80, 40, 80],
+        requireInteraction: sub,
         silent: false,
       })
       // Prévient les onglets en arrière-plan pour rafraîchir les données.

@@ -89,12 +89,12 @@ export default function CustomerDetail() {
                   <li key={o.id}>
                     <Link to={`/stores/${storeId}/orders/${o.id}`} className="flex items-center justify-between gap-3 py-3 hover:opacity-80">
                       <div className="min-w-0">
-                        <p className="font-medium">{o.orderNumber}</p>
+                        <p className="font-medium whitespace-nowrap">{o.orderNumber}</p>
                         <p className="text-[13px] text-muted">{date(o.createdAt)}</p>
                       </div>
-                      <div className="flex flex-col items-end gap-1">
+                      <div className="flex min-w-0 flex-col items-end gap-1">
                         <span className="tabular text-sm font-medium">{money(o.total, o.currency)}</span>
-                        <span className="flex gap-1">
+                        <span className="flex flex-wrap justify-end gap-1">
                           <StatusBadge status={o.fulfillmentStatus} />
                           <PaymentBadge status={o.paymentStatus} />
                         </span>

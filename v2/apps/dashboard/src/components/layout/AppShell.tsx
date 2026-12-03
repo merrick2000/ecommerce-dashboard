@@ -366,14 +366,14 @@ export function AppShell() {
           </NavLink>
         )}
         {me?.plan && ['early', 'free', 'expired'].includes(me.plan.reason) && (
-          <NavLink to={`${base}/billing`} className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm hover:border-accent">
+          <NavLink to={`${base}/billing`} className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] hover:border-accent sm:px-4 sm:py-3 sm:text-sm">
             <Crown className="size-4 shrink-0 text-accent" />
-            <span className="flex-1">
+            <span className="min-w-0 flex-1 basis-48">
               {me.plan.reason === 'early' && <>{t('Ton mois offert en Pro se termine le', 'Your free month of Pro ends on')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
               {me.plan.reason === 'free' && <>{t('Tu es sur l’offre gratuite (limitée) jusqu’au', 'You are on the free plan (limited) until')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
               {me.plan.reason === 'expired' && <>{t('L’offre gratuite est terminée : choisis une formule pour continuer.', 'Your free plan has ended: choose a plan to continue.')}</>}
             </span>
-            <span className="font-semibold text-accent">{t('Voir les formules', 'See plans')}</span>
+            <span className="ml-auto font-semibold whitespace-nowrap text-accent">{t('Voir les formules', 'See plans')}</span>
           </NavLink>
         )}
         <EnableNotificationsBanner settingsHref={`/stores/${storeId}/notifications`} />

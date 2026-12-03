@@ -244,8 +244,34 @@ function Preferences() {
     save.mutate(next, { onError: (e) => toast.error(e) })
   }
   return (
-    <div className="-mx-4 overflow-x-auto sm:mx-0">
-      <table className="w-full min-w-[520px] text-sm">
+    <div>
+      {/* Mobile : un bloc par événement, les canaux en boutons à bascule sur une ligne. */}
+      <ul className="divide-y divide-line sm:hidden">
+        {prefs.data.events.map((e) => (
+          <li key={e.event} className="py-3">
+            <p className="text-sm font-medium">{eventText(e).label}</p>
+            <p className="text-xs text-muted">{eventText(e).description}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {CHANNELS.map((c) => (
+                <label key={c.key} className={cx('inline-flex items-center gap-2 rounded-lg border border-line py-1.5 pr-1.5 pl-2.5 text-[13px]', c.key === 'telegram' && telegramOff && 'opacity-50')}>
+                  <span className="flex items-center gap-1.5 whitespace-nowrap">
+                    <c.icon className="size-3.5 shrink-0 text-muted" />
+                    {c.label}
+                  </span>
+                  <Switch
+                    size="sm"
+                    ariaLabel={`${eventText(e).label} ${t('par', 'by')} ${c.label}`}
+                    checked={Boolean(draft[e.event]?.[c.key])}
+                    disabled={c.key === 'telegram' && telegramOff}
+                    onChange={(v) => toggle(e.event, c.key, v)}
+                  />
+                </label>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full text-sm sm:table">
         <thead>
           <tr className="text-left text-xs text-muted">
             <th className="px-4 pb-2 font-medium sm:px-0">{t('Événement', 'Event')}</th>
@@ -281,7 +307,7 @@ function Preferences() {
           ))}
         </tbody>
       </table>
-      <p className="mt-3 px-4 text-xs text-muted sm:px-0">{t('Vous ne recevez que les notifications des produits et des actions auxquels vous avez accès dans cette boutique.', 'You only get notifications for products and actions you have access to in this store.')}</p>
+      <p className="mt-3 text-xs text-muted">{t('Vous ne recevez que les notifications des produits et des actions auxquels vous avez accès dans cette boutique.', 'You only get notifications for products and actions you have access to in this store.')}</p>
     </div>
   )
 }

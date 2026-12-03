@@ -263,3 +263,60 @@ ${small(en ? 'You get this email based on your notification settings in Zuri (No
     ),
   }
 }
+
+// ─── Abonnement payé ────────────────────────────────────────────────────────
+
+/** Confirmation envoyée au vendeur qui vient de payer son abonnement, dans la langue de son compte. */
+export function subscriptionPaidEmail(p: { lang: 'fr' | 'en'; name: string; plan: string; period: string; amount: string; start: string; end: string; startsLater: boolean; ref: string; method: string; link: string }) {
+  const en = p.lang === 'en'
+  const hero = `<div style="margin:18px 0;padding:18px 20px;border-radius:14px;background:linear-gradient(135deg,#1c1917,#292524);color:#fff">
+<p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#fcd34d">${en ? 'Plan activated' : 'Formule activée'}</p>
+<p style="margin:6px 0 0;font-size:22px;font-weight:700">Zuri ${escapeHtml(p.plan)}</p>
+<p style="margin:4px 0 0;font-size:14px;color:#d6d3d1">${escapeHtml(p.period)} · ${escapeHtml(p.amount)}</p></div>`
+  const rows: [string, string][] = en
+    ? [['Plan', `Zuri ${p.plan}`], ['Duration', p.period], ['Amount paid', p.amount], ['Payment', p.method], ['Starts', p.start], ['Valid until', p.end], ['Reference', p.ref]]
+    : [['Formule', `Zuri ${p.plan}`], ['Durée', p.period], ['Montant payé', p.amount], ['Paiement', p.method], ['Début', p.start], ['Valable jusqu’au', p.end], ['Référence', p.ref]]
+  const later = p.startsLater
+    ? en
+      ? `<p>You paid during the free launch offer: your paid period starts on <strong>${escapeHtml(p.start)}</strong>, when the offer ends. You lose nothing.</p>`
+      : `<p>Vous avez payé pendant l’offre de lancement gratuite : votre période payée commence le <strong>${escapeHtml(p.start)}</strong>, à la fin de l’offre. Vous ne perdez rien.</p>`
+    : ''
+  return {
+    subject: en ? `Payment received: Zuri ${p.plan} is active until ${p.end}` : `Paiement reçu : Zuri ${p.plan} est actif jusqu’au ${p.end}`,
+    html: layout(
+      'Zuri',
+      `<p>${en ? 'Hi' : 'Bonjour'} ${firstName(p.name)},</p>
+<p>${en ? 'Thank you! We received your payment. Your plan is active and every feature is ready to use.' : 'Merci ! Nous avons bien reçu votre paiement. Votre formule est active et toutes ses fonctions sont prêtes.'}</p>
+${hero}
+${detailRows(rows.map(([k, v]) => [k, escapeHtml(v)]))}
+${later}
+${button(p.link, en ? 'See my plan' : 'Voir mon abonnement')}
+${small(en ? 'Keep this email as your payment receipt. A question? Just reply to this email.' : 'Gardez cet email comme reçu de paiement. Une question ? Répondez simplement à cet email.')}`,
+      '#f59e0b',
+      p.lang,
+    ),
+  }
+}
+
+/** Alerte spéciale pour le super admin : un vendeur vient de payer un abonnement. */
+export function adminSubscriptionEmail(p: { seller: string; email: string; store: string | null; plan: string; period: string; amount: string; end: string; method: string; total: number; link: string }) {
+  return {
+    subject: `Nouvel abonnement : ${p.seller}, Zuri ${p.plan} (${p.amount})`,
+    html: layout(
+      'Zuri admin',
+      `<div style="padding:22px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;text-align:center">
+<p style="margin:0;font-size:12px;letter-spacing:3px;text-transform:uppercase;opacity:.9">Nouvel abonnement</p>
+<p style="margin:8px 0 2px;font-size:30px;font-weight:800">${escapeHtml(p.amount)}</p>
+<p style="margin:0;font-size:15px">Zuri ${escapeHtml(p.plan)} · ${escapeHtml(p.period)}</p></div>
+${detailRows([
+  ['Vendeur', escapeHtml(p.seller)],
+  ['Email', escapeHtml(p.email)],
+  ['Boutique', escapeHtml(p.store ?? 'Aucune')],
+  ['Paiement', escapeHtml(p.method)],
+  ['Valable jusqu’au', escapeHtml(p.end)],
+  ['Abonnements payés', String(p.total)],
+])}
+${button(p.link, 'Voir le compte')}`,
+    ),
+  }
+}

@@ -32,15 +32,17 @@ export default function AdminShell() {
   return (
     <div className="min-h-dvh bg-bg">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Logo />
-          <span className="flex items-center gap-1 rounded-full bg-fg px-2.5 py-0.5 text-[11px] font-semibold text-bg">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-fg px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-bg">
             <Shield className="size-3" /> Super admin
           </span>
           <div className="flex-1" />
           {last && (
-            <NavLink to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
-              <ArrowLeft className="size-4" /> {t('Mon tableau de bord', 'My dashboard')}
+            <NavLink to={`/stores/${last}`} className="flex shrink-0 items-center gap-1.5 text-sm font-medium whitespace-nowrap text-muted hover:text-fg">
+              <ArrowLeft className="size-4" /> <span className="hidden sm:inline">{t('Mon tableau de bord', 'My dashboard')}</span>
+              <span className="sr-only sm:hidden">{t('Ma boutique', 'My store')}</span>
+              <Store className="size-4 sm:hidden" aria-hidden />
             </NavLink>
           )}
         </div>

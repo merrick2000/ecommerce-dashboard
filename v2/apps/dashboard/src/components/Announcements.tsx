@@ -87,7 +87,7 @@ function PlatformAnnouncements() {
       <tone.icon className={cx('mt-0.5 size-5 shrink-0', tone.color)} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{a.title}</p>
-        <p className="mt-0.5 text-sm text-muted">{a.body}</p>
+        <p className="mt-0.5 text-[13px] text-muted sm:text-sm">{a.body}</p>
         {a.ctaUrl && a.ctaLabel && (
           <div className="mt-2">
             {external ? (

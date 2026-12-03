@@ -110,7 +110,7 @@ export default function Traffic() {
       description={preset === '1' ? t('Aujourd’hui, comparé à hier', 'Today, compared to yesterday') : t(`${preset} derniers jours, comparés aux ${preset} précédents`, `Last ${preset} days, compared to the previous ${preset}`)}
       actions={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          {canProducts && (products.data?.length ?? 0) > 1 && <Select aria-label={t('Produit', 'Product')} value={productId} onChange={(e) => setProductId(e.target.value)} options={productOptions} wrapClass="min-w-0 flex-1 sm:w-56 sm:flex-none" />}
+          {canProducts && (products.data?.length ?? 0) > 1 && <Select aria-label={t('Produit', 'Product')} value={productId} onChange={(e) => setProductId(e.target.value)} options={productOptions} wrapClass="w-full min-w-0 sm:w-56 sm:flex-none" />}
           <Segmented label={t('Période', 'Period')} value={preset} onChange={setPreset} options={PRESETS.map((p) => ({ value: p.value, label: p.value === '1' ? t('Auj.', 'Today') : t(`${p.value} j`, `${p.value} d`) }))} />
         </div>
       }

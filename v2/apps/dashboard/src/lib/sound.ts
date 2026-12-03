@@ -102,6 +102,25 @@ function tone(c: AudioContext, out: AudioNode, freq: number, start: number, dura
   o2.stop(start + duration)
 }
 
+/** Nouvel abonnement payé (super admin) : petit arpège montant et brillant, différent du son des ventes. */
+export function playFanfare(volume?: number) {
+  const vol = volume ?? Math.max(getSoundSettings().volume, 0.5)
+  const c = audio()
+  if (!c || vol <= 0) return
+  const master = c.createGain()
+  master.gain.value = vol * 0.5
+  const lp = c.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 7000
+  master.connect(lp)
+  lp.connect(c.destination)
+  const t = c.currentTime + 0.02
+  // do, mi, sol, do aigu, puis un accord tenu et quelques étincelles.
+  ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, master, f, t + i * 0.09, 0.55, 0.42))
+  ;[1046.5, 1318.5, 1568].forEach((f) => tone(c, master, f, t + 0.4, 1.5, 0.22))
+  ;[0.5, 0.6, 0.68, 0.8, 0.9].forEach((d, i) => tone(c, master, 2093 + i * 260, t + d, 0.22, 0.06, 'triangle'))
+}
+
 export function playSound(id?: SoundId, volume?: number) {
   const settings = getSoundSettings()
   const sound = id ?? settings.sound

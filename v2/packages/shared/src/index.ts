@@ -1214,8 +1214,8 @@ export interface PushPayload {
   url: string
   tag?: string
   event: NotificationEvent | 'test' | 'platform'
-  /** Joue le son « encaissement » côté app ouverte. */
-  sound?: 'sale' | 'soft'
+  /** Joue le son « encaissement » côté app ouverte ; « subscription » : nouvel abonnement payé (super admin, alerte dorée). */
+  sound?: 'sale' | 'soft' | 'subscription'
 }
 
 

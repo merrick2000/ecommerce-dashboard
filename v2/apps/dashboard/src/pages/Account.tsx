@@ -88,7 +88,7 @@ function ProfileHeader({ me }: { me: Me }) {
         </button>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ''))} />
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="w-full min-w-0 sm:w-auto sm:flex-1">
         <p className="truncate text-lg font-semibold">{me.name}</p>
         <p className="truncate text-sm text-muted">{me.email}</p>
         <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start">

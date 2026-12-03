@@ -142,7 +142,7 @@ export async function refreshBillingPayment(id: number, userId?: number) {
       return 'pending'
     }
     const [done] = await db.update(billingPayments).set({ status: 'paid', paidAt: new Date() }).where(and(eq(billingPayments.id, bp.id), eq(billingPayments.status, 'pending'))).returning()
-    if (done) await extendSubscription(bp.userId, bp.plan, bp.months, 'paid')
+    if (done) await activatePaid(done)
     return 'paid'
   }
   const storeId = await billingStoreId()
@@ -160,7 +160,7 @@ export async function refreshBillingPayment(id: number, userId?: number) {
   }
   // Une seule application, même si le webhook et le client vérifient en même temps.
   const [done] = await db.update(billingPayments).set({ status: 'paid', paidAt: new Date() }).where(and(eq(billingPayments.id, bp.id), eq(billingPayments.status, 'pending'))).returning()
-  if (done) await extendSubscription(bp.userId, bp.plan, bp.months, 'paid')
+  if (done) await activatePaid(done)
   return 'paid'
 }
 
@@ -176,7 +176,17 @@ export async function billingPromo(): Promise<BillingPromo | null> {
   return promoActive(p) ? p : null
 }
 
+/** Paiement confirmé : prolonge l'abonnement puis prévient le vendeur et les super admins (sans bloquer). */
+async function activatePaid(bp: typeof billingPayments.$inferSelect) {
+  const { start, end } = await extendSubscriptionRange(bp.userId, bp.plan as PlanId, bp.months, 'paid')
+  void import('./billing-paid').then((m) => m.onSubscriptionPaid(bp, start, end)).catch((e) => console.error('[billing-paid]', e))
+}
+
 export async function extendSubscription(userId: number, plan: PlanId, months: number, source: 'paid' | 'offered', note?: string) {
+  return (await extendSubscriptionRange(userId, plan, months, source, note)).end
+}
+
+async function extendSubscriptionRange(userId: number, plan: PlanId, months: number, source: 'paid' | 'offered', note?: string) {
   const [cur] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1)
   let start = cur && cur.currentPeriodEnd > new Date() && cur.plan === plan ? cur.currentPeriodEnd : new Date()
   // Payé pendant l'offre de lancement (tout gratuit) : la période payée commence à la fin de l'offre, rien n'est perdu.
@@ -188,7 +198,7 @@ export async function extendSubscription(userId: number, plan: PlanId, months: n
     .insert(subscriptions)
     .values({ userId, plan, currentPeriodEnd: end, source, note })
     .onConflictDoUpdate({ target: subscriptions.userId, set: { plan, currentPeriodEnd: end, source, note: note ?? null, updatedAt: new Date() } })
-  return end
+  return { start, end }
 }
 
 export async function billingHistory(userId: number) {

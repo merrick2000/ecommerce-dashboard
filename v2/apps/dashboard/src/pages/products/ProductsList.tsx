@@ -238,7 +238,7 @@ export default function ProductsList() {
                 <div className="contents md:flex md:min-w-0 md:items-center md:gap-3">
                   <Thumb src={p.thumbnail} name={p.name} />
                   <div className="min-w-0">
-                    <Link to={String(p.id)} className="block truncate font-medium after:absolute after:inset-0 hover:underline md:after:hidden">
+                    <Link to={String(p.id)} className="line-clamp-2 font-medium break-words md:truncate after:absolute after:inset-0 hover:underline md:after:hidden">
                       {p.name}
                     </Link>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">

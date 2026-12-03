@@ -263,9 +263,10 @@ function OrderRow({ order, storeName, layout, selected = false, onSelect }: { or
           <p className="mt-0.5 truncate text-[13px] text-muted">{[order.customerEmail, order.customerPhone ? prettyPhone(order.customerPhone) : null].filter(Boolean).join(' · ')}</p>
           <p className="mt-1 truncate text-sm">{items}</p>
         </button>
-        <div className="text-right">
-          <p className="tabular font-semibold">{money(order.total, order.currency)}<FxHint order={order} /></p>
-          <p className="text-[12px] text-muted">
+        {/* Mobile : montant et numéro sur une ligne sous le client, pour laisser toute la largeur au nom. */}
+        <div className="flex w-full items-baseline justify-between gap-2 sm:block sm:w-auto sm:text-right">
+          <p className="tabular font-semibold whitespace-nowrap">{money(order.total, order.currency)}<FxHint order={order} /></p>
+          <p className="truncate text-[12px] text-muted">
             {order.orderNumber} · {relative(order.createdAt)}
           </p>
         </div>
