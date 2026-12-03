@@ -1,11 +1,11 @@
 import { BILLING_FREE_MONTHS, BILLING_MONTHS, intlPriceFor, periodLabel, PLANS, priceFor, promoPrice, promoPriceIntl, type BillingCurrency, type BillingMonths, type BillingPromo, type CardContact, type EffectivePlan, type PlanDef } from '@zuri/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, CreditCard, Crown, Loader2, Mail, MessageCircle, Smartphone, Tag } from 'lucide-react'
+import { ArrowLeft, BellRing, Building2, CalendarClock, Check, ChevronDown, CreditCard, Crown, Handshake, Loader2, Mail, MessageCircle, Receipt, ShieldCheck, Smartphone, Sparkles, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Dialog } from '@/components/Dialog'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, cx, ErrorState, Input, Segmented, Select, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, cx, ErrorState, Input, Segmented, Select, Skeleton, Textarea } from '@/components/ui'
 import { meKey, useMe } from '@/hooks/auth'
 import { api } from '@/lib/api'
 import { intlLocale, t } from '@/lib/i18n'
@@ -97,6 +97,217 @@ function PlanCard({ plan, current, months, onPick, canPay, promo, cur }: { plan:
         </Button>
       )}
     </div>
+  )
+}
+
+const CUSTOM_NEEDS: [string, string][] = [
+  ['Plusieurs marques ou boutiques', 'Several brands or stores'],
+  ['Gros volume de commandes', 'High order volume'],
+  ['Équipe de closers à former', 'A closer team to train'],
+  ['Intégration logistique ou ERP', 'Logistics or ERP integration'],
+  ['Facturation adaptée', 'Tailored invoicing'],
+  ['Accompagnement dédié', 'Dedicated support'],
+]
+
+/** Offre sur mesure : carte pleine largeur sous les formules. */
+function CustomPlan({ onContact }: { onContact: () => void }) {
+  const items: [string, string][] = [
+    ['Boutiques et marques sans limite', 'Unlimited stores and brands'],
+    ['Gros volumes de commandes', 'High order volumes'],
+    ['Accompagnement dédié et formation de ton équipe', 'Dedicated support and team training'],
+    ['Intégrations spécifiques (logistique, ERP, paiement)', 'Custom integrations (logistics, ERP, payment)'],
+    ['Conditions et facturation adaptées', 'Tailored terms and invoicing'],
+  ]
+  return (
+    <div className="mt-4 overflow-hidden rounded-xl bg-gradient-to-br from-stone-950 via-stone-900 to-stone-800 p-5 text-white sm:p-6">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
+        <div className="lg:w-72 lg:shrink-0">
+          <p className="flex items-center gap-2 text-[12px] font-semibold tracking-[0.14em] text-amber-300 uppercase">
+            <Building2 className="size-4" /> {t('Sur mesure', 'Custom')}
+          </p>
+          <p className="mt-2 text-2xl font-bold">{t('Sur devis', 'On quote')}</p>
+          <p className="mt-1 text-sm text-stone-300">{t('Pour les grandes marques, les réseaux de boutiques et les gros volumes.', 'For large brands, store networks and high volumes.')}</p>
+        </div>
+        <ul className="grid flex-1 gap-2 text-sm text-stone-200 sm:grid-cols-2">
+          {items.map(([fr, en]) => (
+            <li key={fr} className="flex gap-2">
+              <Check className="mt-0.5 size-4 shrink-0 text-amber-300" /> {t(fr, en)}
+            </li>
+          ))}
+        </ul>
+        <div className="lg:shrink-0">
+          <button type="button" onClick={onContact} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-stone-950 transition hover:bg-amber-300 lg:w-auto">
+            <Handshake className="size-4" /> {t('Parler de mon projet', 'Tell us about my project')}
+          </button>
+          <p className="mt-2 text-center text-[12px] text-stone-400">{t('Réponse sous 24 h ouvrées', 'Answer within 1 business day')}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CustomDialog({ onClose, phone }: { onClose: () => void; phone?: string | null }) {
+  const toast = useToast()
+  const [form, setForm] = useState({ company: '', stores: '', orders: '', phone: phone ?? '', message: '' })
+  const [needs, setNeeds] = useState<string[]>([])
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const send = useMutation({ mutationFn: (body: unknown) => api.post('/billing/request', body) })
+  const submit = () => {
+    if (form.message.trim().length < 10) return setError(t('Décrivez votre projet en quelques mots', 'Describe your project in a few words'))
+    setError('')
+    send.mutate({ kind: 'custom', ...form, needs }, { onSuccess: () => setSent(true), onError: (e) => toast.error(e) })
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('Parlons de votre projet', 'Let’s talk about your project')}
+      footer={
+        sent ? (
+          <Button variant="primary" onClick={onClose}>
+            {t('Fermer', 'Close')}
+          </Button>
+        ) : (
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="ghost" onClick={onClose}>
+              {t('Annuler', 'Cancel')}
+            </Button>
+            <Button variant="primary" loading={send.isPending} onClick={submit}>
+              {t('Envoyer ma demande', 'Send my request')}
+            </Button>
+          </div>
+        )
+      }
+    >
+      {sent ? (
+        <div className="flex flex-col items-center gap-3 py-6 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+            <Check className="size-6" />
+          </span>
+          <p className="font-semibold">{t('Demande envoyée', 'Request sent')}</p>
+          <p className="text-sm text-muted">{t('L’équipe Zuri vous recontacte sous 24 h ouvrées, par email ou WhatsApp, pour en parler avec vous.', 'The Zuri team will get back to you within 1 business day, by email or WhatsApp.')}</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{t('Quelques informations pour préparer l’échange. On revient vers vous avec une proposition adaptée.', 'A few details to prepare the call. We will come back with a tailored offer.')}</p>
+          <Input label={t('Marque ou entreprise', 'Brand or company')} optional value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select label={t('Nombre de boutiques', 'Number of stores')} value={form.stores} onChange={(e) => setForm({ ...form, stores: e.target.value })} options={[{ value: '', label: t('À préciser', 'Not sure') }, { value: '1-3', label: '1 à 3' }, { value: '4-10', label: '4 à 10' }, { value: '10+', label: t('Plus de 10', 'More than 10') }]} />
+            <Select label={t('Commandes par mois', 'Orders per month')} value={form.orders} onChange={(e) => setForm({ ...form, orders: e.target.value })} options={[{ value: '', label: t('À préciser', 'Not sure') }, { value: '<1000', label: t('Moins de 1 000', 'Under 1,000') }, { value: '1000-5000', label: '1 000 à 5 000' }, { value: '5000+', label: t('Plus de 5 000', 'More than 5,000') }]} />
+          </div>
+          <div>
+            <p className="mb-1.5 text-[13px] font-medium">{t('Vos besoins', 'Your needs')}</p>
+            <div className="flex flex-wrap gap-2">
+              {CUSTOM_NEEDS.map(([fr, en]) => {
+                const on = needs.includes(fr)
+                return (
+                  <button key={fr} type="button" aria-pressed={on} onClick={() => setNeeds(on ? needs.filter((n) => n !== fr) : [...needs, fr])} className={cx('rounded-full border px-3 py-1.5 text-[13px] transition-colors', on ? 'border-accent bg-accent-soft font-medium text-fg' : 'border-line text-muted hover:border-line-strong hover:text-fg')}>
+                    {on && <Check className="mr-1 inline size-3.5" />}
+                    {t(fr, en)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <Input label={t('Téléphone ou WhatsApp', 'Phone or WhatsApp')} optional type="tel" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+229 01 97 00 00 00" />
+          <Textarea label={t('Votre projet', 'Your project')} rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} error={error} placeholder={t('Ce que vous vendez, où, comment vous travaillez aujourd’hui…', 'What you sell, where, how you work today…')} />
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+const CARD_KEY = 'zuri-card-waitlist'
+
+/** Moyens de paiement : Mobile Money disponible, carte bancaire bientôt (demande enregistrée ou support). */
+function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
+  const toast = useToast()
+  const [asked, setAsked] = useState(() => readLocal(CARD_KEY) === '1')
+  const ask = useMutation({ mutationFn: () => api.post('/billing/request', { kind: 'card' }) })
+  const notifyMe = () =>
+    ask.mutate(undefined, {
+      onSuccess: () => {
+        setAsked(true)
+        try {
+          localStorage.setItem(CARD_KEY, '1')
+        } catch {
+          /* stockage indisponible */
+        }
+        toast.success(t('C’est noté : vous serez prévenu dès que la carte est disponible', 'Noted: you will be told as soon as cards are available'))
+      },
+      onError: (e) => toast.error(e),
+    })
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <div className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600">
+          <Smartphone className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 font-semibold">
+            Mobile Money <Badge tone="green">{t('Disponible', 'Available')}</Badge>
+          </p>
+          <p className="mt-0.5 text-[13px] text-muted">{t('Orange Money, MTN MoMo, Moov Money, Wave et plus selon ton pays. Tu valides sur ton téléphone, sans carte.', 'Orange Money, MTN MoMo, Moov Money, Wave and more depending on your country. Confirm on your phone, no card needed.')}</p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 rounded-xl border border-dashed border-line-strong bg-surface p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-accent">
+            <CreditCard className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-2 font-semibold">
+              {t('Carte bancaire', 'Bank card')} <Badge tone="amber">{t('Bientôt', 'Soon')}</Badge>
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted">{t('Visa et Mastercard, en euros ou en dollars. Besoin de payer par carte dès maintenant ? Le support regarde les possibilités avec vous.', 'Visa and Mastercard, in euros or dollars. Need to pay by card now? Support will look at the options with you.')}</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {asked ? (
+            <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-2 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
+              <Check className="size-4" /> {t('Vous serez prévenu', 'You will be notified')}
+            </span>
+          ) : (
+            <Button size="sm" variant="primary" loading={ask.isPending} onClick={notifyMe}>
+              <BellRing className="size-4" /> {t('Me prévenir', 'Notify me')}
+            </Button>
+          )}
+          {contact && (
+            <a href={contact.href} target={contact.channel === 'whatsapp' ? '_blank' : undefined} rel="noopener" className="inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-[13px] font-medium hover:bg-surface-2">
+              {contact.channel === 'whatsapp' ? <MessageCircle className="size-4" /> : <Mail className="size-4" />}
+              {contact.channel === 'whatsapp' ? t('Écrire sur WhatsApp', 'Message on WhatsApp') : t('Écrire au support', 'Email support')}
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Faq() {
+  const items: [string, string, string, string][] = [
+    ['Est-ce que je perds des jours si je paie maintenant ?', 'Non. Si tu paies pendant une offre gratuite ou une formule encore active, ta nouvelle période commence à la fin de celle en cours.', 'Do I lose days if I pay now?', 'No. If you pay during a free offer or an active plan, your new period starts when the current one ends.'],
+    ['Y a-t-il un engagement ?', 'Aucun. Tu paies au mois, ou d’avance pour 6 mois, 1 an ou 2 ans pour profiter des mois offerts. Rien n’est prélevé automatiquement.', 'Is there a commitment?', 'None. Pay monthly, or upfront for 6 months, 1 year or 2 years to get free months. Nothing is charged automatically.'],
+    ['Que se passe-t-il à la fin de ma formule ?', 'Tu es prévenu par email avant la fin. Si tu ne renouvelles pas, ta boutique, tes produits et tes commandes restent en place : rien n’est supprimé, tu reprends quand tu veux.', 'What happens when my plan ends?', 'You get an email before it ends. If you do not renew, your store, products and orders stay in place: nothing is deleted, you can resume any time.'],
+    ['Est-ce que je reçois un reçu ?', 'Oui, un reçu détaillé (formule, durée, montant, dates) part par email juste après chaque paiement. L’historique est aussi en bas de cette page.', 'Do I get a receipt?', 'Yes, a detailed receipt (plan, duration, amount, dates) is emailed right after each payment. The history is also at the bottom of this page.'],
+    ['Zuri prend-il une commission sur mes ventes ?', 'Non, 0 % de commission sur toutes les formules. Tu paies seulement l’abonnement.', 'Does Zuri take a commission on my sales?', 'No, 0% commission on every plan. You only pay the subscription.'],
+  ]
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 text-lg font-semibold">{t('Questions fréquentes', 'Frequently asked questions')}</h2>
+      <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+        {items.map(([q, a, qEn, aEn]) => (
+          <details key={q} className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-medium hover:bg-surface-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+              {t(q, qEn)}
+              <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="px-4 pb-4 text-sm text-muted sm:px-5">{t(a, aEn)}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -247,6 +458,7 @@ export default function Billing() {
   const [curPick, setCurPick] = useState<BillingCurrency | null>(() => readLocal(CUR_KEY) as BillingCurrency | null)
   const [months, setMonths] = useState<BillingMonths>(1)
   const [picked, setPicked] = useState<PlanDef | null>(null)
+  const [custom, setCustom] = useState(false)
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingInfo>('/billing') })
   // Lien d'une relance (?plan=starter&months=1) : la formule choisie s'ouvre directement au paiement.
   const [params, setParams] = useSearchParams()
@@ -289,8 +501,10 @@ export default function Billing() {
         </header>
       )}
       <main className={embedded ? '' : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8'}>
-        <h1 className="text-2xl font-bold">{t('Abonnement', 'Subscription')}</h1>
-        <p className="mt-1 text-muted">{t('Une seule formule couvre toutes tes boutiques. Paiement par Mobile Money, et bientôt par carte bancaire.', 'One plan covers all your stores. Pay with Mobile Money, and soon by card.')}</p>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <Crown className="size-6 text-accent" /> {t('Abonnement', 'Subscription')}
+        </h1>
+        <p className="mt-1 text-muted">{t('Une seule formule couvre toutes tes boutiques. Sans engagement, 0 % de commission.', 'One plan covers all your stores. No commitment, 0% commission.')}</p>
         <ReturnCheck />
         {error && !data ? (
           <div className="mt-6">
@@ -300,15 +514,24 @@ export default function Billing() {
           <Skeleton className="mt-6 h-96 rounded-xl" />
         ) : (
           <>
-            <Card className="mt-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <Crown className="size-6 text-accent" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{sum?.title}</p>
-                  <p className="text-sm text-muted">{sum?.text}</p>
-                </div>
+            <div className="mt-6 flex flex-col gap-4 rounded-xl border border-accent/30 bg-gradient-to-br from-accent-soft to-surface p-4 sm:flex-row sm:items-center sm:p-5">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-stone-950 shadow-sm">
+                <Sparkles className="size-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-semibold tracking-wide text-muted uppercase">{t('Ta formule actuelle', 'Your current plan')}</p>
+                <p className="mt-0.5 text-lg font-semibold">{sum?.title}</p>
+                <p className="text-sm text-muted">{sum?.text}</p>
               </div>
-            </Card>
+              {data.plan.until && ['launch', 'early', 'free', 'subscription'].includes(data.plan.reason) && (
+                <div className="flex shrink-0 items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm shadow-sm">
+                  <CalendarClock className="size-4 text-accent" />
+                  <span>
+                    <strong className="tabular">{Math.max(0, Math.ceil((Date.parse(data.plan.until) - Date.now()) / 86_400_000))}</strong> {t('jours restants', 'days left')}
+                  </span>
+                </div>
+              )}
+            </div>
             {data.promo && (
               <div className="mt-6 flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3">
                 <Tag className="mt-0.5 size-5 shrink-0 text-accent" />
@@ -320,24 +543,12 @@ export default function Billing() {
                 </div>
               </div>
             )}
-            {data.cardContact && (
-              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center">
-                <CreditCard className="size-5 shrink-0 text-accent" />
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-semibold">{t('Paiement par carte bancaire : bientôt disponible', 'Card payment: coming soon')}</p>
-                  <p className="text-muted">{t('Vous souhaitez payer par carte dès maintenant ? Contactez le support, on regarde les possibilités avec vous.', 'Want to pay by card right now? Contact support and we will look at the options with you.')}</p>
-                </div>
-                <a href={data.cardContact.href} target={data.cardContact.channel === 'whatsapp' ? '_blank' : undefined} rel="noopener" className="inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-2">
-                  {data.cardContact.channel === 'whatsapp' ? <MessageCircle className="size-4" /> : <Mail className="size-4" />}
-                  {data.cardContact.channel === 'whatsapp' ? t('Écrire sur WhatsApp', 'Message on WhatsApp') : t('Écrire au support', 'Email support')}
-                </a>
-              </div>
-            )}
+            <PaymentMethods contact={data.cardContact} />
             <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t('Les formules', 'Plans')}</h2>
               <div className="flex flex-wrap items-center gap-2">
               <Segmented label={t('Devise', 'Currency')} value={cur} onChange={(v) => pickCur(v as BillingCurrency)} options={[{ value: 'xof', label: 'FCFA' }, { value: 'eur', label: '€ EUR' }, { value: 'usd', label: '$ USD' }]} />
-              <Segmented className="max-w-full flex-wrap" label={t('Durée', 'Duration')} value={String(months)} onChange={(v) => setMonths(Number(v) as BillingMonths)} options={[{ value: '1', label: t('1 mois', '1 month') }, { value: '6', label: t('6 mois', '6 months') }, { value: '12', label: t('1 an (2 mois offerts)', '1 year (2 months free)') }, { value: '24', label: t('2 ans (6 mois offerts)', '2 years (6 months free)') }]} />
+              <Segmented className="max-w-full flex-wrap" label={t('Durée', 'Duration')} value={String(months)} onChange={(v) => setMonths(Number(v) as BillingMonths)} options={[{ value: '1', label: t('1 mois', '1 month') }, { value: '6', label: t('6 mois', '6 months') }, { value: '12', label: <>{t('1 an', '1 year')}<span className="hidden sm:inline">{t(' (2 mois offerts)', ' (2 months free)')}</span><span className="ml-1 text-emerald-600 sm:hidden">-17 %</span></> }, { value: '24', label: <>{t('2 ans', '2 years')}<span className="hidden sm:inline">{t(' (6 mois offerts)', ' (6 months free)')}</span><span className="ml-1 text-emerald-600 sm:hidden">-25 %</span></> }]} />
               </div>
             </div>
             {!data.canPay && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Le paiement des formules ouvre très bientôt. Tu seras prévenu par email avant la fin de ton offre.', 'Plan payments open very soon. You will be notified by email before your offer ends.')}</p>}
@@ -346,6 +557,26 @@ export default function Billing() {
                 <PlanCard key={p.id} plan={p} months={months} current={data.plan.reason === 'subscription' && data.plan.plan === p.id} canPay={data.canPay} promo={data.promo} cur={cur} onPick={() => setPicked(p)} />
               ))}
             </div>
+            <CustomPlan onContact={() => setCustom(true)} />
+            <div className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
+              {[
+                [ShieldCheck, t('Sans engagement', 'No commitment'), t('Rien n’est prélevé automatiquement.', 'Nothing is charged automatically.')],
+                [CalendarClock, t('Aucun jour perdu', 'No day lost'), t('La période payée commence après celle en cours.', 'The paid period starts after the current one.')],
+                [Receipt, t('Reçu par email', 'Receipt by email'), t('Après chaque paiement, avec la durée et les dates.', 'After each payment, with duration and dates.')],
+              ].map(([Icon, title, text]) => {
+                const I = Icon as typeof ShieldCheck
+                return (
+                  <div key={title as string} className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3.5">
+                    <I className="mt-0.5 size-5 shrink-0 text-accent" />
+                    <div>
+                      <p className="font-medium">{title as string}</p>
+                      <p className="text-[13px] text-muted">{text as string}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            <Faq />
             {data.payments.length > 0 && (
               <Card title={t('Historique des paiements', 'Payment history')} className="mt-8">
                 <ul className="divide-y divide-line text-sm">
@@ -365,6 +596,7 @@ export default function Billing() {
           </>
         )}
       </main>
+      {custom && <CustomDialog phone={me?.phone} onClose={() => setCustom(false)} />}
       {picked && data && <Checkout info={data} plan={picked} months={months} onClose={() => setPicked(null)} />}
     </div>
   )
