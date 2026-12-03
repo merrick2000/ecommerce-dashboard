@@ -57,6 +57,7 @@ const navItems = (): NavItem[] => [
   { to: 'settings', label: t('Paramètres', 'Settings'), icon: Settings, group: 'settings' },
   { to: 'api', label: t('Connexions', 'Connections'), icon: Bot, group: 'settings' },
   { to: 'notifications', label: t('Notifications', 'Notifications'), icon: Bell, group: 'settings' },
+  { to: 'billing', label: t('Abonnement', 'Subscription'), icon: Crown, perm: 'store.settings', group: 'settings' },
 ]
 
 /** Les paramètres regroupent boutique et paiements : visibles si au moins un onglet l'est. */
@@ -311,10 +312,6 @@ export function AppShell() {
           ))}
         </nav>
         <div className={cx('space-y-0.5 border-t border-line py-2', collapsed ? 'px-2' : 'px-3')}>
-          <NavLink to="/billing" title={collapsed ? t('Abonnement', 'Subscription') : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
-            <Crown className="size-[18px] shrink-0" aria-hidden />
-            {collapsed ? <span className="sr-only">{t('Abonnement', 'Subscription')}</span> : t('Abonnement', 'Subscription')}
-          </NavLink>
           <NavLink to="/referrals" title={collapsed ? t('Parrainage', 'Referrals') : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
             <Gift className="size-[18px] shrink-0" aria-hidden />
             {collapsed ? <span className="sr-only">{t('Parrainage', 'Referrals')}</span> : t('Parrainage', 'Referrals')}
@@ -369,7 +366,7 @@ export function AppShell() {
           </NavLink>
         )}
         {me?.plan && ['early', 'free', 'expired'].includes(me.plan.reason) && (
-          <NavLink to="/billing" className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm hover:border-accent">
+          <NavLink to={`${base}/billing`} className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm hover:border-accent">
             <Crown className="size-4 shrink-0 text-accent" />
             <span className="flex-1">
               {me.plan.reason === 'early' && <>{t('Ton mois offert en Pro se termine le', 'Your free month of Pro ends on')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
@@ -424,10 +421,6 @@ export function AppShell() {
           <NavLink to="/account" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <UserRound className="size-5 text-muted" aria-hidden />
             {t('Mon compte', 'My account')}
-          </NavLink>
-          <NavLink to="/billing" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
-            <Crown className="size-5 text-muted" aria-hidden />
-            {t('Abonnement', 'Subscription')}
           </NavLink>
           <NavLink to="/referrals" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Gift className="size-5 text-muted" aria-hidden />

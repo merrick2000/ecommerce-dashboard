@@ -94,6 +94,7 @@ export const router = createBrowserRouter([
               { path: 'api', lazy: page(() => import('@/pages/Connections')) },
               { path: 'sales-page', lazy: page(() => import('@/pages/settings/SalesPage')) },
               { path: 'expenses', lazy: page(() => import('@/pages/Expenses')) },
+              { path: 'billing', lazy: page(() => import('@/pages/billing/Billing')) },
               { path: '*', element: <NotFound /> },
             ] },
             ],

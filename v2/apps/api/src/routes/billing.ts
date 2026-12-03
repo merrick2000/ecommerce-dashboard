@@ -1,4 +1,4 @@
-import { billingCheckoutSchema, PLANS } from '@zuri/shared'
+import { billingCheckoutSchema, billingCurrencyFor, DEFAULT_CARD_CONTACT, PLANS, type CardContact } from '@zuri/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth } from '../lib/auth'
@@ -7,7 +7,15 @@ import { HttpError } from '../lib/errors'
 import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { billingGateway, billingHistory, billingNetworks, billingPromo, refreshBillingPayment, startBillingPayment } from '../services/billing'
-import { countOwnedStores, planForUser, resolveFeatures } from '../services/platform'
+import { countOwnedStores, getSetting, planForUser, resolveFeatures } from '../services/platform'
+
+/** Contact affiché pour payer par carte (bientôt) : WhatsApp ou email du support. */
+export async function cardContact(): Promise<CardContact & { href: string }> {
+  const cfg = { ...DEFAULT_CARD_CONTACT, ...((await getSetting<Partial<CardContact> | null>('billing.cardContact', null)) ?? {}) }
+  const wa = cfg.whatsapp || (await getSetting<string | null>('contact.whatsapp', null))
+  if (cfg.channel === 'whatsapp' && wa) return { ...cfg, whatsapp: wa, href: `https://wa.me/${wa.replace(/\D/g, '')}?text=${encodeURIComponent('Bonjour, je souhaite payer mon abonnement Zuri par carte bancaire.')}` }
+  return { ...cfg, channel: 'email', href: `mailto:${cfg.email}?subject=${encodeURIComponent('Paiement par carte de mon abonnement Zuri')}` }
+}
 
 export const billingRoutes = new Hono<AppEnv>()
   .use(requireAuth)
@@ -25,6 +33,12 @@ export const billingRoutes = new Hono<AppEnv>()
       gateway: features.billing ? await billingGateway() : { kind: 'direct' as const },
       payments: await billingHistory(user.id),
       promo: await billingPromo(),
+      /** Pays du vendeur (profil, sinon celui de sa connexion) : devise d'affichage par défaut. */
+      display: (() => {
+        const country = (user.country || c.req.header('cf-ipcountry') || '').toUpperCase().slice(0, 2) || null
+        return { country, currency: billingCurrencyFor(country) }
+      })(),
+      cardContact: await cardContact(),
     })
   })
   .post('/checkout', rateLimit({ key: 'billing', limit: 10, windowSec: 600 }), v('json', billingCheckoutSchema), async (c) => {

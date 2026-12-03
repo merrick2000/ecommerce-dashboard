@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { BillingPromo, LaunchCalendar } from '@zuri/shared'
+import type { BillingPromo, CardContact, LaunchCalendar } from '@zuri/shared'
 import { useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { CopyButton } from '../settings/PaymentsSettings'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, cx, ErrorState, Input, Select, Skeleton, Switch, Textarea } from '@/components/ui'
+import { Badge, Button, Card, cx, ErrorState, Input, Segmented, Select, Skeleton, Switch, Textarea } from '@/components/ui'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { LAST_STORE_KEY, writeLocal } from '@/lib/storage'
@@ -20,6 +20,7 @@ interface PlatformSettings {
   ai: { configured: boolean }
   billingPromo: BillingPromo
   launch: LaunchCalendar
+  cardContact: CardContact
   firecrawl: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null }
   po: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null; livemode: boolean | null; webhookSecretSet: boolean; webhookUrl: string }
   myStores: { id: string; name: string; accounts: { provider: string; enabled: boolean; mode: string }[] }[]
@@ -71,6 +72,14 @@ export default function AdminSettings() {
         description={t('La date de passage au payant s’applique partout : comptes des vendeurs, site (accueil, tarifs, bandeau, compte à rebours) et emails.', 'The switch-to-paid date applies everywhere: seller accounts, the site (home, pricing, banner, countdown) and emails.')}
       >
         <LaunchForm key={`${data.launch.unlimitedUntil}${data.launch.earlyBirdUntil}${data.launch.freePlanUntil}`} launch={data.launch} onSave={(launch, msg) => put({ launch }, msg)} />
+      </Card>
+      <Card
+        collapsible
+        title={t('Paiement par carte : contact', 'Card payment: contact')}
+        summary={data.cardContact.channel === 'whatsapp' ? `WhatsApp ${data.cardContact.whatsapp ?? data.contact.whatsapp ?? ''}` : data.cardContact.email}
+        description={t('La page Abonnement annonce « paiement par carte bientôt disponible ». Le vendeur qui veut payer par carte dès maintenant contacte le support par ce moyen.', 'The Subscription page says card payment is coming soon. Sellers who want to pay by card now contact support this way.')}
+      >
+        <CardContactForm value={data.cardContact} fallbackWa={data.contact.whatsapp} onSave={(cardContact) => put({ cardContact }, t('Contact enregistré', 'Contact saved'))} />
       </Card>
       <Card collapsible title={t('Offre sur les formules', 'Plan offer')} description={t('Réduction appliquée au paiement des abonnements, affichée sur la page Abonnement, le tableau de bord des vendeurs, le site (tarifs et bandeau) et les emails de relance.', 'Discount applied to subscription payments, shown on the Subscription page, the seller dashboard, the site (pricing and banner) and reminder emails.')}>
         <PromoForm promo={data.billingPromo} billingOpen={data.billingEnabled} onSave={(billingPromo, msg) => put({ billingPromo }, msg)} />
@@ -410,6 +419,24 @@ function ClaritySettings({ clarity, onSave, saving }: { clarity?: { site: string
         {t('Enregistrer', 'Save')}
       </Button>
     </form>
+  )
+}
+
+function CardContactForm({ value, fallbackWa, onSave }: { value: CardContact; fallbackWa: string | null; onSave: (v: CardContact) => void }) {
+  const [channel, setChannel] = useState(value.channel)
+  const [email, setEmail] = useState(value.email)
+  const [wa, setWa] = useState(value.whatsapp ?? fallbackWa ?? '')
+  return (
+    <div className="space-y-3">
+      <Segmented label={t('Moyen de contact', 'Contact method')} value={channel} onChange={(v) => setChannel(v as CardContact['channel'])} options={[{ value: 'email', label: 'Email' }, { value: 'whatsapp', label: 'WhatsApp' }]} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input label={t('Email du support', 'Support email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input label={t('Numéro WhatsApp', 'WhatsApp number')} type="tel" placeholder="+229 01 23 45 67" value={wa} onChange={(e) => setWa(e.target.value)} hint={t('Utilisé si WhatsApp est choisi.', 'Used when WhatsApp is chosen.')} />
+      </div>
+      <Button variant="primary" disabled={!email || (channel === 'whatsapp' && !wa)} onClick={() => onSave({ channel, email: email.trim(), whatsapp: wa.trim() || null })}>
+        {t('Enregistrer', 'Save')}
+      </Button>
+    </div>
   )
 }
 

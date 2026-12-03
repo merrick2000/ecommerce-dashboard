@@ -1283,6 +1283,19 @@ export const BILLING_FREE_MONTHS: Record<BillingMonths, number> = { 1: 0, 6: 0, 
 /** Mois réellement payés pour une durée (ex. 12 mois = 10 payés). */
 export const paidMonths = (months: number) => months - (BILLING_FREE_MONTHS[months as BillingMonths] ?? 0)
 export const priceFor = (plan: PlanId, months: number) => PLANS[plan].priceXof * paidMonths(months)
+/** Devise d'affichage des formules : FCFA en zone CFA, euro en zone euro, dollar ailleurs. */
+export type BillingCurrency = 'xof' | 'eur' | 'usd'
+export const billingCurrencyFor = (country: string | null | undefined): BillingCurrency => {
+  const cur = country ? COUNTRY_CURRENCY[country.toUpperCase()] : undefined
+  return cur === 'XOF' || cur === 'XAF' ? 'xof' : cur === 'EUR' ? 'eur' : country ? 'usd' : 'xof'
+}
+/** Contact pour payer par carte (bientôt disponible) : WhatsApp ou email du support, réglé dans le super admin. */
+export interface CardContact {
+  channel: 'whatsapp' | 'email'
+  email: string
+  whatsapp: string | null
+}
+export const DEFAULT_CARD_CONTACT: CardContact = { channel: 'email', email: 'support@zurisell.store', whatsapp: null }
 /** Libellé d'une durée : 1 mois, 6 mois, 1 an, 2 ans. */
 export const periodLabel = (months: number, en = false) =>
   months % 12 === 0 ? (months === 12 ? (en ? '1 year' : '1 an') : en ? `${months / 12} years` : `${months / 12} ans`) : en ? `${months} month${months > 1 ? 's' : ''}` : `${months} mois`
