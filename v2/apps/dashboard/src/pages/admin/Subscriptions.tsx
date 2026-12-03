@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageHeader, Segmented } from '@/components/ui'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
+import { LastDayCampaign } from './LastDayCampaign'
 import { RetryDialog } from './RetryDialog'
 import { ago, fdate, fmt, StatBox } from './shared'
 
@@ -157,6 +158,7 @@ export default function Subscriptions() {
             <StatBox label={t('Paiements réussis', 'Successful payments')} value={data.stats.paidCount} />
             <StatBox label={t('À relancer', 'To remind')} value={<span className={data.stats.toRelaunch ? 'text-accent' : ''}>{data.stats.toRelaunch}</span>} sub={t('Paiement commencé, pas abouti', 'Started, not completed')} />
           </div>
+          <LastDayCampaign />
           <Segmented
             label={t('Liste', 'List')}
             value={tab}

@@ -16,6 +16,7 @@ import { resetAccount, resetPreview } from '../services/account-reset'
 import { aiAvailable } from '../services/ai-suggest'
 import { sendBillingRetry } from '../services/billing-recovery'
 import { activationReport } from '../services/activation'
+import { cancelLastDay, lastDayStatus, scheduleLastDay, sendLastDayTest } from '../services/campaigns'
 import { DEFAULT_CARD_CONTACT, DEFAULT_PROMO, type BillingPromo, type CardContact } from '@zuri/shared'
 import { enqueue } from '../jobs/queue'
 import { requireAuth } from '../lib/auth'
@@ -425,6 +426,27 @@ export const adminRoutes = new Hono<AppEnv>()
   .post('/activation/campaign', async (c) => {
     await enqueue('activation.campaign', {}, { singletonKey: 'activation-campaign' })
     return c.json({ queued: true })
+  })
+  /** Campagne « dernier jour du Black Friday » : état, test, envoi immédiat ou programmé, annulation. */
+  .get('/campaigns/lastday', async (c) => c.json(await lastDayStatus()))
+  .post('/campaigns/lastday/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => {
+    try {
+      return c.json(await sendLastDayTest(c.get('user').id, c.req.valid('json').email))
+    } catch (e) {
+      if ((e as Error).message === 'promo') throw new HttpError(400, 'Le Black Friday n’est pas actif : réglez sa fin dans Réglages.', 'promo_inactive')
+      throw e
+    }
+  })
+  .post('/campaigns/lastday/send', v('json', z.object({ at: z.string().datetime({ offset: true }).nullish() })), async (c) => {
+    const st = await lastDayStatus()
+    if (!st.promo) throw new HttpError(400, 'Le Black Friday n’est pas actif : réglez sa fin dans Réglages.', 'promo_inactive')
+    const at = c.req.valid('json').at
+    if (at && Date.parse(at) >= Date.parse(st.promo.endsAt)) throw new HttpError(400, 'Cette heure est après la fin du Black Friday.', 'too_late')
+    return c.json(await scheduleLastDay(at ? new Date(at) : null))
+  })
+  .delete('/campaigns/lastday', async (c) => {
+    await cancelLastDay()
+    return c.json({ ok: true })
   })
   /** Annonces aux vendeurs : bandeau du tableau de bord, notification en option, ciblage. */
   .get('/announcements', async (c) => {

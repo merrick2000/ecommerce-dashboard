@@ -33,9 +33,11 @@ export interface JobPayloads {
   'lead.capi': { leadId: number; ip?: string; userAgent?: string; fbp?: string; fbc?: string; url?: string }
   /** Email « Ajoutez votre premier produit » à toutes les boutiques vides (une fois par vendeur). */
   'activation.campaign': Record<string, never>
+  /** Campagne « dernier jour du Black Friday » (programmée ou immédiate). at : identifiant de la programmation. */
+  'campaign.lastday': { at: string }
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'order.capi-lead', 'lead.capi', 'domains.refresh']
+export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null
@@ -58,7 +60,7 @@ export async function getBoss(): Promise<PgBoss> {
  */
 export const enqueued: { name: JobName; data: unknown }[] = []
 
-export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], opts: { singletonKey?: string; startAfter?: number } = {}) {
+export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], opts: { singletonKey?: string; startAfter?: number; expireInSeconds?: number } = {}) {
   if (env.NODE_ENV === 'test') {
     enqueued.push({ name, data })
     return
@@ -66,5 +68,5 @@ export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], 
   const b = await getBoss()
   // singletonKey par défaut : une seule tâche « order.paid » par commande, même si on l'empile deux fois.
   const singletonKey = opts.singletonKey ?? ('orderId' in data ? `${name}:${(data as { orderId: string }).orderId}` : undefined)
-  await b.send(name, data, { singletonKey, startAfter: opts.startAfter })
+  await b.send(name, data, { singletonKey, startAfter: opts.startAfter, ...(opts.expireInSeconds ? { expireInSeconds: opts.expireInSeconds } : {}) })
 }
