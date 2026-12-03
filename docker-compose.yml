@@ -8,6 +8,11 @@
 #
 # Variables à définir dans Dokploy (onglet Environment) : voir v2/apps/api/.env.example.
 # Dokploy : Compose Path = ./docker-compose.yml (racine du dépôt).
+#
+# Deux environnements, deux applications Dokploy sur le même serveur :
+# - prod : branche main, IMAGE_TAG non défini (zuri-api:latest), domaines zurisell.store ;
+# - dev  : branche dev, IMAGE_TAG=dev (zuri-api:dev), domaines zurisell.dev, base de données séparée.
+# IMAGE_TAG évite que le build de dev écrase l'image de prod (même machine, même nom d'image).
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -46,7 +51,7 @@ services:
       # Le code v2 vit dans le dossier v2/ du dépôt.
       context: ./v2
       dockerfile: Dockerfile.api
-    image: zuri-api:latest
+    image: zuri-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment: *api-env
     # Les migrations s'exécutent au démarrage de l'API (commande par défaut de l'image).
@@ -64,7 +69,7 @@ services:
       start_period: 20s
 
   worker:
-    image: zuri-api:latest
+    image: zuri-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment: *api-env
     command: ['bun', 'src/worker.ts']

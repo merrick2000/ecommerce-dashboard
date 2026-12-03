@@ -20,7 +20,8 @@ export default function Register() {
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase()
     if (!ref || !/^[A-Z0-9]{4,12}$/.test(ref)) return
-    const domain = location.hostname.endsWith('zurisell.store') ? ';domain=.zurisell.store' : ''
+    const base = ['zurisell.store', 'zurisell.dev'].find((d) => location.hostname.endsWith(d))
+    const domain = base ? `;domain=.${base}` : ''
     document.cookie = `zuri_ref=${ref}${domain};path=/;max-age=7776000;samesite=lax${location.protocol === 'https:' ? ';secure' : ''}`
   }, [])
 

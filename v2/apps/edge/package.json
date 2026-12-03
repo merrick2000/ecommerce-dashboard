@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "bun run --cwd ../dashboard build && wrangler deploy",
+    "deploy:dev": "bun run --cwd ../dashboard build && wrangler deploy --env dev",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

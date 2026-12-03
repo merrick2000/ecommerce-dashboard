@@ -26,4 +26,20 @@
     { "pattern": "*.zurisell.store/*", "zone_name": "zurisell.store" }
   ]
   // Domaines personnalisés des vendeurs : Cloudflare for SaaS (custom hostnames) pointant vers ce Worker.
+  // Environnement de dev (branche dev) : `wrangler deploy --env dev` → zurisell.dev et *.zurisell.dev.
+  ,"env": {
+    "dev": {
+      "name": "zuri-storefront-dev",
+      "vars": {
+        "API_ORIGIN": "https://api-origin.zurisell.dev",
+        "PLATFORM_HOST": "zurisell.dev",
+        "BASE_DOMAIN": "zurisell.dev",
+        "APP_ORIGIN": "https://app.zurisell.dev"
+      },
+      "routes": [
+        { "pattern": "zurisell.dev", "custom_domain": true },
+        { "pattern": "*.zurisell.dev/*", "zone_name": "zurisell.dev" }
+      ]
+    }
+  }
 }

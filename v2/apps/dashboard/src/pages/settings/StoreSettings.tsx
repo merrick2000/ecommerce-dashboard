@@ -1,3 +1,4 @@
+import { STORE_DOMAIN } from '@/lib/storefront'
 import { CURRENCIES, LOCALES, storeUpdateSchema } from '@zuri/shared'
 import { useState, type FormEvent } from 'react'
 import { useToast } from '@/components/Toast'
@@ -95,7 +96,7 @@ function StoreForm({ store, canEdit }: { store: Store; canEdit: boolean }) {
 
         <Card collapsible title={t('Adresse web', 'Web address')}>
           <div className="space-y-4">
-            <Input label={t('Sous-domaine', 'Subdomain')} value={form.subdomain} onChange={(e) => set({ subdomain: e.target.value.toLowerCase() })} error={errors.subdomain} suffix=".zurisell.store" autoCapitalize="off" />
+            <Input label={t('Sous-domaine', 'Subdomain')} value={form.subdomain} onChange={(e) => set({ subdomain: e.target.value.toLowerCase() })} error={errors.subdomain} suffix={`.${STORE_DOMAIN}`} autoCapitalize="off" />
             <div>
               <Input
                 label={t('Domaine personnalisé', 'Custom domain')}

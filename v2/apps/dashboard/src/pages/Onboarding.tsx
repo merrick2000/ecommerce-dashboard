@@ -1,3 +1,4 @@
+import { STORE_DOMAIN } from '@/lib/storefront'
 import { COUNTRY_CURRENCY, CURRENCIES, storeCreateSchema } from '@zuri/shared'
 import { ArrowLeft, Download, Package, Store } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -95,7 +96,7 @@ export default function Onboarding() {
                 setForm({ ...form, slug: e.target.value.toLowerCase() })
               }}
               error={errors.slug}
-              hint={form.slug ? `${form.slug}.zurisell.store` : t('Lettres minuscules, chiffres et tirets.', 'Lowercase letters, numbers and hyphens.')}
+              hint={form.slug ? `${form.slug}.${STORE_DOMAIN}` : t('Lettres minuscules, chiffres et tirets.', 'Lowercase letters, numbers and hyphens.')}
               autoCapitalize="off"
               autoCorrect="off"
             />

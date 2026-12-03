@@ -20,4 +20,15 @@
     // Route explicite : plus spécifique que le joker *.zurisell.store/* du storefront, donc prioritaire.
     { "pattern": "app.zurisell.store/*", "zone_name": "zurisell.store" }
   ]
+  // Environnement de dev (branche dev) : `wrangler deploy --env dev` → app.zurisell.dev, API de dev.
+  ,"env": {
+    "dev": {
+      "name": "zuri-app-dev",
+      "vars": { "API_ORIGIN": "https://api-origin.zurisell.dev" },
+      "routes": [
+        { "pattern": "app.zurisell.dev", "custom_domain": true },
+        { "pattern": "app.zurisell.dev/*", "zone_name": "zurisell.dev" }
+      ]
+    }
+  }
 }

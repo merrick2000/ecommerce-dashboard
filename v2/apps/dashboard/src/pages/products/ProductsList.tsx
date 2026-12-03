@@ -1,3 +1,4 @@
+import { STORE_DOMAIN } from '@/lib/storefront'
 import { Camera, Copy, ExternalLink, Link2, MoreVertical, Package, Pencil, Plus, Search, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -36,7 +37,7 @@ function Price({ p }: { p: ProductListItem }) {
 }
 
 /** Adresse publique de la page de vente (sous-domaine de la boutique). */
-export const salesPageUrl = (storeSlug: string, productId: string) => `https://${storeSlug}.zurisell.store/p/${productId}?notrack`
+export const salesPageUrl = (storeSlug: string, productId: string) => `https://${storeSlug}.${STORE_DOMAIN}/p/${productId}?notrack`
 
 const MENU_WIDTH = 208
 
