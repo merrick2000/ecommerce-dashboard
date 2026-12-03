@@ -1,6 +1,6 @@
 import { BILLING_FREE_MONTHS, BILLING_MONTHS, intlPriceFor, periodLabel, PLANS, priceFor, promoPrice, promoPriceIntl, type BillingCurrency, type BillingMonths, type BillingPromo, type CardContact, type EffectivePlan, type PlanDef } from '@zuri/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, BellRing, Building2, CalendarClock, Check, ChevronDown, CreditCard, Crown, Handshake, Loader2, Mail, MessageCircle, Receipt, ShieldCheck, Smartphone, Sparkles, Tag } from 'lucide-react'
+import { ArrowLeft, BellRing, Building2, CalendarClock, Check, ChevronDown, CreditCard, Handshake, Loader2, Mail, MessageCircle, Receipt, ShieldCheck, Smartphone, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Dialog } from '@/components/Dialog'
@@ -136,7 +136,7 @@ function CustomPlan({ onContact }: { onContact: () => void }) {
           ))}
         </ul>
         <div className="lg:shrink-0">
-          <button type="button" onClick={onContact} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-stone-950 transition hover:bg-amber-300 lg:w-auto">
+          <button type="button" onClick={onContact} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-stone-950 transition hover:bg-stone-100 lg:w-auto">
             <Handshake className="size-4" /> {t('Parler de mon projet', 'Tell us about my project')}
           </button>
           <p className="mt-2 text-center text-[12px] text-stone-400">{t('Réponse sous 24 h ouvrées', 'Answer within 1 business day')}</p>
@@ -251,7 +251,7 @@ function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
           <p className="mt-0.5 text-[13px] text-muted">{t('Orange Money, MTN MoMo, Moov Money, Wave et plus selon ton pays. Tu valides sur ton téléphone, sans carte.', 'Orange Money, MTN MoMo, Moov Money, Wave and more depending on your country. Confirm on your phone, no card needed.')}</p>
         </div>
       </div>
-      <div className="flex flex-col gap-3 rounded-xl border border-dashed border-line-strong bg-surface p-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-accent">
             <CreditCard className="size-5" />
@@ -269,7 +269,7 @@ function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
               <Check className="size-4" /> {t('Vous serez prévenu', 'You will be notified')}
             </span>
           ) : (
-            <Button size="sm" variant="primary" loading={ask.isPending} onClick={notifyMe}>
+            <Button size="sm" loading={ask.isPending} onClick={notifyMe}>
               <BellRing className="size-4" /> {t('Me prévenir', 'Notify me')}
             </Button>
           )}
@@ -282,6 +282,45 @@ function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Formule actuelle : sobre, nom et statut, échéance et action. */
+function CurrentPlan({ plan, title, text }: { plan: EffectivePlan; title: string; text: string }) {
+  const days = plan.until ? Math.max(0, Math.ceil((Date.parse(plan.until) - Date.now()) / 86_400_000)) : null
+  const status =
+    plan.reason === 'subscription'
+      ? { label: t('Active', 'Active'), tone: 'green' as const }
+      : plan.reason === 'expired'
+        ? { label: t('Expirée', 'Expired'), tone: 'red' as const }
+        : plan.reason === 'free'
+          ? { label: t('Gratuite', 'Free'), tone: 'neutral' as const }
+          : { label: t('Offerte', 'Complimentary'), tone: 'amber' as const }
+  const soon = days !== null && days <= 7 && plan.reason !== 'subscription'
+  return (
+    <section className="mt-6 overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="flex flex-col sm:flex-row">
+        <div className="min-w-0 flex-1 p-5">
+          <p className="text-[12px] font-medium tracking-wide text-muted uppercase">{t('Formule actuelle', 'Current plan')}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold">Zuri {PLANS[plan.plan].name}</h2>
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted">{title !== `Formule ${PLANS[plan.plan].name}` && title !== `${PLANS[plan.plan].name} plan` ? `${title}. ` : ''}{text}</p>
+        </div>
+        {days !== null && (
+          <div className="flex items-center justify-between gap-4 border-t border-line bg-surface-2/60 px-5 py-4 sm:w-64 sm:flex-col sm:items-start sm:justify-center sm:border-t-0 sm:border-l">
+            <div>
+              <p className="text-[12px] text-muted">{plan.reason === 'subscription' ? t('Renouvellement avant le', 'Renew before') : t('Se termine le', 'Ends on')}</p>
+              <p className="text-sm font-medium">{date(plan.until)}</p>
+            </div>
+            <p className={cx('tabular text-sm', soon ? 'font-semibold text-red-600' : 'text-muted')}>
+              <span className="text-2xl font-semibold text-fg">{days}</span> {days === 1 ? t('jour', 'day') : t('jours', 'days')}
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -501,9 +540,7 @@ export default function Billing() {
         </header>
       )}
       <main className={embedded ? '' : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8'}>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <Crown className="size-6 text-accent" /> {t('Abonnement', 'Subscription')}
-        </h1>
+        <h1 className="text-2xl font-bold">{t('Abonnement', 'Subscription')}</h1>
         <p className="mt-1 text-muted">{t('Une seule formule couvre toutes tes boutiques. Sans engagement, 0 % de commission.', 'One plan covers all your stores. No commitment, 0% commission.')}</p>
         <ReturnCheck />
         {error && !data ? (
@@ -514,24 +551,7 @@ export default function Billing() {
           <Skeleton className="mt-6 h-96 rounded-xl" />
         ) : (
           <>
-            <div className="mt-6 flex flex-col gap-4 rounded-xl border border-accent/30 bg-gradient-to-br from-accent-soft to-surface p-4 sm:flex-row sm:items-center sm:p-5">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-stone-950 shadow-sm">
-                <Sparkles className="size-6" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-semibold tracking-wide text-muted uppercase">{t('Ta formule actuelle', 'Your current plan')}</p>
-                <p className="mt-0.5 text-lg font-semibold">{sum?.title}</p>
-                <p className="text-sm text-muted">{sum?.text}</p>
-              </div>
-              {data.plan.until && ['launch', 'early', 'free', 'subscription'].includes(data.plan.reason) && (
-                <div className="flex shrink-0 items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm shadow-sm">
-                  <CalendarClock className="size-4 text-accent" />
-                  <span>
-                    <strong className="tabular">{Math.max(0, Math.ceil((Date.parse(data.plan.until) - Date.now()) / 86_400_000))}</strong> {t('jours restants', 'days left')}
-                  </span>
-                </div>
-              )}
-            </div>
+            <CurrentPlan plan={data.plan} title={sum?.title ?? ''} text={sum?.text ?? ''} />
             {data.promo && (
               <div className="mt-6 flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3">
                 <Tag className="mt-0.5 size-5 shrink-0 text-accent" />

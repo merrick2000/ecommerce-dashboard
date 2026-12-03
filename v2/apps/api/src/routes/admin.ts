@@ -226,7 +226,14 @@ export const adminRoutes = new Hono<AppEnv>()
   })
   /** Relance à la main : « vous avez essayé de payer, c'est réglé, réessayez » (avec l'offre en cours). */
   .post('/users/:id/billing-retry', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255).nullish() }).default({})), async (c) =>
-    c.json(await sendBillingRetry(c.req.valid('param').id, c.req.valid('json').email)),
+  {
+    const id = c.req.valid('param').id
+    const sent = await sendBillingRetry(id, c.req.valid('json').email)
+    // Trace de la relance manuelle (nombre et date affichés dans la page Abonnements).
+    const [{ n } = { n: 0 }] = await db.execute<{ n: number }>(dsql`select count(*)::int as n from onboarding_emails where user_id = ${id} and kind = 'billing_manual'`)
+    await db.insert(onboardingEmails).values({ userId: id, kind: 'billing_manual', step: Math.min(n + 1, 32000) }).onConflictDoNothing()
+    return c.json(sent)
+  },
   )
   /** Envoie au compte un lien pour choisir un nouveau mot de passe (le super admin ne voit jamais le mot de passe). */
   .post('/users/:id/password-link', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
@@ -315,6 +322,35 @@ export const adminRoutes = new Hono<AppEnv>()
       .set({ status, pausedAt: status === 'paused' ? now : null, closedAt: status === 'closed' ? now : null })
       .where(eq(stores.id, c.req.valid('param').id))
     return c.json({ ok: true })
+  })
+  /**
+   * Page Abonnements du super admin : chiffres, tentatives de paiement à relancer (la dernière tentative
+   * du compte n'a pas abouti et rien n'a été payé depuis) et historique.
+   */
+  .get('/subscriptions', async (c) => {
+    const relaunch = await db.execute<{ user_id: number; name: string; email: string; phone: string | null; attempt_id: number; plan: string; months: number; amount: number; status: string; error: string | null; created_at: string; attempts: number; auto_sent: number; manual_count: number; manual_at: string | null; opt_out: boolean }>(dsql`
+      select distinct on (u.id) u.id as user_id, u.name, u.email, u.phone, b.id as attempt_id, b.plan, b.months, b.amount, b.status, b.error, b.created_at,
+        (select count(*)::int from billing_payments x where x.user_id = u.id and x.status <> 'paid') as attempts,
+        (select count(*)::int from onboarding_emails e where e.user_id = u.id and e.kind = 'billing_' || b.id) as auto_sent,
+        (select count(*)::int from onboarding_emails e where e.user_id = u.id and e.kind = 'billing_manual') as manual_count,
+        (select max(e.created_at) from onboarding_emails e where e.user_id = u.id and e.kind = 'billing_manual') as manual_at,
+        (u.email_opt_out_at is not null) as opt_out
+      from billing_payments b join users u on u.id = b.user_id
+      where b.status in ('pending', 'failed') and u.is_platform_admin = false and u.disabled_at is null
+        and not exists (select 1 from billing_payments p where p.user_id = u.id and p.status = 'paid' and p.created_at >= b.created_at)
+      order by u.id, b.created_at desc`)
+    const [stats] = await db.execute<{ total: number; last30: number; paid_count: number; active: number }>(dsql`
+      select coalesce(sum(amount) filter (where status = 'paid'), 0)::bigint as total,
+        coalesce(sum(amount) filter (where status = 'paid' and paid_at >= now() - interval '30 days'), 0)::bigint as last30,
+        count(*) filter (where status = 'paid')::int as paid_count,
+        (select count(*)::int from subscriptions where source = 'paid' and current_period_end > now()) as active
+      from billing_payments`)
+    const payments = await db.select({ p: billingPayments, email: users.email, name: users.name }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).orderBy(desc(billingPayments.createdAt)).limit(200)
+    return c.json({
+      stats: { total: Number(stats?.total ?? 0), last30: Number(stats?.last30 ?? 0), paidCount: stats?.paid_count ?? 0, active: stats?.active ?? 0, toRelaunch: relaunch.length },
+      relaunch: [...relaunch].sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).map((r) => ({ userId: r.user_id, name: r.name, email: r.email, phone: r.phone, attemptId: r.attempt_id, plan: r.plan, months: r.months, amount: r.amount, status: r.status, error: r.error, createdAt: r.created_at, attempts: r.attempts, autoSent: r.auto_sent, manualCount: r.manual_count, manualAt: r.manual_at, optOut: r.opt_out })),
+      payments: payments.map((r) => ({ ...r.p, email: r.email, name: r.name })),
+    })
   })
   .get('/billing-payments', async (c) => {
     const rows = await db.select({ p: billingPayments, email: users.email }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).orderBy(desc(billingPayments.createdAt)).limit(200)

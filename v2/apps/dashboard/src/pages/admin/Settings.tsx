@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BillingPromo, CardContact, LaunchCalendar } from '@zuri/shared'
 import { useState, type ReactNode } from 'react'
@@ -30,7 +31,6 @@ export default function AdminSettings() {
   const qc = useQueryClient()
   const toast = useToast()
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<PlatformSettings>('/admin/settings') })
-  const payments = useQuery({ queryKey: ['admin', 'billing-payments'], queryFn: () => api.get<{ id: number; email: string; plan: string; months: number; amount: number; status: string; provider: string; error?: string | null; createdAt: string }[]>('/admin/billing-payments') })
   const save = useMutation({ mutationFn: (body: unknown) => api.put('/admin/settings', body) })
   const put = (body: unknown, msg: string) => save.mutate(body, { onSuccess: () => (toast.success(msg), void qc.invalidateQueries({ queryKey: ['admin', 'settings'] })), onError: (e) => toast.error(e) })
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
@@ -108,25 +108,10 @@ export default function AdminSettings() {
           onChange={(v) => put({ cartEnabled: v }, v ? t('Panier ouvert à tous', 'Cart open to all') : t('Panier réservé', 'Cart restricted'))}
         />
       </Card>
-      <Card collapsible title={t('Derniers paiements d’abonnement', 'Latest subscription payments')}>
-        {payments.data?.length ? (
-          <ul className="divide-y divide-line text-sm">
-            {payments.data.map((p) => (
-              <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
-                <span>{p.email}</span>
-                <span>
-                  {p.plan} · {p.months} {t('mois', 'mo')} · {p.provider}
-                </span>
-                <span className="tabular">{fmt(p.amount)} F</span>
-                <span className="text-muted">{fdate(p.createdAt, true)}</span>
-                <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? t('payé', 'paid') : p.status === 'failed' ? t('échoué', 'failed') : t('en attente', 'pending')}</Badge>
-                {p.status === 'failed' && p.error && <span className="w-full text-[12px] text-red-700 dark:text-red-300">{p.error}</span>}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">{t('Aucun paiement pour l’instant.', 'No payments yet.')}</p>
-        )}
+      <Card title={t('Paiements d’abonnement', 'Subscription payments')} description={t('Chiffres, historique et vendeurs à relancer sont dans la page Abonnements.', 'Figures, history and sellers to remind are on the Subscriptions page.')}>
+        <Link to="/admin/subscriptions" className="text-sm font-medium text-accent hover:underline">
+          {t('Ouvrir la page Abonnements', 'Open the Subscriptions page')}
+        </Link>
       </Card>
       <ResetAccount />
     </div>
