@@ -209,15 +209,18 @@ ${small('Vous ne connaissez pas cette personne ? Ignorez cet email, rien ne sera
 }
 
 /** Notification d'équipe par email (nouvelle commande, paiement, attribution…). */
-export function notificationEmail(p: { title: string; body: string; url: string; storeName: string }) {
+export function notificationEmail(p: { title: string; body: string; url: string; storeName: string; lang?: 'fr' | 'en'; cta?: string }) {
+  const en = p.lang === 'en'
   return {
     subject: p.title,
     html: layout(
       p.storeName,
       `<p style="font-size:17px;font-weight:700;margin:0 0 8px">${escapeHtml(p.title)}</p>
 <p>${escapeHtml(p.body)}</p>
-${button(p.url, 'Ouvrir dans Zuri')}
-${small('Vous recevez cet email selon vos réglages de notifications dans Zuri (menu Notifications).')}`,
+${button(p.url, p.cta ?? (en ? 'Open in Zuri' : 'Ouvrir dans Zuri'))}
+${small(en ? 'You get this email based on your notification settings in Zuri (Notifications menu).' : 'Vous recevez cet email selon vos réglages de notifications dans Zuri (menu Notifications).')}`,
+      undefined,
+      en ? 'en' : 'fr',
     ),
   }
 }

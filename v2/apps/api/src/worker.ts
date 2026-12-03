@@ -3,7 +3,7 @@
  * Une seule planification cron, même avec plusieurs instances (pg-boss verrouille).
  */
 import { getBoss, type JobPayloads } from './jobs/queue'
-import { handleAccountNotify, handleCapiPurchase, handleLeadCapi, handleLeadsNotifySellers, handleLeadsRemind, handleCustomerStatus, handleOrderCapiLead, handleOrderNotifyNew, handleOrderPaid, handleDigitalEmail } from './jobs/handlers'
+import { handleAccountNotify, handleCapiPurchase, handleLeadCapi, handleLeadsNotifySellers, handleLeadsRemind, handleCustomerStatus, handleOrderCapiLead, handleOrderNotifyNew, handleCodFollowup, handleOrderPaid, handleDigitalEmail } from './jobs/handlers'
 import { reconcilePendingPayments } from './payments/service'
 import { dispatchNotification } from './services/notifications'
 import { runOnboarding } from './services/onboarding'
@@ -18,6 +18,7 @@ const boss = await getBoss()
 await boss.work<JobPayloads['order.paid']>('order.paid', async ([job]) => job && handleOrderPaid(job.data))
 await boss.work<JobPayloads['order.digital_email']>('order.digital_email', async ([job]) => job && handleDigitalEmail(job.data))
 await boss.work<JobPayloads['order.notify-new']>('order.notify-new', async ([job]) => job && handleOrderNotifyNew(job.data))
+await boss.work<JobPayloads['order.cod-followup']>('order.cod-followup', async ([job]) => job && handleCodFollowup(job.data))
 await boss.work<JobPayloads['order.customer-status']>('order.customer-status', async ([job]) => job && handleCustomerStatus(job.data))
 await boss.work<JobPayloads['account.notify']>('account.notify', async ([job]) => job && handleAccountNotify(job.data))
 await boss.work<JobPayloads['notify.dispatch']>('notify.dispatch', async ([job]) => job && dispatchNotification(job.data))

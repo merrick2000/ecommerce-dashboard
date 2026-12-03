@@ -27,6 +27,7 @@ type Attempt = {
   user_id: number
   email: string
   name: string
+  ui_locale: string | null
   signup_source: { from?: string; landing?: string; lang?: string } | null
   is_platform_admin: boolean
   features: Record<string, boolean> | null
@@ -98,7 +99,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
   if (h < 6 || h >= 20) return 0
   // Dernière tentative de chaque compte, ouverte chez le prestataire (provider_ref), sans paiement réussi depuis.
   const rows = await db.execute<Attempt>(dsql`
-    select distinct on (u.id) u.id as user_id, u.email, u.name, u.signup_source, u.is_platform_admin, u.features,
+    select distinct on (u.id) u.id as user_id, u.email, u.name, u.signup_source, u.ui_locale, u.is_platform_admin, u.features,
       (select s.locale from stores s join store_members m on m.store_id = s.id and m.role = 'owner' where m.user_id = u.id order by s.created_at limit 1) as store_locale,
       b.id as attempt_id, b.plan, b.months, b.amount, b.created_at,
       (select array_agg(e.step) from onboarding_emails e where e.user_id = u.id and e.kind = 'billing_' || b.id) as sent_steps
@@ -125,7 +126,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
     const link = `${app}/billing?plan=${r.plan}&months=${r.months}`
     const mail = billingReminder(step, {
       launchEnd,
-      lang: langOf(r.signup_source, r.store_locale),
+      lang: langOf(r.signup_source, r.store_locale, r.ui_locale),
       name: r.name,
       plan: PLANS[r.plan]?.name ?? r.plan,
       months: r.months,
@@ -146,7 +147,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
  * Relance envoyée à la main depuis le super admin : le vendeur a essayé de payer et n'a pas pu
  * (souci réglé depuis). Email + notification, avec l'offre en cours (Black Friday) si elle est active.
  */
-export async function sendBillingRetry(userId: number): Promise<{ email: string; plan: string; months: number; amount: number }> {
+export async function sendBillingRetry(userId: number, to?: string | null): Promise<{ email: string; plan: string; months: number; amount: number }> {
   const { billingPromo } = await import('./billing')
   const [u] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
   if (!u) throw new Error('Compte introuvable')
@@ -157,8 +158,9 @@ export async function sendBillingRetry(userId: number): Promise<{ email: string;
   const full = priceFor(plan, months)
   const amount = promoPrice(full, promo)
   const [store] = await db.execute<{ locale: string | null }>(dsql`select s.locale from stores s join store_members m on m.store_id = s.id and m.role = 'owner' where m.user_id = ${userId} order by s.created_at limit 1`)
-  const lang = langOf(u.signupSource, store?.locale)
+  const lang = langOf(u.signupSource, store?.locale, u.uiLocale)
   const en = lang === 'en'
+  const launchOn = Date.now() < Date.parse((await launchCalendar()).unlimitedUntil)
   const name = PLANS[plan].name
   const app = env.APP_URL.replace(/\/$/, '')
   const link = `${app}/billing?plan=${plan}&months=${months}`
@@ -181,11 +183,12 @@ export async function sendBillingRetry(userId: number): Promise<{ email: string;
       ? 'Your Zuri payment works now'
       : 'Votre paiement Zuri fonctionne maintenant'
   const body = en
-    ? `<p>You tried to pay for your <strong>Zuri ${name}</strong> plan, but the payment could not go through. The problem was on our side, sorry: it is fixed.</p>${offer}<p>You can try again in one minute, with Mobile Money or card. Your paid period starts after the free launch offer: you lose nothing.</p>`
-    : `<p>Vous avez essayé de payer votre formule <strong>Zuri ${name}</strong>, mais le paiement n’a pas pu aboutir. Le souci venait de chez nous, désolé : c’est réglé.</p>${offer}<p>Vous pouvez réessayer en une minute, par Mobile Money ou carte. Votre période payée commence après l’offre de lancement gratuite : vous ne perdez rien.</p>`
+    ? `<p>You tried to pay for your <strong>Zuri ${name}</strong> plan, but the payment could not go through. The problem was on our side, sorry: it is fixed.</p>${offer}<p>You can try again in one minute with Mobile Money.${launchOn ? ' Your paid period starts after the free launch offer: you lose nothing.' : ''}</p>`
+    : `<p>Vous avez essayé de payer votre formule <strong>Zuri ${name}</strong>, mais le paiement n’a pas pu aboutir. Le souci venait de chez nous, désolé : c’est réglé.</p>${offer}<p>Vous pouvez réessayer en une minute par Mobile Money.${launchOn ? ' Votre période payée commence après l’offre de lancement gratuite : vous ne perdez rien.' : ''}</p>`
   const help = whatsapp ? (en ? `<p>A question? WhatsApp: ${escapeHtml(whatsapp)}.</p>` : `<p>Une question ? WhatsApp : ${escapeHtml(whatsapp)}.</p>`) : ''
   const html = layout('Zuri', `<p>${en ? 'Hi' : 'Bonjour'} ${first},</p>${body}${button(link, en ? 'Pay my plan' : 'Payer ma formule')}${help}${small(en ? 'Sent because you started a payment on Zuri.' : 'Envoyé parce que vous avez commencé un paiement sur Zuri.')}`, '#f59e0b', lang)
-  await sendEmail(u.email, subject, html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) })
+  const dest = to?.trim() || u.email
+  await sendEmail(dest, subject, html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) })
   await sendPushToUser(userId, { title: subject, body: en ? 'The payment problem is fixed. Try again in one minute.' : 'Le souci de paiement est réglé. Réessayez en une minute.', url: link, tag: 'billing-retry', event: 'platform', sound: 'soft' }).catch(() => 0)
-  return { email: u.email, plan: name, months, amount }
+  return { email: dest, plan: name, months, amount }
 }

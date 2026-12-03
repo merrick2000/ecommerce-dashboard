@@ -10,6 +10,8 @@ import { ConfirmDialog, Dialog } from '@/components/Dialog'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, cx, Input, Textarea } from '@/components/ui'
 import { useOrderStatus } from '@/hooks/resources'
+import { useCurrentStore } from '@/hooks/auth'
+import { api } from '@/lib/api'
 import { money, phoneDigits } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { FULFILLMENT_LABEL, FULFILLMENT_TONE, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, TRANSITION_ACTION } from '@/lib/labels'
@@ -59,7 +61,15 @@ export function whatsappUrl(order: Pick<OrderBase, 'customerPhone' | 'customerNa
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }
 
-export function ContactButtons({ phone, waUrl, size = 'md', className }: { phone: string | null; waUrl: string; size?: 'sm' | 'md'; className?: string }) {
+/** Note dans l'historique que le client a été contacté : la relance « appelez vite » n'est alors pas envoyée. */
+function logContact(storeId: string | undefined, orderId: string | undefined, via: 'call' | 'whatsapp') {
+  if (!storeId || !orderId) return
+  void api.post(`/stores/${storeId}/orders/${orderId}/contact`, { via }).catch(() => undefined)
+}
+
+export function ContactButtons({ phone, waUrl, size = 'md', className, storeId, orderId }: { phone: string | null; waUrl: string; size?: 'sm' | 'md'; className?: string; storeId?: string; orderId?: string }) {
+  const current = useCurrentStore()
+  storeId ??= current.storeId
   if (!phone) return null
   const cls = cx(
     'inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium transition-colors',
@@ -67,14 +77,14 @@ export function ContactButtons({ phone, waUrl, size = 'md', className }: { phone
   )
   return (
     <div className={cx('flex gap-2', className)}>
-      <a href={`tel:${phone}`} onClick={(e) => e.stopPropagation()} className={cx(cls, 'border-line-strong bg-surface hover:bg-surface-2')} aria-label={`${t('Appeler', 'Call')} ${phone}`}>
+      <a href={`tel:${phone}`} onClick={(e) => { e.stopPropagation(); logContact(storeId, orderId, 'call') }} className={cx(cls, 'border-line-strong bg-surface hover:bg-surface-2')} aria-label={`${t('Appeler', 'Call')} ${phone}`}>
         <Phone className="size-4" /> {t('Appeler', 'Call')}
       </a>
       <a
         href={waUrl}
         target="_blank"
         rel="noreferrer"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => { e.stopPropagation(); logContact(storeId, orderId, 'whatsapp') }}
         className={cx(cls, 'border-emerald-600/30 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70')}
         aria-label={t('Écrire sur WhatsApp', 'Message on WhatsApp')}
       >

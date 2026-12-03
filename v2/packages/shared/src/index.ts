@@ -1165,6 +1165,7 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number]
 export const NOTIFICATION_EVENTS = {
   'order.new': { label: 'Nouvelle commande', description: 'Une commande à la livraison vient d’arriver.', permission: 'orders.view' },
   'order.paid': { label: 'Paiement reçu', description: 'Une vente en ligne est encaissée.', permission: 'orders.view' },
+  'order.followup': { label: 'Commande à confirmer', description: 'Une commande à la livraison attend depuis 10 minutes sans appel ni confirmation.', permission: 'orders.update' },
   'order.assigned': { label: 'Commande attribuée', description: 'Quelqu’un vous confie une commande.', permission: 'orders.update' },
   'order.status': { label: 'Statut modifié', description: 'Un membre confirme, expédie, livre ou annule une commande.', permission: 'orders.view' },
   'lead.abandoned': { label: 'Panier abandonné', description: 'Un client a commencé sa commande sans la terminer.', permission: 'customers.view' },
@@ -1180,7 +1181,7 @@ export type NotificationPrefs = Partial<Record<NotificationEvent, ChannelPrefs>>
 
 /** Réglages par défaut : push pour tout ce qui concerne le membre ; email pour les ventes côté propriétaire. */
 export function defaultChannelPrefs(event: NotificationEvent, role: StoreRole): ChannelPrefs {
-  const email = (role === 'owner' || role === 'admin') && (event === 'order.new' || event === 'order.paid')
+  const email = (role === 'owner' || role === 'admin') && (event === 'order.new' || event === 'order.paid' || event === 'order.followup')
   return { push: true, email, telegram: true }
 }
 

@@ -36,6 +36,10 @@ export interface NotifyData {
   excludeUserId?: number
   tag?: string
   sound?: PushPayload['sound']
+  /** Version anglaise, envoyée aux membres dont le tableau de bord est en anglais. */
+  en?: { title: string; body: string; bodyWithAmount?: string; cta?: string }
+  /** Libellé du bouton de l'email (français). */
+  cta?: string
   /** Nouvelle commande / vente : email détaillé « Génial, une nouvelle vente ! » au lieu de l'email simple. */
   sale?: SaleEmailData
 }
@@ -109,12 +113,14 @@ export interface Recipient {
   role: StoreRole
   canSeeRevenue: boolean
   channels: ChannelPrefs
+  /** Langue du tableau de bord du membre (sinon celle de la boutique). */
+  lang: 'fr' | 'en'
 }
 
 /** Membres à notifier pour cet événement, avec leurs canaux. Exporté pour les tests. */
 export async function resolveRecipients(storeId: string, event: NotificationEvent, data: Pick<NotifyData, 'productIds' | 'targetUserId' | 'excludeUserId'>): Promise<Recipient[]> {
   const members = await db
-    .select({ member: storeMembers, name: users.name, email: users.email, telegramChatId: users.telegramChatId })
+    .select({ member: storeMembers, name: users.name, email: users.email, telegramChatId: users.telegramChatId, uiLocale: users.uiLocale })
     .from(storeMembers)
     .innerJoin(users, eq(users.id, storeMembers.userId))
     .where(eq(storeMembers.storeId, storeId))
@@ -125,6 +131,7 @@ export async function resolveRecipients(storeId: string, event: NotificationEven
         .where(and(eq(notificationSettings.storeId, storeId), inArray(notificationSettings.userId, members.map((m) => m.member.userId))))
     : []
   const permission = NOTIFICATION_EVENTS[event].permission
+  const [store] = await db.select({ locale: stores.locale }).from(stores).where(eq(stores.id, storeId)).limit(1)
   const out: Recipient[] = []
   for (const m of members) {
     const userId = m.member.userId
@@ -135,7 +142,7 @@ export async function resolveRecipients(storeId: string, event: NotificationEven
     if (data.productIds?.length && access.productIds && !data.productIds.some((id) => access.productIds!.includes(id))) continue
     const prefs = settings.find((s) => s.userId === userId)?.prefs[event] ?? defaultChannelPrefs(event, access.role)
     if (!prefs.push && !prefs.email && !prefs.telegram) continue
-    out.push({ userId, name: m.name, email: m.email, telegramChatId: m.telegramChatId, role: access.role, canSeeRevenue: can(access, 'stats.revenue'), channels: prefs })
+    out.push({ userId, name: m.name, email: m.email, telegramChatId: m.telegramChatId, role: access.role, canSeeRevenue: can(access, 'stats.revenue'), channels: prefs, lang: m.uiLocale === 'en' || m.uiLocale === 'fr' ? m.uiLocale : store?.locale === 'en' ? 'en' : 'fr' })
   }
   return out
 }
@@ -181,18 +188,20 @@ export async function dispatchNotification(job: { storeId: string; event: Notifi
   const url = appUrl(data.path)
   await Promise.all(
     recipients.map(async (r) => {
-      const body = r.canSeeRevenue && data.bodyWithAmount ? data.bodyWithAmount : data.body
+      const loc = r.lang === 'en' && data.en ? { ...data, ...data.en } : data
+      const title = loc.title
+      const body = r.canSeeRevenue && loc.bodyWithAmount ? loc.bodyWithAmount : loc.body
       const tasks: Promise<unknown>[] = []
-      if (r.channels.push) tasks.push(sendPushToUser(r.userId, { title: data.title, body, url, tag: data.tag, event, sound: data.sound }))
+      if (r.channels.push) tasks.push(sendPushToUser(r.userId, { title, body, url, tag: data.tag, event, sound: data.sound }))
       if (r.channels.email) {
         const mail =
           data.sale && (event === 'order.new' || event === 'order.paid')
-            ? sellerSaleEmail(data.sale, { event, showAmounts: r.canSeeRevenue })
-            : notificationEmail({ title: data.title, body, url, storeName: store.name })
+            ? sellerSaleEmail({ ...data.sale, lang: r.lang }, { event, showAmounts: r.canSeeRevenue })
+            : notificationEmail({ title, body, url, storeName: store.name, lang: r.lang, cta: loc.cta })
         tasks.push(sendEmail(r.email, mail.subject, mail.html, { fromName: `${store.name} via Zuri`, localPart: 'notifications' }))
       }
       if (r.channels.telegram && r.telegramChatId && telegramEnabled()) {
-        tasks.push(sendTelegramTo(r.telegramChatId, `<b>${escapeHtml(data.title)}</b>\n${escapeHtml(body)}\n<i>${escapeHtml(store.name)}</i>\n\n<a href="${escapeHtml(url)}">Ouvrir dans Zuri</a>`))
+        tasks.push(sendTelegramTo(r.telegramChatId, `<b>${escapeHtml(title)}</b>\n${escapeHtml(body)}\n<i>${escapeHtml(store.name)}</i>\n\n<a href="${escapeHtml(url)}">${r.lang === 'en' ? 'Open in Zuri' : 'Ouvrir dans Zuri'}</a>`))
       }
       const failed = (await Promise.allSettled(tasks)).filter((t) => t.status === 'rejected')
       if (failed.length) console.warn(`[notify] ${event} → ${r.userId} : ${failed.length} canal(aux) en échec`, failed.map((f) => (f as PromiseRejectedResult).reason?.message ?? f))

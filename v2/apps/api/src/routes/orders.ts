@@ -327,6 +327,19 @@ export const orderRoutes = new Hono<AppEnv>()
     await setPaymentStatus(c.get('store'), id, paymentStatus, c.get('user').id, note)
     return c.json({ ok: true })
   })
+  // Clic sur Appeler ou WhatsApp : trace dans l'historique (au plus une fois par heure et par canal), ce qui coupe la relance « appelez vite ».
+  .post('/:id/contact', requirePermission('orders.update'), v('param', idParam), v('json', z.object({ via: z.enum(['call', 'whatsapp']) })), async (c) => {
+    const { id } = c.req.valid('param')
+    const { via } = c.req.valid('json')
+    await loadScopedOrder(c.get('access'), c.get('store').id, id)
+    const [recent] = await db
+      .select({ id: orderEvents.id })
+      .from(orderEvents)
+      .where(and(eq(orderEvents.orderId, id), eq(orderEvents.type, 'contacted'), eq(orderEvents.message, via), gte(orderEvents.createdAt, new Date(Date.now() - 3600_000))))
+      .limit(1)
+    if (!recent) await db.insert(orderEvents).values({ orderId: id, type: 'contacted', message: via, userId: c.get('user').id })
+    return c.json({ ok: true })
+  })
   .post('/:id/notes', requirePermission('orders.update'), v('param', idParam), v('json', orderNoteSchema), async (c) => {
     const { id } = c.req.valid('param')
     await loadScopedOrder(c.get('access'), c.get('store').id, id)

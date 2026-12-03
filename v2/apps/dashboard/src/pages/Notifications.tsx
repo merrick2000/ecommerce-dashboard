@@ -16,6 +16,7 @@ const EVENT_EN: Record<string, { label: string; description: string }> = {
   'order.assigned': { label: 'Order assigned', description: 'Someone assigns an order to you.' },
   'order.status': { label: 'Status changed', description: 'A member confirms, ships, delivers or cancels an order.' },
   'lead.abandoned': { label: 'Abandoned cart', description: 'A customer started an order without finishing it.' },
+  'order.followup': { label: 'Order to confirm', description: 'A cash on delivery order has been waiting 10 minutes with no call or confirmation.' },
   'team.activity': { label: 'Team', description: 'A member joins the team or accepts an invitation.' },
 }
 const eventText = (e: { event: string; label: string; description: string }) => (getLang() === 'en' && EVENT_EN[e.event]) || e

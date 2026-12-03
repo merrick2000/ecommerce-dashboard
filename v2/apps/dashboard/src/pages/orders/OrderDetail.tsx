@@ -25,6 +25,7 @@ function eventTitle(e: OrderEvent): string {
     return to ? `${t('Statut :', 'Status:')} ${FULFILLMENT_LABEL[to] ?? to}` : t('Changement de statut', 'Status change')
   }
   if (e.type === 'note') return t('Note', 'Note')
+  if (e.type === 'contacted') return e.message === 'whatsapp' ? t('Client contacté sur WhatsApp', 'Customer messaged on WhatsApp') : t('Client appelé', 'Customer called')
   if (e.type === 'created') return t('Commande créée', 'Order created')
   if (e.type === 'edited') return t('Informations modifiées', 'Details edited')
   if (e.type === 'access_resent') return t('Accès renvoyé', 'Access resent')
@@ -49,7 +50,7 @@ function Timeline({ events }: { events: OrderEvent[] }) {
           <li key={e.id} className="relative">
             <span className={cx('absolute top-1.5 -left-[25px] size-2.5 rounded-full ring-4 ring-surface', e.type === 'note' ? 'bg-sky-500' : e.type === 'status' ? 'bg-accent' : 'bg-line-strong')} />
             <p className="text-sm font-medium">{eventTitle(e)}</p>
-            {e.message && e.type !== 'created' && <p className={cx('mt-0.5 text-sm whitespace-pre-line', e.type === 'note' ? 'rounded-lg bg-surface-2 px-3 py-2' : 'text-muted')}>{e.message}</p>}
+            {e.message && e.type !== 'created' && e.type !== 'contacted' && <p className={cx('mt-0.5 text-sm whitespace-pre-line', e.type === 'note' ? 'rounded-lg bg-surface-2 px-3 py-2' : 'text-muted')}>{e.message}</p>}
             {(courier || tracking) && (
               <p className="mt-0.5 text-[13px] text-muted">
                 {courier && `${t('Livreur :', 'Courier:')} ${courier}`}
@@ -487,7 +488,7 @@ export default function OrderDetail() {
           {physical && ((canUpdate && order.allowedTransitions.length > 0) || order.customerPhone) && (
             <Card>
               <div className="space-y-3 p-4">
-                {order.customerPhone && <ContactButtons phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, store?.name)} className="[&>a]:flex-1 sm:[&>a]:flex-none" />}
+                {order.customerPhone && <ContactButtons storeId={storeId} orderId={order.id} phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, store?.name)} className="[&>a]:flex-1 sm:[&>a]:flex-none" />}
                 {canUpdate && <StatusActions order={order} transitions={order.allowedTransitions} className="[&>button]:flex-1 sm:[&>button]:flex-none" />}
               </div>
             </Card>

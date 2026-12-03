@@ -32,6 +32,7 @@ export default function AdminUserDetail() {
   const [plan, setPlan] = useState<PlanId>('pro')
   const [months, setMonths] = useState('1')
   const [editing, setEditing] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const key = ['admin', 'user', userId]
   const { data, error, isPending, refetch } = useQuery({ queryKey: key, queryFn: () => api.get<Detail>(`/admin/users/${userId}`) })
   const done = (msg: string) => {
@@ -41,7 +42,6 @@ export default function AdminUserDetail() {
   const patch = useMutation({ mutationFn: (body: unknown) => api.patch(`/admin/users/${userId}`, body) })
   const offer = useMutation({ mutationFn: () => api.post(`/admin/users/${userId}/subscription`, { plan, months: Number(months) }) })
   const revoke = useMutation({ mutationFn: () => api.del(`/admin/users/${userId}/subscription`) })
-  const retry = useMutation({ mutationFn: () => api.post<{ email: string; plan: string; amount: number }>(`/admin/users/${userId}/billing-retry`) })
   const storeStatus = useMutation({ mutationFn: (v: { id: string; status: string }) => api.post(`/admin/stores/${v.id}/status`, { status: v.status }) })
 
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
@@ -137,10 +137,7 @@ export default function AdminUserDetail() {
             {t('Offrir', 'Give')}
           </Button>
           {data.payments.some((p) => p.status !== 'paid') && (
-            <Button
-              loading={retry.isPending}
-              onClick={() => retry.mutate(undefined, { onSuccess: (r) => toast.success(t(`Relance envoyée à ${r.email} : ${r.plan} à ${fmt(r.amount)} F`, `Reminder sent to ${r.email}: ${r.plan} at ${fmt(r.amount)} F`)), onError: (e) => toast.error(e) })}
-            >
+            <Button onClick={() => setRetrying(true)}>
               {t('Relancer pour son abonnement', 'Remind about the subscription')}
             </Button>
           )}
@@ -210,7 +207,65 @@ export default function AdminUserDetail() {
         </Card>
       )}
       {editing && <EditUserDialog user={u} onClose={() => setEditing(false)} onSaved={(msg) => (setEditing(false), done(msg))} />}
+      {retrying && <RetryDialog user={u} onClose={() => setRetrying(false)} />}
     </div>
+  )
+}
+
+/** Relance manuelle d'un paiement d'abonnement qui n'a pas abouti, avec une autre adresse si besoin. */
+function RetryDialog({ user, onClose }: { user: Detail['user']; onClose: () => void }) {
+  const toast = useToast()
+  const [email, setEmail] = useState(user.email)
+  const [error, setError] = useState('')
+  const send = useMutation({ mutationFn: (body: { email: string | null }) => api.post<{ email: string; plan: string; amount: number }>(`/admin/users/${user.id}/billing-retry`, body) })
+  const submit = () => {
+    const v = email.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return setError(t('Adresse email invalide', 'Invalid email address'))
+    setError('')
+    send.mutate(
+      { email: v === user.email ? null : v },
+      {
+        onSuccess: (r) => {
+          toast.success(t(`Relance envoyée à ${r.email} : ${r.plan} à ${fmt(r.amount)} F`, `Reminder sent to ${r.email}: ${r.plan} at ${fmt(r.amount)} F`))
+          onClose()
+        },
+        onError: (e) => toast.error(e),
+      },
+    )
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t(`Relancer ${user.name} pour son abonnement`, `Remind ${user.name} about the subscription`)}
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={onClose}>
+            {t('Annuler', 'Cancel')}
+          </Button>
+          <Button variant="primary" onClick={submit} loading={send.isPending}>
+            {t('Envoyer la relance', 'Send the reminder')}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-muted">
+          {t(
+            'Le vendeur reçoit un email et une notification avec un lien pour payer la formule qu’il avait choisie, avec la promotion en cours s’il y en a une. Le message part dans la langue de son tableau de bord.',
+            'The seller gets an email and a notification with a link to pay the plan they picked, with the current promotion if there is one. The message is sent in their dashboard language.',
+          )}
+        </p>
+        <Input
+          label={t('Envoyer à', 'Send to')}
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={error}
+          hint={email.trim().toLowerCase() === user.email ? t('Adresse du compte.', 'Account address.') : t('Autre adresse : le compte garde son email actuel.', 'Other address: the account keeps its current email.')}
+        />
+      </div>
+    </Dialog>
   )
 }
 

@@ -70,7 +70,7 @@ function OrderCard({ order, selected, onSelect, storeName, canUpdate }: { order:
       {order.kind !== 'digital' && (
         <div className="mt-3 space-y-2 border-t border-line pt-3">
           {cod && ['new', 'unreachable', 'confirmed'].includes(order.fulfillmentStatus) && (
-            <ContactButtons phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, storeName)} size="sm" className="[&>a]:flex-1" />
+            <ContactButtons orderId={order.id} phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, storeName)} size="sm" className="[&>a]:flex-1" />
           )}
           {canUpdate && !takenByOther && <StatusActions order={order} size="sm" className="[&>button]:flex-1" />}
           {canUpdate && takenByOther && <p className="w-full text-[13px] text-muted">{t(`Prise par ${order.assigneeName ?? 'un autre membre'}`, `Taken by ${order.assigneeName ?? 'another member'}`)}</p>}

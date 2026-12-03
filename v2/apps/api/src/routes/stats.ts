@@ -59,6 +59,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
         revenue: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${collected}), 0)::float`,
         paidOrders: dsql<number>`count(*) filter (where ${collected})::int`,
         codPending: dsql<number>`count(*) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} in ('new','unreachable'))::int`,
+        codPendingAmount: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} in ('new','unreachable')), 0)::float`,
         codToShip: dsql<number>`count(*) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} = 'confirmed')::int`,
         codInTransit: dsql<number>`coalesce(sum(${orders.total} * ${fx}) filter (where ${orders.paymentMethod} = 'cod' and ${orders.fulfillmentStatus} = 'shipped'), 0)::float`,
         delivered: dsql<number>`count(*) filter (where ${orders.fulfillmentStatus} = 'delivered' and ${orders.kind} <> 'digital')::int`,
@@ -141,8 +142,8 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
     revenueVisible,
     profit,
     mine,
-    current: hideMoney(current, ['revenue', 'codInTransit']),
-    previous: hideMoney(previous, ['revenue', 'codInTransit']),
+    current: hideMoney(current, ['revenue', 'codInTransit', 'codPendingAmount']),
+    previous: hideMoney(previous, ['revenue', 'codInTransit', 'codPendingAmount']),
     rates: {
       conversion: rate(current.orders, visitors.visitors),
       confirmation: rate(current.confirmedOrBeyond, current.codTotal),

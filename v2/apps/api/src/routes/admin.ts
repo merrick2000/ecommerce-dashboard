@@ -225,7 +225,9 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ currentPeriodEnd: end })
   })
   /** Relance à la main : « vous avez essayé de payer, c'est réglé, réessayez » (avec l'offre en cours). */
-  .post('/users/:id/billing-retry', v('param', z.object({ id: z.coerce.number().int() })), async (c) => c.json(await sendBillingRetry(c.req.valid('param').id)))
+  .post('/users/:id/billing-retry', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255).nullish() }).default({})), async (c) =>
+    c.json(await sendBillingRetry(c.req.valid('param').id, c.req.valid('json').email)),
+  )
   /** Envoie au compte un lien pour choisir un nouveau mot de passe (le super admin ne voit jamais le mot de passe). */
   .post('/users/:id/password-link', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
     const [target] = await db.select().from(users).where(eq(users.id, c.req.valid('param').id)).limit(1)

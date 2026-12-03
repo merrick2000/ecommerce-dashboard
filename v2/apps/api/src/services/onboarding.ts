@@ -35,7 +35,9 @@ const WINDOW_DAYS = 30
  * Langue des emails d'un vendeur : celle de sa boutique s'il en a une (réglage Paramètres, Langue),
  * sinon la page d'inscription (/en…), sinon la langue de son navigateur. Français par défaut.
  */
-export const langOf = (src: { from?: string; landing?: string; lang?: string } | null | undefined, storeLocale?: string | null): Lang => {
+/** Langue des emails au vendeur : celle de son tableau de bord d'abord, sinon celle de sa boutique, sinon celle de son inscription. */
+export const langOf = (src: { from?: string; landing?: string; lang?: string } | null | undefined, storeLocale?: string | null, uiLocale?: string | null): Lang => {
+  if (uiLocale === 'en' || uiLocale === 'fr') return uiLocale
   if (storeLocale === 'en' || storeLocale === 'fr') return storeLocale
   if (/^\/en(\/|$)/.test(src?.from ?? src?.landing ?? '')) return 'en'
   return src?.lang === 'en' ? 'en' : 'fr'
@@ -134,6 +136,7 @@ type Candidate = {
   email: string
   name: string
   signup_source: { from?: string; landing?: string; lang?: string } | null
+  ui_locale: string | null
   store_locale: string | null
   created_at: string
   first_store_at: string | null
@@ -162,7 +165,7 @@ export async function runOnboarding(now = new Date()): Promise<number> {
   const h = now.getUTCHours()
   if (h < 6 || h >= 20) return 0
   const rows = await db.execute<Candidate>(dsql`
-    select u.id, u.email, u.name, u.signup_source, u.created_at,
+    select u.id, u.email, u.name, u.signup_source, u.ui_locale, u.created_at,
       st.first_store_at, st.store_name, st.store_slug, st.store_locale,
       (select min(p.created_at) from products p join store_members m on m.store_id = p.store_id and m.role = 'owner' where m.user_id = u.id) as first_product_at,
       (select count(*)::int from orders o join store_members m on m.store_id = o.store_id and m.role = 'owner' where m.user_id = u.id and o.source <> 'manual') as orders,
@@ -189,14 +192,14 @@ export async function runOnboarding(now = new Date()): Promise<number> {
     if (!claimed.length) continue
     const mail = onboardingEmail(due.kind, due.step, {
       name: r.name,
-      lang: langOf(r.signup_source, r.store_locale),
+      lang: langOf(r.signup_source, r.store_locale, r.ui_locale),
       appUrl: base,
       storeName: r.store_name,
       storeUrl: r.store_slug ? `https://${r.store_slug}.${host}` : null,
       unsubscribe: unsubscribeUrl(r.id),
       whatsapp,
       // Boutique sans produit : on demande ce qui bloque (un clic), pour comprendre et aider.
-      extraHtml: due.kind === 'no_product' ? (await import('./activation')).blockerChoices(r.id, langOf(r.signup_source, r.store_locale)) : undefined,
+      extraHtml: due.kind === 'no_product' ? (await import('./activation')).blockerChoices(r.id, langOf(r.signup_source, r.store_locale, r.ui_locale)) : undefined,
     })
     await sendEmail(r.email, mail.subject, mail.html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) })
     sent++

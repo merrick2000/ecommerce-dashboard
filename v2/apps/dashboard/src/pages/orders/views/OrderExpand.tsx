@@ -9,7 +9,7 @@ import { AssigneeBadge, OPEN_STATUSES } from './common'
 
 /** Détails d'une commande dépliée (liste compacte et tableau) + actions rapides. */
 export function OrderExpand({ order, canUpdate }: { order: OrderListItem; canUpdate: boolean }) {
-  const { store, me } = useCurrentStore()
+  const { storeId, store, me } = useCurrentStore()
   const canAssign = useCan('orders.assign')
   // Prise par un autre membre : seul lui ou quelqu'un qui peut attribuer la modifie (sinon l'API répond order_taken).
   const takenByOther = order.assignedTo != null && order.assignedTo !== me?.id && !canAssign
@@ -60,7 +60,7 @@ export function OrderExpand({ order, canUpdate }: { order: OrderListItem; canUpd
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <AssigneeBadge order={order} canUpdate={canUpdate} />
         {physical && OPEN_STATUSES.includes(order.fulfillmentStatus) && (
-          <ContactButtons phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, store?.name)} size="sm" />
+          <ContactButtons storeId={storeId} orderId={order.id} phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, store?.name)} size="sm" />
         )}
         {canUpdate && physical && !takenByOther && <StatusActions order={order} size="sm" />}
         {canUpdate && takenByOther && (

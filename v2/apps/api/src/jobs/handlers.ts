@@ -1,7 +1,7 @@
 import { buyerLang } from '@zuri/shared/lang'
 import { DIGITAL_ACCESS_MINUTES } from '@zuri/shared'
 import { digitalItems, EMAIL_LINK_DAYS } from '../services/digital-access'
-import { and, asc, eq, gte, inArray, isNull, lte, sql as dsql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { checkoutSettings, deliveryZones, leads, orderEvents, orderItems, orders, products, promoCodes, stores, users } from '../db/schema'
 import { decrypt } from '../lib/crypto'
@@ -14,6 +14,7 @@ import { displayPrice } from '../services/pricing'
 import { localMidnight } from '../routes/stats'
 import { sendCapiEvent, sendEmail } from '../services/notify'
 import { notify } from '../services/notifications'
+import { enqueue } from './queue'
 import { sendAccountNotice, type AccountNotice } from '../services/account'
 import { type StoreAddress, storeLink } from '../lib/store-url'
 
@@ -154,6 +155,7 @@ export const customerMailOpts = (o: Loaded) => ({ fromName: o.store.name, replyT
  */
 async function notifyTeam(o: Loaded, event: 'order.new' | 'order.paid') {
   const method = o.order.paymentMethod === 'cod' ? 'à la livraison' : (o.order.paymentProvider ?? 'en ligne')
+  const methodEn = o.order.paymentMethod === 'cod' ? 'cash on delivery' : (o.order.paymentProvider ?? 'online')
   const who = [o.order.customerName, o.order.city].filter(Boolean).join(', ')
   const what = o.lines.join(', ')
   const base = `${who} · ${what}`
@@ -163,6 +165,11 @@ async function notifyTeam(o: Loaded, event: 'order.new' | 'order.paid') {
     sale,
     body: base,
     bodyWithAmount: `${base} · ${formatMoney(o.order.total, o.order.currency)} (${method})`,
+    en: {
+      title: event === 'order.new' ? `New order ${o.order.orderNumber}` : `New sale: payment received ${o.order.orderNumber}`,
+      body: base,
+      bodyWithAmount: `${base} · ${formatMoney(o.order.total, o.order.currency)} (${methodEn})`,
+    },
     path: `/stores/${o.store.id}/orders/${o.order.id}`,
     productIds: [...new Set(o.items.map((i) => i.productId).filter((x): x is string => !!x))],
     tag: `order-${o.order.id}`,
@@ -212,12 +219,53 @@ export async function handleOrderNotifyNew({ orderId }: { orderId: string }) {
   const o = await loadOrder(orderId)
   if (!o) return
   const tasks: Promise<unknown>[] = [notifyTeam(o, 'order.new'), capiPurchase(o, arrivalEvent(o.order, o.cfg?.codPurchaseOn))]
+  // 10 minutes sans appel, message WhatsApp ni changement de statut : on relance l'équipe.
+  if (o.order.paymentMethod === 'cod') tasks.push(enqueue('order.cod-followup', { orderId }, { startAfter: COD_FOLLOWUP_MIN * 60 }))
   if (o.order.customerEmail) {
     const mail = await customerConfirmation(o)
     tasks.push(sendEmail(o.order.customerEmail, mail.subject, mail.html, customerMailOpts(o)))
   }
   const failed = (await Promise.allSettled(tasks)).filter((r) => r.status === 'rejected')
   if (failed.length) console.warn(`[order.notify-new] ${failed.length} envoi(s) en échec`, failed)
+}
+
+export const COD_FOLLOWUP_MIN = 10
+
+/**
+ * Commande COD toujours « nouvelle » 10 minutes après son arrivée, sans aucune action d'un membre
+ * (appel, WhatsApp, note, statut, prise en charge) : on prévient l'équipe d'appeler vite le client.
+ * Une seule relance par commande ; rien n'est envoyé dès qu'un membre a agi.
+ */
+export async function handleCodFollowup({ orderId }: { orderId: string }) {
+  const o = await loadOrder(orderId)
+  if (!o || o.order.paymentMethod !== 'cod' || o.order.fulfillmentStatus !== 'new' || o.order.archivedAt) return
+  const [acted] = await db.select({ id: orderEvents.id }).from(orderEvents).where(and(eq(orderEvents.orderId, orderId), isNotNull(orderEvents.userId))).limit(1)
+  if (acted) return
+  const [claimed] = await db
+    .update(orders)
+    .set({ metadata: dsql`coalesce(${orders.metadata}, '{}'::jsonb) || '{"followedUp": true}'::jsonb` })
+    .where(and(eq(orders.id, orderId), dsql`coalesce((${orders.metadata}->>'followedUp')::boolean, false) = false`))
+    .returning({ id: orders.id })
+  if (!claimed) return
+  const who = o.order.customerName || 'Le client'
+  const whoEn = o.order.customerName || 'The customer'
+  const amount = formatMoney(o.order.total, o.order.currency)
+  await notify(o.store.id, 'order.followup', {
+    title: `Commande ${o.order.orderNumber} : appelez vite ${who}`,
+    body: `${who} attend votre appel depuis ${COD_FOLLOWUP_MIN} minutes. Confirmez la commande maintenant, tant que le client est disponible : c'est ce qui la transforme en vente encaissée.`,
+    bodyWithAmount: `${who} attend votre appel depuis ${COD_FOLLOWUP_MIN} minutes. Confirmez maintenant pour encaisser ${amount} : un client appelé vite confirme beaucoup plus souvent.`,
+    cta: 'Appeler ou écrire au client',
+    en: {
+      title: `Order ${o.order.orderNumber}: call ${whoEn} now`,
+      body: `${whoEn} has been waiting for your call for ${COD_FOLLOWUP_MIN} minutes. Confirm the order now while the customer is available: that is what turns it into a collected sale.`,
+      bodyWithAmount: `${whoEn} has been waiting for your call for ${COD_FOLLOWUP_MIN} minutes. Confirm now to collect ${amount}: customers called quickly confirm far more often.`,
+      cta: 'Call or message the customer',
+    },
+    path: `/stores/${o.store.id}/orders/${o.order.id}`,
+    productIds: [...new Set(o.items.map((i) => i.productId).filter((x): x is string => !!x))],
+    tag: `order-followup-${o.order.id}`,
+    sound: 'sale',
+  })
 }
 
 const REMINDER_DELAYS_H = [1, 24, 72]

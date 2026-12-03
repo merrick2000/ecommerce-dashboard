@@ -365,6 +365,8 @@ export interface KpiBlock {
   revenue: number | null
   paidOrders: number
   codPending: number
+  /** Montant des commandes COD à confirmer (null si l'utilisateur ne voit pas les montants). */
+  codPendingAmount?: number | null
   codToShip: number
   codInTransit: number | null
   delivered: number
