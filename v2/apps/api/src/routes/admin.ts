@@ -24,7 +24,7 @@ import { badRequest, HttpError, notFound } from '../lib/errors'
 import { closeWithdrawal, notifyWithdrawal, reviewWithdrawal, saveWalletConfig, walletBalances, walletConfig } from '../services/wallet'
 import { v } from '../lib/validate'
 import { extendSubscription } from '../services/billing'
-import { getSetting, planNow, setSetting } from '../services/platform'
+import { getSetting, launchCalendar, planNow, setSetting } from '../services/platform'
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { sendEmail } from '../services/notify'
@@ -151,6 +151,7 @@ export const adminRoutes = new Hono<AppEnv>()
       .orderBy(desc(users.createdAt))
       .limit(q.pageSize)
       .offset((q.page - 1) * q.pageSize)
+    const launch = await launchCalendar()
     return c.json({
       total,
       page: q.page,
@@ -173,7 +174,7 @@ export const adminRoutes = new Hono<AppEnv>()
         stage,
         nudges,
         emailOptOut: Boolean(x.emailOptOutAt),
-        plan: effectivePlan({ createdAt: x.createdAt, subscription: subPlan && subEnd ? { plan: subPlan, currentPeriodEnd: subEnd } : null, now: planNow() }),
+        plan: effectivePlan({ createdAt: x.createdAt, subscription: subPlan && subEnd ? { plan: subPlan, currentPeriodEnd: subEnd } : null, now: planNow(), launch }),
       })),
     })
   })
@@ -189,7 +190,8 @@ export const adminRoutes = new Hono<AppEnv>()
     const [parent] = x.referredBy ? await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, x.referredBy)).limit(1) : []
     const [{ referred } = { referred: 0 }] = await db.select({ referred: dsql<number>`count(*)::int` }).from(users).where(eq(users.referredBy, id))
     const { passwordHash, ...safe } = x
-    return c.json({ user: safe, stores: ownStores, payments, subscription: sub ?? null, plan: effectivePlan({ createdAt: x.createdAt, subscription: sub ?? null, now: planNow() }), stage, nudges, referral: { parent: parent ?? null, referred } })
+    const launch = await launchCalendar()
+    return c.json({ user: safe, stores: ownStores, payments, subscription: sub ?? null, plan: effectivePlan({ createdAt: x.createdAt, subscription: sub ?? null, now: planNow(), launch }), stage, nudges, referral: { parent: parent ?? null, referred } })
   })
   .patch('/users/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ disabled: z.boolean().optional(), features: z.record(z.string(), z.boolean()).optional() })), async (c) => {
     const id = c.req.valid('param').id
@@ -320,6 +322,7 @@ export const adminRoutes = new Hono<AppEnv>()
       })(),
       ai: { configured: aiAvailable() },
       billingPromo: await getSetting<BillingPromo>('billing.promo', DEFAULT_PROMO),
+      launch: await launchCalendar(),
       firecrawl: await (async () => {
         const stored = await getSetting<string | null>('firecrawl.key', null)
         const key = stored ? decrypt(stored) : (env.FIRECRAWL_API_KEY ?? null)
@@ -328,11 +331,12 @@ export const adminRoutes = new Hono<AppEnv>()
       myStores: myStores.map((s) => ({ ...s, accounts: accounts.filter((a) => a.storeId === s.id && ['fedapay', 'feexpay', 'pawapay'].includes(a.provider)) })),
     })
   })
-  .put('/settings', v('json', z.object({ billingPromo: z.object({ active: z.boolean(), label: z.string().trim().min(2).max(40), percent: z.number().int().min(5, 'Réduction : 5 % minimum').max(90, 'Réduction : 90 % maximum'), endsAt: z.string().datetime({ offset: true, message: 'Date de fin invalide' }) }).optional(), paymentsOnline: z.boolean().optional(), billingEnabled: z.boolean().optional(), urlImport: z.boolean().optional(), cartEnabled: z.boolean().optional(), poSecretKey: z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9_-]{8,200}$/, 'Clé secrète invalide (sk_test_… ou sk_live_…)').nullable().optional(), poWebhookSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9_-]{8,200}$/, 'Secret de webhook invalide (whsec_…)').nullable().optional(), firecrawlKey: z.string().trim().regex(/^fc-[A-Za-z0-9]{16,80}$/, 'Clé Firecrawl invalide (fc-…)').nullable().optional(), contactEmail: z.string().trim().toLowerCase().email('Email invalide').max(255).nullable().optional(), contactWhatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide (ex. +229 01 23 45 67)').nullable().optional(), socialLinks: z.array(z.string().trim().url('Lien invalide (https://…)').max(300)).max(10).optional(), claritySite: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), clarityApp: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), livechat: z.object({ id: z.string().trim().regex(/^[0-9a-f]{24}\/[A-Za-z0-9]{4,30}$/i, 'Identifiant Tawk.to invalide (format propriété/widget)').nullable(), site: z.boolean(), app: z.boolean() }).optional() })), async (c) => {
+  .put('/settings', v('json', z.object({ launch: z.object({ unlimitedUntil: z.string().datetime({ offset: true, message: 'Date de passage au payant invalide' }), earlyBirdUntil: z.string().datetime({ offset: true, message: 'Date de fin du mois offert invalide' }), freePlanUntil: z.string().datetime({ offset: true, message: 'Date de fin de l’offre gratuite invalide' }) }).nullable().optional(), billingPromo: z.object({ active: z.boolean(), label: z.string().trim().min(2).max(40), percent: z.number().int().min(5, 'Réduction : 5 % minimum').max(90, 'Réduction : 90 % maximum'), endsAt: z.string().datetime({ offset: true, message: 'Date de fin invalide' }) }).optional(), paymentsOnline: z.boolean().optional(), billingEnabled: z.boolean().optional(), urlImport: z.boolean().optional(), cartEnabled: z.boolean().optional(), poSecretKey: z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9_-]{8,200}$/, 'Clé secrète invalide (sk_test_… ou sk_live_…)').nullable().optional(), poWebhookSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9_-]{8,200}$/, 'Secret de webhook invalide (whsec_…)').nullable().optional(), firecrawlKey: z.string().trim().regex(/^fc-[A-Za-z0-9]{16,80}$/, 'Clé Firecrawl invalide (fc-…)').nullable().optional(), contactEmail: z.string().trim().toLowerCase().email('Email invalide').max(255).nullable().optional(), contactWhatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide (ex. +229 01 23 45 67)').nullable().optional(), socialLinks: z.array(z.string().trim().url('Lien invalide (https://…)').max(300)).max(10).optional(), claritySite: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), clarityApp: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), livechat: z.object({ id: z.string().trim().regex(/^[0-9a-f]{24}\/[A-Za-z0-9]{4,30}$/i, 'Identifiant Tawk.to invalide (format propriété/widget)').nullable(), site: z.boolean(), app: z.boolean() }).optional() })), async (c) => {
     const body = c.req.valid('json')
     if (body.urlImport !== undefined) await setSetting('import.url', body.urlImport)
     if (body.cartEnabled !== undefined) await setSetting('cart.enabled', body.cartEnabled)
     if (body.billingPromo !== undefined) await setSetting('billing.promo', body.billingPromo)
+    if (body.launch !== undefined) await setSetting('billing.launch', body.launch)
     if (body.contactEmail !== undefined) await setSetting('contact.email', body.contactEmail || null)
     if (body.socialLinks !== undefined) await setSetting('social.links', body.socialLinks.length ? body.socialLinks : null)
     if (body.claritySite !== undefined) await setSetting('clarity.site', body.claritySite || null)

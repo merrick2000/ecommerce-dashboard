@@ -2,7 +2,7 @@
 /** Bandeau d'offre de lancement en haut des pages marketing. */
 import Countdown from './Countdown.astro'
 import { promoActive } from '@zuri/shared'
-import { OFFER, OFFER_DEADLINE, offerActive } from '../../../content/seo/offer'
+import { launchOffer } from '../../../content/seo/offer'
 import { contactInfo } from '../../../lib/contact'
 import type { Lang } from '../../../content/seo'
 interface Props {
@@ -10,24 +10,25 @@ interface Props {
   href: string
 }
 const { lang, href } = Astro.props
-const o = OFFER[lang]
+const o = await launchOffer(lang)
+const offerOn = o.active
 // Black Friday (réglé dans le super admin) : prioritaire sur le message de l'offre de lancement.
 const promo = (await contactInfo()).promo
 const bf = promoActive(promo) ? promo : null
 const bfEnd = bf ? new Date(bf.endsAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : ''
-const sameDeadline = bf ? Math.abs(Date.parse(bf.endsAt) - Date.parse(OFFER_DEADLINE)) < 864e5 : true
+const sameDeadline = bf ? Math.abs(Date.parse(bf.endsAt) - Date.parse(o.deadline)) < 864e5 : true
 const text = bf
   ? lang === 'fr'
-    ? `${bf.label} : -${bf.percent} % sur toutes les formules jusqu’au ${bfEnd}${offerActive() ? ', et tout reste gratuit jusque-là' : ''}.`
-    : `${bf.label}: -${bf.percent}% on every plan until ${bfEnd}${offerActive() ? ', and everything stays free until then' : ''}.`
+    ? `${bf.label} : -${bf.percent} % sur toutes les formules jusqu’au ${bfEnd}${offerOn ? ', et tout reste gratuit jusque-là' : ''}.`
+    : `${bf.label}: -${bf.percent}% on every plan until ${bfEnd}${offerOn ? ', and everything stays free until then' : ''}.`
   : o.short
 ---
 
 {
-  (bf || offerActive()) && (
+  (bf || offerOn) && (
     <a class="mk-promo" href={href}>
       <span class="mk-promo-text">{text}</span>
-      {offerActive() && sameDeadline && (
+      {offerOn && sameDeadline && (
         <span class="mk-promo-cd">
           {o.left} <Countdown lang={lang} />
         </span>

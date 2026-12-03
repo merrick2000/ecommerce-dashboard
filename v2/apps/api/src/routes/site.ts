@@ -18,7 +18,7 @@ import { layout } from '../services/emails'
 import { sendEmail } from '../services/notify'
 import { checkUnsubscribe, optOut } from '../services/onboarding'
 import { enqueue } from '../jobs/queue'
-import { getSetting } from '../services/platform'
+import { getSetting, launchCalendar } from '../services/platform'
 
 /** Email transmis par le worker apps/mail (déjà décodé : texte, HTML, pièces jointes en base64). */
 const inboundMailSchema = z.object({
@@ -41,7 +41,7 @@ export async function contactInfo() {
   const { billingPromo } = await import('../services/billing')
   // Chat en direct Tawk.to : identifiant « propriété/widget » (public, il figure dans le code de la bulle) et où l'afficher.
   // Microsoft Clarity de Zuri : site vitrine (zurisell.store) et tableau de bord, réglés dans le super admin.
-  return { email: email || DEFAULT_CONTACT_EMAIL, whatsapp: whatsapp || null, socials: socials ?? [], promo: await billingPromo(), clarity: { site: claritySite, app: clarityApp }, livechat: livechat?.id ? livechat : null }
+  return { email: email || DEFAULT_CONTACT_EMAIL, whatsapp: whatsapp || null, socials: socials ?? [], promo: await billingPromo(), launch: await launchCalendar(), clarity: { site: claritySite, app: clarityApp }, livechat: livechat?.id ? livechat : null }
 }
 
 const page = (title: string, text: string) =>

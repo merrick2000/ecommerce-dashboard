@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { BillingPromo } from '@zuri/shared'
+import type { BillingPromo, LaunchCalendar } from '@zuri/shared'
 import { useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { CopyButton } from '../settings/PaymentsSettings'
@@ -19,6 +19,7 @@ interface PlatformSettings {
   contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null }; livechat?: LiveChatConf | null }
   ai: { configured: boolean }
   billingPromo: BillingPromo
+  launch: LaunchCalendar
   firecrawl: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null }
   po: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null; livemode: boolean | null; webhookSecretSet: boolean; webhookUrl: string }
   myStores: { id: string; name: string; accounts: { provider: string; enabled: boolean; mode: string }[] }[]
@@ -62,6 +63,14 @@ export default function AdminSettings() {
         description={t('Les vendeurs paient leur formule par Mobile Money sur ton compte payment.zurisell.store. Il encaisse aussi les ventes de tes propres boutiques, jamais celles des autres vendeurs.', 'Sellers pay their plan by Mobile Money to your payment.zurisell.store account. It also collects sales from your own stores, never other sellers’ sales.')}
       >
         <PoPlatform po={data.po} billingEnabled={data.billingEnabled} onSave={(body, msg) => put(body, msg)} />
+      </Card>
+      <Card
+        collapsible
+        title={t('Calendrier de lancement', 'Launch calendar')}
+        summary={new Date(data.launch.unlimitedUntil).getTime() > Date.now() ? t(`Gratuit jusqu’au ${fdate(data.launch.unlimitedUntil)}`, `Free until ${fdate(data.launch.unlimitedUntil)}`) : t(`Payant depuis le ${fdate(data.launch.unlimitedUntil)}`, `Paid since ${fdate(data.launch.unlimitedUntil)}`)}
+        description={t('La date de passage au payant s’applique partout : comptes des vendeurs, site (accueil, tarifs, bandeau, compte à rebours) et emails.', 'The switch-to-paid date applies everywhere: seller accounts, the site (home, pricing, banner, countdown) and emails.')}
+      >
+        <LaunchForm key={`${data.launch.unlimitedUntil}${data.launch.earlyBirdUntil}${data.launch.freePlanUntil}`} launch={data.launch} onSave={(launch, msg) => put({ launch }, msg)} />
       </Card>
       <Card collapsible title={t('Offre sur les formules', 'Plan offer')} description={t('Réduction appliquée au paiement des abonnements, affichée sur la page Abonnement, le tableau de bord des vendeurs, le site (tarifs et bandeau) et les emails de relance.', 'Discount applied to subscription payments, shown on the Subscription page, the seller dashboard, the site (pricing and banner) and reminder emails.')}>
         <PromoForm promo={data.billingPromo} billingOpen={data.billingEnabled} onSave={(billingPromo, msg) => put({ billingPromo }, msg)} />
@@ -401,6 +410,32 @@ function ClaritySettings({ clarity, onSave, saving }: { clarity?: { site: string
         {t('Enregistrer', 'Save')}
       </Button>
     </form>
+  )
+}
+
+function LaunchForm({ launch, onSave }: { launch: LaunchCalendar; onSave: (l: LaunchCalendar | null, msg: string) => void }) {
+  const [paid, setPaid] = useState(launch.unlimitedUntil.slice(0, 10))
+  const [early, setEarly] = useState(launch.earlyBirdUntil.slice(0, 10))
+  const [free, setFree] = useState(launch.freePlanUntil.slice(0, 10))
+  const iso = (d: string) => new Date(`${d}T23:59:59Z`).toISOString()
+  const bad = !paid || !early || !free || early < paid || free < paid
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Input label={t('Zuri devient payant après le', 'Zuri becomes paid after')} type="date" value={paid} onChange={(e) => setPaid(e.target.value)} hint={t('Jusqu’à cette date incluse, tout est gratuit et illimité.', 'Until this date included, everything is free and unlimited.')} />
+        <Input label={t('Mois Pro offert jusqu’au', 'Free Pro month until')} type="date" value={early} onChange={(e) => setEarly(e.target.value)} hint={t('Pour les comptes inscrits avant le passage au payant.', 'For accounts created before the switch to paid.')} />
+        <Input label={t('Offre gratuite limitée jusqu’au', 'Limited free plan until')} type="date" value={free} onChange={(e) => setFree(e.target.value)} hint={t('Ensuite, une formule payante est nécessaire.', 'After that, a paid plan is required.')} />
+      </div>
+      {bad && <p className="text-[13px] text-red-600">{t('Les deux dernières dates doivent être après la date de passage au payant.', 'The last two dates must be after the switch-to-paid date.')}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" disabled={bad} onClick={() => onSave({ unlimitedUntil: iso(paid), earlyBirdUntil: iso(early), freePlanUntil: iso(free) }, t('Calendrier enregistré', 'Calendar saved'))}>
+          {t('Enregistrer', 'Save')}
+        </Button>
+        <Button variant="ghost" onClick={() => onSave(null, t('Dates par défaut rétablies', 'Default dates restored'))}>
+          {t('Revenir aux dates par défaut', 'Restore default dates')}
+        </Button>
+      </div>
+    </div>
   )
 }
 

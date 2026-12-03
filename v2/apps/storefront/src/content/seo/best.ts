@@ -95,8 +95,8 @@ const mk =
   })
 
 const ZURI_PRICE = l(
-  'Gratuit jusqu’au 30 novembre 2026, puis payant (1er mois offert si tu t’inscris avant)',
-  'Free until November 30, 2026, then paid (first month free if you sign up before)',
+  'Formule gratuite pour démarrer, puis dès 4 900 F par mois',
+  'Free plan to start, then from $9.99 a month',
 )
 const ZURI_NEW = l(
   'Produit nouveau, lancé en 2026 : moins de recul et moins de retours de vendeurs que les plateformes installées.',
@@ -107,8 +107,8 @@ const ZURI_DOMAIN = l(
   'No custom domain yet (it is coming): your store runs on a Zuri address.',
 )
 const ZURI_PAID = l(
-  'Gratuit seulement jusqu’au 30 novembre 2026, ensuite payant. Le premier mois est offert si tu t’inscris avant.',
-  'Free only until November 30, 2026, then paid. Your first month is free if you sign up before.',
+  'La formule gratuite est limitée : pour vendre sans limite, il faut une formule payante (dès 4 900 F par mois).',
+  'The free plan is limited: to sell without limits you need a paid plan (from $9.99 a month).',
 )
 const ZURI_ECOSYSTEM = l(
   'Écosystème plus petit : pas de marketplace d’applications, peu de thèmes, pas d’application mobile.',
@@ -652,8 +652,8 @@ const pageAfrica: BestPage = {
     ),
   ],
   verdict: l(
-    'Pour un vendeur africain qui vend surtout en paiement à la livraison avec de la pub, Zuri arrive premier parce que COD, closers, Mobile Money et pixels sont inclus sans commission. Mais c’est un outil jeune, sans domaine personnalisé pour l’instant, et il devient payant après le 30 novembre 2026. YouCan reste une valeur sûre si tu veux une plateforme COD déjà installée, et Shopify reste imbattable pour l’écosystème si ton budget est en dollars. Cette page est publiée par Zuri.',
-    'For an African seller who mostly sells cash on delivery with ads, Zuri comes first because COD, closers, Mobile Money and pixels are included with no commission. But it is a young tool, with no custom domain yet, and it becomes paid after November 30, 2026. YouCan is a safe bet if you want an established COD platform, and Shopify is unbeatable on ecosystem if your budget is in dollars. This page is published by Zuri.',
+    'Pour un vendeur africain qui vend surtout en paiement à la livraison avec de la pub, Zuri arrive premier parce que COD, closers, Mobile Money et pixels sont inclus sans commission. Mais c’est un outil jeune, sans domaine personnalisé pour l’instant, et les formules payantes commencent à 4 900 F par mois. YouCan reste une valeur sûre si tu veux une plateforme COD déjà installée, et Shopify reste imbattable pour l’écosystème si ton budget est en dollars. Cette page est publiée par Zuri.',
+    'For an African seller who mostly sells cash on delivery with ads, Zuri comes first because COD, closers, Mobile Money and pixels are included with no commission. But it is a young tool, with no custom domain yet, and paid plans start at $9.99 a month. YouCan is a safe bet if you want an established COD platform, and Shopify is unbeatable on ecosystem if your budget is in dollars. This page is published by Zuri.',
   ),
   faqs: [
     faq(
@@ -671,8 +671,8 @@ const pageAfrica: BestPage = {
     faq(
       'Zuri est-il vraiment gratuit ?',
       'Is Zuri really free?',
-      'Zuri est gratuit jusqu’au 30 novembre 2026, puis devient payant. Si tu t’inscris avant cette date, ton premier mois est offert. Il n’y a pas de commission sur tes ventes ; seuls les frais de ton prestataire de paiement s’appliquent quand tu encaisses en ligne.',
-      'Zuri is free until November 30, 2026, then becomes paid. If you sign up before that date, your first month is free. There is no commission on your sales; only your payment provider’s fees apply when you collect online.',
+      'Zuri a une formule gratuite pour démarrer, puis des formules dès 4 900 F par mois (1 an : 2 mois offerts, 2 ans : 6 mois offerts). Il n’y a pas de commission sur tes ventes ; seuls les frais de ton prestataire de paiement s’appliquent quand tu encaisses en ligne.',
+      'Zuri has a free plan to start, then plans from $9.99 a month (1 year: 2 months free, 2 years: 6 months free). There is no commission on your sales; only your payment provider’s fees apply when you collect online.',
     ),
     faq(
       'Faut-il une carte bancaire pour créer sa boutique ?',
@@ -819,15 +819,15 @@ const pageShopifyAlt: BestPage = {
     ]),
   ],
   verdict: l(
-    'Si tu quittes Shopify pour vendre en COD en Afrique, Zuri est l’alternative la plus complète sur le COD (closers, statuts, Mobile Money, pixels) et sans commission, mais c’est un outil récent, sans domaine personnalisé pour l’instant, payant après le 30 novembre 2026. YouCan est le meilleur choix si tu veux une plateforme COD établie avec domaine. Si tu as besoin de l’écosystème d’applications, rester sur Shopify peut être la bonne décision. Cette page est publiée par Zuri.',
-    'If you leave Shopify to sell COD in Africa, Zuri is the most complete alternative on COD (closers, statuses, Mobile Money, pixels) with no commission, but it is a recent tool, with no custom domain yet, and paid after November 30, 2026. YouCan is the best pick if you want an established COD platform with a domain. If you need the app ecosystem, staying on Shopify can be the right call. This page is published by Zuri.',
+    'Si tu quittes Shopify pour vendre en COD en Afrique, Zuri est l’alternative la plus complète sur le COD (closers, statuts, Mobile Money, pixels) et sans commission, mais c’est un outil récent, sans domaine personnalisé pour l’instant, avec des formules dès 4 900 F par mois. YouCan est le meilleur choix si tu veux une plateforme COD établie avec domaine. Si tu as besoin de l’écosystème d’applications, rester sur Shopify peut être la bonne décision. Cette page est publiée par Zuri.',
+    'If you leave Shopify to sell COD in Africa, Zuri is the most complete alternative on COD (closers, statuses, Mobile Money, pixels) with no commission, but it is a recent tool, with no custom domain yet, with plans from $9.99 a month. YouCan is the best pick if you want an established COD platform with a domain. If you need the app ecosystem, staying on Shopify can be the right call. This page is published by Zuri.',
   ),
   faqs: [
     faq(
       'Quelle est la meilleure alternative gratuite à Shopify ?',
       'What is the best free Shopify alternative?',
-      'Pour vendre en COD, Zuri (gratuit jusqu’au 30 novembre 2026), YouCan (rien avant 5 000 $ de ventes, puis commission) et Storeino (gratuit avec 0,3 % par commande). WooCommerce est gratuit mais l’hébergement est payant.',
-      'For COD selling, Zuri (free until November 30, 2026), YouCan (nothing until $5,000 in sales, then commission) and Storeino (free with 0.3% per order). WooCommerce is free but hosting is paid.',
+      'Pour vendre en COD, Zuri (formule gratuite, puis dès 4 900 F par mois), YouCan (rien avant 5 000 $ de ventes, puis commission) et Storeino (gratuit avec 0,3 % par commande). WooCommerce est gratuit mais l’hébergement est payant.',
+      'For COD selling, Zuri (free plan, then from $9.99 a month), YouCan (nothing until $5,000 in sales, then commission) and Storeino (free with 0.3% per order). WooCommerce is free but hosting is paid.',
     ),
     faq(
       'Shopify est-il trop cher pour l’Afrique ?',
@@ -913,8 +913,8 @@ const pageFree: BestPage = {
     h2('Ce que « gratuit » veut dire chez chacun', 'What « free » means at each one'),
     list([
       [
-        'Zuri : tout est inclus et gratuit jusqu’au 30 novembre 2026, puis payant. Inscription avant cette date : premier mois offert.',
-        'Zuri: everything included and free until November 30, 2026, then paid. Sign up before that date: first month free.',
+        'Zuri : formule gratuite limitée pour découvrir, puis formules dès 4 900 F par mois avec tout inclus et 0 % de commission.',
+        'Zuri: a limited free plan to try it, then plans from $9.99 a month with everything included and 0% commission.',
       ],
       [
         'Selika : gratuit sans limite de durée, mais 50 produits maximum et sous-domaine selika.io.',
@@ -959,7 +959,7 @@ const pageFree: BestPage = {
     h2('Tableau comparatif', 'Comparison table'),
     table([
       [['Outil', 'Tool'], ['Gratuit jusqu’à', 'Free until'], ['Limite principale', 'Main limit'], ['Après', 'After'], ['Note', 'Score']],
-      [['Zuri', 'Zuri'], ['30 novembre 2026', 'November 30, 2026'], ['Aucune limite de ventes', 'No sales limit'], ['Payant, 1er mois offert si inscrit avant', 'Paid, 1st month free if signed up before'], ['8,6', '8.6']],
+      [['Zuri', 'Zuri'], ['Formule gratuite limitée', 'Limited free plan'], ['10 produits, 100 commandes/mois', '10 products, 100 orders/month'], ['Dès 4 900 F/mois, 0 % de commission', 'From $9.99/month, 0% commission'], ['8,6', '8.6']],
       [['Selika', 'Selika'], ['Sans limite de durée', 'No time limit'], ['50 produits', '50 products'], ['Pro 15 000 FCFA/mois', 'Pro 15,000 FCFA/month'], ['8,0', '8.0']],
       [['YouCan', 'YouCan'], ['5 000 $ de ventes', '$5,000 in sales'], ['Commission ensuite', 'Commission after'], ['0,25 à 1 % ou 29 $+/mois', '0.25 to 1% or $29+/month'], ['7,8', '7.8']],
       [['Storeino', 'Storeino'], ['Sans limite de durée', 'No time limit'], ['0,3 %/commande', '0.3%/order'], ['16,99 à 89 $/mois', '$16.99 to $89/month'], ['7,4', '7.4']],
@@ -975,21 +975,21 @@ const pageFree: BestPage = {
     ),
   ],
   verdict: l(
-    'Pour lancer une boutique COD complète sans rien payer tout de suite, Zuri est le plus généreux : pas de limite de ventes ni de produits, 0 % de commission. Mais sa gratuité s’arrête le 30 novembre 2026, et c’est un outil nouveau sans domaine personnalisé pour l’instant. Pour du gratuit sans date de fin, Selika (50 produits) et Storeino (0,3 % par commande) sont les plus honnêtes. Cette page est publiée par Zuri.',
-    'To launch a full COD store without paying right away, Zuri is the most generous: no sales or product limit, 0% commission. But its free period ends on November 30, 2026, and it is a new tool with no custom domain yet. For free with no end date, Selika (50 products) and Storeino (0.3% per order) are the most straightforward. This page is published by Zuri.',
+    'Pour lancer une boutique COD complète sans rien payer tout de suite, Zuri est le plus généreux : pas de limite de ventes ni de produits, 0 % de commission. Sa formule gratuite reste limitée (10 produits), les formules complètes commencent à 4 900 F par mois, et c’est un outil nouveau sans domaine personnalisé pour l’instant. Pour du gratuit sans date de fin, Selika (50 produits) et Storeino (0,3 % par commande) sont les plus honnêtes. Cette page est publiée par Zuri.',
+    'To launch a full COD store without paying right away, Zuri is the most generous: no sales or product limit, 0% commission. Its free plan is limited (10 products), full plans start at $9.99 a month, and it is a new tool with no custom domain yet. For free with no end date, Selika (50 products) and Storeino (0.3% per order) are the most straightforward. This page is published by Zuri.',
   ),
   faqs: [
     faq(
       'Peut-on vraiment créer une boutique en ligne gratuitement ?',
       'Can you really create an online store for free?',
-      'Oui, mais regarde la limite : nombre de produits (Selika), commission (Storeino, YouCan), nombre de ventes (OwaShop) ou date de fin (Zuri, gratuit jusqu’au 30 novembre 2026). Sur Wix, le forfait gratuit ne permet pas d’encaisser.',
-      'Yes, but check the limit: number of products (Selika), commission (Storeino, YouCan), number of sales (OwaShop) or end date (Zuri, free until November 30, 2026). On Wix, the free plan does not let you collect payments.',
+      'Oui, mais regarde la limite : nombre de produits (Selika), commission (Storeino, YouCan), nombre de ventes (OwaShop) ou nombre de produits et de commandes (Zuri : 10 produits et 100 commandes par mois en gratuit). Sur Wix, le forfait gratuit ne permet pas d’encaisser.',
+      'Yes, but check the limit: number of products (Selika), commission (Storeino, YouCan), number of sales (OwaShop) or number of products and orders (Zuri: 10 products and 100 orders a month on the free plan). On Wix, the free plan does not let you collect payments.',
     ),
     faq(
-      'Que se passe-t-il chez Zuri après le 30 novembre 2026 ?',
-      'What happens at Zuri after November 30, 2026?',
-      'Zuri devient payant. Si tu t’es inscrit avant le 30 novembre, ton premier mois est offert, avec toutes les fonctions et 0 % de commission.',
-      'Zuri becomes paid. If you signed up before November 30, your first month is free, with every feature and 0% commission.',
+      'Combien coûte Zuri après la formule gratuite ?',
+      'How much does Zuri cost after the free plan?',
+      'Les formules commencent à 4 900 F par mois (Starter), avec toutes les fonctions et 0 % de commission. Tu peux payer au mois, pour 6 mois, pour 1 an (2 mois offerts) ou pour 2 ans (6 mois offerts).',
+      'Plans start at $9.99 a month (Starter), with every feature and 0% commission. You can pay monthly, for 6 months, for 1 year (2 months free) or for 2 years (6 months free).',
     ),
     faq(
       'Une boutique gratuite peut-elle encaisser le Mobile Money ?',
@@ -1117,8 +1117,8 @@ const pageCod: BestPage = {
     ),
   ],
   verdict: l(
-    'Pour le COD, Zuri est l’outil le plus complet de ce classement : formulaire, closers avec attribution automatique, statuts, zones de livraison et Mobile Money en complément, sans commission. Ses limites : outil récent, pas encore de domaine personnalisé, payant après le 30 novembre 2026. YouCan est la meilleure alternative établie, et Lightfunnels devient intéressant à gros volume avec son forfait COD à 0 %. Cette page est publiée par Zuri.',
-    'For COD, Zuri is the most complete tool in this ranking: form, closers with automatic assignment, statuses, delivery zones and Mobile Money as a complement, with no commission. Its limits: a recent tool, no custom domain yet, paid after November 30, 2026. YouCan is the best established alternative, and Lightfunnels becomes interesting at high volume with its 0% COD plan. This page is published by Zuri.',
+    'Pour le COD, Zuri est l’outil le plus complet de ce classement : formulaire, closers avec attribution automatique, statuts, zones de livraison et Mobile Money en complément, sans commission. Ses limites : outil récent, pas encore de domaine personnalisé, avec des formules dès 4 900 F par mois. YouCan est la meilleure alternative établie, et Lightfunnels devient intéressant à gros volume avec son forfait COD à 0 %. Cette page est publiée par Zuri.',
+    'For COD, Zuri is the most complete tool in this ranking: form, closers with automatic assignment, statuses, delivery zones and Mobile Money as a complement, with no commission. Its limits: a recent tool, no custom domain yet, plans from $9.99 a month. YouCan is the best established alternative, and Lightfunnels becomes interesting at high volume with its 0% COD plan. This page is published by Zuri.',
   ),
   faqs: [
     faq(
@@ -1527,8 +1527,8 @@ const pageDigital: BestPage = {
   blocks: [
     h2('Comment choisir ta plateforme de produits digitaux', 'How to choose your digital product platform'),
     p(
-      'Fais le calcul sur un mois type. Avec 500 000 FCFA de ventes, 15 % font 75 000 FCFA chez Chariow, 5 % font 25 000 FCFA chez Maketou. Sur Zuri, il n’y a pas de commission, mais tu paies les frais de ton prestataire de paiement et l’abonnement après le 30 novembre 2026. Ensuite, regarde le confort : une plateforme qui encaisse pour toi t’évite d’ouvrir un compte prestataire, mais l’argent passe par son portefeuille avant de t’arriver.',
-      'Run the numbers on a typical month. With 500,000 FCFA in sales, 15% is 75,000 FCFA at Chariow, 5% is 25,000 FCFA at Maketou. On Zuri there is no commission, but you pay your payment provider’s fees and the subscription after November 30, 2026. Then look at convenience: a platform that collects for you saves you opening a provider account, but the money goes through its wallet before reaching you.',
+      'Fais le calcul sur un mois type. Avec 500 000 FCFA de ventes, 15 % font 75 000 FCFA chez Chariow, 5 % font 25 000 FCFA chez Maketou. Sur Zuri, il n’y a pas de commission, mais tu paies les frais de ton prestataire de paiement et l’abonnement (dès 4 900 F par mois). Ensuite, regarde le confort : une plateforme qui encaisse pour toi t’évite d’ouvrir un compte prestataire, mais l’argent passe par son portefeuille avant de t’arriver.',
+      'Run the numbers on a typical month. With 500,000 FCFA in sales, 15% is 75,000 FCFA at Chariow, 5% is 25,000 FCFA at Maketou. On Zuri there is no commission, but you pay your payment provider’s fees and the subscription (from $9.99 a month). Then look at convenience: a platform that collects for you saves you opening a provider account, but the money goes through its wallet before reaching you.',
     ),
     h2('Erreurs à éviter', 'Mistakes to avoid'),
     list([
@@ -1563,8 +1563,8 @@ const pageDigital: BestPage = {
     ),
   ],
   verdict: l(
-    'Si tu vends uniquement du digital en Afrique francophone, Chariow est le plus simple : Mobile Money et livraison gérés pour toi, contre 15 % puis 10 % de commission. Maketou est le moins cher en commission (5 %). Zuri est le meilleur choix si tu vends aussi des produits physiques en COD et veux garder 100 % de tes ventes, à condition d’avoir ton compte de paiement ; il devient payant après le 30 novembre 2026. Au Nigeria et dans les pays anglophones, Selar est la référence. Cette page est publiée par Zuri.',
-    'If you sell only digital products in French-speaking Africa, Chariow is the simplest: Mobile Money and delivery handled for you, for 15% then 10% commission. Maketou is the cheapest on commission (5%). Zuri is the best pick if you also sell physical products on COD and want to keep 100% of your sales, provided you have your own payment account; it becomes paid after November 30, 2026. In Nigeria and English-speaking countries, Selar is the reference. This page is published by Zuri.',
+    'Si tu vends uniquement du digital en Afrique francophone, Chariow est le plus simple : Mobile Money et livraison gérés pour toi, contre 15 % puis 10 % de commission. Maketou est le moins cher en commission (5 %). Zuri est le meilleur choix si tu vends aussi des produits physiques en COD et veux garder 100 % de tes ventes, à condition d’avoir ton compte de paiement ; ses formules commencent à 4 900 F par mois. Au Nigeria et dans les pays anglophones, Selar est la référence. Cette page est publiée par Zuri.',
+    'If you sell only digital products in French-speaking Africa, Chariow is the simplest: Mobile Money and delivery handled for you, for 15% then 10% commission. Maketou is the cheapest on commission (5%). Zuri is the best pick if you also sell physical products on COD and want to keep 100% of your sales, provided you have your own payment account; its plans start at $9.99 a month. In Nigeria and English-speaking countries, Selar is the reference. This page is published by Zuri.',
   ),
   faqs: [
     faq(
@@ -1732,8 +1732,8 @@ const pageDropship: BestPage = {
     ]),
   ],
   verdict: l(
-    'Pour le dropshipping local en COD, Zuri est le plus adapté : import par IA, closers, zones de livraison et pixels inclus, sans commission. Il reste récent, sans domaine personnalisé pour l’instant, et payant après le 30 novembre 2026. YouCan et EasyAfrik sont de bonnes alternatives COD. Si tu fais du dropshipping international depuis AliExpress, Shopify avec DSers reste le duo le plus connu. Cette page est publiée par Zuri.',
-    'For local COD dropshipping, Zuri fits best: AI import, closers, delivery zones and pixels included, with no commission. It is still recent, with no custom domain yet, and paid after November 30, 2026. YouCan and EasyAfrik are good COD alternatives. If you do international dropshipping from AliExpress, Shopify with DSers is still the best-known pair. This page is published by Zuri.',
+    'Pour le dropshipping local en COD, Zuri est le plus adapté : import par IA, closers, zones de livraison et pixels inclus, sans commission. Il reste récent, sans domaine personnalisé pour l’instant, et payant dès 4 900 F par mois. YouCan et EasyAfrik sont de bonnes alternatives COD. Si tu fais du dropshipping international depuis AliExpress, Shopify avec DSers reste le duo le plus connu. Cette page est publiée par Zuri.',
+    'For local COD dropshipping, Zuri fits best: AI import, closers, delivery zones and pixels included, with no commission. It is still recent, with no custom domain yet, with plans from $9.99 a month. YouCan and EasyAfrik are good COD alternatives. If you do international dropshipping from AliExpress, Shopify with DSers is still the best-known pair. This page is published by Zuri.',
   ),
   faqs: [
     faq(
@@ -1757,8 +1757,8 @@ const pageDropship: BestPage = {
     faq(
       'Combien faut-il pour commencer le dropshipping COD ?',
       'How much do I need to start COD dropshipping?',
-      'Il te faut un budget pour un petit stock de test et pour la pub. La boutique peut être gratuite au départ : Zuri l’est jusqu’au 30 novembre 2026.',
-      'You need a budget for a small test stock and for ads. The store can be free at first: Zuri is free until November 30, 2026.',
+      'Il te faut un budget pour un petit stock de test et pour la pub. La boutique peut être gratuite au départ : Zuri a une formule gratuite pour démarrer.',
+      'You need a budget for a small test stock and for ads. The store can be free at first: Zuri has a free plan to start.',
     ),
   ],
   sources: [S.zuri, S.youcanPricing, S.easyafrik, S.lfPricing, S.shopifyPricing, S.easySell, S.dsers, S.cj],
@@ -1862,8 +1862,8 @@ const countryPage = (c: CountryData): BestPage => {
       faq(
         `Zuri est-il gratuit ${c.inFr} ?`,
         `Is Zuri free ${c.inEn}?`,
-        'Zuri est gratuit jusqu’au 30 novembre 2026, puis devient payant. Si tu t’inscris avant cette date, ton premier mois est offert. Aucune commission sur tes ventes.',
-        'Zuri is free until November 30, 2026, then becomes paid. If you sign up before that date, your first month is free. No commission on your sales.',
+        'Zuri a une formule gratuite pour démarrer, puis des formules dès 4 900 F par mois. Aucune commission sur tes ventes.',
+        'Zuri has a free plan to start, then plans from $9.99 a month. No commission on your sales.',
       ),
       faq(
         'Peut-on avoir son propre nom de domaine sur Zuri ?',
@@ -1969,8 +1969,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Prévois un closer qui rappelle dans l’heure, surtout pour les commandes du soir.', 'Have a closer call back within the hour, especially for evening orders.'],
     ],
     verdict: l(
-      'En Côte d’Ivoire, Zuri arrive premier pour le COD avec closers et Wave, Orange Money, MTN et Moov via ton propre compte de paiement, sans commission. C’est un outil récent, sans domaine personnalisé pour l’instant, payant après le 30 novembre 2026. EasyAfrik est une bonne alternative locale en FCFA, et YouCan reste solide si tu veux une plateforme établie.',
-      'In Côte d’Ivoire, Zuri comes first for COD with closers and Wave, Orange Money, MTN and Moov through your own payment account, with no commission. It is a recent tool, with no custom domain yet, paid after November 30, 2026. EasyAfrik is a good local FCFA alternative, and YouCan stays solid if you want an established platform.',
+      'En Côte d’Ivoire, Zuri arrive premier pour le COD avec closers et Wave, Orange Money, MTN et Moov via ton propre compte de paiement, sans commission. C’est un outil récent, sans domaine personnalisé pour l’instant, avec des formules dès 4 900 F par mois. EasyAfrik est une bonne alternative locale en FCFA, et YouCan reste solide si tu veux une plateforme établie.',
+      'In Côte d’Ivoire, Zuri comes first for COD with closers and Wave, Orange Money, MTN and Moov through your own payment account, with no commission. It is a recent tool, with no custom domain yet, plans from $9.99 a month. EasyAfrik is a good local FCFA alternative, and YouCan stays solid if you want an established platform.',
     ),
     faqs: [
       faq(
@@ -2026,8 +2026,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Compare le coût total en FCFA, pas seulement le prix affiché en dollars.', 'Compare total cost in FCFA, not just the dollar price shown.'],
     ],
     verdict: l(
-      'Au Sénégal, Zuri est le plus complet pour le COD avec closers et Wave, Orange Money et Free via ton compte PayDunya, FeexPay, FedaPay ou pawaPay, sans commission. Ses limites : outil récent, pas encore de domaine personnalisé, payant après le 30 novembre 2026. Selika est intéressant si tu gères tes livreurs, EasyAfrik si tu veux des pages par IA.',
-      'In Senegal, Zuri is the most complete for COD with closers and Wave, Orange Money and Free through your PayDunya, FeexPay, FedaPay or pawaPay account, with no commission. Its limits: recent tool, no custom domain yet, paid after November 30, 2026. Selika is interesting if you manage your riders, EasyAfrik if you want AI-built pages.',
+      'Au Sénégal, Zuri est le plus complet pour le COD avec closers et Wave, Orange Money et Free via ton compte PayDunya, FeexPay, FedaPay ou pawaPay, sans commission. Ses limites : outil récent, pas encore de domaine personnalisé, avec des formules dès 4 900 F par mois. Selika est intéressant si tu gères tes livreurs, EasyAfrik si tu veux des pages par IA.',
+      'In Senegal, Zuri is the most complete for COD with closers and Wave, Orange Money and Free through your PayDunya, FeexPay, FedaPay or pawaPay account, with no commission. Its limits: recent tool, no custom domain yet, plans from $9.99 a month. Selika is interesting if you manage your riders, EasyAfrik if you want AI-built pages.',
     ),
     faqs: [
       faq(
@@ -2082,8 +2082,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Confirme chaque commande par appel ou WhatsApp avant d’envoyer le livreur.', 'Confirm every order by call or WhatsApp before sending the rider.'],
     ],
     verdict: l(
-      'Au Bénin, Zuri est le meilleur choix pour vendre en COD avec closers et MTN MoMo et Moov Money via FeexPay, FedaPay, PayDunya ou pawaPay, sans commission. Il est récent, sans domaine personnalisé pour l’instant, et payant après le 30 novembre 2026. Selika et EasyAfrik sont des alternatives en FCFA, YouCan une plateforme COD établie.',
-      'In Benin, Zuri is the best pick to sell COD with closers and MTN MoMo and Moov Money through FeexPay, FedaPay, PayDunya or pawaPay, with no commission. It is recent, with no custom domain yet, and paid after November 30, 2026. Selika and EasyAfrik are FCFA alternatives, YouCan an established COD platform.',
+      'Au Bénin, Zuri est le meilleur choix pour vendre en COD avec closers et MTN MoMo et Moov Money via FeexPay, FedaPay, PayDunya ou pawaPay, sans commission. Il est récent, sans domaine personnalisé pour l’instant, et payant dès 4 900 F par mois. Selika et EasyAfrik sont des alternatives en FCFA, YouCan une plateforme COD établie.',
+      'In Benin, Zuri is the best pick to sell COD with closers and MTN MoMo and Moov Money through FeexPay, FedaPay, PayDunya or pawaPay, with no commission. It is recent, with no custom domain yet, with plans from $9.99 a month. Selika and EasyAfrik are FCFA alternatives, YouCan an established COD platform.',
     ),
     faqs: [
       faq(
@@ -2140,8 +2140,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Demande un acompte pour les envois inter-villes.', 'Ask for a deposit on intercity shipments.'],
     ],
     verdict: l(
-      'Au Cameroun, Zuri arrive premier pour le COD avec closers et MTN MoMo et Orange Money via ton compte pawaPay, sans commission. Ses limites : un seul prestataire Mobile Money connecté ici, outil récent sans domaine personnalisé, payant après le 30 novembre 2026. YouCan est la meilleure alternative établie, Shopify si tu vends surtout par carte.',
-      'In Cameroon, Zuri comes first for COD with closers and MTN MoMo and Orange Money through your pawaPay account, with no commission. Its limits: only one Mobile Money provider connected here, a recent tool without custom domain, paid after November 30, 2026. YouCan is the best established alternative, Shopify if you sell mostly by card.',
+      'Au Cameroun, Zuri arrive premier pour le COD avec closers et MTN MoMo et Orange Money via ton compte pawaPay, sans commission. Ses limites : un seul prestataire Mobile Money connecté ici, outil récent sans domaine personnalisé, avec des formules dès 4 900 F par mois. YouCan est la meilleure alternative établie, Shopify si tu vends surtout par carte.',
+      'In Cameroon, Zuri comes first for COD with closers and MTN MoMo and Orange Money through your pawaPay account, with no commission. Its limits: only one Mobile Money provider connected here, a recent tool without custom domain, plans from $9.99 a month. YouCan is the best established alternative, Shopify if you sell mostly by card.',
     ),
     faqs: [
       faq(
@@ -2200,8 +2200,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Rappelle chaque commande avant d’envoyer le livreur.', 'Call back every order before sending the rider.'],
     ],
     verdict: l(
-      'Au Togo, Zuri est le plus complet pour le COD avec closers et Mobile Money via FeexPay, FedaPay ou PayDunya, sans commission. C’est un outil récent, sans domaine personnalisé pour l’instant, payant après le 30 novembre 2026. EasyAfrik est une bonne alternative locale en FCFA, Selika si tu gères tes livreurs.',
-      'In Togo, Zuri is the most complete for COD with closers and Mobile Money through FeexPay, FedaPay or PayDunya, with no commission. It is a recent tool, with no custom domain yet, paid after November 30, 2026. EasyAfrik is a good local FCFA alternative, Selika if you manage your riders.',
+      'Au Togo, Zuri est le plus complet pour le COD avec closers et Mobile Money via FeexPay, FedaPay ou PayDunya, sans commission. C’est un outil récent, sans domaine personnalisé pour l’instant, avec des formules dès 4 900 F par mois. EasyAfrik est une bonne alternative locale en FCFA, Selika si tu gères tes livreurs.',
+      'In Togo, Zuri is the most complete for COD with closers and Mobile Money through FeexPay, FedaPay or PayDunya, with no commission. It is a recent tool, with no custom domain yet, plans from $9.99 a month. EasyAfrik is a good local FCFA alternative, Selika if you manage your riders.',
     ),
     faqs: [
       faq(
@@ -2256,8 +2256,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Garde ta page légère : beaucoup de clients sont en connexion mobile.', 'Keep your page light: many buyers are on mobile data.'],
     ],
     verdict: l(
-      'Au Mali, Zuri arrive premier pour le COD avec closers et Orange Money via FedaPay ou PayDunya, sans commission. Ses limites : deux prestataires connectés ici, outil récent sans domaine personnalisé, payant après le 30 novembre 2026. Selika et EasyAfrik sont des alternatives en FCFA.',
-      'In Mali, Zuri comes first for COD with closers and Orange Money through FedaPay or PayDunya, with no commission. Its limits: two connected providers here, a recent tool without custom domain, paid after November 30, 2026. Selika and EasyAfrik are FCFA alternatives.',
+      'Au Mali, Zuri arrive premier pour le COD avec closers et Orange Money via FedaPay ou PayDunya, sans commission. Ses limites : deux prestataires connectés ici, outil récent sans domaine personnalisé, avec des formules dès 4 900 F par mois. Selika et EasyAfrik sont des alternatives en FCFA.',
+      'In Mali, Zuri comes first for COD with closers and Orange Money through FedaPay or PayDunya, with no commission. Its limits: two connected providers here, a recent tool without custom domain, plans from $9.99 a month. Selika and EasyAfrik are FCFA alternatives.',
     ),
     faqs: [
       faq(
@@ -2312,8 +2312,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Affiche les frais de livraison par zone dès la page produit.', 'Show delivery fees by zone right on the product page.'],
     ],
     verdict: l(
-      'Au Burkina Faso, Zuri est le meilleur choix pour le COD avec closers et Orange Money et Moov Money via quatre prestataires possibles, sans commission. Il reste récent, sans domaine personnalisé pour l’instant, et payant après le 30 novembre 2026. Selika et EasyAfrik sont des alternatives en FCFA.',
-      'In Burkina Faso, Zuri is the best pick for COD with closers and Orange Money and Moov Money through four possible providers, with no commission. It is still recent, with no custom domain yet, and paid after November 30, 2026. Selika and EasyAfrik are FCFA alternatives.',
+      'Au Burkina Faso, Zuri est le meilleur choix pour le COD avec closers et Orange Money et Moov Money via quatre prestataires possibles, sans commission. Il reste récent, sans domaine personnalisé pour l’instant, et payant dès 4 900 F par mois. Selika et EasyAfrik sont des alternatives en FCFA.',
+      'In Burkina Faso, Zuri is the best pick for COD with closers and Orange Money and Moov Money through four possible providers, with no commission. It is still recent, with no custom domain yet, with plans from $9.99 a month. Selika and EasyAfrik are FCFA alternatives.',
     ),
     faqs: [
       faq(
@@ -2369,8 +2369,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Commence en COD à Conakry, puis élargis.', 'Start with COD in Conakry, then expand.'],
     ],
     verdict: l(
-      'En Guinée, Zuri arrive premier pour le COD avec closers et des prix en GNF, avec Orange Money et MTN via ton compte FedaPay, sans commission. Ses limites : un seul prestataire connecté ici, outil récent sans domaine personnalisé, payant après le 30 novembre 2026. YouCan et Shopify sont les alternatives établies.',
-      'In Guinea, Zuri comes first for COD with closers and prices in GNF, with Orange Money and MTN through your FedaPay account, with no commission. Its limits: only one connected provider here, a recent tool without custom domain, paid after November 30, 2026. YouCan and Shopify are the established alternatives.',
+      'En Guinée, Zuri arrive premier pour le COD avec closers et des prix en GNF, avec Orange Money et MTN via ton compte FedaPay, sans commission. Ses limites : un seul prestataire connecté ici, outil récent sans domaine personnalisé, avec des formules dès 4 900 F par mois. YouCan et Shopify sont les alternatives établies.',
+      'In Guinea, Zuri comes first for COD with closers and prices in GNF, with Orange Money and MTN through your FedaPay account, with no commission. Its limits: only one connected provider here, a recent tool without custom domain, plans from $9.99 a month. YouCan and Shopify are the established alternatives.',
     ),
     faqs: [
       faq(
@@ -2426,8 +2426,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Prévois des closers qui parlent lingala et français.', 'Have closers who speak Lingala and French.'],
     ],
     verdict: l(
-      'En RD Congo, Zuri est le meilleur choix pour le COD avec closers et M-Pesa, Airtel Money et Orange Money via ton compte pawaPay, en francs ou en dollars, sans commission. Ses limites : un seul prestataire connecté ici, outil récent sans domaine personnalisé, payant après le 30 novembre 2026. YouCan et Shopify restent les alternatives établies.',
-      'In DR Congo, Zuri is the best pick for COD with closers and M-Pesa, Airtel Money and Orange Money through your pawaPay account, in francs or dollars, with no commission. Its limits: only one connected provider here, a recent tool without custom domain, paid after November 30, 2026. YouCan and Shopify remain the established alternatives.',
+      'En RD Congo, Zuri est le meilleur choix pour le COD avec closers et M-Pesa, Airtel Money et Orange Money via ton compte pawaPay, en francs ou en dollars, sans commission. Ses limites : un seul prestataire connecté ici, outil récent sans domaine personnalisé, avec des formules dès 4 900 F par mois. YouCan et Shopify restent les alternatives établies.',
+      'In DR Congo, Zuri is the best pick for COD with closers and M-Pesa, Airtel Money and Orange Money through your pawaPay account, in francs or dollars, with no commission. Its limits: only one connected provider here, a recent tool without custom domain, plans from $9.99 a month. YouCan and Shopify remain the established alternatives.',
     ),
     faqs: [
       faq(
@@ -2483,8 +2483,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Confirme chaque commande par appel avant la livraison.', 'Confirm every order by call before delivery.'],
     ],
     verdict: l(
-      'Au Gabon, Zuri arrive premier pour le COD avec closers et Airtel Money et Moov Money via ton compte pawaPay, sans commission. Ses limites : un seul prestataire connecté ici, outil récent sans domaine personnalisé, payant après le 30 novembre 2026. YouCan et Shopify sont les alternatives établies.',
-      'In Gabon, Zuri comes first for COD with closers and Airtel Money and Moov Money through your pawaPay account, with no commission. Its limits: only one connected provider here, a recent tool without custom domain, paid after November 30, 2026. YouCan and Shopify are the established alternatives.',
+      'Au Gabon, Zuri arrive premier pour le COD avec closers et Airtel Money et Moov Money via ton compte pawaPay, sans commission. Ses limites : un seul prestataire connecté ici, outil récent sans domaine personnalisé, avec des formules dès 4 900 F par mois. YouCan et Shopify sont les alternatives établies.',
+      'In Gabon, Zuri comes first for COD with closers and Airtel Money and Moov Money through your pawaPay account, with no commission. Its limits: only one connected provider here, a recent tool without custom domain, plans from $9.99 a month. YouCan and Shopify are the established alternatives.',
     ),
     faqs: [
       faq(
@@ -2545,8 +2545,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Confirme chaque commande par appel ou WhatsApp avant d’envoyer le rider.', 'Confirm every order by call or WhatsApp before sending the rider.'],
     ],
     verdict: l(
-      'Au Nigeria, Zuri arrive de peu en tête pour le pay on delivery avec une équipe de confirmation et 0 % de commission, mais son paiement en ligne passe seulement par pawaPay, dont MTN et Airtel sont réservés à l’Enterprise. Bumpa est très proche et plus fort sur les paiements locaux et la gestion du stock. Shopify reste le choix de l’écosystème, Selar celui des produits numériques. Zuri est récent, sans domaine personnalisé pour l’instant et payant après le 30 novembre 2026.',
-      'In Nigeria, Zuri narrowly leads for pay on delivery with a confirmation team and 0% commission, but its online payment only goes through pawaPay, where MTN and Airtel are Enterprise only. Bumpa is very close and stronger on local payments and inventory. Shopify remains the ecosystem pick, Selar the digital products pick. Zuri is recent, has no custom domain yet and becomes paid after November 30, 2026.',
+      'Au Nigeria, Zuri arrive de peu en tête pour le pay on delivery avec une équipe de confirmation et 0 % de commission, mais son paiement en ligne passe seulement par pawaPay, dont MTN et Airtel sont réservés à l’Enterprise. Bumpa est très proche et plus fort sur les paiements locaux et la gestion du stock. Shopify reste le choix de l’écosystème, Selar celui des produits numériques. Zuri est récent, sans domaine personnalisé pour l’instant et payant dès 4 900 F par mois.',
+      'In Nigeria, Zuri narrowly leads for pay on delivery with a confirmation team and 0% commission, but its online payment only goes through pawaPay, where MTN and Airtel are Enterprise only. Bumpa is very close and stronger on local payments and inventory. Shopify remains the ecosystem pick, Selar the digital products pick. Zuri is recent, has no custom domain yet and has paid plans from $9.99 a month.',
     ),
     faqs: [
       faq(
@@ -2602,8 +2602,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Un petit rabais pour le paiement MoMo d’avance réduit les refus.', 'A small discount for MoMo upfront cuts refusals.'],
     ],
     verdict: l(
-      'Au Ghana, Zuri arrive premier pour le COD avec closers et MoMo (MTN, AT, Telecel) via ton compte pawaPay, sans commission. Ses limites : un seul prestataire connecté, outil récent sans domaine personnalisé, payant après le 30 novembre 2026. Shopify est la meilleure alternative si tu vends surtout par carte, Selar pour le numérique.',
-      'In Ghana, Zuri comes first for COD with closers and MoMo (MTN, AT, Telecel) through your pawaPay account, with no commission. Its limits: one connected provider, a recent tool without custom domain, paid after November 30, 2026. Shopify is the best alternative if you sell mostly by card, Selar for digital.',
+      'Au Ghana, Zuri arrive premier pour le COD avec closers et MoMo (MTN, AT, Telecel) via ton compte pawaPay, sans commission. Ses limites : un seul prestataire connecté, outil récent sans domaine personnalisé, avec des formules dès 4 900 F par mois. Shopify est la meilleure alternative si tu vends surtout par carte, Selar pour le numérique.',
+      'In Ghana, Zuri comes first for COD with closers and MoMo (MTN, AT, Telecel) through your pawaPay account, with no commission. Its limits: one connected provider, a recent tool without custom domain, plans from $9.99 a month. Shopify is the best alternative if you sell mostly by card, Selar for digital.',
     ),
     faqs: [
       faq(
@@ -2669,8 +2669,8 @@ const COUNTRY_DATA: CountryData[] = [
       ['Vérifie l’accès M-Pesa en ligne chez ta passerelle avant de lancer une campagne.', 'Check online M-Pesa access with your gateway before launching a campaign.'],
     ],
     verdict: l(
-      'Au Kenya, Zuri arrive de justesse en tête pour le pay on delivery avec une équipe de confirmation et 0 % de commission. Mais le M-Pesa en ligne passe par pawaPay, réservé à l’Enterprise selon sa page Plans, ce qui pèse dans la note. Bumpa est très proche avec une app de gestion complète, Shopify reste le choix de l’écosystème. Zuri est récent, sans domaine personnalisé pour l’instant, payant après le 30 novembre 2026.',
-      'In Kenya, Zuri narrowly leads for pay on delivery with a confirmation team and 0% commission. But online M-Pesa goes through pawaPay, Enterprise only according to its Plans page, which weighs on the score. Bumpa is very close with a complete business app, Shopify remains the ecosystem pick. Zuri is recent, has no custom domain yet, and becomes paid after November 30, 2026.',
+      'Au Kenya, Zuri arrive de justesse en tête pour le pay on delivery avec une équipe de confirmation et 0 % de commission. Mais le M-Pesa en ligne passe par pawaPay, réservé à l’Enterprise selon sa page Plans, ce qui pèse dans la note. Bumpa est très proche avec une app de gestion complète, Shopify reste le choix de l’écosystème. Zuri est récent, sans domaine personnalisé pour l’instant, avec des formules dès 4 900 F par mois.',
+      'In Kenya, Zuri narrowly leads for pay on delivery with a confirmation team and 0% commission. But online M-Pesa goes through pawaPay, Enterprise only according to its Plans page, which weighs on the score. Bumpa is very close with a complete business app, Shopify remains the ecosystem pick. Zuri is recent, has no custom domain yet, and has paid plans from $9.99 a month.',
     ),
     faqs: [
       faq(

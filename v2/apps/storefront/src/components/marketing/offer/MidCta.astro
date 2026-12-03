@@ -1,6 +1,6 @@
 ---
 /** Transition vers l'inscription entre deux sections : une phrase, un bouton, le rappel de l'offre. */
-import { offerActive } from '../../../content/seo/offer'
+import { launchOffer } from '../../../content/seo/offer'
 import type { Lang } from '../../../content/seo'
 interface Props {
   lang: Lang
@@ -11,7 +11,8 @@ interface Props {
 }
 const { lang, href, text, button, tone = 'light' } = Astro.props
 const fr = lang === 'fr'
-const note = offerActive() ? (fr ? 'Gratuit, 1 mois offert jusqu’au 30 novembre. Sans carte bancaire.' : 'Free, 1 month on us until November 30. No credit card.') : fr ? 'Gratuit, sans carte bancaire.' : 'Free, no credit card.'
+const o = await launchOffer(lang)
+const note = o.active ? (fr ? `Gratuit, 1 mois offert jusqu’au ${o.day}. Sans carte bancaire.` : `Free, 1 month on us until ${o.day}. No credit card.`) : fr ? 'Gratuit, sans carte bancaire.' : 'Free, no credit card.'
 ---
 
 <div class={`mk-mid mk-mid-${tone}`}>

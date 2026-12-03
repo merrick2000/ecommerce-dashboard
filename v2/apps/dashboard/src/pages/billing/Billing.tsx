@@ -1,4 +1,4 @@
-import { PLANS, priceFor, promoPrice, type BillingPromo, type EffectivePlan, type PlanDef } from '@zuri/shared'
+import { BILLING_FREE_MONTHS, BILLING_MONTHS, periodLabel, PLANS, priceFor, promoPrice, type BillingMonths, type BillingPromo, type EffectivePlan, type PlanDef } from '@zuri/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, Crown, Loader2, Smartphone, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -48,7 +48,7 @@ export function planSummary(p: EffectivePlan) {
   }
 }
 
-function PlanCard({ plan, current, months, onPick, canPay, promo }: { plan: PlanDef; current: boolean; months: 1 | 12; onPick: () => void; canPay: boolean; promo?: BillingPromo | null }) {
+function PlanCard({ plan, current, months, onPick, canPay, promo }: { plan: PlanDef; current: boolean; months: BillingMonths; onPick: () => void; canPay: boolean; promo?: BillingPromo | null }) {
   const full = priceFor(plan.id, months)
   const price = promoPrice(full, promo)
   return (
@@ -61,9 +61,15 @@ function PlanCard({ plan, current, months, onPick, canPay, promo }: { plan: Plan
       <p className="mt-3">
         {plan.priceXof > 0 && price < full && <span className="tabular mr-2 text-base text-muted line-through">{fcfa(full)}</span>}
         <span className="tabular text-3xl font-bold">{plan.priceXof ? fcfa(price) : '0 F'}</span>
-        <span className="text-sm text-muted"> {plan.priceXof ? (months === 12 ? t('/ an', '/ year') : t('/ mois', '/ month')) : ''}</span>
+        <span className="text-sm text-muted"> {plan.priceXof ? (months === 1 ? t('/ mois', '/ month') : t(`pour ${periodLabel(months)}`, `for ${periodLabel(months, true)}`)) : ''}</span>
       </p>
-      {months === 12 && plan.priceXof > 0 && <p className="text-[12px] font-medium text-emerald-600">{t(`2 mois offerts, soit ${fcfa(Math.round(price / 12))} par mois`, `2 months free, that is ${fcfa(Math.round(price / 12))} per month`)}</p>}
+      {months > 1 && plan.priceXof > 0 && (
+        <p className={cx('text-[12px] font-medium', BILLING_FREE_MONTHS[months] ? 'text-emerald-600' : 'text-muted')}>
+          {BILLING_FREE_MONTHS[months]
+            ? t(`${BILLING_FREE_MONTHS[months]} mois offerts, soit ${fcfa(Math.round(price / months))} par mois`, `${BILLING_FREE_MONTHS[months]} months free, that is ${fcfa(Math.round(price / months))} per month`)
+            : t(`Soit ${fcfa(Math.round(price / months))} par mois, payé en une fois`, `That is ${fcfa(Math.round(price / months))} per month, paid at once`)}
+        </p>
+      )}
       <ul className="mt-4 flex-1 space-y-2 text-sm">
         <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.stores === 1 ? t('1 boutique', '1 store') : lim(plan.limits.stores, 'boutiques', 'stores')}</li>
         <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.products === 1 ? t('1 produit', '1 product') : lim(plan.limits.products, 'produits', 'products')}</li>
@@ -82,7 +88,7 @@ function PlanCard({ plan, current, months, onPick, canPay, promo }: { plan: Plan
   )
 }
 
-function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: PlanDef; months: 1 | 12; onClose: () => void }) {
+function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: PlanDef; months: BillingMonths; onClose: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [country, setCountry] = useState(info.networks[0]?.country ?? '')
@@ -135,7 +141,7 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
     <Dialog
       open
       onClose={onClose}
-      title={`${t(`Formule ${plan.name}`, `${plan.name} plan`)} · ${fcfa(promoPrice(priceFor(plan.id, months), info.promo))}`}
+      title={`${t(`Formule ${plan.name}`, `${plan.name} plan`)} · ${periodLabel(months, t('', 'en') === 'en')} · ${fcfa(promoPrice(priceFor(plan.id, months), info.promo))}`}
       size="sm"
       footer={
         !pending && (
@@ -224,7 +230,7 @@ function ReturnCheck() {
 
 export default function Billing() {
   const { data: me } = useMe()
-  const [months, setMonths] = useState<1 | 12>(1)
+  const [months, setMonths] = useState<BillingMonths>(1)
   const [picked, setPicked] = useState<PlanDef | null>(null)
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['billing'], queryFn: () => api.get<BillingInfo>('/billing') })
   // Lien d'une relance (?plan=starter&months=1) : la formule choisie s'ouvre directement au paiement.
@@ -234,7 +240,8 @@ export default function Billing() {
     if (!wanted || !data?.canPay) return
     const plan = data.plans.find((p) => p.id === wanted && p.id !== 'free')
     if (plan) {
-      setMonths(params.get('months') === '12' ? 12 : 1)
+      const m = Number(params.get('months'))
+      setMonths((BILLING_MONTHS as readonly number[]).includes(m) ? (m as BillingMonths) : 1)
       setPicked(plan)
     }
     params.delete('plan')
@@ -288,7 +295,7 @@ export default function Billing() {
             )}
             <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t('Les formules', 'Plans')}</h2>
-              <Segmented label={t('Durée', 'Duration')} value={String(months)} onChange={(v) => setMonths(Number(v) as 1 | 12)} options={[{ value: '1', label: t('Mensuel', 'Monthly') }, { value: '12', label: t('Annuel (2 mois offerts)', 'Yearly (2 months free)') }]} />
+              <Segmented className="max-w-full flex-wrap" label={t('Durée', 'Duration')} value={String(months)} onChange={(v) => setMonths(Number(v) as BillingMonths)} options={[{ value: '1', label: t('1 mois', '1 month') }, { value: '6', label: t('6 mois', '6 months') }, { value: '12', label: t('1 an (2 mois offerts)', '1 year (2 months free)') }, { value: '24', label: t('2 ans (6 mois offerts)', '2 years (6 months free)') }]} />
             </div>
             {!data.canPay && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Le paiement des formules ouvre très bientôt. Tu seras prévenu par email avant la fin de ton offre.', 'Plan payments open very soon. You will be notified by email before your offer ends.')}</p>}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -302,7 +309,7 @@ export default function Billing() {
                   {data.payments.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                       <span>
-                        {PLANS[p.plan as keyof typeof PLANS]?.name ?? p.plan} · {p.months === 12 ? t('1 an', '1 year') : t('1 mois', '1 month')}
+                        {PLANS[p.plan as keyof typeof PLANS]?.name ?? p.plan} · {periodLabel(p.months, t('', 'en') === 'en')}
                       </span>
                       <span className="tabular">{fcfa(p.amount)}</span>
                       <span className="text-muted">{date(p.paidAt ?? p.createdAt)}</span>

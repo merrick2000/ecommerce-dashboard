@@ -1,7 +1,7 @@
 /**
  * Plateforme : réglages globaux (super admin), options par compte, formule en vigueur et limites.
  */
-import { effectivePlan, PLANS, type EffectivePlan, type PlanId, type SignupSource } from '@zuri/shared'
+import { effectivePlan, LAUNCH, PLANS, type EffectivePlan, type LaunchCalendar, type PlanId, type SignupSource } from '@zuri/shared'
 import { and, eq, isNull, sql as dsql } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
@@ -10,7 +10,7 @@ import { db } from '../db/client'
 import { platformSettings, storeMembers, stores, subscriptions, users, type User } from '../db/schema'
 import { HttpError } from '../lib/errors'
 
-export type SettingKey = 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app' | 'livechat' | 'mail.boxes'
+export type SettingKey = 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app' | 'livechat' | 'mail.boxes' | 'billing.launch'
 
 /**
  * Date de référence du calcul des formules. Toujours l'heure réelle, sauf dans les tests (ZURI_PLAN_NOW
@@ -25,6 +25,7 @@ export async function getSetting<T>(key: SettingKey, fallback: T): Promise<T> {
 }
 
 export async function setSetting(key: SettingKey, value: unknown) {
+  if (key === 'billing.launch') launchCache = null
   // Valeur vide = réglage retiré (la colonne n'accepte pas null).
   if (value === null || value === undefined) {
     await db.delete(platformSettings).where(eq(platformSettings.key, key))
@@ -53,9 +54,19 @@ export async function storeCartAllowed(storeId: string): Promise<boolean> {
   return Boolean(owner && (await resolveFeatures(owner)).cart)
 }
 
+/** Calendrier de lancement réglé dans le super admin (date de passage au payant…), valeurs par défaut sinon. Gardé 30 s en mémoire. */
+let launchCache: { at: number; value: LaunchCalendar } | null = null
+export async function launchCalendar(): Promise<LaunchCalendar> {
+  if (launchCache && Date.now() - launchCache.at < 30_000) return launchCache.value
+  const stored = await getSetting<Partial<LaunchCalendar> | null>('billing.launch', null)
+  const value = { ...LAUNCH, ...(stored ?? {}) }
+  launchCache = { at: Date.now(), value }
+  return value
+}
+
 export async function planForUser(user: Pick<User, 'id' | 'createdAt'>): Promise<EffectivePlan> {
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, user.id)).limit(1)
-  return effectivePlan({ createdAt: user.createdAt, subscription: sub ?? null, now: planNow() })
+  return effectivePlan({ createdAt: user.createdAt, subscription: sub ?? null, now: planNow(), launch: await launchCalendar() })
 }
 
 /** Propriétaire d'une boutique (sa formule s'applique à la boutique). */
@@ -71,8 +82,8 @@ export async function storeOwner(storeId: string) {
 
 export async function planForStore(storeId: string): Promise<EffectivePlan> {
   const owner = await storeOwner(storeId)
-  if (!owner) return effectivePlan({ createdAt: new Date(), subscription: null, now: planNow() })
-  if (owner.isPlatformAdmin) return { ...effectivePlan({ createdAt: owner.createdAt, now: planNow() }), plan: 'business', reason: 'subscription', limits: { stores: null, products: null, ordersPerMonth: null, members: null }, features: PLANS.business.features }
+  if (!owner) return effectivePlan({ createdAt: new Date(), subscription: null, now: planNow(), launch: await launchCalendar() })
+  if (owner.isPlatformAdmin) return { ...effectivePlan({ createdAt: owner.createdAt, now: planNow(), launch: await launchCalendar() }), plan: 'business', reason: 'subscription', limits: { stores: null, products: null, ordersPerMonth: null, members: null }, features: PLANS.business.features }
   return planForUser(owner)
 }
 

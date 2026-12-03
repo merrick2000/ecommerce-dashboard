@@ -14,7 +14,7 @@ import LaunchOffer from '../components/marketing/offer/LaunchOffer.astro'
 import BonusGuide from '../components/marketing/offer/BonusGuide.astro'
 import StickyCta from '../components/marketing/offer/StickyCta.astro'
 import Countdown from '../components/marketing/offer/Countdown.astro'
-import { offerActive } from '../content/seo/offer'
+import { launchOffer } from '../content/seo/offer'
 import { env } from 'cloudflare:workers'
 import { CITIES, COUNTRIES, GUIDES, NICHES, cityPath, countryPath, guidePath, nichePath, t } from '../content/seo'
 
@@ -22,6 +22,7 @@ export const prerender = false
 
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
 const signup = `${appOrigin}/register`
+const offer = await launchOffer('fr')
 
 const title = 'Boutique en ligne gratuite, paiement à la livraison | Zuri (Zurisell)'
 const description =
@@ -95,7 +96,7 @@ const who = [
 ]
 
 const faqs = [
-  { q: 'Peut-on créer une boutique en ligne gratuitement ?', a: 'Oui. Zuri est gratuit jusqu’au 30 novembre : commandes illimitées, toutes les fonctions incluses et 0 % de commission sur tes ventes. Ensuite, Zuri devient payant, et les vendeurs inscrits avant le 30 novembre ont leur premier mois offert.' },
+  { q: 'Peut-on créer une boutique en ligne gratuitement ?', a: offer.active ? `Oui. Zuri est gratuit jusqu’au ${offer.day} : commandes illimitées, toutes les fonctions incluses et 0 % de commission sur tes ventes. Ensuite, Zuri devient payant, et les vendeurs inscrits avant le ${offer.day} ont leur premier mois offert.` : 'Oui. La formule gratuite permet de créer ta boutique et de tester Zuri sans carte bancaire. Pour vendre sans limite, les formules payantes commencent à 4 900 F par mois, avec 0 % de commission sur tes ventes.' },
   { q: 'Il me faut une carte bancaire ?', a: 'Non. Tu crées ta boutique avec ton email ou ton compte Google, sans carte et sans dollars.' },
   { q: 'Shopify fonctionne-t-il en Afrique ?', a: 'Tu peux ouvrir une boutique Shopify depuis l’Afrique, mais l’abonnement se paie en dollars par carte, Shopify Payments n’est disponible dans aucun pays africain selon la liste officielle de Shopify, et le formulaire COD, les packs, le compte à rebours ou les avis passent par des applis payantes. Zuri inclut tout ça, en FCFA, avec le Mobile Money.' },
   { q: 'Comment intégrer Mobile Money à mon site ?', a: 'Avec Zuri, tu connectes ton compte FeexPay, FedaPay, PayDunya ou PawaPay depuis tes paramètres, et tes clients paient par Orange Money, MTN MoMo, Moov Money ou Wave selon leur pays. Pas une ligne de code.' },
@@ -152,14 +153,14 @@ const jsonLd = [
           <a class="mk-btn-ghost" href="#comment">Voir comment ça marche</a>
         </div>
         <ul class="mk-reassure">
-          <li>1 mois offert avant le 30 novembre</li>
+          <li>{offer.active ? `1 mois offert avant le ${offer.day}` : '0 % de commission sur tes ventes'}</li>
           <li>Sans carte bancaire</li>
           <li>Tout inclus, aucune appli à payer</li>
         </ul>
-        {offerActive() && (
+        {offer.active && (
           <a class="mk-hero-offer" href={signup}>
             <span class="mk-hero-offer-tag">Offre de lancement</span>
-            <span>Inscris-toi avant le 30 novembre : 1 mois offert. Fin dans <Countdown lang="fr" /></span>
+            <span>Inscris-toi avant le {offer.day} : 1 mois offert. Fin dans <Countdown lang="fr" /></span>
           </a>
         )}
       </div>
@@ -542,7 +543,7 @@ const jsonLd = [
           <li>Plusieurs boutiques</li>
         </ul>
         <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique gratuitement</a>
-        <p class="mk-price-note">Zuri devient payant après le 30 novembre. Inscrit avant cette date, ton premier mois est offert.</p>
+        <p class="mk-price-note">{offer.active ? `Zuri devient payant après le ${offer.day}. Inscrit avant cette date, ton premier mois est offert.` : 'Formule gratuite pour démarrer, puis formules dès 4 900 F par mois. Payable au mois, sur 6 mois, 1 an ou 2 ans.'}</p>
         <p class="mk-price-note"><a href="/tarifs">Voir toutes les formules et les prix</a></p>
       </div>
       <div style="margin-top:24px">

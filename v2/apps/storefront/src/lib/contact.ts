@@ -2,7 +2,7 @@
  * Coordonnées de contact de Zuri (réglées dans le super admin), gardées 5 minutes en mémoire :
  * le bouton WhatsApp des pages marketing ne coûte pas un appel à l'API par page vue.
  */
-import type { BillingPromo } from '@zuri/shared'
+import type { BillingPromo, LaunchCalendar } from '@zuri/shared'
 import { apiGet } from './api'
 
 export interface ContactInfo {
@@ -12,6 +12,8 @@ export interface ContactInfo {
   socials: string[]
   /** Offre en cours sur les formules (Black Friday), null sinon. */
   promo?: BillingPromo | null
+  /** Calendrier de lancement réglé dans le super admin (date de passage au payant…). */
+  launch?: Partial<LaunchCalendar> | null
 }
 
 const FALLBACK: ContactInfo = { email: 'contact@zurisell.store', whatsapp: null, socials: [] }

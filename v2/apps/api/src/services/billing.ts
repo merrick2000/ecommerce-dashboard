@@ -3,7 +3,7 @@
  * configuré, sinon sur les comptes de la boutique choisie par le super admin (FedaPay, FeexPay, pawaPay).
  * La formule n'est prolongée qu'après confirmation serveur (montant exact), une seule fois.
  */
-import { BILLING_MONTHS, DEFAULT_PROMO, LAUNCH, PLANS, priceFor, promoActive, promoPrice, type BillingPromo, type PlanId } from '@zuri/shared'
+import { BILLING_MONTHS, DEFAULT_PROMO, PLANS, type BillingMonths, priceFor, promoActive, promoPrice, type BillingPromo, type PlanId } from '@zuri/shared'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import { db } from '../db/client'
 import { billingPayments, paymentAccounts, subscriptions, type User } from '../db/schema'
@@ -12,7 +12,7 @@ import { badRequest, HttpError } from '../lib/errors'
 import { loadAccounts, webhookUrl } from '../payments/service'
 import { ROUTING } from '../payments/routing'
 import type { PaymentProvider } from '@zuri/shared'
-import { getSetting } from './platform'
+import { getSetting, launchCalendar } from './platform'
 import { platformPo, po, PoError } from './po'
 
 const BILLING_PROVIDERS: PaymentProvider[] = ['fedapay', 'feexpay', 'pawapay']
@@ -41,7 +41,7 @@ export async function billingGateway() {
 type PoSessionLite = { id: string; url: string; status: string; payment_status: string; amount: number; currency: string; livemode: boolean; transaction: { id: string; status: string } | null }
 
 /** Abonnement payé via Payment Orchestrator : une session par paiement, référence « bill_<id> ». */
-async function startPoBilling(user: User, input: { plan: Exclude<PlanId, 'free'>; months: 1 | 12 }) {
+async function startPoBilling(user: User, input: { plan: Exclude<PlanId, 'free'>; months: BillingMonths }) {
   const acc = (await platformPo())!
   const amount = promoPrice(priceFor(input.plan, input.months), await billingPromo())
   const [bp] = await db.insert(billingPayments).values({ userId: user.id, plan: input.plan, months: input.months, amount, currency: 'XOF', provider: 'orchestrator' }).returning()
@@ -53,7 +53,7 @@ async function startPoBilling(user: User, input: { plan: Exclude<PlanId, 'free'>
       body: {
         amount,
         currency: 'XOF',
-        title: `Zuri ${PLANS[input.plan].name} · ${input.months === 12 ? '12 mois' : '1 mois'}`,
+        title: `Zuri ${PLANS[input.plan].name} · ${input.months} mois`,
         client_reference: `bill_${bp!.id}`,
         metadata: { kind: 'billing', billing_payment_id: String(bp!.id), user_id: String(user.id), plan: input.plan, months: String(input.months) },
         customer: { name: user.name, email: user.email },
@@ -72,7 +72,7 @@ async function startPoBilling(user: User, input: { plan: Exclude<PlanId, 'free'>
   }
 }
 
-export async function startBillingPayment(user: User, input: { plan: Exclude<PlanId, 'free'>; months: 1 | 12; phone?: string; country?: string; network?: string }) {
+export async function startBillingPayment(user: User, input: { plan: Exclude<PlanId, 'free'>; months: BillingMonths; phone?: string; country?: string; network?: string }) {
   if (!(BILLING_MONTHS as readonly number[]).includes(input.months)) throw badRequest('Durée invalide')
   if (await platformPo()) return startPoBilling(user, input)
   if (!input.phone || !input.country || !input.network) throw badRequest('Numéro, pays et réseau requis')
@@ -180,7 +180,7 @@ export async function extendSubscription(userId: number, plan: PlanId, months: n
   const [cur] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1)
   let start = cur && cur.currentPeriodEnd > new Date() && cur.plan === plan ? cur.currentPeriodEnd : new Date()
   // Payé pendant l'offre de lancement (tout gratuit) : la période payée commence à la fin de l'offre, rien n'est perdu.
-  const launchEnd = new Date(LAUNCH.unlimitedUntil)
+  const launchEnd = new Date((await launchCalendar()).unlimitedUntil)
   if (source === 'paid' && launchEnd > start) start = launchEnd
   const end = new Date(start)
   end.setMonth(end.getMonth() + months)

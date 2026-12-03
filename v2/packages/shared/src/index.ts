@@ -1254,8 +1254,22 @@ export const PLANS: Record<PlanId, PlanDef> = {
   pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
   business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
 }
-export const BILLING_MONTHS = [1, 12] as const
-export const priceFor = (plan: PlanId, months: number) => (months >= 12 ? PLANS[plan].priceXof * 10 : PLANS[plan].priceXof * months)
+/** Durées d'abonnement proposées. 1 et 6 mois : prix plein. 1 an : 2 mois offerts. 2 ans : 6 mois offerts (-25 %). */
+export const BILLING_MONTHS = [1, 6, 12, 24] as const
+export type BillingMonths = (typeof BILLING_MONTHS)[number]
+export const BILLING_FREE_MONTHS: Record<BillingMonths, number> = { 1: 0, 6: 0, 12: 2, 24: 6 }
+/** Mois réellement payés pour une durée (ex. 12 mois = 10 payés). */
+export const paidMonths = (months: number) => months - (BILLING_FREE_MONTHS[months as BillingMonths] ?? 0)
+export const priceFor = (plan: PlanId, months: number) => PLANS[plan].priceXof * paidMonths(months)
+/** Libellé d'une durée : 1 mois, 6 mois, 1 an, 2 ans. */
+export const periodLabel = (months: number, en = false) =>
+  months % 12 === 0 ? (months === 12 ? (en ? '1 year' : '1 an') : en ? `${months / 12} years` : `${months / 12} ans`) : en ? `${months} month${months > 1 ? 's' : ''}` : `${months} mois`
+/** Prix international d'une durée : prix exact sans réduction, arrondi en .99 quand des mois sont offerts (99,99 $ l'an). */
+export const intlPriceFor = (plan: PlanId, cur: 'usd' | 'eur', months: number) => {
+  const raw = PLANS[plan].intl[cur] * paidMonths(months)
+  if (!raw) return 0
+  return BILLING_FREE_MONTHS[months as BillingMonths] ? Math.round(raw) - 0.01 : Math.round(raw * 100) / 100
+}
 
 /** Promotion sur les formules (ex. Black Friday), réglée dans le super admin. */
 export interface BillingPromo {
@@ -1278,8 +1292,16 @@ export const promoPriceIntl = (amount: number, p: BillingPromo | null | undefine
 export const promoPrice = (amount: number, p: BillingPromo | null | undefined, now = Date.now()) =>
   amount > 0 && promoActive(p, now) ? Math.max(5, Math.round((amount * (100 - p.percent)) / 100 / 5) * 5) : amount
 
-/** Calendrier de lancement. */
-export const LAUNCH = {
+/** Calendrier de lancement (valeurs par défaut ; réglable dans le super admin, réglage billing.launch). */
+export interface LaunchCalendar {
+  /** Date de passage au payant : jusque-là tout est gratuit et illimité. */
+  unlimitedUntil: string
+  /** Comptes inscrits avant le passage au payant : Pro offert jusqu'à cette date. */
+  earlyBirdUntil: string
+  /** Fin de l'offre gratuite limitée. */
+  freePlanUntil: string
+}
+export const LAUNCH: LaunchCalendar = {
   /** Jusqu'à cette date : tout est gratuit et illimité pour tout le monde. */
   unlimitedUntil: '2026-11-30T23:59:59Z',
   /** Comptes créés avant unlimitedUntil : formule Pro offerte jusqu'à cette date (1 mois offert). */
@@ -1298,12 +1320,13 @@ export interface EffectivePlan {
   features: PlanDef['features']
 }
 
-export function effectivePlan(input: { createdAt: Date | string; subscription?: { plan: PlanId; currentPeriodEnd: Date | string } | null; now?: Date }): EffectivePlan {
+export function effectivePlan(input: { createdAt: Date | string; subscription?: { plan: PlanId; currentPeriodEnd: Date | string } | null; now?: Date; launch?: LaunchCalendar }): EffectivePlan {
   const now = (input.now ?? new Date()).getTime()
   const created = new Date(input.createdAt).getTime()
-  const unlimited = Date.parse(LAUNCH.unlimitedUntil)
-  const early = Date.parse(LAUNCH.earlyBirdUntil)
-  const free = Date.parse(LAUNCH.freePlanUntil)
+  const cal = input.launch ?? LAUNCH
+  const unlimited = Date.parse(cal.unlimitedUntil)
+  const early = Date.parse(cal.earlyBirdUntil)
+  const free = Date.parse(cal.freePlanUntil)
   const make = (plan: PlanId, reason: EffectivePlan['reason'], until: number | null): EffectivePlan => ({ plan, reason, until: until ? new Date(until).toISOString() : null, limits: PLANS[plan].limits, features: PLANS[plan].features })
   const sub = input.subscription
   if (sub && new Date(sub.currentPeriodEnd).getTime() > now) return make(sub.plan, 'subscription', new Date(sub.currentPeriodEnd).getTime())
@@ -1315,7 +1338,7 @@ export function effectivePlan(input: { createdAt: Date | string; subscription?: 
 
 export const billingCheckoutSchema = z.object({
   plan: z.enum(['starter', 'pro', 'business']),
-  months: z.union([z.literal(1), z.literal(12)]),
+  months: z.union([z.literal(1), z.literal(6), z.literal(12), z.literal(24)]),
   /** Paiement direct réseau par réseau ; inutiles avec Payment Orchestrator (le client choisit dans le widget). */
   phone: z.string().trim().min(6).max(30).optional(),
   country: z.string().length(2).optional(),

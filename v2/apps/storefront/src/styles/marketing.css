@@ -4255,6 +4255,24 @@ svg {
 .mk-plans[data-cur='usd'] .mk-cur-usd {
   display: block;
 }
+.mk-dur {
+  display: none;
+}
+.mk-plans[data-dur='1'] .mk-dur-1,
+.mk-plans[data-dur='6'] .mk-dur-6,
+.mk-plans[data-dur='12'] .mk-dur-12,
+.mk-plans[data-dur='24'] .mk-dur-24 {
+  display: block;
+}
+.mk-dur-badge {
+  margin-left: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--green, #15803d);
+}
+.mk-cur-switch button[aria-pressed='true'] .mk-dur-badge {
+  color: #86efac;
+}
 .mk-plan-custom {
   background: var(--surface);
   border-style: dashed;

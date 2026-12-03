@@ -4,7 +4,8 @@
  */
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
-import { CURRENCIES, PLANS, LAUNCH } from '@zuri/shared'
+import { CURRENCIES, PLANS } from '@zuri/shared'
+import { launchCalendar } from '../content/seo/offer'
 import { BEST_PAGES, COUNTRIES, GUIDES, PATHS, REGION_LABEL, REGION_ORDER, bestPath, countryPath, guidePath, isAfrican, isCodWorld, t, toolPath } from '../content/seo'
 import { TOOLS } from '../content/seo/tools'
 import { CHANGELOG } from '../content/seo/changelog'
@@ -13,7 +14,8 @@ import { helpPath } from '../content/seo'
 
 export const prerender = false
 
-export const GET: APIRoute = () => {
+export const GET: APIRoute = async () => {
+  const LAUNCH = await launchCalendar()
   const base = `https://${env.PLATFORM_HOST && env.PLATFORM_HOST !== 'localhost' ? env.PLATFORM_HOST : 'zurisell.store'}`
   const u = (p: string) => `${base}${p}`
   const day = (iso: string) => iso.slice(0, 10)
@@ -44,7 +46,7 @@ Faits clés :
 - Public : vendeurs en ligne, e-commerçants en paiement à la livraison (COD), dropshippers locaux, commerçants qui vendent sur Facebook, Instagram, TikTok ou WhatsApp.
 - Couverture : ${countries.length} des 54 pays d’Afrique (Afrique de l’Ouest, centrale, de l’Est, du Nord, australe, océan Indien), la diaspora qui vend vers l’Afrique depuis ${COUNTRIES.filter((c) => c.region === 'diaspora').map((c) => c.name.fr).join(', ')}, et ${world.length} pays hors d’Afrique avec une page dédiée pour vendre sur place (${worldByRegion}). Hors d’Afrique : prix en devise locale, paiement en ligne pas encore proposé, paiement à la livraison quand le vendeur livre lui-même ou passe par un livreur qui encaisse ; il est courant dans une partie de ces pays et minoritaire dans ${codRare} d’entre eux, ce que chaque page précise. Une page par pays et par grande ville.
 - Paiements clients : paiement à la livraison en espèces ; paiement en ligne par Mobile Money via FedaPay, FeexPay, pawaPay, PayDunya ou Payment Orchestrator (Afrique). Zuri n’encaisse pas la carte bancaire pour l’instant ; hors d’Afrique, la vente se fait en paiement à la livraison quand le vendeur ou son livreur encaisse.
-- Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} (annuel = 10 mois), plus une offre sur mesure. Paiement de l’abonnement par Mobile Money, sans carte bancaire.
+- Prix : gratuit et illimité jusqu’au ${day(LAUNCH.unlimitedUntil)} ; offre gratuite limitée jusqu’au ${day(LAUNCH.freePlanUntil)} ; formules payantes : ${plans} ; durées : 1 mois ou 6 mois au prix plein, 1 an (2 mois offerts) ou 2 ans (6 mois offerts) ; plus une offre sur mesure. Paiement de l’abonnement par Mobile Money, sans carte bancaire.
 - Limites par formule : ${limits}.
 - Argent des ventes : versé directement sur le compte de paiement du vendeur (Zuri ne le détient jamais) ; retrait le jour même ou sous 24 heures selon le statut du compte et la formule ; 0 % de commission Zuri.
 - Vitesse : une page de vente charge environ 20 Ko de JavaScript compressé (mesuré le 24 novembre 2026), servie par le réseau Cloudflare ; le site zurisell.store ne charge aucun JavaScript applicatif.

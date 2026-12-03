@@ -2,7 +2,7 @@
 /** Encadré « offre de lancement » : date limite, compte à rebours, avantages, bouton. */
 import Countdown from './Countdown.astro'
 import Icon from '../Icon.astro'
-import { OFFER, offerActive } from '../../../content/seo/offer'
+import { launchOffer } from '../../../content/seo/offer'
 import type { Lang } from '../../../content/seo'
 interface Props {
   lang: Lang
@@ -10,16 +10,16 @@ interface Props {
   dark?: boolean
 }
 const { lang, href, dark = false } = Astro.props
-const o = OFFER[lang]
+const o = await launchOffer(lang)
 const fr = lang === 'fr'
 ---
 
 {
-  offerActive() && (
+  o.active && (
     <div class:list={['mk-offer', dark && 'mk-offer-dark']}>
       <div class="mk-offer-head">
         <span class="mk-offer-tag">{fr ? 'Offre de lancement' : 'Launch offer'}</span>
-        <span class="mk-offer-until">{fr ? `Jusqu’au ${o.deadline}` : `Until ${o.deadline}`}</span>
+        <span class="mk-offer-until">{fr ? `Jusqu’au ${o.deadlineLabel}` : `Until ${o.deadlineLabel}`}</span>
       </div>
       <p class="mk-offer-title">{o.title}</p>
       <p class="mk-offer-text">{o.text}</p>

@@ -5,7 +5,7 @@
  * en journée seulement, désinscription respectée.
  * Une tentative qui n'a même pas pu démarrer (erreur de configuration côté Zuri) ne déclenche aucune relance.
  */
-import { LAUNCH, PLANS, priceFor, promoPrice, type PlanId } from '@zuri/shared'
+import { BILLING_MONTHS, periodLabel, PLANS, priceFor, promoPrice, type PlanId } from '@zuri/shared'
 import { desc, eq, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { billingPayments, onboardingEmails, users } from '../db/schema'
@@ -15,7 +15,7 @@ import { button, layout, small } from './emails'
 import { sendPushToUser } from './notifications'
 import { sendEmail } from './notify'
 import { langOf, unsubscribeUrl } from './onboarding'
-import { getSetting, resolveFeatures } from './platform'
+import { getSetting, launchCalendar, resolveFeatures } from './platform'
 
 const HOUR = 3600_000
 /** Délai de chaque rappel après la tentative. */
@@ -50,12 +50,12 @@ export function dueBillingStep(createdAt: Date, sentSteps: number[], now = Date.
   return null
 }
 
-function billingReminder(step: number, c: { lang: 'fr' | 'en'; name: string; plan: string; months: number; amount: number; link: string; whatsapp: string | null; unsubscribe: string; promo?: { label: string; percent: number; endsAt: string; price: number } | null }) {
+function billingReminder(step: number, c: { launchEnd: string; lang: 'fr' | 'en'; name: string; plan: string; months: number; amount: number; link: string; whatsapp: string | null; unsubscribe: string; promo?: { label: string; percent: number; endsAt: string; price: number } | null }) {
   const en = c.lang === 'en'
   const first = escapeHtml(c.name.split(/\s+/)[0] ?? '')
   const price = `${c.amount.toLocaleString('fr-FR')} FCFA`
-  const period = c.months === 12 ? (en ? '12 months' : '12 mois') : en ? '1 month' : '1 mois'
-  const launchEnd = new Date(LAUNCH.unlimitedUntil)
+  const period = periodLabel(c.months, en)
+  const launchEnd = new Date(c.launchEnd)
   const launchSoon = launchEnd.getTime() > Date.now()
   const endLabel = launchEnd.toLocaleDateString(en ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' })
   const help = c.whatsapp
@@ -113,6 +113,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
   const replyTo = await getSetting<string | null>('contact.email', null)
   const app = env.APP_URL.replace(/\/$/, '')
   const promo = await (await import('./billing')).billingPromo()
+  const launchEnd = (await launchCalendar()).unlimitedUntil
   let sent = 0
   for (const r of rows) {
     const step = dueBillingStep(new Date(r.created_at), r.sent_steps ?? [], now.getTime())
@@ -123,6 +124,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
     if (!claimed.length) continue
     const link = `${app}/billing?plan=${r.plan}&months=${r.months}`
     const mail = billingReminder(step, {
+      launchEnd,
       lang: langOf(r.signup_source, r.store_locale),
       name: r.name,
       plan: PLANS[r.plan]?.name ?? r.plan,
@@ -150,7 +152,7 @@ export async function sendBillingRetry(userId: number): Promise<{ email: string;
   if (!u) throw new Error('Compte introuvable')
   const [last] = await db.select().from(billingPayments).where(eq(billingPayments.userId, userId)).orderBy(desc(billingPayments.createdAt)).limit(1)
   const plan = (last?.plan && last.plan !== 'free' ? last.plan : 'starter') as Exclude<PlanId, 'free'>
-  const months = last?.months === 12 ? 12 : 1
+  const months = last?.months && (BILLING_MONTHS as readonly number[]).includes(last.months) ? last.months : 1
   const promo = await billingPromo()
   const full = priceFor(plan, months)
   const amount = promoPrice(full, promo)
@@ -164,7 +166,7 @@ export async function sendBillingRetry(userId: number): Promise<{ email: string;
   const replyTo = await getSetting<string | null>('contact.email', null)
   const first = escapeHtml(u.name.split(/\s+/)[0] ?? '')
   const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`
-  const period = months === 12 ? (en ? 'year' : 'an') : en ? 'month' : 'mois'
+  const period = months === 1 ? (en ? 'month' : 'mois') : months === 12 ? (en ? 'year' : 'an') : periodLabel(months, en)
   const end = promo ? new Date(promo.endsAt).toLocaleDateString(en ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }) : ''
   const offer = promo
     ? en

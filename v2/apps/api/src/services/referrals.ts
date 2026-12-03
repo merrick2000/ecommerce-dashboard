@@ -4,7 +4,6 @@
  * Le mois commence après l'offre de lancement si elle court encore. Parrain plafonné à 12 mois gagnés.
  */
 import { randomInt } from 'node:crypto'
-import { LAUNCH } from '@zuri/shared'
 import { and, eq, isNotNull, isNull, ne, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { subscriptions, users, type User } from '../db/schema'
@@ -14,7 +13,7 @@ import { button, layout, small } from './emails'
 import { sendPushToUser } from './notifications'
 import { sendEmail } from './notify'
 import { langOf } from './onboarding'
-import { storeOwner } from './platform'
+import { launchCalendar, storeOwner } from './platform'
 
 export const REFERRAL_PLAN = 'pro' as const
 export const REFERRAL_MONTHS = 1
@@ -49,7 +48,7 @@ export async function linkReferral(user: Pick<User, 'id' | 'signupSource'>) {
 /** Mois offert : à la suite de l'abonnement Pro en cours, ou après l'offre de lancement si elle court encore. */
 async function offerMonth(userId: number, note: string) {
   const [cur] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1)
-  const launchEnd = new Date(LAUNCH.unlimitedUntil)
+  const launchEnd = new Date((await launchCalendar()).unlimitedUntil)
   const now = new Date()
   let start = launchEnd > now ? launchEnd : now
   if (cur && cur.plan === REFERRAL_PLAN && cur.currentPeriodEnd > start) start = cur.currentPeriodEnd
