@@ -24,6 +24,7 @@ import { badRequest, HttpError, notFound } from '../lib/errors'
 import { closeWithdrawal, notifyWithdrawal, reviewWithdrawal, saveWalletConfig, walletBalances, walletConfig } from '../services/wallet'
 import { v } from '../lib/validate'
 import { extendSubscription } from '../services/billing'
+import { changeEmail, emailTaken, sendPasswordReset } from '../services/account'
 import { getSetting, launchCalendar, planNow, setSetting } from '../services/platform'
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
@@ -193,14 +194,27 @@ export const adminRoutes = new Hono<AppEnv>()
     const launch = await launchCalendar()
     return c.json({ user: safe, stores: ownStores, payments, subscription: sub ?? null, plan: effectivePlan({ createdAt: x.createdAt, subscription: sub ?? null, now: planNow(), launch }), stage, nudges, referral: { parent: parent ?? null, referred } })
   })
-  .patch('/users/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ disabled: z.boolean().optional(), features: z.record(z.string(), z.boolean()).optional() })), async (c) => {
+  .patch('/users/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ disabled: z.boolean().optional(), features: z.record(z.string(), z.boolean()).optional(), name: z.string().trim().min(2, 'Nom : 2 caractères minimum').max(120).optional(), email: z.string().trim().toLowerCase().email('Adresse email invalide').max(255).optional(), phone: z.string().trim().regex(/^\+?[0-9 ().-]{6,30}$/, 'Numéro invalide').nullable().optional(), country: z.string().length(2).toUpperCase().nullable().optional(), notifyEmail: z.boolean().optional() })), async (c) => {
     const id = c.req.valid('param').id
     const body = c.req.valid('json')
     if (id === c.get('user').id && body.disabled) throw new HttpError(400, 'Tu ne peux pas suspendre ton propre compte', 'self')
     const patch: Partial<typeof users.$inferInsert> = {}
     if (body.disabled !== undefined) patch.disabledAt = body.disabled ? new Date() : null
     if (body.features) patch.features = body.features
-    await db.update(users).set(patch).where(eq(users.id, id))
+    if (body.name !== undefined) patch.name = body.name
+    if (body.phone !== undefined) patch.phone = body.phone || null
+    if (body.country !== undefined) patch.country = body.country || null
+    if (body.email !== undefined) {
+      const [target] = await db.select().from(users).where(eq(users.id, id)).limit(1)
+      if (!target) throw new HttpError(404, 'Compte introuvable', 'not_found')
+      if (body.email !== target.email) {
+        if (body.notifyEmail === false) {
+          if (await emailTaken(body.email, id)) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email_taken')
+          patch.email = body.email
+        } else await changeEmail(target, body.email, true)
+      }
+    }
+    if (Object.keys(patch).length) await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, id))
     if (body.disabled) await db.delete(sessions).where(eq(sessions.userId, id))
     return c.json({ ok: true })
   })
@@ -212,6 +226,13 @@ export const adminRoutes = new Hono<AppEnv>()
   })
   /** Relance à la main : « vous avez essayé de payer, c'est réglé, réessayez » (avec l'offre en cours). */
   .post('/users/:id/billing-retry', v('param', z.object({ id: z.coerce.number().int() })), async (c) => c.json(await sendBillingRetry(c.req.valid('param').id)))
+  /** Envoie au compte un lien pour choisir un nouveau mot de passe (le super admin ne voit jamais le mot de passe). */
+  .post('/users/:id/password-link', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
+    const [target] = await db.select().from(users).where(eq(users.id, c.req.valid('param').id)).limit(1)
+    if (!target) throw new HttpError(404, 'Compte introuvable', 'not_found')
+    await sendPasswordReset(target)
+    return c.json({ ok: true, email: target.email })
+  })
   .delete('/users/:id/subscription', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
     await db.delete(subscriptions).where(eq(subscriptions.userId, c.req.valid('param').id))
     return c.json({ ok: true })

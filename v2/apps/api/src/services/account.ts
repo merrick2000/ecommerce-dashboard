@@ -7,12 +7,13 @@ import { and, eq, gt, isNull, ne } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { db } from '../db/client'
-import { passwordResets, userDevices, type User } from '../db/schema'
-import { randomToken, sha256 } from '../lib/crypto'
+import { passwordResets, users, userDevices, type User } from '../db/schema'
+import { decryptJson, encryptJson, randomToken, sha256 } from '../lib/crypto'
+import { HttpError } from '../lib/errors'
 import { env, isProd } from '../lib/env'
 import { clientIp } from '../lib/rate-limit'
 import { enqueue } from '../jobs/queue'
-import { newLoginEmail, passwordChangedEmail, passwordResetEmail, welcomeEmail } from './emails'
+import { emailChangeConfirmEmail, emailChangedEmail, newLoginEmail, passwordChangedEmail, passwordResetEmail, welcomeEmail } from './emails'
 import { langOf } from './onboarding'
 import { sendEmail } from './notify'
 
@@ -89,6 +90,53 @@ export async function sendPasswordReset(user: User): Promise<void> {
   await db.insert(passwordResets).values({ id: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_TTL_MIN * 60_000) })
   const mail = passwordResetEmail({ name: user.name, resetUrl: `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`, minutes: RESET_TTL_MIN })
   await sendEmail(user.email, mail.subject, mail.html, ACCOUNT_MAIL)
+}
+
+// ─── Changement d'adresse email ─────────────────────────────────────────────
+
+const EMAIL_CHANGE_TTL_H = 24
+interface EmailChangeToken { u: number; from: string; to: string; x: number }
+
+export async function emailTaken(email: string, exceptUserId?: number) {
+  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1)
+  return Boolean(row && row.id !== exceptUserId)
+}
+
+/**
+ * Lien de confirmation envoyé à la nouvelle adresse : jeton chiffré (APP_KEY) qui contient l'ancienne
+ * et la nouvelle adresse. Il ne sert qu'une fois : après le changement, l'ancienne adresse ne correspond plus.
+ */
+export async function requestEmailChange(user: User, newEmail: string) {
+  if (newEmail === user.email) throw new HttpError(400, 'C’est déjà votre adresse actuelle.', 'same_email')
+  if (await emailTaken(newEmail, user.id)) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email_taken')
+  const token = encryptJson({ u: user.id, from: user.email, to: newEmail, x: Date.now() + EMAIL_CHANGE_TTL_H * 3600_000 } satisfies EmailChangeToken)
+  const mail = emailChangeConfirmEmail({ name: user.name, newEmail, confirmUrl: `${env.APP_URL}/confirm-email?token=${encodeURIComponent(token)}`, hours: EMAIL_CHANGE_TTL_H })
+  await sendEmail(newEmail, mail.subject, mail.html, ACCOUNT_MAIL)
+}
+
+export async function confirmEmailChange(token: string): Promise<User> {
+  let t: EmailChangeToken
+  try {
+    t = decryptJson<EmailChangeToken>(token, null as never)
+  } catch {
+    throw new HttpError(400, 'Ce lien n’est pas valable.', 'email_change_invalid')
+  }
+  if (!t || typeof t.u !== 'number' || t.x < Date.now()) throw new HttpError(400, 'Ce lien a expiré. Refaites la demande depuis votre compte.', 'email_change_expired')
+  const [user] = await db.select().from(users).where(eq(users.id, t.u)).limit(1)
+  if (!user) throw new HttpError(400, 'Ce lien n’est pas valable.', 'email_change_invalid')
+  if (user.email === t.to) return user
+  if (user.email !== t.from) throw new HttpError(400, 'Ce lien n’est plus valable : l’adresse du compte a changé entre-temps.', 'email_change_invalid')
+  return changeEmail(user, t.to, false)
+}
+
+/** Remplace l'adresse (après confirmation, ou par le super admin) et prévient l'ancienne adresse. */
+export async function changeEmail(user: User, newEmail: string, byAdmin: boolean): Promise<User> {
+  if (await emailTaken(newEmail, user.id)) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email_taken')
+  const [updated] = await db.update(users).set({ email: newEmail, updatedAt: new Date() }).where(eq(users.id, user.id)).returning()
+  if (!updated) throw new HttpError(404, 'Compte introuvable', 'not_found')
+  const mail = emailChangedEmail({ name: user.name, newEmail, when: formatWhen(new Date(), user.country), forgotUrl: `${env.APP_URL}/forgot-password`, byAdmin })
+  void sendEmail(user.email, mail.subject, mail.html, ACCOUNT_MAIL).catch((err) => console.error('[email-changed]', err))
+  return updated
 }
 
 // ─── Rendu des emails envoyés par le worker ─────────────────────────────────

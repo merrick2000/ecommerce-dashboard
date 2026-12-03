@@ -1,7 +1,8 @@
+import { UserAvatar } from '@/components/UserAvatar'
 import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
 import { LangSwitch } from '@/components/LangSwitch'
-import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle } from 'lucide-react'
+import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle, UserRound } from 'lucide-react'
 import { chatCompact, chatIdentify, chatReady, chatReset, openLiveChat } from '@/lib/livechat'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
@@ -327,11 +328,16 @@ export function AppShell() {
         </div>
         <div className="border-t border-line p-3">
           <div className={cx('flex items-center gap-2', collapsed && 'flex-col')}>
-            {!collapsed && (
-              <div className="min-w-0 flex-1 px-2">
-                <p className="truncate text-sm font-medium">{me?.name}</p>
-                <p className="truncate text-[12px] text-muted">{me?.email}</p>
-              </div>
+            {me && (
+              <NavLink to="/account" title={t('Mon compte', 'My account')} className={cx('flex min-w-0 items-center gap-2.5 rounded-lg p-1.5 hover:bg-surface-2', !collapsed && 'flex-1')}>
+                <UserAvatar me={me} size="sm" />
+                {!collapsed && (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{me.name}</span>
+                    <span className="block truncate text-[12px] text-muted">{me.email}</span>
+                  </span>
+                )}
+              </NavLink>
             )}
             <LangSwitch compact />
             <Button variant="ghost" size="icon" onClick={theme.toggle} aria-label={theme.dark ? t('Mode clair', 'Light mode') : t('Mode sombre', 'Dark mode')} title={theme.dark ? t('Mode clair', 'Light mode') : t('Mode sombre', 'Dark mode')}>
@@ -415,6 +421,10 @@ export function AppShell() {
             </Fragment>
           ))}
           <p className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{t('Compte', 'Account')}</p>
+          <NavLink to="/account" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
+            <UserRound className="size-5 text-muted" aria-hidden />
+            {t('Mon compte', 'My account')}
+          </NavLink>
           <NavLink to="/billing" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Crown className="size-5 text-muted" aria-hidden />
             {t('Abonnement', 'Subscription')}
@@ -448,10 +458,15 @@ export function AppShell() {
           </NavLink>
         </div>
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{me?.name}</p>
-            <p className="truncate text-[12px] text-muted">{me?.email}</p>
-          </div>
+          {me && (
+            <NavLink to="/account" className="flex min-w-0 items-center gap-3 rounded-lg p-1 hover:bg-surface-2">
+              <UserAvatar me={me} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{me.name}</span>
+                <span className="block truncate text-[12px] text-muted">{me.email}</span>
+              </span>
+            </NavLink>
+          )}
           <Button onClick={doLogout} loading={logout.isPending}>
             <LogOut className="size-4" /> {t('Déconnexion', 'Sign out')}
           </Button>

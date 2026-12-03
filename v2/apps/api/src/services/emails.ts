@@ -145,6 +145,34 @@ ${button(p.forgotUrl, 'Sécuriser mon compte', '#dc2626')}`,
   }
 }
 
+export function emailChangeConfirmEmail(p: { name: string; newEmail: string; confirmUrl: string; hours: number }) {
+  return {
+    subject: 'Confirmez votre nouvelle adresse email Zuri',
+    html: layout(
+      'Zuri',
+      `<p>Bonjour ${firstName(p.name)},</p>
+<p>Vous avez demandé à utiliser <strong>${escapeHtml(p.newEmail)}</strong> pour vous connecter à Zuri. Confirmez ce changement en cliquant sur le bouton :</p>
+${button(p.confirmUrl, 'Confirmer ma nouvelle adresse')}
+<p>Ce lien est valable <strong>${p.hours} heures</strong>. Tant qu’il n’est pas confirmé, votre ancienne adresse reste active.</p>
+${small('Vous n’êtes pas à l’origine de cette demande ? Ignorez cet email, rien ne changera.')}`,
+    ),
+  }
+}
+
+export function emailChangedEmail(p: { name: string; newEmail: string; when: string; forgotUrl: string; byAdmin?: boolean }) {
+  return {
+    subject: 'L’adresse email de votre compte Zuri a changé',
+    html: layout(
+      'Zuri',
+      `<p>Bonjour ${firstName(p.name)},</p>
+<p>${p.byAdmin ? 'À votre demande, l’équipe Zuri a remplacé' : 'Vous avez remplacé'} l’adresse email de votre compte Zuri. Vous vous connectez désormais avec <strong>${escapeHtml(p.newEmail)}</strong>.</p>
+${detailRows([['Date', p.when]])}
+<p><strong>Ce n’est pas vous ?</strong> Répondez à cet email ou contactez-nous immédiatement.</p>
+${button(p.forgotUrl, 'Sécuriser mon compte', '#dc2626')}`,
+    ),
+  }
+}
+
 export function newLoginEmail(p: { name: string; when: string; device: string; location: string; method: string; forgotUrl: string }) {
   return {
     subject: 'Nouvelle connexion à votre compte Zuri',

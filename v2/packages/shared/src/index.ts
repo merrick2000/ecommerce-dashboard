@@ -1102,6 +1102,22 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().email('Adresse email invalide'),
 })
 
+/** Profil modifiable par l'utilisateur (page Mon compte). */
+export const profileUpdateSchema = z.object({
+  uiLocale: z.enum(['fr', 'en']).optional(),
+  name: z.string().trim().min(2, 'Nom : 2 caractères minimum').max(120).optional(),
+  phone: z.string().trim().regex(/^\+?[0-9 ().-]{6,30}$/, 'Numéro invalide').nullable().optional(),
+  country: z.string().length(2).toUpperCase().nullable().optional(),
+})
+export const emailChangeSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Adresse email invalide').max(255),
+  password: z.string().max(200).optional(),
+})
+export const passwordChangeSchema = z.object({
+  current: z.string().max(200).optional(),
+  password: z.string().min(10, '10 caractères minimum').max(200),
+})
+
 export const resetPasswordSchema = z.object({
   token: z.string().min(20).max(200),
   password: z.string().min(10, '10 caractères minimum').max(200),
@@ -1118,6 +1134,12 @@ export interface Me {
   email: string
   name: string
   isPlatformAdmin: boolean
+  /** Profil : photo, téléphone, pays, compte relié à Google. */
+  avatarUrl: string | null
+  phone: string | null
+  country: string | null
+  googleLinked: boolean
+  createdAt: string
   /** Options du compte (paiements en ligne, abonnement…) : déjà résolues avec les réglages globaux. */
   features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean }
   plan: EffectivePlan

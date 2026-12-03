@@ -1,5 +1,7 @@
-import { forgotPasswordSchema, inviteRegisterSchema, loginSchema, registerSchema, resetPasswordSchema, type Me } from '@zuri/shared'
-import { and, eq, gt, isNull, sql as dsql } from 'drizzle-orm'
+import { emailChangeSchema, forgotPasswordSchema, inviteRegisterSchema, loginSchema, passwordChangeSchema, profileUpdateSchema, registerSchema, resetPasswordSchema, type Me } from '@zuri/shared'
+import sharp from 'sharp'
+import { putObject, publicUrl } from '../services/storage'
+import { and, eq, gt, isNull, ne, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { requestLang } from '../lib/lang'
 import { z } from 'zod'
@@ -15,7 +17,7 @@ import { env } from '../lib/env'
 import { googleEnabled, googleRoutes } from './google'
 import { sha256 } from '../lib/crypto'
 import { enqueue } from '../jobs/queue'
-import { loginContext, recordLogin, sendPasswordReset } from '../services/account'
+import { confirmEmailChange, loginContext, recordLogin, requestEmailChange, sendPasswordReset } from '../services/account'
 import { acceptInvitation, previewInvitation } from '../services/team'
 import { planForUser, readSignupSource, resolveFeatures } from '../services/platform'
 import { linkReferral } from '../services/referrals'
@@ -44,6 +46,11 @@ export async function loadMe(user: User): Promise<Me> {
     email: user.email,
     name: user.name,
     isPlatformAdmin: user.isPlatformAdmin,
+    avatarUrl: user.avatarUrl ?? null,
+    phone: user.phone ?? null,
+    country: user.country ?? null,
+    googleLinked: Boolean(user.googleSub),
+    createdAt: new Date(user.createdAt).toISOString(),
     uiLocale: user.uiLocale ?? null,
     features: await resolveFeatures(user),
     plan: await planForUser(user),
@@ -175,12 +182,77 @@ export const authRoutes = new Hono<AppEnv>()
     )
     return c.json({ newOrders: counts })
   })
-  /** Langue de l'interface (sélecteur FR / EN du tableau de bord). */
-  .patch('/me', requireAuth, v('json', z.object({ uiLocale: z.enum(['fr', 'en']) })), async (c) => {
+  /** Profil (page Mon compte) et langue de l'interface (sélecteur FR / EN du tableau de bord). */
+  .patch('/me', requireAuth, v('json', profileUpdateSchema), async (c) => {
     const user = c.get('user')
-    const { uiLocale } = c.req.valid('json')
-    await db.update(users).set({ uiLocale }).where(eq(users.id, user.id))
-    return c.json(await loadMe({ ...user, uiLocale }))
+    const body = c.req.valid('json')
+    const set = {
+      ...(body.uiLocale !== undefined ? { uiLocale: body.uiLocale } : {}),
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.phone !== undefined ? { phone: body.phone || null } : {}),
+      ...(body.country !== undefined ? { country: body.country || null } : {}),
+    }
+    if (!Object.keys(set).length) return c.json(await loadMe(user))
+    const [updated] = await db.update(users).set({ ...set, updatedAt: new Date() }).where(eq(users.id, user.id)).returning()
+    return c.json(await loadMe(updated ?? user))
+  })
+  /** Photo de profil : carré 256 px en WebP, stocké en public. */
+  .post('/me/avatar', requireAuth, rateLimit({ key: 'avatar', limit: 20, windowSec: 3600 }), async (c) => {
+    const user = c.get('user')
+    const file = (await c.req.formData()).get('file')
+    if (!(file instanceof File)) throw new HttpError(400, 'Fichier manquant', 'bad_request')
+    if (file.size > 8 * 1024 * 1024) throw new HttpError(400, 'Image trop lourde (8 Mo maximum).', 'bad_request')
+    let out: Buffer
+    try {
+      out = await sharp(Buffer.from(await file.arrayBuffer()), { animated: false }).rotate().resize(256, 256, { fit: 'cover' }).webp({ quality: 82 }).toBuffer()
+    } catch {
+      throw new HttpError(400, 'Format d’image non pris en charge (JPG, PNG ou WebP).', 'bad_request')
+    }
+    const key = `users/${user.id}/avatar-${crypto.randomUUID()}.webp`
+    await putObject(key, out, 'image/webp', 'public-read')
+    const url = publicUrl(key)
+    if (!url) throw new HttpError(500, 'Stockage des images indisponible.', 'storage')
+    const [updated] = await db.update(users).set({ avatarUrl: url, updatedAt: new Date() }).where(eq(users.id, user.id)).returning()
+    return c.json(await loadMe(updated ?? user))
+  })
+  .delete('/me/avatar', requireAuth, async (c) => {
+    const user = c.get('user')
+    const [updated] = await db.update(users).set({ avatarUrl: null, updatedAt: new Date() }).where(eq(users.id, user.id)).returning()
+    return c.json(await loadMe(updated ?? user))
+  })
+  /**
+   * Nouvelle adresse email : un lien de confirmation part vers la nouvelle adresse ; rien ne change avant le clic.
+   * Mot de passe actuel exigé, sauf pour un compte créé avec Google (il n'en a pas choisi).
+   */
+  .post('/me/email', requireAuth, rateLimit({ key: 'email-change', limit: 5, windowSec: 3600 }), v('json', emailChangeSchema), async (c) => {
+    const user = c.get('user')
+    const { email, password } = c.req.valid('json')
+    if (!user.googleSub || password) {
+      if (!password || !(await verifyPassword(password, user.passwordHash))) throw new HttpError(400, 'Mot de passe actuel incorrect.', 'bad_password')
+    }
+    await requestEmailChange(user, email)
+    return c.json({ ok: true, email })
+  })
+  /** Clic sur le lien reçu à la nouvelle adresse (pas besoin d'être connecté : le jeton suffit). */
+  .post('/email/confirm', rateLimit({ key: 'email-confirm', limit: 20, windowSec: 900 }), v('json', z.object({ token: z.string().min(20).max(2000) })), async (c) => {
+    const user = await confirmEmailChange(c.req.valid('json').token)
+    return c.json({ ok: true, email: user.email })
+  })
+  /** Changement de mot de passe : les autres sessions sont déconnectées, un email de sécurité part. */
+  .post('/me/password', requireAuth, rateLimit({ key: 'password-change', limit: 10, windowSec: 3600 }), v('json', passwordChangeSchema), async (c) => {
+    const user = c.get('user')
+    const { current, password } = c.req.valid('json')
+    if (!current || !(await verifyPassword(current, user.passwordHash))) throw new HttpError(400, 'Mot de passe actuel incorrect.', 'bad_password')
+    if (current === password) throw new HttpError(400, 'Le nouveau mot de passe doit être différent de l’actuel.', 'same_password')
+    await db.update(users).set({ passwordHash: await hashPassword(password), updatedAt: new Date() }).where(eq(users.id, user.id))
+    await db.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, c.get('sessionId') ?? '')))
+    await enqueue('account.notify', { userId: user.id, kind: 'password-changed', userAgent: loginContext(c).userAgent, at: new Date().toISOString() })
+    return c.json({ ok: true })
+  })
+  /** Compte Google sans mot de passe connu : lien pour en définir un, envoyé à sa propre adresse. */
+  .post('/me/password/link', requireAuth, rateLimit({ key: 'forgot', limit: 5, windowSec: 900 }), async (c) => {
+    await sendPasswordReset(c.get('user'))
+    return c.json({ ok: true })
   })
   /** Méthodes de connexion proposées par l'écran de login. */
   .get('/providers', (c) => c.json({ google: googleEnabled(), registrationOpen: registrationOpen() }))

@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
       { path: '/forgot-password', lazy: page(() => import('@/pages/auth/ForgotPassword')) },
       { path: '/reset-password', lazy: page(() => import('@/pages/auth/ResetPassword')) },
       { path: '/invite', lazy: page(() => import('@/pages/auth/AcceptInvite')) },
+      { path: '/confirm-email', lazy: page(() => import('@/pages/auth/ConfirmEmail')) },
       {
         element: <RequireAuth />,
         children: [
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
           { path: 'onboarding', lazy: page(() => import('@/pages/Onboarding')) },
           { path: 'billing', lazy: page(() => import('@/pages/billing/Billing')) },
           { path: 'referrals', lazy: page(() => import('@/pages/Referrals')) },
+          { path: 'account', lazy: page(() => import('@/pages/Account')) },
           {
             path: 'admin',
             lazy: page(() => import('@/pages/admin/AdminShell')),
