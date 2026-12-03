@@ -38,6 +38,9 @@ export function buildFrom(mailFrom: string, fromName?: string | null, localPart?
   return `"${name}" <${address}>`
 }
 
+/** Expéditeur des emails de Zuri aux vendeurs (relances, campagnes, reçus d'abonnement, accompagnement) : pas commandes@. */
+export const ZURI_FROM = { fromName: 'Zuri', localPart: 'info' } as const
+
 /** Renvoie false si Resend refuse l'envoi (adresse invalide…), true sinon. */
 export async function sendEmail(to: string, subject: string, html: string, opts: EmailOptions = {}): Promise<boolean> {
   const from = buildFrom(env.MAIL_FROM, opts.fromName, opts.localPart)

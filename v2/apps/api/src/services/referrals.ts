@@ -11,7 +11,7 @@ import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { button, layout, small } from './emails'
 import { sendPushToUser } from './notifications'
-import { sendEmail } from './notify'
+import { sendEmail, ZURI_FROM } from './notify'
 import { langOf } from './onboarding'
 import { launchCalendar, storeOwner } from './platform'
 
@@ -100,11 +100,11 @@ export async function checkReferralReward(storeId: string): Promise<boolean> {
     if (n <= REFERRAL_CAP) {
       await offerMonth(parent.id, `Parrainage : première vente de ${owner.name}`)
       const mail = rewardEmail(langOf(parent.signupSource), parent.name, 'parent', owner.name)
-      await sendEmail(parent.email, mail.subject, mail.html, { fromName: 'Zuri' }).catch(() => undefined)
+      await sendEmail(parent.email, mail.subject, mail.html, { ...ZURI_FROM }).catch(() => undefined)
       await sendPushToUser(parent.id, { title: mail.subject, body: `${owner.name.split(/\s+/)[0]} a fait sa première vente grâce à votre lien.`, url: `${env.APP_URL.replace(/\/$/, '')}/referrals`, event: 'platform', sound: 'sale' }).catch(() => 0)
     }
   }
   const mail = rewardEmail(langOf(owner.signupSource), owner.name, 'child', parent?.name ?? '')
-  await sendEmail(owner.email, mail.subject, mail.html, { fromName: 'Zuri' }).catch(() => undefined)
+  await sendEmail(owner.email, mail.subject, mail.html, { ...ZURI_FROM }).catch(() => undefined)
   return true
 }

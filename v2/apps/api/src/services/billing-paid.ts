@@ -12,7 +12,7 @@ import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { adminSubscriptionEmail, formatMoney, subscriptionPaidEmail } from './emails'
 import { sendPushToUser, telegramEnabled } from './notifications'
-import { sendEmail, sendTelegramTo } from './notify'
+import { sendEmail, sendTelegramTo, ZURI_FROM } from './notify'
 import { langOf } from './onboarding'
 import { getSetting } from './platform'
 
@@ -56,7 +56,7 @@ export async function onSubscriptionPaid(bp: Paid, start: Date, end: Date) {
     method,
     link: `${app}/billing`,
   })
-  await sendEmail(u.email, mail.subject, mail.html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) }).catch((e) => console.error('[billing-paid] email', e))
+  await sendEmail(u.email, mail.subject, mail.html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) }).catch((e) => console.error('[billing-paid] email', e))
   await sendPushToUser(u.id, {
     title: en ? `Zuri ${plan} is active` : `Zuri ${plan} est actif`,
     body: en ? `Payment received (${amount}). Valid until ${day(end, en)}.` : `Paiement reçu (${amount}). Valable jusqu’au ${day(end, en)}.`,
@@ -81,6 +81,6 @@ export async function onSubscriptionPaid(bp: Paid, start: Date, end: Date) {
         `<b>NOUVEL ABONNEMENT</b>\n\n<b>${escapeHtml(u.name)}</b> passe à <b>Zuri ${escapeHtml(plan)}</b>\n${escapeHtml(amount)} · ${escapeHtml(periodLabel(bp.months, false))}\n${store?.name ? `Boutique : ${escapeHtml(store.name)}\n` : ''}Valable jusqu’au ${escapeHtml(day(end, false))}\nAbonnement payé n° ${n}\n\n<a href="${escapeHtml(link)}">Voir le compte</a>`,
       ).catch(() => undefined)
     }
-    await sendEmail(a.email, adminMail.subject, adminMail.html, { fromName: 'Zuri' }).catch(() => undefined)
+    await sendEmail(a.email, adminMail.subject, adminMail.html, { ...ZURI_FROM }).catch(() => undefined)
   }
 }

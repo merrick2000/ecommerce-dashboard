@@ -298,13 +298,13 @@ export async function lastDayStatus() {
 
 /** Envoi d'un exemplaire de test (contexte de mon propre compte), à l'adresse choisie. */
 export async function sendLastDayTest(userId: number, to: string) {
-  const { sendEmail } = await import('./notify')
+  const { sendEmail, ZURI_FROM } = await import('./notify')
   const promo = await activePromo()
   if (!promo) throw new Error('promo')
   const [r] = await recipients({ userId })
   if (!r) throw new Error('user')
   const mail = lastDayEmail(await contextFor(r, promo))
-  await sendEmail(to, `[Test] ${mail.subject}`, mail.html, { fromName: 'Zuri' })
+  await sendEmail(to, `[Test] ${mail.subject}`, mail.html, { ...ZURI_FROM })
   return { email: to, subject: mail.subject }
 }
 
@@ -328,7 +328,7 @@ export async function cancelLastDay() {
 /** Envoi effectif (worker). Ignoré si la programmation a été annulée ou remplacée. */
 export async function runLastDayCampaign(at: string): Promise<{ sent: number; skipped?: string }> {
   const { getSetting, setSetting, resolveFeatures } = await import('./platform')
-  const { sendEmail } = await import('./notify')
+  const { sendEmail, ZURI_FROM } = await import('./notify')
   const { sendPushToUser } = await import('./notifications')
   const sched = await getSetting<{ at: string; runAt: string; done?: boolean } | null>('campaign.lastday', null)
   if (!sched || sched.at !== at) return { sent: 0, skipped: 'programmation annulée ou remplacée' }
@@ -344,7 +344,7 @@ export async function runLastDayCampaign(at: string): Promise<{ sent: number; sk
     if (!claimed.length) continue
     const ctx = await contextFor(r, promo)
     const mail = lastDayEmail(ctx)
-    await sendEmail(r.email, mail.subject, mail.html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
+    await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
     const en = ctx.lang === 'en'
     await sendPushToUser(r.id, {
       title: en ? `${promo.label}: last hours` : `${promo.label} : dernières heures`,

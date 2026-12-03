@@ -11,7 +11,7 @@ import { onboardingEmails, sellerEvents, sellerFeedback, users } from '../db/sch
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { button, layout, small } from './emails'
-import { sendEmail } from './notify'
+import { sendEmail, ZURI_FROM } from './notify'
 import { langOf, unsubscribeUrl } from './onboarding'
 import { getSetting } from './platform'
 
@@ -141,7 +141,7 @@ export async function sendFirstProductCampaign(): Promise<number> {
     const claimed = await db.insert(onboardingEmails).values({ userId: r.id, kind: CAMPAIGN, step: 1 }).onConflictDoNothing().returning({ id: onboardingEmails.id })
     if (!claimed.length) continue
     const mail = firstProductEmail({ userId: r.id, name: r.name, lang: langOf(r.signup_source, r.store_locale), storeName: r.store_name, link: `${app}/stores/${r.store_id}/products/new`, whatsapp })
-    await sendEmail(r.email, mail.subject, mail.html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
+    await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
     sent++
   }
   return sent

@@ -13,7 +13,7 @@ import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { button, layout, small } from './emails'
 import { sendPushToUser } from './notifications'
-import { sendEmail } from './notify'
+import { sendEmail, ZURI_FROM } from './notify'
 import { langOf, unsubscribeUrl } from './onboarding'
 import { getSetting, launchCalendar, resolveFeatures } from './platform'
 
@@ -136,7 +136,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
       unsubscribe: unsubscribeUrl(r.user_id),
       promo: promo ? { ...promo, price: promoPrice(priceFor(r.plan, r.months), promo) } : null,
     })
-    await sendEmail(r.email, mail.subject, mail.html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
+    await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
     await sendPushToUser(r.user_id, { title: mail.subject, body: mail.push, url: link, tag: `billing-${r.attempt_id}`, event: 'platform', sound: 'soft' }).catch(() => 0)
     sent++
   }
@@ -188,7 +188,7 @@ export async function sendBillingRetry(userId: number, to?: string | null): Prom
   const help = whatsapp ? (en ? `<p>A question? WhatsApp: ${escapeHtml(whatsapp)}.</p>` : `<p>Une question ? WhatsApp : ${escapeHtml(whatsapp)}.</p>`) : ''
   const html = layout('Zuri', `<p>${en ? 'Hi' : 'Bonjour'} ${first},</p>${body}${button(link, en ? 'Pay my plan' : 'Payer ma formule')}${help}${small(en ? 'Sent because you started a payment on Zuri.' : 'Envoyé parce que vous avez commencé un paiement sur Zuri.')}`, '#f59e0b', lang)
   const dest = to?.trim() || u.email
-  await sendEmail(dest, subject, html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) })
+  await sendEmail(dest, subject, html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) })
   await sendPushToUser(userId, { title: subject, body: en ? 'The payment problem is fixed. Try again in one minute.' : 'Le souci de paiement est réglé. Réessayez en une minute.', url: link, tag: 'billing-retry', event: 'platform', sound: 'soft' }).catch(() => 0)
   return { email: dest, plan: name, months, amount }
 }

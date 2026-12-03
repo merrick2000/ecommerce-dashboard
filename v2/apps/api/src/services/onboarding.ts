@@ -13,7 +13,7 @@ import { onboardingEmails, users } from '../db/schema'
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { button, layout, small } from './emails'
-import { sendEmail } from './notify'
+import { sendEmail, ZURI_FROM } from './notify'
 import { getSetting } from './platform'
 
 export type OnboardingKind = 'no_store' | 'no_product' | 'no_order'
@@ -201,7 +201,7 @@ export async function runOnboarding(now = new Date()): Promise<number> {
       // Boutique sans produit : on demande ce qui bloque (un clic), pour comprendre et aider.
       extraHtml: due.kind === 'no_product' ? (await import('./activation')).blockerChoices(r.id, langOf(r.signup_source, r.store_locale, r.ui_locale)) : undefined,
     })
-    await sendEmail(r.email, mail.subject, mail.html, { fromName: 'Zuri', ...(replyTo ? { replyTo } : {}) })
+    await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) })
     sent++
   }
   return sent
