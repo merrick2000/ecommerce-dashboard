@@ -1,0 +1,29 @@
+{
+  "name": "@zuri/storefront",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro build && wrangler dev",
+    "typecheck": "astro check",
+    "deploy": "astro build && wrangler deploy",
+    "deploy:dev": "astro build && wrangler deploy --env dev",
+    "indexnow": "bun scripts/indexnow.ts"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "14.4.8",
+    "@astrojs/preact": "6.1.6",
+    "@zuri/shared": "workspace:*",
+    "astro": "7.4.12",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "opentype.js": "^2.0.0",
+    "sharp": "0.35.5",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.163.0"
+  }
+}

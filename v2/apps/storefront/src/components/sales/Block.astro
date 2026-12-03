@@ -1,0 +1,284 @@
+---
+/**
+ * Un bloc de la page de vente. Même arbre pour les 3 modèles : seul le thème (CSS) change,
+ * donc chaque modèle supporte chaque bloc, dans l'ordre de checkout.pageLayout.
+ */
+import { descriptionWithCtas, lazyImages, parseVideo } from '../../lib/content'
+import { money } from '../../lib/format'
+import { dict } from '../../lib/i18n'
+import type { CheckoutData } from '../../lib/types'
+import { img, imgSrcset } from '../../lib/urls'
+import Urgency from './Urgency.astro'
+
+interface Props {
+  block: string
+  d: CheckoutData
+  /** Prix affiché juste au-dessus du formulaire : pas de bouton « Commander » qui ferait doublon. */
+  inline?: boolean
+}
+const { block, d, inline = false } = Astro.props
+const { product, checkout, store } = d
+const locale = store.locale
+const t = dict(locale).page
+const cur = product.price.currency
+const m = (n: number) => money(n, cur, locale)
+const isCod = product.payment.method === 'cod'
+const content = product.content
+
+// Prix barré : promo produit, sinon prix comparatif.
+const promo = product.promo
+const price = product.price
+const showStrike = promo.display !== 'text_only' && price.regular > price.effective
+const compareAt = !showStrike && product.compareAtPrice && product.compareAtPrice > price.effective ? product.compareAtPrice : null
+const pct = price.promoPercent ?? (compareAt ? Math.round((1 - price.effective / compareAt) * 100) : null)
+const promoText = promo.label && promo.display !== 'strikethrough' ? promo.label : null
+
+const video = block === 'video' && content.video ? parseVideo(content.video.url) : null
+const badges = checkout.trustBadges.length ? checkout.trustBadges : isCod ? t.badgesCod : t.badgesDigital
+const LOGO: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', orange: 'Orange Money', wave: 'Wave', free: 'Free Money', airtel: 'Airtel Money', mpesa: 'M-Pesa', visa: 'VISA', mastercard: 'Mastercard', paypal: 'PayPal', celtiis: 'Celtiis', togocom: 'T-Money' }
+---
+
+{
+  block === 'hero_image' && product.coverImage && (
+    <figure class="hero block-flush">
+      <img
+        src={img(product.coverImage, 960)}
+        srcset={imgSrcset(product.coverImage, [480, 720, 960, 1280])}
+        sizes="(min-width: 1024px) 660px, 100vw"
+        width="1280"
+        height="720"
+        alt={product.name}
+        fetchpriority="high"
+        decoding="async"
+      />
+      {product.content.gallery?.filter(Boolean).length > 0 && (
+        <div class="gallery" aria-label="Photos du produit">
+          {product.content.gallery.filter(Boolean).map((g, i) => (
+            <a href={g} target="_blank" rel="noopener">
+              <img src={img(g, 480)} alt={`${product.name} ${i + 2}`} width="480" height="480" loading="lazy" decoding="async" />
+            </a>
+          ))}
+        </div>
+      )}
+    </figure>
+  )
+}
+
+{
+  block === 'product_name' && (
+    <div class="block p-head">
+      {content.kicker && <p class="p-kicker">{content.kicker}</p>}
+      <h1 class="p-name">{content.headline || product.name}</h1>
+      {(content.tagline || content.headline) && (
+        <p class="p-tagline">
+          {content.headline && <strong>{product.name}</strong>}
+          {content.headline && content.tagline ? '. ' : ''}
+          {content.tagline}
+        </p>
+      )}
+      <Urgency d={d} at="under_title" />
+    </div>
+  )
+}
+
+{
+  block === 'price_cta' && (
+    <div class="block" data-sticky-after>
+      <Urgency d={d} at="above_price" />
+      <div class="price-row">
+        <span class="price-now">{m(price.effective)}</span>
+        {showStrike && <s class="price-old">{m(price.regular)}</s>}
+        {compareAt && <s class="price-old">{m(compareAt)}</s>}
+        {pct && promo.display === 'strikethrough' && pct > 0 && <span class="price-off">-{pct}%</span>}
+        {promoText && <span class="price-label">{promoText}</span>}
+      </div>
+      {inline ? null : product.inStock ? (
+        <a class={`btn btn-block btn-lg cta-${checkout.ctaStyle}`} href="#commander" data-cta="price">
+          {isCod ? t.orderCod : checkout.ctaText}
+        </a>
+      ) : (
+        <p class="notice warn center">{t.outOfStock}</p>
+      )}
+      <Urgency d={d} at="under_cta" />
+      {isCod ? (
+        <p class="center" style="margin:12px 0 0">
+          <span class="cod-tag">✓ {t.badgesCod[0]}</span>
+        </p>
+      ) : (
+        checkout.paymentLogos.length > 0 && (
+          <div class="logos" aria-label="Moyens de paiement">
+            {checkout.paymentLogos.map((l) => (
+              <span class="logo">{LOGO[l] ?? l}</span>
+            ))}
+          </div>
+        )
+      )}
+    </div>
+  )
+}
+
+{
+  video && (
+    <div class="block">
+      {video.kind === 'file' ? (
+        <div class="video">
+          <video src={video.src} controls preload="none" playsinline />
+        </div>
+      ) : (
+        <div class="video" data-video={video.embed}>
+          <button type="button" aria-label={t.playVideo}>
+            {video.thumb && <img src={video.thumb} alt="" loading="lazy" decoding="async" width="480" height="360" />}
+            <span class="play" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          </button>
+        </div>
+      )}
+      {content.video?.title && <p class="video-title">{content.video.title}</p>}
+    </div>
+  )
+}
+
+{
+  block === 'custom_text' && content.customText && (
+    <div class="block prose" set:html={lazyImages(content.customText)} />
+  )
+}
+
+{
+  block === 'description' && product.bundle && product.bundle.length > 0 && (
+    <div class="block">
+      <h2 class="section-title">{dict(locale).form.bundleIncludes}</h2>
+      <ul class="bundle-list">
+        {product.bundle.map((b) => (
+          <li>
+            {b.image && <img src={img(b.image, 120)} alt="" loading="lazy" width="52" height="52" />}
+            <span>{b.name}</span>
+            <span class="bundle-qty">x{b.quantity}</span>
+          </li>
+        ))}
+      </ul>
+      {(() => {
+        const separate = product.bundle.reduce((a, b) => a + b.price * b.quantity, 0)
+        return separate > price.effective ? (
+          <p class="bundle-value">
+            Valeur séparée : <s>{m(separate)}</s> · vous économisez <strong>{m(separate - price.effective)}</strong>
+          </p>
+        ) : null
+      })()}
+    </div>
+  )
+}
+
+{
+  block === 'description' && product.description && (
+    <div class="block prose" set:html={descriptionWithCtas(product.description, content.descriptionCtas, product.name)} />
+  )
+}
+
+{
+  block === 'features' && content.featuresPosition !== 'hidden' && content.features.length > 0 && (
+    <section class="block">
+      <h2 class="section-title">{t.features}</h2>
+      <ul class="features">
+        {content.features.map((f) => (
+          <li>
+            <span class="check" aria-hidden="true">✓</span>
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+{
+  block === 'trust_badges' && (
+    <section class="block">
+      <ul class="badges">
+        {badges.map((b) => (
+          <li>
+            <span class="check" aria-hidden="true">✓</span>
+            {b}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+{
+  block === 'guarantee' && (
+    <section class="block">
+      <div class="guarantee">
+        <span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-0.15em"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
+        <div>
+          <strong>{t.guaranteeTitle}</strong>
+          <p class="muted">{isCod ? t.guaranteeCod : t.guaranteeDigital}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+{
+  block === 'testimonials' && content.testimonials.length > 0 && (
+    <section class="block">
+      <h2 class="section-title">{t.testimonials}</h2>
+      {content.testimonialsStyle === 'minimal' ? (
+        <div class="t-minimal">
+          {content.testimonials.map((x) => (
+            <figure class="t-min" style="margin:0">
+              <span class="stars" aria-label={`${x.rating}/5`}>{'★'.repeat(x.rating)}</span>
+              <p>« {x.text} »</p>
+              <figcaption class="t-who">
+                {x.name}
+                {x.city && <span> · {x.city}</span>}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : content.testimonialsStyle === 'highlight' ? (
+        <div class="t-highlight">
+          {content.testimonials.map((x) => (
+            <figure class="t-hl" style="margin:0">
+              <span class="stars" aria-label={`${x.rating}/5`}>{'★'.repeat(x.rating)}</span>
+              <p>{x.text}</p>
+              <figcaption class="t-who">
+                {x.name}
+                {x.city && <span> · {x.city}</span>}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <div class="t-cards">
+          {content.testimonials.map((x) => (
+            <figure class="t-card" style="margin:0">
+              <span class="stars" aria-label={`${x.rating}/5`}>{'★'.repeat(x.rating)}</span>
+              <p>{x.text}</p>
+              <figcaption class="t-who">
+                {x.name}
+                {x.city && <span> · {x.city}</span>}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+{
+  block === 'faq' && content.faqs.length > 0 && (
+    <section class="block faq">
+      <h2 class="section-title">{t.faq}</h2>
+      {content.faqs.map((f) => (
+        <details>
+          <summary>{f.question}</summary>
+          <div class="a">{f.answer}</div>
+        </details>
+      ))}
+    </section>
+  )
+}

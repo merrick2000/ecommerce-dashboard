@@ -1,0 +1,12 @@
+---
+import BestView from '../../../components/marketing/views/BestView.astro'
+import { findBest, bestPath, resolveSlug } from '../../../content/seo'
+export const prerender = false
+// Adresse alignée sur le titre ; l'ancienne adresse (clé) redirige en 301.
+const { key, legacy } = resolveSlug('best', Astro.params.slug ?? '', 'en')
+const item = findBest(key, 'en')
+if (!item) return Astro.rewrite('/404')
+if (legacy) return Astro.redirect(bestPath(item.slug.en, 'en') + Astro.url.search, 301)
+---
+
+<BestView page={item} lang="en" />

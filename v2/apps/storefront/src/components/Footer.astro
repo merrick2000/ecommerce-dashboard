@@ -1,0 +1,51 @@
+---
+import { dict } from '../lib/i18n'
+import type { PublicStore } from '../lib/types'
+
+interface Props {
+  store: Pick<PublicStore, 'name' | 'supportPhone' | 'supportEmail' | 'locale'> & Partial<Pick<PublicStore, 'slug' | 'branding'>>
+}
+const { store } = Astro.props
+const t = dict(store.locale).footer
+const tel = store.supportPhone?.replace(/[^\d+]/g, '')
+// Mention Zuri : affichée par défaut (si l'API ne dit rien), retirable avec la formule Pro ou Business.
+const showBranding = store.branding?.show !== false
+const brandingUrl = (() => {
+  const u = new URL('https://zurisell.store/')
+  if (store.branding?.ref) u.searchParams.set('ref', store.branding.ref)
+  u.searchParams.set('utm_source', 'boutique')
+  u.searchParams.set('utm_medium', 'mention')
+  if (store.slug) u.searchParams.set('utm_campaign', store.slug)
+  return u.toString()
+})()
+---
+
+<footer class="foot">
+  <div class="wrap wrap-wide">
+    <div class="foot-top">
+      <strong>{store.name}</strong>
+      <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-0.15em"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg> {t.secure}</span>
+    </div>
+    {
+      (tel || store.supportEmail) && (
+        <p>
+          {t.support} : {tel && <a href={`tel:${tel}`}>{store.supportPhone}</a>}
+          {tel && store.supportEmail && ' · '}
+          {store.supportEmail && <a href={`mailto:${store.supportEmail}`}>{store.supportEmail}</a>}
+        </p>
+      )
+    }
+    <p class="legal">{t.meta}</p>
+    <p class="legal">© {new Date().getFullYear()} {store.name}. {t.rights}</p>
+    {
+      showBranding && (
+        <a class="made-with" href={brandingUrl} target="_blank" rel="noopener" title={t.madeWithTitle}>
+          <span class="made-with-mark" aria-hidden="true">Z</span>
+          <span>
+            {t.madeWith} <strong>Zuri</strong>
+          </span>
+        </a>
+      )
+    }
+  </div>
+</footer>

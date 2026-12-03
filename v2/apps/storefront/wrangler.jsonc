@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zuri-storefront",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-01",
+  "assets": { "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": {
+    // Serveur qui fait tourner apps/api (même valeur que pour apps/edge).
+    "API_ORIGIN": "https://api-origin.zurisell.store",
+    // Domaine « plateforme » : /:slug, /:slug/p/:id, /:slug/order/:token.
+    "PLATFORM_HOST": "zurisell.store",
+    // Sous-domaines boutiques : <sous-domaine>.BASE_DOMAIN (même valeur que BASE_DOMAIN côté API).
+    "BASE_DOMAIN": "zurisell.store",
+    // Dashboard autorisé à afficher l'aperçu du formulaire (/:slug/p/:id/apercu) dans une iframe.
+    "APP_ORIGIN": "https://app.zurisell.store"
+    // Optionnel : "IMAGE_RESIZING": "cloudflare" si Image Resizing est activé sur la zone (/cdn-cgi/image).
+  }
+  // Secret partagé avec l'API : `wrangler secret put EDGE_SECRET` (même valeur que EDGE_SECRET côté API).
+  ,"routes": [
+    { "pattern": "zurisell.store", "custom_domain": true },
+    // Sous-domaines boutiques. app.zurisell.store (domaine personnalisé du Worker zuri-app) reste prioritaire,
+    // api-origin.zurisell.store n'est pas proxifié (nuage gris) donc non concerné.
+    // cdn.zurisell.store (images R2) est exclu par une route SANS Worker « cdn.zurisell.store/* » créée dans la zone :
+    // ne pas la supprimer, sinon les images renvoient la page 404 du storefront.
+    { "pattern": "*.zurisell.store/*", "zone_name": "zurisell.store" }
+  ]
+  // Domaines personnalisés des vendeurs : Cloudflare for SaaS (custom hostnames) pointant vers ce Worker.
+  // Environnement de dev (branche dev) : `wrangler deploy --env dev` → zurisell.dev et *.zurisell.dev.
+  ,"env": {
+    "dev": {
+      "name": "zuri-storefront-dev",
+      "vars": {
+        "API_ORIGIN": "https://api-origin.zurisell.dev",
+        "PLATFORM_HOST": "zurisell.dev",
+        "BASE_DOMAIN": "zurisell.dev",
+        "APP_ORIGIN": "https://app.zurisell.dev"
+      },
+      "routes": [
+        { "pattern": "zurisell.dev", "custom_domain": true },
+        { "pattern": "*.zurisell.dev/*", "zone_name": "zurisell.dev" }
+      ]
+    }
+  }
+}

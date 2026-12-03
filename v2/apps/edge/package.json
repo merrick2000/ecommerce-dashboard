@@ -1,0 +1,17 @@
+{
+  "name": "@zuri/edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "bun run --cwd ../dashboard build && wrangler deploy",
+    "deploy:dev": "bun run --cwd ../dashboard build && wrangler deploy --env dev",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261116.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.163.0"
+  }
+}
