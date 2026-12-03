@@ -312,7 +312,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className={cx('space-y-0.5 border-t border-line py-2', collapsed ? 'px-2' : 'px-3')}>
-          <NavLink to="/referrals" title={collapsed ? t('Parrainage', 'Referrals') : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
+          <NavLink to={`${base}/referrals`} title={collapsed ? t('Parrainage', 'Referrals') : undefined} className={cx('flex items-center gap-3 rounded-lg py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center' : 'px-3')}>
             <Gift className="size-[18px] shrink-0" aria-hidden />
             {collapsed ? <span className="sr-only">{t('Parrainage', 'Referrals')}</span> : t('Parrainage', 'Referrals')}
           </NavLink>
@@ -326,7 +326,7 @@ export function AppShell() {
         <div className="border-t border-line p-3">
           <div className={cx('flex items-center gap-2', collapsed && 'flex-col')}>
             {me && (
-              <NavLink to="/account" title={t('Mon compte', 'My account')} className={cx('flex min-w-0 items-center gap-2.5 rounded-lg p-1.5 hover:bg-surface-2', !collapsed && 'flex-1')}>
+              <NavLink to={`${base}/account`} title={t('Mon compte', 'My account')} className={cx('flex min-w-0 items-center gap-2.5 rounded-lg p-1.5 hover:bg-surface-2', !collapsed && 'flex-1')}>
                 <UserAvatar me={me} size="sm" />
                 {!collapsed && (
                   <span className="min-w-0 flex-1">
@@ -418,11 +418,11 @@ export function AppShell() {
             </Fragment>
           ))}
           <p className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{t('Compte', 'Account')}</p>
-          <NavLink to="/account" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
+          <NavLink to={`${base}/account`} className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <UserRound className="size-5 text-muted" aria-hidden />
             {t('Mon compte', 'My account')}
           </NavLink>
-          <NavLink to="/referrals" className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
+          <NavLink to={`${base}/referrals`} className="flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium hover:bg-surface-2">
             <Gift className="size-5 text-muted" aria-hidden />
             {t('Parrainage', 'Referrals')}
           </NavLink>
@@ -452,7 +452,7 @@ export function AppShell() {
         </div>
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
           {me && (
-            <NavLink to="/account" className="flex min-w-0 items-center gap-3 rounded-lg p-1 hover:bg-surface-2">
+            <NavLink to={`${base}/account`} className="flex min-w-0 items-center gap-3 rounded-lg p-1 hover:bg-surface-2">
               <UserAvatar me={me} />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{me.name}</span>

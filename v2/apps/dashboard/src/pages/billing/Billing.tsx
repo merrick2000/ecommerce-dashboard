@@ -229,7 +229,7 @@ function ReturnCheck() {
       toast.success(t('Paiement reçu : ta formule est activée', 'Payment received: your plan is activated'))
       void qc.invalidateQueries({ queryKey: meKey })
       void qc.invalidateQueries({ queryKey: ['billing'] })
-      window.history.replaceState(null, '', '/billing')
+      window.history.replaceState(null, '', window.location.pathname)
     }
   }, [poll.data?.status]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!id || poll.data?.status === 'paid' || poll.data?.status === 'failed') return null

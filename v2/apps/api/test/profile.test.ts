@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
 import { users } from '../src/db/schema'
@@ -22,6 +22,34 @@ describe('profil', () => {
     const r = await c.patch('/api/auth/me', { name: 'Awa Koné', phone: '+229 01 23 45 67', country: 'bj' })
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({ name: 'Awa Koné', phone: '+229 01 23 45 67', country: 'BJ', googleLinked: false, avatarUrl: null })
+  })
+
+  test('email par code : rien ne change avant le bon code, 5 essais au plus, puis adresse remplacée', async () => {
+    const u = await account('otp-1@test.dev')
+    const c = new Client()
+    await c.post('/api/auth/login', { email: 'otp-1@test.dev', password: 'motdepasse-solide' })
+    expect((await c.post('/api/auth/me/email/code', { email: 'otp-neuf@test.dev', password: 'mauvais' })).status).toBe(400)
+    const rnd = spyOn(crypto, 'getRandomValues').mockImplementation(((a: Uint32Array) => (a[0] = 4_123_456, a)) as never)
+    const sent = await c.post('/api/auth/me/email/code', { email: 'otp-neuf@test.dev', password: 'motdepasse-solide' })
+    rnd.mockRestore()
+    expect(sent.status).toBe(200)
+    const ticket = (sent.body as { ticket: string }).ticket
+    expect((await db.select().from(users).where(eq(users.id, u.id)))[0]!.email).toBe('otp-1@test.dev')
+    expect((await c.post('/api/auth/me/email/verify', { ticket, code: '000000' })).status).toBe(400)
+    // Un autre compte ne peut pas utiliser le ticket.
+    await account('otp-2@test.dev')
+    const other = new Client()
+    await other.post('/api/auth/login', { email: 'otp-2@test.dev', password: 'motdepasse-solide' })
+    expect((await other.post('/api/auth/me/email/verify', { ticket, code: '123456' })).status).toBe(400)
+    const ok = await c.post('/api/auth/me/email/verify', { ticket, code: '123456' })
+    expect(ok.body).toMatchObject({ ok: true, email: 'otp-neuf@test.dev' })
+    // Ticket bloqué après 5 erreurs.
+    const rnd2 = spyOn(crypto, 'getRandomValues').mockImplementation(((a: Uint32Array) => (a[0] = 999_999, a)) as never)
+    const t2 = ((await c.post('/api/auth/me/email/code', { email: 'otp-encore@test.dev', password: 'motdepasse-solide' })).body as { ticket: string }).ticket
+    rnd2.mockRestore()
+    for (let i = 0; i < 5; i++) await c.post('/api/auth/me/email/verify', { ticket: t2, code: '111111' })
+    const locked = await c.post('/api/auth/me/email/verify', { ticket: t2, code: '999999' })
+    expect((locked.body as { code?: string }).code).toBe('email_otp_locked')
   })
 
   test('email : mot de passe exigé, rien ne change avant le lien, puis confirmation', async () => {

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject, Navigate } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
-import { FullPageSpinner, HomeRedirect, NotFound, RequireAuth, RouteError, UpdatingNotice } from '@/components/layout/Guards'
+import { FullPageSpinner, HomeRedirect, InStore, NotFound, RequireAuth, RouteError, UpdatingNotice } from '@/components/layout/Guards'
 import { isStaleChunkError, reloadForNewVersion } from '@/lib/newVersion'
 
 /** Route chargée à la demande : chaque écran est un chunk séparé. */
@@ -38,9 +38,9 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomeRedirect /> },
           { path: 'onboarding', lazy: page(() => import('@/pages/Onboarding')) },
-          { path: 'billing', lazy: page(() => import('@/pages/billing/Billing')) },
-          { path: 'referrals', lazy: page(() => import('@/pages/Referrals')) },
-          { path: 'account', lazy: page(() => import('@/pages/Account')) },
+          { path: 'billing', element: <InStore sub="billing" />, children: [{ index: true, lazy: page(() => import('@/pages/billing/Billing')) }] },
+          { path: 'referrals', element: <InStore sub="referrals" />, children: [{ index: true, lazy: page(() => import('@/pages/Referrals')) }] },
+          { path: 'account', element: <InStore sub="account" />, children: [{ index: true, lazy: page(() => import('@/pages/Account')) }] },
           {
             path: 'admin',
             lazy: page(() => import('@/pages/admin/AdminShell')),
@@ -95,6 +95,8 @@ export const router = createBrowserRouter([
               { path: 'sales-page', lazy: page(() => import('@/pages/settings/SalesPage')) },
               { path: 'expenses', lazy: page(() => import('@/pages/Expenses')) },
               { path: 'billing', lazy: page(() => import('@/pages/billing/Billing')) },
+              { path: 'account', lazy: page(() => import('@/pages/Account')) },
+              { path: 'referrals', lazy: page(() => import('@/pages/Referrals')) },
               { path: '*', element: <NotFound /> },
             ] },
             ],

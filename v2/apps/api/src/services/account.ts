@@ -13,7 +13,7 @@ import { HttpError } from '../lib/errors'
 import { env, isProd } from '../lib/env'
 import { clientIp } from '../lib/rate-limit'
 import { enqueue } from '../jobs/queue'
-import { emailChangeConfirmEmail, emailChangedEmail, newLoginEmail, passwordChangedEmail, passwordResetEmail, welcomeEmail } from './emails'
+import { emailChangeCodeEmail, emailChangeConfirmEmail, emailChangedEmail, newLoginEmail, passwordChangedEmail, passwordResetEmail, welcomeEmail } from './emails'
 import { langOf } from './onboarding'
 import { sendEmail } from './notify'
 
@@ -97,6 +97,50 @@ export async function sendPasswordReset(user: User): Promise<void> {
 const EMAIL_CHANGE_TTL_H = 24
 interface EmailChangeToken { u: number; from: string; to: string; x: number }
 
+/** Langue des emails de compte : celle du tableau de bord, sinon celle de l'inscription. */
+export const accountLang = (user: User) => langOf(user.signupSource as never, null, user.uiLocale)
+
+// Code à 6 chiffres envoyé à la nouvelle adresse : valable 15 minutes, 5 essais au plus.
+const EMAIL_OTP_TTL_MIN = 15
+const EMAIL_OTP_TRIES = 5
+interface EmailOtpTicket { u: number; from: string; to: string; h: string; x: number }
+const otpFails = new Map<string, number>()
+const otpHash = (code: string, t: { u: number; to: string }) => sha256(`${t.u}:${t.to}:${code}`)
+
+/** Envoie le code à la nouvelle adresse ; renvoie un ticket chiffré que la page garde jusqu'à la saisie du code. */
+export async function startEmailChange(user: User, newEmail: string): Promise<string> {
+  if (newEmail === user.email) throw new HttpError(400, 'C’est déjà votre adresse actuelle.', 'same_email')
+  if (await emailTaken(newEmail, user.id)) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email_taken')
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, '0')
+  const ticket = encryptJson({ u: user.id, from: user.email, to: newEmail, h: otpHash(code, { u: user.id, to: newEmail }), x: Date.now() + EMAIL_OTP_TTL_MIN * 60_000 } satisfies EmailOtpTicket)
+  const mail = emailChangeCodeEmail({ name: user.name, newEmail, code, minutes: EMAIL_OTP_TTL_MIN, lang: accountLang(user) })
+  await sendEmail(newEmail, mail.subject, mail.html, ACCOUNT_MAIL)
+  return ticket
+}
+
+/** Vérifie le code saisi puis remplace l'adresse (l'ancienne est prévenue). */
+export async function verifyEmailChange(user: User, ticket: string, code: string): Promise<User> {
+  let t: EmailOtpTicket
+  try {
+    t = decryptJson<EmailOtpTicket>(ticket, null as never)
+  } catch {
+    throw new HttpError(400, 'Demande introuvable : renvoyez un code.', 'email_otp_invalid')
+  }
+  if (!t || t.u !== user.id || typeof t.h !== 'string') throw new HttpError(400, 'Demande introuvable : renvoyez un code.', 'email_otp_invalid')
+  if (t.x < Date.now()) throw new HttpError(400, 'Ce code a expiré : renvoyez-en un nouveau.', 'email_otp_expired')
+  if (user.email !== t.from) throw new HttpError(400, 'L’adresse du compte a changé entre-temps : refaites la demande.', 'email_otp_invalid')
+  const key = sha256(ticket)
+  const fails = otpFails.get(key) ?? 0
+  if (fails >= EMAIL_OTP_TRIES) throw new HttpError(400, 'Trop d’essais : renvoyez un nouveau code.', 'email_otp_locked')
+  if (otpHash(code.trim(), t) !== t.h) {
+    otpFails.set(key, fails + 1)
+    if (otpFails.size > 10_000) otpFails.clear()
+    throw new HttpError(400, 'Code incorrect.', 'email_otp_wrong')
+  }
+  otpFails.delete(key)
+  return changeEmail(user, t.to, false)
+}
+
 export async function emailTaken(email: string, exceptUserId?: number) {
   const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1)
   return Boolean(row && row.id !== exceptUserId)
@@ -134,7 +178,7 @@ export async function changeEmail(user: User, newEmail: string, byAdmin: boolean
   if (await emailTaken(newEmail, user.id)) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email_taken')
   const [updated] = await db.update(users).set({ email: newEmail, updatedAt: new Date() }).where(eq(users.id, user.id)).returning()
   if (!updated) throw new HttpError(404, 'Compte introuvable', 'not_found')
-  const mail = emailChangedEmail({ name: user.name, newEmail, when: formatWhen(new Date(), user.country), forgotUrl: `${env.APP_URL}/forgot-password`, byAdmin })
+  const mail = emailChangedEmail({ name: user.name, newEmail, when: formatWhen(new Date(), user.country), forgotUrl: `${env.APP_URL}/forgot-password`, byAdmin, lang: accountLang(user) })
   void sendEmail(user.email, mail.subject, mail.html, ACCOUNT_MAIL).catch((err) => console.error('[email-changed]', err))
   return updated
 }

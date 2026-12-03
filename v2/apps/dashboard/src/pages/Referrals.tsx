@@ -4,7 +4,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Copy, Gift, MessageCircle, Share2, Store, UserPlus, Wallet } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { Logo } from '@/components/layout/Guards'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, buttonClass, Card, ErrorState, Skeleton } from '@/components/ui'
@@ -39,17 +39,22 @@ export default function Referrals() {
     else await copy(message, t('Message copié', 'Message copied'))
   }
 
+  const embedded = Boolean(useParams().storeId)
   return (
-    <div className="min-h-dvh bg-bg">
-      <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-6">
-        <Logo />
-        {last && (
-          <Link to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
-            <ArrowLeft className="size-4" /> {t('Retour à ma boutique', 'Back to my store')}
-          </Link>
-        )}
-      </header>
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
+    <div className={embedded ? '' : 'min-h-dvh bg-bg'}>
+      {!embedded && (
+        <>
+          <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-6">
+            <Logo />
+            {last && (
+              <Link to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
+                <ArrowLeft className="size-4" /> {t('Retour à ma boutique', 'Back to my store')}
+              </Link>
+            )}
+          </header>
+        </>
+      )}
+      <main className={embedded ? 'mx-auto max-w-4xl space-y-5' : 'mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6'}>
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <Gift className="size-6 text-accent" /> {t('Parrainage', 'Referrals')}

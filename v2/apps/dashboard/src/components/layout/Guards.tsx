@@ -51,6 +51,20 @@ export function HomeRedirect() {
   return <Navigate to={`/stores/${target.id}`} replace />
 }
 
+/**
+ * Pages du compte (Mon compte, Abonnement, Parrainage) : ouvertes dans l'espace de la boutique pour garder le menu.
+ * Sans boutique, la page s'affiche seule.
+ */
+export function InStore({ sub }: { sub: string }) {
+  const { data: me } = useMe()
+  const location = useLocation()
+  if (!me) return null
+  if (!me.stores.length) return <Outlet />
+  const last = readLocal(LAST_STORE_KEY)
+  const target = me.stores.find((s) => s.id === last) ?? me.stores[0]!
+  return <Navigate to={`/stores/${target.id}/${sub}${location.search}${location.hash}`} replace />
+}
+
 export function NotFound() {
   return (
     <div className="flex min-h-[60dvh] flex-col items-center justify-center px-6 text-center">

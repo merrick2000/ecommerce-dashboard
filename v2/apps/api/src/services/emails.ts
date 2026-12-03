@@ -159,7 +159,46 @@ ${small('Vous n’êtes pas à l’origine de cette demande ? Ignorez cet email,
   }
 }
 
-export function emailChangedEmail(p: { name: string; newEmail: string; when: string; forgotUrl: string; byAdmin?: boolean }) {
+/** Code à 6 chiffres pour confirmer une nouvelle adresse email, dans la langue du compte. */
+export function emailChangeCodeEmail(p: { name: string; newEmail: string; code: string; minutes: number; lang: 'fr' | 'en' }) {
+  const en = p.lang === 'en'
+  const codeBox = `<p style="margin:20px 0;text-align:center"><span style="display:inline-block;padding:14px 22px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:8px;color:#1c1917">${escapeHtml(p.code)}</span></p>`
+  return {
+    subject: en ? `${p.code} is your Zuri confirmation code` : `${p.code} est votre code de confirmation Zuri`,
+    html: layout(
+      'Zuri',
+      en
+        ? `<p>Hi ${firstName(p.name)},</p>
+<p>You asked to use <strong>${escapeHtml(p.newEmail)}</strong> to sign in to Zuri. Enter this code on your account page to confirm:</p>
+${codeBox}
+<p>This code is valid for <strong>${p.minutes} minutes</strong>. Until you confirm, your current address stays active.</p>
+${small('Did not ask for this? Ignore this email, nothing will change.')}`
+        : `<p>Bonjour ${firstName(p.name)},</p>
+<p>Vous avez demandé à utiliser <strong>${escapeHtml(p.newEmail)}</strong> pour vous connecter à Zuri. Saisissez ce code sur la page Mon compte pour confirmer :</p>
+${codeBox}
+<p>Ce code est valable <strong>${p.minutes} minutes</strong>. Tant qu’il n’est pas confirmé, votre adresse actuelle reste active.</p>
+${small('Vous n’êtes pas à l’origine de cette demande ? Ignorez cet email, rien ne changera.')}`,
+      '#f59e0b',
+      p.lang,
+    ),
+  }
+}
+
+export function emailChangedEmail(p: { name: string; newEmail: string; when: string; forgotUrl: string; byAdmin?: boolean; lang?: 'fr' | 'en' }) {
+  if (p.lang === 'en')
+    return {
+      subject: 'The email address of your Zuri account has changed',
+      html: layout(
+        'Zuri',
+        `<p>Hi ${firstName(p.name)},</p>
+<p>${p.byAdmin ? 'At your request, the Zuri team replaced' : 'You replaced'} the email address of your Zuri account. You now sign in with <strong>${escapeHtml(p.newEmail)}</strong>.</p>
+${detailRows([['Date', p.when]])}
+<p><strong>Was this not you?</strong> Reply to this email or contact us right away.</p>
+${button(p.forgotUrl, 'Secure my account', '#dc2626')}`,
+        '#f59e0b',
+        'en',
+      ),
+    }
   return {
     subject: 'L’adresse email de votre compte Zuri a changé',
     html: layout(

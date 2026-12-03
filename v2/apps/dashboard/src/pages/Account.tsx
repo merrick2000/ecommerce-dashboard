@@ -1,8 +1,8 @@
 import { emailChangeSchema, passwordChangeSchema, profileUpdateSchema, type Me } from '@zuri/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Camera, CheckCircle2, KeyRound, Mail, Trash2, UserRound } from 'lucide-react'
+import { ArrowLeft, Camera, CheckCircle2, KeyRound, Mail, Pencil, Trash2, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { Badge, Button, Card, Input, Select, Skeleton } from '@/components/ui'
 import { Logo } from '@/components/layout/Guards'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -17,18 +17,23 @@ import { LAST_STORE_KEY, readLocal } from '@/lib/storage'
 export default function Account() {
   const { data: me } = useMe()
   const last = readLocal(LAST_STORE_KEY) ?? me?.stores[0]?.id
+  const embedded = Boolean(useParams().storeId)
   return (
-    <div className="min-h-dvh bg-bg">
-      <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-6">
-        <Logo />
-        {last && (
-          <Link to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
-            <ArrowLeft className="size-4" /> <span className="hidden sm:inline">{t('Retour à ma boutique', 'Back to my store')}</span>
-            <span className="sm:hidden">{t('Retour', 'Back')}</span>
-          </Link>
-        )}
-      </header>
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+    <div className={embedded ? '' : 'min-h-dvh bg-bg'}>
+      {!embedded && (
+        <>
+          <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4 sm:px-6">
+            <Logo />
+            {last && (
+              <Link to={`/stores/${last}`} className="flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
+                <ArrowLeft className="size-4" /> <span className="hidden sm:inline">{t('Retour à ma boutique', 'Back to my store')}</span>
+                <span className="sm:hidden">{t('Retour', 'Back')}</span>
+              </Link>
+            )}
+          </header>
+        </>
+      )}
+      <main className={embedded ? 'mx-auto max-w-3xl space-y-5' : 'mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8'}>
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <UserRound className="size-6 text-accent" /> {t('Mon compte', 'My account')}
@@ -146,56 +151,128 @@ function ProfileCard({ me }: { me: Me }) {
 
 function EmailCard({ me }: { me: Me }) {
   const toast = useToast()
+  const qc = useQueryClient()
+  const [step, setStep] = useState<'view' | 'edit' | 'code'>('view')
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState<Errors>({})
-  const [sentTo, setSentTo] = useState<string | null>(null)
-  const send = useMutation({ mutationFn: (body: unknown) => api.post<{ email: string }>('/auth/me/email', body) })
+  const [pending, setPending] = useState<{ email: string; ticket: string } | null>(null)
+  const [code, setCode] = useState('')
+  const send = useMutation({ mutationFn: (body: unknown) => api.post<{ email: string; ticket: string }>('/auth/me/email/code', body) })
+  const verify = useMutation({ mutationFn: (body: unknown) => api.post<{ email: string }>('/auth/me/email/verify', body) })
   const needsPassword = !me.googleLinked
+  const cancel = () => (setStep('view'), setForm({ email: '', password: '' }), setErrors({}), setPending(null), setCode(''))
+  const sendCode = (body: { email: string; password?: string }) =>
+    send.mutate(body, {
+      onSuccess: (x) => (setPending({ email: x.email, ticket: x.ticket }), setCode(''), setErrors({}), setStep('code')),
+      onError: (err) => {
+        const c = (err as { code?: string }).code
+        if (c === 'bad_password') setErrors({ password: t('Mot de passe incorrect', 'Wrong password') })
+        else if (c === 'email_taken' || c === 'same_email') setErrors({ email: (err as Error).message })
+        else setErrors(serverErrors(err) ?? (toast.error(err), {}))
+      },
+    })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const r = validate(emailChangeSchema, { email: form.email, password: form.password || undefined })
     if (r.errors) return setErrors(r.errors)
     if (needsPassword && !form.password) return setErrors({ password: t('Entrez votre mot de passe actuel', 'Enter your current password') })
     setErrors({})
-    send.mutate(r.data, {
-      onSuccess: (x) => (setSentTo(x.email), setForm({ email: '', password: '' })),
-      onError: (err) => {
-        const code = (err as { code?: string }).code
-        if (code === 'bad_password') setErrors({ password: t('Mot de passe incorrect', 'Wrong password') })
-        else if (code === 'email_taken' || code === 'same_email') setErrors({ email: (err as Error).message })
-        else setErrors(serverErrors(err) ?? (toast.error(err), {}))
+    sendCode(r.data)
+  }
+  const confirm = (e: FormEvent) => {
+    e.preventDefault()
+    if (!/^\d{6}$/.test(code.trim())) return setErrors({ code: t('Entrez les 6 chiffres reçus', 'Enter the 6 digits you received') })
+    verify.mutate(
+      { ticket: pending!.ticket, code: code.trim() },
+      {
+        onSuccess: (x) => {
+          void qc.invalidateQueries({ queryKey: meKey })
+          toast.success(t(`Adresse mise à jour : ${x.email}`, `Address updated: ${x.email}`))
+          cancel()
+        },
+        onError: (err) => {
+          const c = (err as { code?: string }).code
+          if (c === 'email_otp_wrong') setErrors({ code: t('Code incorrect, vérifiez les 6 chiffres', 'Wrong code, check the 6 digits') })
+          else if (c === 'email_otp_expired' || c === 'email_otp_locked' || c === 'email_otp_invalid') setErrors({ code: (err as Error).message })
+          else setErrors(serverErrors(err) ?? (toast.error(err), {}))
+        },
       },
-    })
+    )
   }
   return (
     <Card title={t('Adresse email', 'Email address')} description={t('C’est l’adresse avec laquelle vous vous connectez et où vous recevez les emails de Zuri.', 'This is the address you sign in with and where Zuri emails you.')}>
-      <div className="mb-4 flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5">
+      <div className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5">
         <Mail className="size-4 shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{me.email}</span>
-        <Badge tone="green">{t('Actuelle', 'Current')}</Badge>
+        {step === 'view' ? (
+          <button
+            type="button"
+            onClick={() => setStep('edit')}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-accent hover:text-accent"
+            aria-label={t('Modifier l’adresse email', 'Edit the email address')}
+          >
+            <Pencil className="size-3.5" /> <span className="hidden sm:inline">{t('Modifier', 'Edit')}</span>
+          </button>
+        ) : (
+          <Badge tone="green">{t('Actuelle', 'Current')}</Badge>
+        )}
       </div>
-      {sentTo ? (
-        <div className="flex gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
-          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
-          <div>
-            <p className="font-medium">{t(`Lien envoyé à ${sentTo}`, `Link sent to ${sentTo}`)}</p>
-            <p className="mt-0.5 text-muted">{t('Ouvrez cet email et cliquez sur le bouton pour confirmer. Votre adresse actuelle reste active jusque-là (lien valable 24 heures).', 'Open that email and click the button to confirm. Your current address stays active until then (link valid for 24 hours).')}</p>
-            <button type="button" onClick={() => setSentTo(null)} className="mt-2 text-[13px] font-medium text-accent hover:underline">
-              {t('Utiliser une autre adresse', 'Use another address')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <form onSubmit={submit} className="space-y-4">
+
+      {step === 'edit' && (
+        <form onSubmit={submit} className="mt-4 space-y-4">
           <div className={needsPassword ? 'grid gap-4 sm:grid-cols-2' : ''}>
-            <Input label={t('Nouvelle adresse email', 'New email address')} type="email" autoComplete="email" inputMode="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={errors.email} />
+            <Input label={t('Nouvelle adresse email', 'New email address')} type="email" autoComplete="email" inputMode="email" autoFocus value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={errors.email} />
             {needsPassword && <Input label={t('Mot de passe actuel', 'Current password')} type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} />}
           </div>
-          <p className="text-[13px] text-muted">{t('Un lien de confirmation part vers la nouvelle adresse. Rien ne change tant que vous n’avez pas cliqué dessus.', 'A confirmation link is sent to the new address. Nothing changes until you click it.')}</p>
-          <div className="flex justify-end">
-            <Button type="submit" variant="primary" loading={send.isPending} disabled={!form.email} className="w-full sm:w-auto">
-              {t('Changer d’adresse', 'Change address')}
+          <p className="text-[13px] text-muted">{t('Vous allez recevoir un code à 6 chiffres sur la nouvelle adresse. Votre adresse change seulement après avoir saisi ce code.', 'You will get a 6-digit code at the new address. Your address only changes once you enter that code.')}</p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" onClick={cancel}>
+              {t('Annuler', 'Cancel')}
             </Button>
+            <Button type="submit" variant="primary" loading={send.isPending} disabled={!form.email}>
+              {t('Recevoir le code', 'Get the code')}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {step === 'code' && pending && (
+        <form onSubmit={confirm} className="mt-4 space-y-4">
+          <div className="flex gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+            <p>
+              {t('Code envoyé à', 'Code sent to')} <strong className="break-all">{pending.email}</strong>. {t('Il est valable 15 minutes. Pensez à regarder dans les spams.', 'It is valid for 15 minutes. Check your spam folder too.')}
+            </p>
+          </div>
+          <Input
+            label={t('Code reçu par email', 'Code received by email')}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            placeholder="123456"
+            maxLength={6}
+            className="text-center font-mono text-xl tracking-[0.5em]"
+            error={errors.code}
+          />
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+              <button type="button" onClick={() => sendCode({ email: pending.email, password: form.password || undefined })} disabled={send.isPending} className="font-medium text-accent hover:underline disabled:opacity-50">
+                {t('Renvoyer le code', 'Resend the code')}
+              </button>
+              <button type="button" onClick={() => (setStep('edit'), setErrors({}))} className="font-medium text-muted hover:text-fg">
+                {t('Changer d’adresse', 'Use another address')}
+              </button>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button type="button" variant="ghost" onClick={cancel}>
+                {t('Annuler', 'Cancel')}
+              </Button>
+              <Button type="submit" variant="primary" loading={verify.isPending} disabled={code.length !== 6}>
+                {t('Confirmer', 'Confirm')}
+              </Button>
+            </div>
           </div>
         </form>
       )}

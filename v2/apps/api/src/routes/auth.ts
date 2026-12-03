@@ -17,7 +17,7 @@ import { env } from '../lib/env'
 import { googleEnabled, googleRoutes } from './google'
 import { sha256 } from '../lib/crypto'
 import { enqueue } from '../jobs/queue'
-import { confirmEmailChange, loginContext, recordLogin, requestEmailChange, sendPasswordReset } from '../services/account'
+import { confirmEmailChange, loginContext, recordLogin, requestEmailChange, sendPasswordReset, startEmailChange, verifyEmailChange } from '../services/account'
 import { acceptInvitation, previewInvitation } from '../services/team'
 import { planForUser, readSignupSource, resolveFeatures } from '../services/platform'
 import { linkReferral } from '../services/referrals'
@@ -232,6 +232,21 @@ export const authRoutes = new Hono<AppEnv>()
     }
     await requestEmailChange(user, email)
     return c.json({ ok: true, email })
+  })
+  /** Étape 1 : code à 6 chiffres envoyé à la nouvelle adresse ; la page garde le ticket chiffré. */
+  .post('/me/email/code', requireAuth, rateLimit({ key: 'email-change', limit: 6, windowSec: 3600 }), v('json', emailChangeSchema), async (c) => {
+    const user = c.get('user')
+    const { email, password } = c.req.valid('json')
+    if (!user.googleSub || password) {
+      if (!password || !(await verifyPassword(password, user.passwordHash))) throw new HttpError(400, 'Mot de passe actuel incorrect.', 'bad_password')
+    }
+    return c.json({ ok: true, email, ticket: await startEmailChange(user, email) })
+  })
+  /** Étape 2 : le code saisi confirme l'adresse, qui est remplacée tout de suite. */
+  .post('/me/email/verify', requireAuth, rateLimit({ key: 'email-otp', limit: 20, windowSec: 900 }), v('json', z.object({ ticket: z.string().min(20).max(2000), code: z.string().trim().regex(/^\d{6}$/) })), async (c) => {
+    const { ticket, code } = c.req.valid('json')
+    const user = await verifyEmailChange(c.get('user'), ticket, code)
+    return c.json({ ok: true, email: user.email })
   })
   /** Clic sur le lien reçu à la nouvelle adresse (pas besoin d'être connecté : le jeton suffit). */
   .post('/email/confirm', rateLimit({ key: 'email-confirm', limit: 20, windowSec: 900 }), v('json', z.object({ token: z.string().min(20).max(2000) })), async (c) => {
