@@ -316,7 +316,6 @@ export const invitationIdSchema = publicId(ID_PREFIXES.invitation)
 // ─── Briques réutilisables ───────────────────────────────────────────────────
 
 const money = z.coerce.number().min(0).max(1_000_000_000)
-/** Sous-domaines réservés à la plateforme (app.zurisell.store = dashboard…). */
 /** Noms interdits pour une boutique : sous-domaines techniques et pages du site Zuri (SEO, tarifs, légal…). */
 export const RESERVED_SLUGS = [
   'app', 'www', 'api', 'admin', 'dashboard', 'mail', 'email', 'static', 'cdn', 'assets', 'help', 'aide', 'support', 'blog', 'docs', 'status',
@@ -325,13 +324,30 @@ export const RESERVED_SLUGS = [
   'guides', 'guide', 'ressources', 'pays', 'outils', 'modeles', 'exemples', 'metiers', 'cas', 'temoignages', 'partenaires', 'affiliation',
   'cgu', 'cgv', 'confidentialite', 'mentions-legales', 'legal', 'contact', 'a-propos', 'about', 'presse', 'carrieres', 'sitemap', 'robots',
   'nouveautes', 'changelog', 'en', 'fr', 'countries', 'privacy', 'terms', 'tools', 'img', 'og', 'images', 'villes', 'ville', 'cities', 'vendre', 'sell', 'bonus', 'offre', 'meilleur', 'meilleure', 'meilleurs', 'best', 'abonnement', 'billing',
+  // Environnements et infrastructure (dev, prod, serveurs, messagerie, outils internes)
+  'dev', 'develop', 'development', 'prod', 'production', 'preprod', 'staging', 'stage', 'stg', 'uat', 'qa', 'test', 'tests', 'testing', 'sandbox', 'demo',
+  'preview', 'beta', 'alpha', 'canary', 'next', 'old', 'new', 'legacy', 'v1', 'v2', 'v3', 'local', 'localhost', 'internal', 'intranet', 'private', 'public',
+  'origin', 'api-origin', 'edge', 'gateway', 'proxy', 'lb', 'node', 'server', 'servers', 'host', 'cloud', 'infra', 'ops', 'devops', 'deploy', 'dokploy', 'traefik',
+  'webmail', 'mx', 'smtp', 'imap', 'pop', 'pop3', 'mail2', 'mailer', 'newsletter', 'postmaster', 'abuse', 'noreply', 'no-reply', 'bounce', 'bounces', 'autoconfig', 'autodiscover',
+  'ns', 'ns1', 'ns2', 'ns3', 'dns', 'ftp', 'sftp', 'ssh', 'vpn', 'git', 'gitlab', 'github', 'ci', 'cd', 'jenkins', 'registry', 'docker', 'db', 'database', 'postgres', 'redis', 'pgadmin',
+  'storage', 's3', 'r2', 'files', 'file', 'upload', 'uploads', 'media', 'download', 'downloads', 'backup', 'backups', 'logs', 'metrics', 'monitor', 'monitoring', 'grafana', 'sentry', 'analytics', 'stats', 'track', 'tracking', 'pixel',
+  'webhook', 'webhooks', 'callback', 'oauth', 'sso', 'account', 'accounts', 'my', 'panel', 'console', 'manage', 'backoffice', 'root', 'system', 'superadmin', 'staff', 'team',
+  'pay', 'payment', 'payments', 'checkout', 'invoice', 'invoices', 'wallet', 'secure', 'security', 'verify', 'cdn1', 'cdn2', 'socket', 'ws', 'wss', 'mcp', 'ai', 'bot',
+  'zurisell', 'zuri-shop', 'official', 'officiel',
 ]
-const slug = z
+/** Variantes bloquées en plus de la liste : dev2, staging-eu, api-v2, mail-pro, prod1… */
+const RESERVED_PREFIX = /^(dev|prod|preprod|staging|stage|test|preview|beta|sandbox|demo|api|admin|app|mail|webmail|smtp|cdn|static|origin|internal|zuri|zurisell)(-|\d|$)|^(ns|mx)\d+$/
+/** Vrai si le nom ne peut pas servir de boutique ou de sous-domaine. */
+export const isReservedSlug = (s: string) => RESERVED_SLUGS.includes(s.toLowerCase()) || RESERVED_PREFIX.test(s.toLowerCase())
+/** Format seul : sert là où une boutique existante est désignée (commandes, réglages inchangés). */
+const slugFormat = z
   .string()
   .min(2)
   .max(60)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Lettres minuscules, chiffres et tirets uniquement')
-  .refine((s) => !RESERVED_SLUGS.includes(s), 'Ce nom est réservé, choisissez-en un autre')
+export const RESERVED_SLUG_MESSAGE = 'Ce nom est réservé, choisissez-en un autre'
+/** Nouveau nom de boutique : format + noms réservés interdits. */
+const slug = slugFormat.refine((s) => !isReservedSlug(s), RESERVED_SLUG_MESSAGE)
 const phone = z.string().trim().min(6).max(25).regex(/^\+?[0-9 ]+$/, 'Numéro invalide')
 const httpUrl = z
   .string()
@@ -694,8 +710,10 @@ export const storeCreateSchema = z.object({
   country: z.string().length(2).toUpperCase().default('BJ'),
 })
 
+/** Réglages : le serveur refuse un nom réservé seulement s'il change (une ancienne boutique garde le sien). */
 export const storeUpdateSchema = storeCreateSchema.omit({ kind: true }).partial().extend({
-  subdomain: slug.nullable().optional(),
+  slug: slugFormat.optional(),
+  subdomain: slugFormat.nullable().optional(),
   /** Domaine personnalisé tel que saisi (« https://www.maboutique.com/ » accepté) : nettoyé et contrôlé par le serveur. */
   customDomain: z.string().trim().max(300).nullable().optional(),
   /** Retirer la mention « Boutique créée avec Zuri » (formule Pro ou Business). */
@@ -995,7 +1013,7 @@ const attributionSchema = z.object({
 /** Commande passée depuis le storefront (public). */
 export const publicOrderCreateSchema = z
   .object({
-    storeSlug: slug,
+    storeSlug: slugFormat,
     productId: productIdSchema,
     variantId: z.coerce.number().int().positive().nullable().optional(),
     offerId: z.string().max(40).nullable().optional(),

@@ -41,9 +41,28 @@ export function buildFrom(mailFrom: string, fromName?: string | null, localPart?
 /** Expéditeur des emails de Zuri aux vendeurs (relances, campagnes, reçus d'abonnement, accompagnement) : pas commandes@. */
 export const ZURI_FROM = { fromName: 'Zuri', localPart: 'info' } as const
 
+/** Environnement de test (zurisell.dev) : reconnu à l'adresse de l'application, sans réglage en plus. */
+export const IS_DEV_ENV = (() => {
+  try {
+    return /(^|\.)zurisell\.dev$/.test(new URL(env.APP_URL).hostname)
+  } catch {
+    return false
+  }
+})()
+
+const DEV_BANNER = '<div style="background:#7c3aed;color:#fff;font:700 13px/1.4 -apple-system,Segoe UI,Roboto,Arial,sans-serif;text-align:center;padding:10px 12px;letter-spacing:.3px">ENVIRONNEMENT DE TEST (DEV) · cet email ne vient pas de la prod</div>'
+
+/** En dev, chaque email est marqué : « [DEV] » dans l'objet, « DEV » dans l'expéditeur, bandeau violet en haut. */
+export function devMark(m: { subject: string; html: string; fromName?: string | null }, dev = IS_DEV_ENV) {
+  if (!dev) return { subject: m.subject, html: m.html, fromName: m.fromName ?? undefined }
+  const html = /<body[^>]*>/i.test(m.html) ? m.html.replace(/<body[^>]*>/i, (b) => b + DEV_BANNER) : DEV_BANNER + m.html
+  return { subject: m.subject.startsWith('[DEV]') ? m.subject : `[DEV] ${m.subject}`, html, fromName: `${m.fromName || 'Zuri'} DEV` }
+}
+
 /** Renvoie false si Resend refuse l'envoi (adresse invalide…), true sinon. */
-export async function sendEmail(to: string, subject: string, html: string, opts: EmailOptions = {}): Promise<boolean> {
-  const from = buildFrom(env.MAIL_FROM, opts.fromName, opts.localPart)
+export async function sendEmail(to: string, subject0: string, html0: string, opts: EmailOptions = {}): Promise<boolean> {
+  const { subject, html, fromName } = devMark({ subject: subject0, html: html0, fromName: opts.fromName })
+  const from = buildFrom(env.MAIL_FROM, fromName, opts.localPart)
   if (!env.RESEND_API_KEY) {
     console.info(`[mail:dev] ${from} → ${to} | ${subject}`)
     return true
