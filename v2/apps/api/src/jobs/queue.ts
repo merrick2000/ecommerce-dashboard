@@ -35,9 +35,10 @@ export interface JobPayloads {
   'activation.campaign': Record<string, never>
   /** Campagne « dernier jour du Black Friday » (programmée ou immédiate). at : identifiant de la programmation. */
   'campaign.lastday': { at: string }
+  'campaign.wave': { at: string }
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'order.capi-lead', 'lead.capi', 'domains.refresh']
+export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null
