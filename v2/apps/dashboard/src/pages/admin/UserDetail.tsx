@@ -10,13 +10,14 @@ import { COUNTRIES } from '@/lib/labels'
 import { Badge, Button, Card, ErrorState, Input, Select, Skeleton, Switch } from '@/components/ui'
 import { api, ApiError } from '@/lib/api'
 import { lmap, t } from '@/lib/i18n'
+import { ManualPaymentDialog } from './ManualPaymentDialog'
 import { RetryDialog } from './RetryDialog'
 import { ago, fdate, fmt, NUDGE_LABEL, PlanBadge, StageBadge, StatusBadge, type Stage } from './shared'
 
 interface Detail {
   user: { id: number; email: string; name: string; phone: string | null; country: string | null; isPlatformAdmin: boolean; createdAt: string; lastLoginAt: string | null; disabledAt: string | null; features: Record<string, boolean> | null; signupSource: Record<string, string> | null; googleSub: string | null; avatarUrl: string | null }
   stores: { id: string; name: string; slug: string; status: string; role: string; createdAt: string }[]
-  payments: { id: number; plan: string; months: number; amount: number; status: string; provider: string; error?: string | null; createdAt: string }[]
+  payments: { id: number; plan: string; months: number; amount: number; status: string; provider: string; error?: string | null; createdAt: string; method: string | null; note: string | null; proofKey: string | null }[]
   subscription: { plan: PlanId; currentPeriodEnd: string; source: string; note: string | null } | null
   plan: EffectivePlan
   stage: Stage
@@ -34,6 +35,7 @@ export default function AdminUserDetail() {
   const [months, setMonths] = useState('1')
   const [editing, setEditing] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  const [manual, setManual] = useState(false)
   const key = ['admin', 'user', userId]
   const { data, error, isPending, refetch } = useQuery({ queryKey: key, queryFn: () => api.get<Detail>(`/admin/users/${userId}`) })
   const done = (msg: string) => {
@@ -43,6 +45,15 @@ export default function AdminUserDetail() {
   const patch = useMutation({ mutationFn: (body: unknown) => api.patch(`/admin/users/${userId}`, body) })
   const offer = useMutation({ mutationFn: () => api.post(`/admin/users/${userId}/subscription`, { plan, months: Number(months) }) })
   const revoke = useMutation({ mutationFn: () => api.del(`/admin/users/${userId}/subscription`) })
+  const invoice = useMutation({ mutationFn: (id: number) => api.post<{ email: string }>(`/admin/billing-payments/${id}/invoice`) })
+  const openProof = (id: number) => {
+    // Fenêtre ouverte tout de suite (sinon bloquée par le navigateur), puis dirigée vers le lien signé.
+    const w = window.open('about:blank', '_blank')
+    api.get<{ url: string }>(`/admin/billing-payments/${id}/proof`).then(
+      (r) => (w ? (w.location.href = r.url) : window.open(r.url, '_blank')),
+      (e) => (w?.close(), toast.error(e)),
+    )
+  }
   const storeStatus = useMutation({ mutationFn: (v: { id: string; status: string }) => api.post(`/admin/stores/${v.id}/status`, { status: v.status }) })
 
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
@@ -137,6 +148,7 @@ export default function AdminUserDetail() {
           <Button variant="primary" loading={offer.isPending} onClick={() => offer.mutate(undefined, { onSuccess: () => done(t('Formule offerte', 'Plan given')), onError: (e) => toast.error(e) })}>
             {t('Offrir', 'Give')}
           </Button>
+          <Button onClick={() => setManual(true)}>{t('Paiement manuel', 'Manual payment')}</Button>
           {data.payments.some((p) => p.status !== 'paid') && (
             <Button onClick={() => setRetrying(true)}>
               {t('Relancer pour son abonnement', 'Remind about the subscription')}
@@ -196,12 +208,25 @@ export default function AdminUserDetail() {
             {data.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
                 <span>
-                  {p.plan} · {p.months} {t('mois', 'mo')} · {p.provider}
+                  {p.plan} · {p.months} {t('mois', 'mo')} · {p.method ?? p.provider}
                 </span>
                 <span className="tabular">{fmt(p.amount)} F</span>
                 <span className="text-muted">{fdate(p.createdAt, true)}</span>
                 <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? t('payé', 'paid') : p.status === 'failed' ? t('échoué', 'failed') : t('en attente', 'pending')}</Badge>
                 {p.status === 'failed' && p.error && <span className="w-full text-[12px] text-red-700 dark:text-red-300">{p.error}</span>}
+                {p.note && <span className="w-full text-[12px] text-muted">{p.note}</span>}
+                {p.status === 'paid' && (
+                  <span className="flex w-full flex-wrap gap-2">
+                    {p.proofKey && (
+                      <Button size="sm" variant="ghost" onClick={() => openProof(p.id)}>
+                        {t('Voir la capture', 'See screenshot')}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" loading={invoice.isPending && invoice.variables === p.id} onClick={() => invoice.mutate(p.id, { onSuccess: (r) => toast.success(t(`Facture envoyée à ${r.email}`, `Invoice sent to ${r.email}`)), onError: (e) => toast.error(e) })}>
+                      {t('Renvoyer la facture', 'Resend invoice')}
+                    </Button>
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -209,6 +234,7 @@ export default function AdminUserDetail() {
       )}
       {editing && <EditUserDialog user={u} onClose={() => setEditing(false)} onSaved={(msg) => (setEditing(false), done(msg))} />}
       {retrying && <RetryDialog user={u} onClose={() => setRetrying(false)} />}
+      {manual && <ManualPaymentDialog user={u} onClose={() => setManual(false)} onSaved={(msg) => (setManual(false), done(msg))} />}
     </div>
   )
 }

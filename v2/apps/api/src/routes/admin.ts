@@ -18,6 +18,7 @@ import { sendBillingRetry } from '../services/billing-recovery'
 import { activationReport } from '../services/activation'
 import { cancelLastDay, lastDayStatus, scheduleLastDay, sendLastDayTest } from '../services/campaigns'
 import { cancelWave, scheduleWave, sendWaveTest, waveStatus } from '../services/wave-notice'
+import { proofUrl, recordManualPayment, sendInvoice } from '../services/billing-manual'
 import { DEFAULT_CARD_CONTACT, DEFAULT_PROMO, type BillingPromo, type CardContact } from '@zuri/shared'
 import { enqueue } from '../jobs/queue'
 import { requireAuth } from '../lib/auth'
@@ -226,6 +227,33 @@ export const adminRoutes = new Hono<AppEnv>()
     const end = await extendSubscription(c.req.valid('param').id, plan as PlanId, months, 'offered', note ?? 'Offert par l’administration')
     return c.json({ currentPeriodEnd: end })
   })
+  /** Paiement reçu hors prestataire (dépôt direct, virement…) : abonnement activé, confirmation et facture au vendeur. */
+  .post('/users/:id/manual-payment', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
+    const form = await c.req.formData()
+    const str = (k: string) => {
+      const x = form.get(k)
+      return typeof x === 'string' ? x : undefined
+    }
+    const parsed = z
+      .object({
+        plan: z.enum(PLAN_IDS).refine((p) => p !== 'free', 'Formule invalide'),
+        months: z.coerce.number().int().min(1, 'Durée : 1 mois minimum').max(36, 'Durée : 36 mois maximum'),
+        amount: z.coerce.number().int().min(1, 'Montant reçu invalide').max(50_000_000),
+        listAmount: z.coerce.number().int().min(0).max(50_000_000).nullish(),
+        method: z.string().trim().min(2, 'Indiquez le moyen de paiement').max(80),
+        paidAt: z.string().datetime({ offset: true, message: 'Date de paiement invalide' }).nullish(),
+        note: z.string().trim().max(250).nullish(),
+        notify: z.enum(['true', 'false']).default('true'),
+      })
+      .safeParse({ plan: str('plan'), months: str('months'), amount: str('amount'), listAmount: str('listAmount') || null, method: str('method'), paidAt: str('paidAt') || null, note: str('note') || null, notify: str('notify') })
+    if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? 'Données invalides', 'bad_request')
+    const file = form.get('proof')
+    const d = parsed.data
+    const r = await recordManualPayment(c.get('user').id, c.req.valid('param').id, { ...d, plan: d.plan as Exclude<PlanId, 'free'>, notify: d.notify === 'true' }, file instanceof File && file.size ? file : null)
+    return c.json(r)
+  })
+  .get('/billing-payments/:id/proof', v('param', z.object({ id: z.coerce.number().int() })), async (c) => c.json({ url: await proofUrl(c.req.valid('param').id) }))
+  .post('/billing-payments/:id/invoice', v('param', z.object({ id: z.coerce.number().int() })), async (c) => c.json(await sendInvoice(c.req.valid('param').id)))
   /** Relance à la main : « vous avez essayé de payer, c'est réglé, réessayez » (avec l'offre en cours). */
   .post('/users/:id/billing-retry', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255).nullish() }).default({})), async (c) =>
   {
