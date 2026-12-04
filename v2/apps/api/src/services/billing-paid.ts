@@ -38,7 +38,7 @@ export async function onSubscriptionPaid(bp: Paid, start: Date, end: Date) {
   const en = lang === 'en'
   const plan = PLANS[bp.plan as PlanId]?.name ?? bp.plan
   const amount = formatMoney(bp.amount, bp.currency)
-  const method = (METHOD[bp.provider] ?? ['Mobile Money', 'Mobile Money'])[en ? 1 : 0]
+  const method = bp.method ?? (METHOD[bp.provider] ?? ['Mobile Money', 'Mobile Money'])[en ? 1 : 0]
   const app = env.APP_URL.replace(/\/$/, '')
   const replyTo = await getSetting<string | null>('contact.email', null)
 

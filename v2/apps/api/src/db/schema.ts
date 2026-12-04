@@ -895,6 +895,16 @@ export const billingPayments = pgTable(
     /** Raison de l'échec (message du prestataire), visible dans le super admin. */
     error: varchar('error', { length: 300 }),
     paidAt: ts('paid_at'),
+    /** Paiement manuel (hors prestataire) : moyen utilisé, ex. « Wave Sénégal (dépôt direct) ». */
+    method: varchar('method', { length: 80 }),
+    /** Raison ou commentaire interne du paiement manuel. */
+    note: varchar('note', { length: 300 }),
+    /** Capture du paiement (bucket privé). */
+    proofKey: varchar('proof_key', { length: 255 }),
+    /** Prix normal avant remise (facture). */
+    listAmount: integer('list_amount'),
+    /** Super admin qui a enregistré le paiement manuel. */
+    recordedBy: fk('recorded_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
   (t) => [index('billing_payments_user_idx').on(t.userId, t.createdAt), index('billing_payments_ref_idx').on(t.providerRef)],

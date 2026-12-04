@@ -186,7 +186,7 @@ export async function extendSubscription(userId: number, plan: PlanId, months: n
   return (await extendSubscriptionRange(userId, plan, months, source, note)).end
 }
 
-async function extendSubscriptionRange(userId: number, plan: PlanId, months: number, source: 'paid' | 'offered', note?: string) {
+export async function extendSubscriptionRange(userId: number, plan: PlanId, months: number, source: 'paid' | 'offered', note?: string) {
   const [cur] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1)
   let start = cur && cur.currentPeriodEnd > new Date() && cur.plan === plan ? cur.currentPeriodEnd : new Date()
   // Payé pendant l'offre de lancement (tout gratuit) : la période payée commence à la fin de l'offre, rien n'est perdu.
