@@ -44,6 +44,12 @@ await boss.work<JobPayloads['campaign.lastday']>('campaign.lastday', async ([job
   const r = await runLastDayCampaign(job.data.at)
   console.log(`[campagne] dernier jour : ${r.sent} email(s) envoyé(s)${r.skipped ? ` (${r.skipped})` : ''}`)
 })
+await boss.work<JobPayloads['campaign.wave']>('campaign.wave', async ([job]) => {
+  if (!job) return
+  const { runWaveCampaign } = await import('./services/wave-notice')
+  const r = await runWaveCampaign(job.data.at)
+  console.log(`[campagne] Wave Sénégal : ${r.sent} email(s) envoyé(s)${r.skipped ? ` (${r.skipped})` : ''}`)
+})
 await boss.work('onboarding.run', async () => {
   const n = await runOnboarding()
   if (n) console.log(`[onboarding] ${n} email(s) envoyé(s)`)

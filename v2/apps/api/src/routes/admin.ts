@@ -17,6 +17,7 @@ import { aiAvailable } from '../services/ai-suggest'
 import { sendBillingRetry } from '../services/billing-recovery'
 import { activationReport } from '../services/activation'
 import { cancelLastDay, lastDayStatus, scheduleLastDay, sendLastDayTest } from '../services/campaigns'
+import { cancelWave, scheduleWave, sendWaveTest, waveStatus } from '../services/wave-notice'
 import { DEFAULT_CARD_CONTACT, DEFAULT_PROMO, type BillingPromo, type CardContact } from '@zuri/shared'
 import { enqueue } from '../jobs/queue'
 import { requireAuth } from '../lib/auth'
@@ -446,6 +447,17 @@ export const adminRoutes = new Hono<AppEnv>()
   })
   .delete('/campaigns/lastday', async (c) => {
     await cancelLastDay()
+    return c.json({ ok: true })
+  })
+  /** Campagne d'information « Wave Sénégal indisponible ». */
+  .get('/campaigns/wave', async (c) => c.json(await waveStatus()))
+  .post('/campaigns/wave/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await sendWaveTest(c.get('user').id, c.req.valid('json').email)))
+  .post('/campaigns/wave/send', v('json', z.object({ at: z.string().datetime({ offset: true }).nullish() })), async (c) => {
+    const at = c.req.valid('json').at
+    return c.json(await scheduleWave(at ? new Date(at) : null))
+  })
+  .delete('/campaigns/wave', async (c) => {
+    await cancelWave()
     return c.json({ ok: true })
   })
   /** Annonces aux vendeurs : bandeau du tableau de bord, notification en option, ciblage. */

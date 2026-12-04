@@ -7,6 +7,7 @@ import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageHeader, Segmen
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { LastDayCampaign } from './LastDayCampaign'
+import { WaveCampaign } from './WaveCampaign'
 import { RetryDialog } from './RetryDialog'
 import { ago, fdate, fmt, StatBox } from './shared'
 
@@ -158,6 +159,7 @@ export default function Subscriptions() {
             <StatBox label={t('Paiements réussis', 'Successful payments')} value={data.stats.paidCount} />
             <StatBox label={t('À relancer', 'To remind')} value={<span className={data.stats.toRelaunch ? 'text-accent' : ''}>{data.stats.toRelaunch}</span>} sub={t('Paiement commencé, pas abouti', 'Started, not completed')} />
           </div>
+          <WaveCampaign />
           <LastDayCampaign />
           <Segmented
             label={t('Liste', 'List')}
