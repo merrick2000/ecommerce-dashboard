@@ -33,7 +33,8 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
       - name: Tests API
-        run: bun test
+        # Un processus par fichier, base vidée avant chacun : résultat indépendant de l'ordre des fichiers.
+        run: bun run test:isolated
         working-directory: v2/apps/api
         env:
           TEST_DATABASE_URL: postgres://sellit:sellit@localhost:5432/sellit_test

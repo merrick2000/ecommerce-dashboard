@@ -156,10 +156,13 @@ export const rootSendingOk = () => Date.now() > rootRefusedUntil
  * La réponse du correspondant revient dans la conversation (adresse de réponse signée).
  */
 export async function sendFromBox(o: { box: string; to: string; subject: string; text: string; threadId: number; quoteHtml?: string; fromName?: string }): Promise<{ ok: boolean; from: string }> {
-  const name = (o.fromName ?? 'Zuri').replace(/["<>\r\n\\]/g, '').slice(0, 60)
+  const { devMark } = await import('./notify')
+  const name = (devMark({ subject: '', html: '', fromName: o.fromName ?? 'Zuri' }).fromName ?? 'Zuri').replace(/["<>\r\n\\]/g, '').slice(0, 60)
   const sendDomain = (env.MAIL_FROM.match(/<([^>]+)>/)?.[1] ?? env.MAIL_FROM).split('@')[1]?.trim().toLowerCase() ?? MAIL_DOMAIN
   const { layout } = await import('./emails')
-  const html = layout(name, `<div style="white-space:pre-wrap">${escapeHtml(o.text)}</div>${o.quoteHtml ?? ''}`)
+  const marked = devMark({ subject: o.subject, html: layout(name, `<div style="white-space:pre-wrap">${escapeHtml(o.text)}</div>${o.quoteHtml ?? ''}`) })
+  const html = marked.html
+  const subject = marked.subject
   const replyTo = threadAddress(o.box, o.threadId)
   const attempt = async (domain: string) => {
     const from = `"${name}" <${o.box}@${domain}>`
@@ -170,7 +173,7 @@ export async function sendFromBox(o: { box: string; to: string; subject: string;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [o.to], subject: o.subject, html, text: o.text, reply_to: replyTo }),
+      body: JSON.stringify({ from, to: [o.to], subject, html, text: o.text, reply_to: replyTo }),
       signal: AbortSignal.timeout(10_000),
     })
     return { ok: res.ok, status: res.status, from, error: res.ok ? '' : await res.text() }

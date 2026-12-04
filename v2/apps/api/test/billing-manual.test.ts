@@ -12,7 +12,7 @@ describe('paiement manuel d’abonnement', () => {
     const r = await recordManualPayment(admin!.id, u!.id, { plan: 'pro', months: 12, amount: 69300, method: 'Wave Sénégal (dépôt direct)', note: 'Wave en panne', notify: true }, null)
     const [bp] = await db.select().from(billingPayments).where(eq(billingPayments.id, r.id))
     expect(bp!.status).toBe('paid')
-    expect(bp!.provider).toBe('manual')
+    expect(String(bp!.provider)).toBe('manual')
     expect(bp!.amount).toBe(69300)
     expect(bp!.method).toBe('Wave Sénégal (dépôt direct)')
     expect(bp!.recordedBy).toBe(admin!.id)
@@ -36,5 +36,17 @@ describe('paiement manuel d’abonnement', () => {
     expect(en.subject).toBe('Your Zuri invoice ZURI-7')
     expect(en.html).toContain('Discount (-30%)')
     expect(fr.html).not.toMatch(/[—–]/)
+  })
+})
+
+describe('emails du dev', () => {
+  test('marqués [DEV] dans l’objet, l’expéditeur et un bandeau ; rien en prod', async () => {
+    const { devMark } = await import('../src/services/notify')
+    const m = devMark({ subject: 'Bonjour', html: '<html><body style="x"><p>Salut</p></body></html>', fromName: 'Zuri' }, true)
+    expect(m.subject).toBe('[DEV] Bonjour')
+    expect(m.fromName).toBe('Zuri DEV')
+    expect(m.html).toContain('<body style="x"><div')
+    expect(m.html).toContain('ENVIRONNEMENT DE TEST (DEV)')
+    expect(devMark({ subject: 'Bonjour', html: '<p>x</p>' }, false)).toEqual({ subject: 'Bonjour', html: '<p>x</p>', fromName: undefined })
   })
 })

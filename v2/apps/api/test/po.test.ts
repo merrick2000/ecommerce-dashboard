@@ -172,7 +172,8 @@ describe('Payment Orchestrator', () => {
     const o = await newOrder()
     const s = (await visitor.post(`/api/v1/orders/${o.accessToken}/po-session`)).body
     expect((await owner.post(`/api/stores/${storeId}/orders/${o.id}/status`, { fulfillmentStatus: 'cancelled' })).status).toBe(200)
-    await new Promise((r) => setTimeout(r, 50))
+    // Expiration lancée en tâche de fond : on attend qu'elle aboutisse (2 s au plus).
+    for (let i = 0; i < 40 && sessions[s.sessionId].status !== 'expired'; i++) await new Promise((r) => setTimeout(r, 50))
     expect(sessions[s.sessionId].status).toBe('expired')
   })
 
