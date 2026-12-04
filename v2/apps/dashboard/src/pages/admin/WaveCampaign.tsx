@@ -58,7 +58,7 @@ export function WaveCampaign() {
           <h2 className="font-semibold">{t('Information : Wave Sénégal indisponible', 'Notice: Wave Senegal unavailable')}</h2>
           <p className="mt-0.5 text-[13px] text-muted">
             {t(
-              'Email et notification à tous les comptes actifs, dans leur langue. Les réponses arrivent sur contact@zurisell.store. Chacun ne le reçoit qu’une fois.',
+              'Email et notification à tous les comptes actifs (admins compris), dans leur langue. Les réponses arrivent sur contact@zurisell.store. Chacun ne le reçoit qu’une fois.',
               'Email and notification to every active account, in their language. Replies go to contact@zurisell.store. Each one gets it only once.',
             )}
           </p>
