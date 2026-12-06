@@ -27,6 +27,23 @@ export default function Register() {
 
   if (me) return <Navigate to="/" replace />
 
+  // Environnement de test uniquement : le compte est créé mais attend la validation d'un administrateur.
+  const pending = register.error instanceof ApiError && register.error.code === 'account_pending'
+  if (pending)
+    return (
+      <AuthLayout title={t('Compte en attente de validation', 'Account awaiting approval')}>
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-surface-2">
+            <Lock className="size-5 text-muted" />
+          </div>
+          <p className="text-sm text-muted">{t('Ton compte est bien créé. Un administrateur doit le valider avant que tu puisses te connecter.', 'Your account has been created. An administrator must approve it before you can sign in.')}</p>
+          <ButtonLink to="/login" variant="primary" className="mt-5 w-full">
+            {t('Aller à la connexion', 'Go to sign in')}
+          </ButtonLink>
+        </div>
+      </AuthLayout>
+    )
+
   const closed = register.error instanceof ApiError && register.error.code === 'registration_closed'
   if (closed)
     return (

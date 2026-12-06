@@ -42,13 +42,8 @@ export function buildFrom(mailFrom: string, fromName?: string | null, localPart?
 export const ZURI_FROM = { fromName: 'Zuri', localPart: 'info' } as const
 
 /** Environnement de test (zurisell.dev) : reconnu à l'adresse de l'application, sans réglage en plus. */
-export const IS_DEV_ENV = (() => {
-  try {
-    return /(^|\.)zurisell\.dev$/.test(new URL(env.APP_URL).hostname)
-  } catch {
-    return false
-  }
-})()
+export { IS_DEV_ENV } from '../lib/dev-env'
+import { IS_DEV_ENV } from '../lib/dev-env'
 
 const DEV_BANNER = '<div style="background:#7c3aed;color:#fff;font:700 13px/1.4 -apple-system,Segoe UI,Roboto,Arial,sans-serif;text-align:center;padding:10px 12px;letter-spacing:.3px">ENVIRONNEMENT DE TEST (DEV) · cet email ne vient pas de la prod</div>'
 

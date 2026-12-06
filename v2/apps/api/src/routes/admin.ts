@@ -32,6 +32,8 @@ import { getSetting, launchCalendar, planNow, setSetting } from '../services/pla
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
 import { sendEmail } from '../services/notify'
+import { devGate } from '../lib/dev-env'
+import { sendApprovedEmail } from '../services/dev-approval'
 import { resetFirecrawlKeyCache } from '../services/page-fetch'
 import { platformPo, po, PoError } from '../services/po'
 import { decrypt, decryptJson, encrypt, encryptJson } from '../lib/crypto'
@@ -217,8 +219,11 @@ export const adminRoutes = new Hono<AppEnv>()
         } else await changeEmail(target, body.email, true)
       }
     }
+    const [before] = body.disabled === false ? await db.select().from(users).where(eq(users.id, id)).limit(1) : []
     if (Object.keys(patch).length) await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, id))
     if (body.disabled) await db.delete(sessions).where(eq(sessions.userId, id))
+    // Dev : réactiver un compte en attente, c'est le valider ; le vendeur est prévenu.
+    if (before?.disabledAt && devGate.manualApproval) await sendApprovedEmail(before)
     return c.json({ ok: true })
   })
   /** Offrir ou retirer une formule à un compte. */

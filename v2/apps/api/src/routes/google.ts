@@ -20,6 +20,8 @@ import { enqueue } from '../jobs/queue'
 import { recordLogin } from '../services/account'
 import { acceptInvitation, validInvitationFor } from '../services/team'
 import { HttpError } from '../lib/errors'
+import { devGate } from '../lib/dev-env'
+import { awaitApproval, pendingApproval } from '../services/dev-approval'
 import type { AppEnv } from '../lib/context'
 import { randomToken, safeEqual } from '../lib/crypto'
 import { env, isProd } from '../lib/env'
@@ -157,10 +159,17 @@ export const googleRoutes = new Hono<AppEnv>()
           isPlatformAdmin: count === 0,
           signupSource: readSignupSource(c, invited ? 'invite' : 'google'),
           uiLocale: requestLang(c),
+          disabledAt: pendingApproval(count),
         })
         .returning()
+      if (user?.disabledAt) {
+        if (flow.invite) await acceptInvitation(user, flow.invite).catch(() => undefined)
+        await awaitApproval(user).catch(() => undefined)
+      }
     }
     if (!user) return c.redirect(back('', 'google_failed'))
+    // Compte suspendu (ou, en dev, en attente de validation) : pas de session.
+    if (user.disabledAt) return c.redirect(back('', devGate.manualApproval ? 'account_pending' : 'account_disabled'))
     if (isNewAccount) await linkReferral(user)
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id))
     await createSession(c, user.id)

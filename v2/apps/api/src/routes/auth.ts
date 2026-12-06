@@ -10,6 +10,8 @@ import { orders, passwordResets, sessions, storeMembers, stores, users, type Use
 import { orderScope } from '../lib/scope'
 import { createSession, destroySession, hashPassword, loadAccess, requireAuth, verifyPassword } from '../lib/auth'
 import type { AppEnv } from '../lib/context'
+import { disabledAccountError } from '../lib/dev-env'
+import { awaitApproval, pendingApproval } from '../services/dev-approval'
 import { HttpError } from '../lib/errors'
 import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
@@ -64,7 +66,7 @@ export const authRoutes = new Hono<AppEnv>()
     const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
     const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH)
     if (!user || !ok) throw new HttpError(401, 'Email ou mot de passe incorrect', 'invalid_credentials')
-    if (user.disabledAt) throw new HttpError(403, 'Ce compte est suspendu. Contacte le support Zuri.', 'account_disabled')
+    if (user.disabledAt) throw disabledAccountError()
     // Rehash progressif des anciens mots de passe bcrypt vers argon2id.
     const patch: Partial<User> = { lastLoginAt: new Date() }
     if (!user.passwordHash.startsWith('$argon2')) patch.passwordHash = await hashPassword(password)
@@ -91,9 +93,11 @@ export const authRoutes = new Hono<AppEnv>()
         signupSource: readSignupSource(c, 'password', input.source?.from),
         uiLocale: input.uiLocale ?? requestLang(c),
         lastLoginAt: new Date(),
+        disabledAt: pendingApproval(count),
       })
       .returning()
     if (!user) throw new Error('Création du compte échouée')
+    if (user.disabledAt) return awaitApproval(user)
     await createSession(c, user.id)
     await recordLogin(c, user, 'password', { isNewAccount: true })
     await linkReferral(user)
@@ -106,9 +110,10 @@ export const authRoutes = new Hono<AppEnv>()
     const preview = await previewInvitation(input.token)
     if (!preview || preview.expired || preview.accepted) throw new HttpError(400, 'Cette invitation n’est plus valable. Demandez-en une nouvelle.', 'invite_invalid')
     if (preview.hasAccount) throw new HttpError(409, 'Un compte existe déjà avec cet email : connectez-vous pour rejoindre l’équipe.', 'email_taken')
-    const [user] = await db.insert(users).values({ email: preview.email, name: input.name, passwordHash: await hashPassword(input.password), signupSource: readSignupSource(c, 'invite'), uiLocale: requestLang(c), lastLoginAt: new Date() }).returning()
+    const [user] = await db.insert(users).values({ email: preview.email, name: input.name, passwordHash: await hashPassword(input.password), signupSource: readSignupSource(c, 'invite'), uiLocale: requestLang(c), lastLoginAt: new Date(), disabledAt: pendingApproval(1) }).returning()
     if (!user) throw new Error('Création du compte échouée')
     await acceptInvitation(user, input.token)
+    if (user.disabledAt) return awaitApproval(user)
     await createSession(c, user.id)
     await recordLogin(c, user, 'password', { isNewAccount: true })
     return c.json(await loadMe(user), 201)

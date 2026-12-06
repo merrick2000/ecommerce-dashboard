@@ -7,6 +7,7 @@ import { apiKeys, sessions, storeMemberProducts, storeMembers, stores, users } f
 import type { AppEnv, StoreAccess } from './context'
 import { randomToken, sha256 } from './crypto'
 import { isProd } from './env'
+import { disabledAccountError } from './dev-env'
 import { forbidden, HttpError, notFound } from './errors'
 import { FULL_SCOPE_ROLES, permissionsFor, STORE_ROLES, storeIdSchema, type Permission } from '@zuri/shared'
 
@@ -67,7 +68,7 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   if (row.expiresAt.getTime() - Date.now() < RENEW_BEFORE_MS) {
     await db.update(sessions).set({ expiresAt: new Date(Date.now() + SESSION_TTL_MS) }).where(eq(sessions.id, sid))
   }
-  if (row.user.disabledAt) throw new HttpError(403, 'Ce compte est suspendu. Contacte le support Zuri.', 'account_disabled')
+  if (row.user.disabledAt) throw disabledAccountError()
   c.set('user', row.user)
   c.set('sessionId', sid)
   await next()
@@ -94,7 +95,7 @@ async function authWithApiKey(c: Context<AppEnv>, key: string, next: () => Promi
     .where(eq(apiKeys.keyHash, sha256(key)))
     .limit(1)
   if (!row || row.key.revokedAt) throw new HttpError(401, 'Clé API invalide ou révoquée', 'invalid_api_key')
-  if (row.user.disabledAt) throw new HttpError(403, 'Ce compte est suspendu. Contacte le support Zuri.', 'account_disabled')
+  if (row.user.disabledAt) throw disabledAccountError()
   const method = c.req.method
   if (!apiKeyAllows(method, c.req.path)) throw new HttpError(403, 'Cette action n’est pas disponible avec une clé API', 'api_key_forbidden')
   // Clé en lecture seule : aucune écriture (le point MCP lui-même reste joignable, ses outils d'écriture échoueront ici).

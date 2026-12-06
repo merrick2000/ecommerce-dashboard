@@ -6,7 +6,7 @@
  *   avec une clé SANS paramètres (fbclid, utm, promo…) sinon chaque clic de pub serait un « miss ».
  */
 import { env } from 'cloudflare:workers'
-import { defineMiddleware } from 'astro:middleware'
+import { defineMiddleware, sequence } from 'astro:middleware'
 import { isPlatformHost, normalizeHost, resolveHost } from './lib/resolve'
 import { visitorCurrency } from './lib/visitor-currency'
 
@@ -33,7 +33,7 @@ const unavailable = () =>
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30' } },
   )
 
-export const onRequest = defineMiddleware(async (ctx, next) => {
+const main = defineMiddleware(async (ctx, next) => {
   const url = ctx.url
   const rawHost = ctx.request.headers.get('host') ?? url.host
   const host = normalizeHost(rawHost)
@@ -101,3 +101,20 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   }
   return res
 })
+
+/** Environnement de test (zurisell.dev et ses sous-domaines) : jamais indexé. Reconnu à l'adresse, donc inactif en prod. */
+const isDevHost = (host: string) => /(^|\.)zurisell\.dev$/.test(host)
+const devNoindex = defineMiddleware(async (ctx, next) => {
+  const res = await next()
+  if (!isDevHost(normalizeHost(ctx.request.headers.get('host') ?? ctx.url.host))) return res
+  try {
+    res.headers.set('x-robots-tag', 'noindex, nofollow')
+    return res
+  } catch {
+    const copy = new Response(res.body, res)
+    copy.headers.set('x-robots-tag', 'noindex, nofollow')
+    return copy
+  }
+})
+
+export const onRequest = sequence(devNoindex, main)

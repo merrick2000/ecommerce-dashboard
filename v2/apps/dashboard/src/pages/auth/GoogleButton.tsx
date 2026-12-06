@@ -11,6 +11,8 @@ export const GOOGLE_ERRORS: Record<string, string> = lmap({
   google_token: ['Google n’a pas répondu correctement, réessayez.', 'Google did not respond correctly, please try again.'],
   google_unverified: ['Votre adresse Google doit être vérifiée.', 'Your Google address must be verified.'],
   google_failed: ['Connexion Google impossible, réessayez.', 'Google sign-in failed, please try again.'],
+  account_pending: ['Ton compte attend la validation d’un administrateur. Tu pourras te connecter dès qu’il sera validé.', 'Your account is awaiting approval by an administrator. You can sign in once it is approved.'],
+  account_disabled: ['Ce compte est suspendu. Contacte le support Zuri.', 'This account is suspended. Contact Zuri support.'],
   registration_closed: ['Aucun compte n’existe pour cette adresse Google et les inscriptions sont fermées.', 'No account exists for this Google address and sign-ups are closed.'],
 })
 

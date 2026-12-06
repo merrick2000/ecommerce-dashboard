@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
+import { IS_DEV_ENV } from './lib/dev-env'
 import { authRoutes } from './routes/auth'
 import { integrationRoutes } from './routes/integrations'
 import { invitationRoutes } from './routes/invitations'
@@ -42,6 +43,12 @@ if (isProd) {
   })
 }
 app.use(secureHeaders())
+// Environnement de test (zurisell.dev) : rien n'est indexé. Reconnu à l'adresse, donc inactif en prod.
+if (IS_DEV_ENV)
+  app.use(async (c, next) => {
+    await next()
+    c.header('X-Robots-Tag', 'noindex, nofollow')
+  })
 
 // Derrière le Worker : seules les requêtes portant le secret partagé sont acceptées.
 if (env.EDGE_SECRET) {
