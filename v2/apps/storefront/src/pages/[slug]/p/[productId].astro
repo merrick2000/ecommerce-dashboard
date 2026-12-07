@@ -170,6 +170,21 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
       </div>
     )
   }
+  {
+    // Cart on: the store sells several products, so its pages get a way back to the product list.
+    // Cart off: the product page stays an ad landing page, without anything to wander off to.
+    checkout.cart?.enabled && (
+      <header class="store-bar">
+        <div class="store-bar-in">
+          <a class="store-bar-home" href={storeUrl(Astro.locals, '/')} aria-label={T.catalog.backHome}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            <span>{store.name}</span>
+          </a>
+          <a class="store-bar-all" href={storeUrl(Astro.locals, '/')}>{T.catalog.allProducts}</a>
+        </div>
+      </header>
+    )
+  }
   <div id="sf-promo" class="promo-bar" role="status" hidden></div>
   {!custom && <Urgency d={d} at="top_bar" />}
 
