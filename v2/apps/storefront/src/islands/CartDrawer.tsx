@@ -93,7 +93,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
                           <strong>{money(l.total ?? 0, l.currency ?? currency, locale)}</strong>
                         </div>
                       ) : (
-                        <p class="cart-small cart-warn">{t.unavailable}</p>
+                        <p class="cart-small cart-warn">{l.outOfStock ? t.soldOut : t.unavailable}</p>
                       )}
                     </div>
                     <button type="button" class="cart-rm" onClick={() => removeFromCart(storeId, l.productId, l.variantId)}>

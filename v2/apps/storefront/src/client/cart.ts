@@ -54,4 +54,6 @@ export interface CartLine {
   total?: number
   currency?: string
   available: boolean
+  /** Not enough stock: the line cannot be bought from the cart. */
+  outOfStock?: boolean
 }

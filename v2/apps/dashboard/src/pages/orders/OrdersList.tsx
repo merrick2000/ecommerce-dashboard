@@ -14,7 +14,7 @@ import { money, prettyPhone, relative } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { FULFILLMENT_LABEL, PAYMENT_STATUS_LABEL, TRANSITION_ACTION } from '@/lib/labels'
 import type { OrderListItem } from '@/lib/types'
-import { ContactButtons, PaymentBadge, ShipDialog, StatusActions, StatusBadge, whatsappUrl } from './shared'
+import { BackorderBadge, ContactButtons, PaymentBadge, ShipDialog, StatusActions, StatusBadge, whatsappUrl } from './shared'
 import { AssigneeBadge, CustomerFlags, itemsText } from './views/common'
 import { OrdersCompact } from './views/OrdersCompact'
 import { OrdersTable } from './views/OrdersTable'
@@ -58,6 +58,7 @@ function OrderCard({ order, selected, onSelect, storeName, canUpdate }: { order:
           {(order.city || order.address) && <p className="mt-0.5 truncate text-[13px] text-muted">{[order.city, order.address].filter(Boolean).join(' · ')}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <StatusBadge status={order.fulfillmentStatus} />
+            <BackorderBadge order={order} />
             {cod ? <Badge>COD</Badge> : <PaymentBadge status={order.paymentStatus} />}
             {order.kind === 'digital' && <Badge tone="violet">Digital</Badge>}
             {order.callAttempts > 0 && <Badge tone="orange">{order.callAttempts} {order.callAttempts > 1 ? t('appels', 'calls') : t('appel', 'call')}</Badge>}

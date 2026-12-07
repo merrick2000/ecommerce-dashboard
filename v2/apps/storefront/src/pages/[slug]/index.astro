@@ -88,7 +88,13 @@ const catUrl = (c: string | null) => storeUrl(Astro.locals, c ? `/?cat=${encodeU
                       </span>
                     </div>
                   </a>
-                  {cart &&
+                  {p.inStock === false ? (
+                    p.backorder ? (
+                      <a class="btn btn-ghost card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}`)}>{t.catalog.reserve}</a>
+                    ) : (
+                      <span class="btn btn-ghost card-add" style="display:flex;opacity:.6;cursor:default" aria-disabled="true">{t.catalog.soldOut}</span>
+                    )
+                  ) : cart &&
                     (p.hasVariants ? (
                       <a class="btn btn-ghost card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}`)}>{t.catalog.choose}</a>
                     ) : (

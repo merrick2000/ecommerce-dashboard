@@ -32,6 +32,8 @@ export interface OrderFormProps {
   variants: Variant[]
   variantLabel: string | null
   inStock: boolean
+  /** Out of stock but reservations are accepted: the form stays, without the cart. */
+  allowBackorder?: boolean
   zones: Zone[]
   method: 'cod' | 'native' | 'integration'
   externalUrl: string | null
@@ -69,7 +71,7 @@ type Buyer = { name?: string; phone?: string; dial?: string; cc?: string; email?
 type Promo = { code: string; status: 'checking' | 'ok' | 'bad'; discount: number; subtotal: number; reason?: string }
 /** Offre en cours du tunnel : index de l'upsell, et s'il s'agit de son offre de repli. */
 type OfferStage = { kind: 'offer'; token: string; orderNumber: string; total: number; eventId: string | null; pixelEvent?: 'Purchase' | 'Lead'; method: string; idx: number; down: boolean; added: number }
-type Stage = { kind: 'form' } | { kind: 'done'; orderNumber: string; token: string } | { kind: 'pay'; token: string; total: number } | { kind: 'lead' } | { kind: 'redirect' } | OfferStage
+type Stage = { kind: 'form' } | { kind: 'done'; orderNumber: string; token: string; backorder?: boolean } | { kind: 'pay'; token: string; total: number } | { kind: 'lead' } | { kind: 'redirect' } | OfferStage
 
 const ISSUE_FIELD: Record<string, Field> = { customerName: 'name', customerPhone: 'phone', customerEmail: 'email', city: 'city', address: 'address', variantId: 'variant', note: 'note' }
 
@@ -78,7 +80,8 @@ export default function OrderForm(p: OrderFormProps) {
   const physical = p.type === 'physical'
   const fmtMoney = (n: number) => money(n, p.currency, p.locale)
 
-  const firstInStock = p.variants.find((v) => v.inStock)
+  // Reservations accepted: a sold-out option can still be picked.
+  const firstInStock = p.variants.find((v) => v.inStock) ?? (p.allowBackorder ? p.variants[0] : undefined)
   const [name, setName] = useState('')
   // Pays de l'indicatif : celui de la boutique au départ, puis celui du visiteur (détecté) ou son dernier choix.
   const [cc, setCc] = useState(p.country)
@@ -173,7 +176,9 @@ export default function OrderForm(p: OrderFormProps) {
     window.addEventListener('sf-cart', onChange)
     return () => window.removeEventListener('sf-cart', onChange)
   }, [])
-  const extras = cartOn
+  // Out of stock with reservations accepted: the order is a reservation, alone (no cart items).
+  const reserving = Boolean(p.allowBackorder && physical && (!p.inStock || (variant && !variant.inStock)))
+  const extras = cartOn && !reserving
     ? cartLines.filter((l) => l.available && l.type === p.type && l.paymentMethod === p.method && l.currency === p.currency && !(l.productId === p.productId && (l.variantId ?? null) === (variant?.id ?? null)))
     : []
   const extraAmount = roundMoney(extras.reduce((sum, l) => sum + (l.total ?? 0), 0), p.currency)
@@ -291,7 +296,7 @@ export default function OrderForm(p: OrderFormProps) {
       } else if (!validEmail(email)) e.email = t.errEmail
     }
     if (physical) {
-      if (p.variants.length && !variant?.inStock) e.variant = t.errVariant
+      if (p.variants.length && (!variant || (!variant.inStock && !p.allowBackorder))) e.variant = t.errVariant
       if (cityOptions.length ? !picked : cityText.trim().length < 2) e.city = t.errCity
       if (shows('address') && fc('address')?.required && address.trim().length < 3) e.address = t.errAddress
       if (shows('note') && fc('note')?.required && !note.trim()) e.note = t.errRequired
@@ -398,7 +403,7 @@ export default function OrderForm(p: OrderFormProps) {
 
     // Tunnel : offres juste après la commande (COD : ajoutées à la livraison ; en ligne : avant le paiement).
     const upsells = p.funnel?.upsells ?? []
-    if (upsells.length && o.paymentStatus !== 'paid' && (o.paymentMethod === 'cod' || (p.method === 'native' && o.paymentMethod !== 'external'))) {
+    if (upsells.length && !o.backorder && o.paymentStatus !== 'paid' && (o.paymentMethod === 'cod' || (p.method === 'native' && o.paymentMethod !== 'external'))) {
       setStage({ kind: 'offer', token: o.token, orderNumber: o.orderNumber, total: o.total, eventId: o.eventId, pixelEvent: o.pixelEvent, method: o.paymentMethod, idx: 0, down: false, added: 0 })
       busyRef.current = false
       setBusy(false)
@@ -408,7 +413,7 @@ export default function OrderForm(p: OrderFormProps) {
 
     if (o.paymentMethod === 'cod') {
       purchaseOnce(o.token, { value: o.total, currency: o.currency, eventId: o.eventId, numItems: quantity, event: o.pixelEvent })
-      setStage({ kind: 'done', orderNumber: o.orderNumber, token: o.token })
+      setStage({ kind: 'done', orderNumber: o.orderNumber, token: o.token, backorder: Boolean(o.backorder) })
       requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: 'start' }))
       return
     }
@@ -533,9 +538,9 @@ export default function OrderForm(p: OrderFormProps) {
         ) : (
           <>
             <p>
-              <strong>{fmt(t.received, stage.orderNumber)}</strong>
+              <strong>{fmt(stage.backorder ? t.reserved : t.received, stage.orderNumber)}</strong>
             </p>
-            <p class="muted">{t.callSoon}</p>
+            <p class="muted">{stage.backorder ? t.callWhenBack : t.callSoon}</p>
           </>
         )}
         {p.preview ? (
@@ -686,7 +691,9 @@ export default function OrderForm(p: OrderFormProps) {
 
   const submitLabel = busy
     ? t.sending
-    : leadMode
+    : reserving
+      ? t.backorderCta
+      : leadMode
       ? t.submitLead
       : p.method === 'cod'
         ? texts.submitCod
@@ -784,7 +791,7 @@ export default function OrderForm(p: OrderFormProps) {
                     type="radio"
                     name="variant"
                     data-f={i === 0 ? 'variant' : undefined}
-                    disabled={!v.inStock}
+                    disabled={!v.inStock && !p.allowBackorder}
                     checked={variantId === v.id}
                     onChange={() => {
                       setVariantId(v.id)
@@ -983,6 +990,12 @@ export default function OrderForm(p: OrderFormProps) {
       )}
       <form class="form" data-clarity-mask="true" onSubmit={submit} onFocusCapture={p.preview ? undefined : initiateCheckout} noValidate>
         {leadMode && <p class="notice warn">{t.onlineOff}</p>}
+        {reserving && (
+          <div class="notice warn soldout" role="status">
+            <strong>{t.backorderTitle}</strong>
+            <p style="margin:6px 0 0">{t.backorderText}</p>
+          </div>
+        )}
 
         <div class="form-grid">{fields.map((f) => (f.builtin ? builtinField(f) : f.visible ? customField(f) : null))}</div>
 
@@ -1050,7 +1063,7 @@ export default function OrderForm(p: OrderFormProps) {
         <button class={`btn btn-block btn-lg cta-${p.ctaStyle}`} disabled={busy} aria-busy={busy}>
           {submitLabel}
         </button>
-        {cartOn && p.ct && (
+        {cartOn && p.ct && !reserving && (
           <>
             <button type="button" class="btn btn-block btn-ghost cart-add" onClick={addCurrentToCart}>
               {p.ct.add}

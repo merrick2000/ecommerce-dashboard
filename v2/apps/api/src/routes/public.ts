@@ -198,9 +198,13 @@ export const publicRoutes = new Hono<AppEnv>()
     const rows = await db.select().from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true))).orderBy(desc(products.createdAt))
     const [cfg] = await db.select({ settings: checkoutSettings.settings }).from(checkoutSettings).where(eq(checkoutSettings.storeId, store.id)).limit(1)
     // Produits à variantes : on passe par leur page pour choisir (taille, couleur…) avant d'ajouter au panier.
-    const withVariants = rows.length
-      ? new Set((await db.select({ id: productVariants.productId }).from(productVariants).where(and(inArray(productVariants.productId, rows.map((r) => r.id)), eq(productVariants.isActive, true)))).map((v) => v.id))
-      : new Set<string>()
+    const activeVariants = rows.length
+      ? await db.select({ id: productVariants.productId, stock: productVariants.stock }).from(productVariants).where(and(inArray(productVariants.productId, rows.map((r) => r.id)), eq(productVariants.isActive, true)))
+      : []
+    const withVariants = new Set(activeVariants.map((v) => v.id))
+    // Out of stock (tracked stock at 0, every variant included): no "add to cart" on the catalog.
+    const inStock = (p: (typeof rows)[number]) =>
+      p.type !== 'physical' || !p.trackInventory || (withVariants.has(p.id) ? activeVariants.some((v) => v.id === p.id && (v.stock == null || v.stock > 0)) : p.stock == null || p.stock > 0)
     c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
     return c.json({
       store: await publicStore(store),
@@ -213,7 +217,8 @@ export const publicRoutes = new Hono<AppEnv>()
         return Promise.all(
           rows.map(async (p) => {
             const m = await chooseCurrency(store, p, { wanted: c.req.query('cur'), visitor: c.req.query('vcur'), hasOrchestrator, r })
-            return { id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(convertProduct(p, m.factor, m.current), m.current) }
+            const available = inStock(p)
+            return { id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), inStock: available, backorder: !available && p.allowBackorder, paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(convertProduct(p, m.factor, m.current), m.current) }
           }),
         )
       })(),
@@ -236,8 +241,11 @@ export const publicRoutes = new Hono<AppEnv>()
         await Promise.all(items.map(async (i) => {
           const p = rows.find((r) => r.id === i.productId)
           const v = i.variantId ? vrows.find((x) => x.id === i.variantId && x.productId === i.productId) : undefined
-          const available = Boolean(p?.isActive && (!i.variantId || v?.isActive))
           if (!p) return { productId: i.productId, variantId: i.variantId ?? null, available: false }
+          // Out of stock items cannot be bought from the cart (a reservation goes through the product page alone).
+          const stockLeft = p.type === 'physical' && p.trackInventory ? (v ? v.stock : i.variantId ? null : p.stock) : null
+          const outOfStock = stockLeft != null && stockLeft < (p.type === 'physical' ? i.quantity : 1)
+          const available = Boolean(p.isActive && (!i.variantId || v?.isActive)) && !outOfStock
           // Même devise que la commande en cours (si ce produit s'y vend), sinon celle de la boutique.
           const m = await orderCurrency(store, p, currency, hasOrchestrator)
           const price = displayPrice(convertProduct(p, m.factor, m.current), m.current, convertVariant(v, m.factor, m.current))
@@ -255,6 +263,7 @@ export const publicRoutes = new Hono<AppEnv>()
             total: Math.round(price.effective * quantity * 100) / 100,
             currency: price.currency,
             available,
+            outOfStock,
           }
         })),
       )
@@ -325,6 +334,8 @@ export const publicRoutes = new Hono<AppEnv>()
         variantLabel: product.variantLabel,
         variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0 })),
         inStock: bundle ? bundle.inStock : !product.trackInventory || product.stock == null || product.stock > 0,
+        /** Out of stock but the seller accepts reservations: the order form stays, without the cart. */
+        allowBackorder: product.type === 'physical' && product.allowBackorder,
         /** Pack : produits inclus (pour la page de vente). */
         bundle: bundle?.items ?? null,
       },
@@ -367,7 +378,7 @@ export const publicRoutes = new Hono<AppEnv>()
     return c.json(
       {
         // pixelEvent : Purchase, ou Lead en paiement à la livraison si l'achat n'est déclaré qu'à la confirmation ou à la livraison.
-        order: { token: order.accessToken, orderNumber: order.orderNumber, total: order.total, currency: order.currency, paymentMethod: order.paymentMethod, paymentStatus: order.paymentStatus, eventId: order.eventId, pixelEvent: arrivalEvent(order, cod?.on) },
+        order: { token: order.accessToken, orderNumber: order.orderNumber, total: order.total, currency: order.currency, paymentMethod: order.paymentMethod, paymentStatus: order.paymentStatus, eventId: order.eventId, pixelEvent: arrivalEvent(order, cod?.on), backorder: Boolean(order.metadata?.backorder) },
         promoError,
       },
       201,

@@ -142,6 +142,8 @@ function supportFooter(o: EmailOrder) {
 // ─── Vendeur ─────────────────────────────────────────────────────────────────
 
 export interface SaleEmailData extends EmailOrder {
+  /** Reserved while out of stock: the seller contacts the customer once it is back. */
+  backorder?: boolean
   dashboardUrl: string
   /** Bilan du jour (commandes et chiffre du jour, fuseau de la boutique). */
   today: { orders: number; revenue: number }
@@ -189,7 +191,11 @@ export function sellerSaleEmail(d: SaleEmailData, opts: { event: 'order.new' | '
         )
       : t(d, 'Ta première commande de la journée. Bonne journée de ventes.', 'Your first order of the day. Have a great day of sales.')
   const amount = opts.showAmounts ? ` : ${m(d.total)}` : ''
-  const subject = paid ? `${t(d, 'Nouvelle vente', 'New sale')}${amount} · ${d.customerName ?? d.orderNumber}` : `${t(d, 'Nouvelle commande à confirmer', 'New order to confirm')}${amount} · ${d.customerName ?? d.orderNumber}`
+  const subject = paid
+    ? `${t(d, 'Nouvelle vente', 'New sale')}${amount} · ${d.customerName ?? d.orderNumber}`
+    : d.backorder
+      ? `${t(d, 'Réservation (rupture de stock)', 'Reservation (out of stock)')}${amount} · ${d.customerName ?? d.orderNumber}`
+      : `${t(d, 'Nouvelle commande à confirmer', 'New order to confirm')}${amount} · ${d.customerName ?? d.orderNumber}`
   return {
     subject,
     html: layout({

@@ -269,3 +269,13 @@ export function StatusActions({
     </div>
   )
 }
+
+/** Order placed while the product was out of stock: the customer waits to be contacted once it is back. */
+export function BackorderBadge({ order }: { order: { metadata?: { backorder?: boolean } | null } }) {
+  if (!order.metadata?.backorder) return null
+  return (
+    <span title={t('Produit en rupture de stock : à contacter dès son retour', 'Product out of stock: contact the customer once it is back')}>
+      <Badge tone="amber">{t('Réservation', 'Reservation')}</Badge>
+    </span>
+  )
+}
