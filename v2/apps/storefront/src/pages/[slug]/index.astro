@@ -42,6 +42,7 @@ const groups: { title: string | null; items: typeof products }[] =
     ? [...categories.map((c) => ({ title: c, items: products.filter((p) => p.category === c) })), { title: null, items: products.filter((p) => !p.category) }].filter((g) => g.items.length)
     : [{ title: null, items: shown }]
 const cart = Boolean(d.cartEnabled)
+const buttons = d.catalogButtons ?? 'cart'
 // La boutique et ses produits en données structurées (moteurs, IA, comparateurs).
 const storeLd = storeJsonLd(store, canonicalStoreUrl(Astro.locals, store, '/'), products.map((p) => ({ name: p.name, url: canonicalStoreUrl(Astro.locals, store, `/p/${p.id}`), image: p.thumbnail, price: p.price.effective, currency: p.price.currency })))
 const catUrl = (c: string | null) => storeUrl(Astro.locals, c ? `/?cat=${encodeURIComponent(c)}` : '/')
@@ -94,12 +95,18 @@ const catUrl = (c: string | null) => storeUrl(Astro.locals, c ? `/?cat=${encodeU
                     ) : (
                       <span class="btn btn-ghost card-add" style="display:flex;opacity:.6;cursor:default" aria-disabled="true">{t.catalog.soldOut}</span>
                     )
-                  ) : cart &&
-                    (p.hasVariants ? (
-                      <a class="btn btn-ghost card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}`)}>{t.catalog.choose}</a>
-                    ) : (
-                      <button type="button" class="btn card-add" style="display:flex;width:calc(100% - 24px)" data-cart-add={p.id}>{t.cart.add}</button>
-                    ))}
+                  ) : cart && buttons === 'buy' ? (
+                    <a class="btn card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}#commander`)}>{t.catalog.buy}</a>
+                  ) : cart && p.hasVariants ? (
+                    <a class="btn btn-ghost card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}`)}>{t.catalog.choose}</a>
+                  ) : cart && buttons === 'both' ? (
+                    <div class="card-acts">
+                      <button type="button" class="btn btn-ghost" data-cart-add={p.id}>{t.cart.add}</button>
+                      <a class="btn" href={storeUrl(Astro.locals, `/p/${p.id}#commander`)}>{t.catalog.buy}</a>
+                    </div>
+                  ) : (
+                    cart && <button type="button" class="btn card-add" style="display:flex;width:calc(100% - 24px)" data-cart-add={p.id}>{t.cart.add}</button>
+                  )}
                 </div>
               ))}
             </div>
@@ -119,10 +126,15 @@ const catUrl = (c: string | null) => storeUrl(Astro.locals, c ? `/?cat=${encodeU
     const cfg = JSON.parse(document.getElementById('sf-cart-cfg')?.textContent || '{}') as { storeId: string; added: string; add: string }
     document.querySelectorAll<HTMLButtonElement>('[data-cart-add]').forEach((b) => {
       b.addEventListener('click', () => {
+        // Stays on the list: the cart button counts the item, the customer keeps shopping.
         addToCart(cfg.storeId, { productId: b.dataset.cartAdd!, variantId: null, quantity: 1 })
-        window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: cfg.storeId, open: true } }))
+        window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: cfg.storeId } }))
         b.textContent = cfg.added
-        setTimeout(() => (b.textContent = cfg.add), 1500)
+        b.classList.add('is-added')
+        setTimeout(() => {
+          b.textContent = cfg.add
+          b.classList.remove('is-added')
+        }, 1500)
       })
     })
   </script>

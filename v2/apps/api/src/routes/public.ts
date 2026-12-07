@@ -210,6 +210,7 @@ export const publicRoutes = new Hono<AppEnv>()
       store: await publicStore(store),
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       cartEnabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)),
+      catalogButtons: cfg?.settings.cart?.catalogButtons ?? 'cart',
       // Prix dans la devise du visiteur, produit par produit (ceux qui ne s'y vendent pas restent dans la devise de la boutique).
       products: await (async () => {
         const hasOrchestrator = rows.some((p) => p.payment.method === 'native') ? Boolean(await poAccount(store.id)) : false

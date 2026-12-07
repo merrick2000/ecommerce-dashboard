@@ -29,6 +29,10 @@ describe('panier et catégories', () => {
     expect((await owner.get('/api/auth/me')).body.features.cart).toBe(true)
     const cat = await visitor.get('/api/v1/stores/panier-shop')
     expect(cat.body.cartEnabled).toBe(true)
+    // Buttons on the product list: add to cart by default, then the seller's choice.
+    expect(cat.body.catalogButtons).toBe('cart')
+    expect((await owner.put(`/api/stores/${s}/checkout-settings`, { cart: { enabled: true, catalogButtons: 'both' } })).status).toBe(200)
+    expect((await visitor.get('/api/v1/stores/panier-shop')).body.catalogButtons).toBe('both')
     expect(cat.body.products.find((p: { id: string }) => p.id === a)).toMatchObject({ category: 'Perruques', hasVariants: false, paymentMethod: 'cod' })
 
     const lines = await visitor.post('/api/v1/cart/lines', { storeSlug: 'panier-shop', items: [{ productId: a, quantity: 1 }, { productId: b, quantity: 2 }, { productId: 'prd_inexistant00000', quantity: 1 }] })
