@@ -658,6 +658,8 @@ export const productInputSchema = z.object({
   sku: z.string().max(60).nullable().default(null),
   trackInventory: z.boolean().default(false),
   stock: z.coerce.number().int().min(0).nullable().default(null),
+  /** Out of stock: false = cannot be ordered nor added to the cart (default); true = customers can reserve it. */
+  allowBackorder: z.boolean().default(false),
   weightGrams: z.coerce.number().int().min(0).nullable().default(null),
   variantLabel: z.string().max(40).nullable().default(null),
   variants: z.array(variantInputSchema).max(50).default([]),
@@ -914,7 +916,13 @@ export const checkoutSettingsSchema = z.object({
   /** Bouton d'achat collant qui suit le défilement (page de vente). */
   stickyCta: stickyCtaSchema.default(STICKY_CTA_DEFAULTS),
   /** Panier : le client ajoute plusieurs produits et passe une seule commande. */
-  cart: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),
+  cart: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Buttons on the store's product list: add to cart only, buy only, or both. */
+      catalogButtons: z.enum(['cart', 'buy', 'both']).default('cart'),
+    })
+    .default({ enabled: false, catalogButtons: 'cart' }),
   salesPopup: z
     .object({
       enabled: z.boolean().default(false),

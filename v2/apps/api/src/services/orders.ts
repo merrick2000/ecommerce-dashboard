@@ -62,10 +62,19 @@ type VariantRow = typeof productVariants.$inferSelect
 type BundleSnapshot = { productId: string; variantId: number | null; name: string; quantity: number }[]
 
 /**
- * Réserve le stock d'une ligne et calcule son prix d'achat unitaire.
- * Pack : chaque produit inclus est réservé (stock du pack = stock de ses composants), coût = somme des coûts.
+ * Reserves the stock of a line and computes its unit cost.
+ * Bundle: every included product is reserved (bundle stock = stock of its components), cost = sum of costs.
+ * Not enough stock: refused, unless `backorder` is allowed. Then the line is a reservation: nothing is taken
+ * from stock (and nothing will be given back on cancellation), the seller contacts the customer once it is back.
  */
-export async function reserveLine(tx: Tx, storeId: string, product: ProductRow, variant: VariantRow | null, quantity: number): Promise<{ unitCost: number | null; bundle: BundleSnapshot | null }> {
+export async function reserveLine(
+  tx: Tx,
+  storeId: string,
+  product: ProductRow,
+  variant: VariantRow | null,
+  quantity: number,
+  opts: { backorder?: boolean } = {},
+): Promise<{ unitCost: number | null; bundle: BundleSnapshot | null; backorder: boolean }> {
   const items = product.bundle?.items ?? []
   if (items.length) {
     const comps = await tx
@@ -77,6 +86,8 @@ export async function reserveLine(tx: Tx, storeId: string, product: ProductRow, 
     const vars = vIds.length ? await tx.select().from(productVariants).where(inArray(productVariants.id, vIds)).for('update') : []
     let cost: number | null = 0
     const snapshot: BundleSnapshot = []
+    const takes: { comp: ProductRow; v: VariantRow | null; need: number }[] = []
+    let short: string | null = null
     for (const item of items) {
       const comp = comps.find((c) => c.id === item.productId)
       if (!comp) throw conflict('Un produit du pack n’est plus disponible', 'bundle_unavailable')
@@ -84,23 +95,32 @@ export async function reserveLine(tx: Tx, storeId: string, product: ProductRow, 
       const need = item.quantity * quantity
       if (comp.type === 'physical' && comp.trackInventory) {
         const available = v ? v.stock : comp.stock
-        if (available != null && available < need) throw conflict(`Stock insuffisant : ${comp.name}`, 'out_of_stock')
-        if (v && v.stock != null) await tx.update(productVariants).set({ stock: dsql`${productVariants.stock} - ${need}` }).where(eq(productVariants.id, v.id))
-        else if (comp.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${need}` }).where(eq(products.id, comp.id))
+        if (available != null && available < need) short ??= comp.name
+        takes.push({ comp, v, need })
       }
       const c = v?.costPrice ?? comp.costPrice ?? (comp.type === 'digital' ? 0 : null)
       cost = cost == null || c == null ? null : cost + c * item.quantity
       snapshot.push({ productId: comp.id, variantId: v?.id ?? null, name: v ? `${comp.name} (${v.name})` : comp.name, quantity: item.quantity })
     }
-    return { unitCost: product.costPrice ?? cost, bundle: snapshot }
+    if (short && !opts.backorder) throw conflict(`Stock insuffisant : ${short}`, 'out_of_stock')
+    if (!short) {
+      for (const { comp, v, need } of takes) {
+        if (v && v.stock != null) await tx.update(productVariants).set({ stock: dsql`${productVariants.stock} - ${need}` }).where(eq(productVariants.id, v.id))
+        else if (comp.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${need}` }).where(eq(products.id, comp.id))
+      }
+    }
+    return { unitCost: product.costPrice ?? cost, bundle: snapshot, backorder: Boolean(short) }
   }
   if (product.type === 'physical' && product.trackInventory) {
     const available = variant ? variant.stock : product.stock
-    if (available != null && available < quantity) throw conflict('Stock insuffisant', 'out_of_stock')
+    if (available != null && available < quantity) {
+      if (!opts.backorder) throw conflict('Stock insuffisant', 'out_of_stock')
+      return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null, backorder: true }
+    }
     if (variant && variant.stock != null) await tx.update(productVariants).set({ stock: dsql`${productVariants.stock} - ${quantity}` }).where(eq(productVariants.id, variant.id))
     else if (product.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${quantity}` }).where(eq(products.id, product.id))
   }
-  return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null }
+  return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null, backorder: false }
 }
 
 /** Charge (et verrouille) le produit d'une offre du tunnel. Les produits inactifs sont permis : un produit peut n'exister que comme offre. */
@@ -200,7 +220,10 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     })
 
     // Stock : réservé à la commande, rendu en cas d'annulation/retour (pack : chaque produit inclus).
-    const mainLine = await reserveLine(tx, store.id, product, variant ?? null, q.quantity)
+    // Out of stock: a reservation if the seller allows it (the product page says so before ordering).
+    const mainLine = await reserveLine(tx, store.id, product, variant ?? null, q.quantity, { backorder: product.allowBackorder })
+    // A reservation is a single-product order: no cart items alongside it.
+    if (mainLine.backorder && input.extraItems?.length) throw conflict('Ce produit est en rupture de stock : réservez-le seul, sans le panier.', 'backorder_alone')
 
     // Order bump : case cochée par le client, prix fixé par le vendeur (jamais par le navigateur).
     const bumpOffer = input.bump && product.funnel?.bump ? product.funnel.bump : null
@@ -282,9 +305,11 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         eventId: input.eventId ?? randomToken(16),
         trackingContext: { ip: ctx.ip, userAgent: ctx.userAgent, fbp: input.fbp, fbc: input.fbc },
         metadata:
-          customer.isBlocked || custom.answers.length || product.funnel
+          customer.isBlocked || custom.answers.length || product.funnel || mainLine.backorder
             ? {
                 ...(customer.isBlocked ? { flagged: 'blocked_customer' } : {}),
+                // Reserved while out of stock: the seller contacts the customer once it is back.
+                ...(mainLine.backorder ? { backorder: true } : {}),
                 ...(custom.answers.length ? { customFields: custom.answers } : {}),
                 // Tunnel : ce qui a été proposé et accepté (statistiques de conversion).
                 ...(product.funnel ? { funnel: { bumpOffered: Boolean(product.funnel.bump), bumpAccepted: Boolean(bump), answers: {} as Record<string, 'accepted' | 'declined'> } } : {}),
@@ -305,6 +330,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       unitPrice: q.unitPrice,
       unitCost: mainLine.unitCost,
       bundle: mainLine.bundle,
+      backorder: mainLine.backorder,
       total: q.subtotal,
     })
     if (bump) {
@@ -533,7 +559,8 @@ export async function transitionFulfillment(
 async function restock(tx: Tx, orderId: string, sign: 1 | -1 = 1) {
   const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId))
   // Pack : on rend le stock de chaque produit inclus (contenu figé à la commande).
-  const lines = items.flatMap((item) =>
+  // Reserved lines (out of stock) never took anything from stock: nothing to give back.
+  const lines = items.filter((item) => !item.backorder).flatMap((item) =>
     item.bundle?.length
       ? item.bundle.map((b) => ({ productId: b.productId, variantId: b.variantId, quantity: b.quantity * item.quantity }))
       : [{ productId: item.productId, variantId: item.variantId, quantity: item.quantity }],

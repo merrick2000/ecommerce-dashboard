@@ -159,14 +159,16 @@ async function notifyTeam(o: Loaded, event: 'order.new' | 'order.paid') {
   const who = [o.order.customerName, o.order.city].filter(Boolean).join(', ')
   const what = o.lines.join(', ')
   const base = `${who} · ${what}`
-  const sale: SaleEmailData = { ...(await emailOrder(o)), dashboardUrl: `${env.APP_URL.replace(/\/$/, '')}/stores/${o.store.id}/orders/${o.order.id}`, today: await todayStats(o.store.id, o.store.timezone) }
+  // Reserved while out of stock: said upfront so the seller knows to call back once it is restocked.
+  const backorder = Boolean(o.order.metadata?.backorder)
+  const sale: SaleEmailData = { ...(await emailOrder(o)), backorder, dashboardUrl: `${env.APP_URL.replace(/\/$/, '')}/stores/${o.store.id}/orders/${o.order.id}`, today: await todayStats(o.store.id, o.store.timezone) }
   await notify(o.store.id, event, {
-    title: event === 'order.new' ? `Nouvelle commande ${o.order.orderNumber}` : `Nouvelle vente : paiement reçu ${o.order.orderNumber}`,
+    title: event === 'order.new' ? `${backorder ? 'Réservation (rupture de stock)' : 'Nouvelle commande'} ${o.order.orderNumber}` : `Nouvelle vente : paiement reçu ${o.order.orderNumber}`,
     sale,
     body: base,
     bodyWithAmount: `${base} · ${formatMoney(o.order.total, o.order.currency)} (${method})`,
     en: {
-      title: event === 'order.new' ? `New order ${o.order.orderNumber}` : `New sale: payment received ${o.order.orderNumber}`,
+      title: event === 'order.new' ? `${backorder ? 'Reservation (out of stock)' : 'New order'} ${o.order.orderNumber}` : `New sale: payment received ${o.order.orderNumber}`,
       body: base,
       bodyWithAmount: `${base} · ${formatMoney(o.order.total, o.order.currency)} (${methodEn})`,
     },

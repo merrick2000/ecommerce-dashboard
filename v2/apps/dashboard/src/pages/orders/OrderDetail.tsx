@@ -17,7 +17,7 @@ import { currencyLabel, dateTime, money, prettyPhone } from '@/lib/format'
 import { lmap, t } from '@/lib/i18n'
 import { countryName, FULFILLMENT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/labels'
 import type { OrderDetail as Order, OrderEvent } from '@/lib/types'
-import { ContactButtons, PaymentBadge, StatusActions, StatusBadge, whatsappUrl } from './shared'
+import { BackorderBadge, ContactButtons, PaymentBadge, StatusActions, StatusBadge, whatsappUrl } from './shared'
 
 function eventTitle(e: OrderEvent): string {
   if (e.type === 'status') {
@@ -469,6 +469,7 @@ export default function OrderDetail() {
         title={
           <span className="flex flex-wrap items-center gap-2">
             {order.orderNumber} {physical ? <StatusBadge status={order.fulfillmentStatus} /> : <PaymentBadge status={order.paymentStatus} />}
+            <BackorderBadge order={order} />
           </span>
         }
         description={`${dateTime(order.createdAt)} · ${order.source === 'manual' ? t('Saisie manuelle', 'Added manually') : t('Page de vente', 'Sales page')}`}

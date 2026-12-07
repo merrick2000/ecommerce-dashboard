@@ -8,9 +8,11 @@ import { api } from '../client/http'
 import { money, roundMoney } from '../lib/format'
 import type { CartStrings } from '../lib/i18n'
 
-export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings; currency?: string | null }) {
+/** shopUrl: the store's product list. Given on product pages (link back); absent on the list itself (just closes). */
+export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted, shopUrl }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings; currency?: string | null; shopUrl?: string }) {
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(false)
+  const [bump, setBump] = useState(0)
   const [lines, setLines] = useState<CartLine[] | null>(null)
 
   const load = async () => {
@@ -26,6 +28,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
       if ((e as CustomEvent).detail?.storeId !== storeId) return
       setCount(cartCount(storeId))
       if ((e as CustomEvent).detail?.open) setOpen(true)
+      else setBump(Date.now())
       void load()
     }
     window.addEventListener('sf-cart', onChange)
@@ -48,7 +51,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
 
   return (
     <>
-      <button type="button" class="cart-pill" onClick={() => setOpen(true)} aria-label={`${t.open} (${count})`}>
+      <button type="button" key={bump} class={`cart-pill${bump ? ' bump' : ''}`} onClick={() => setOpen(true)} aria-label={`${t.open} (${count})`}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="8" cy="21" r="1" />
           <circle cx="19" cy="21" r="1" />
@@ -93,7 +96,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
                           <strong>{money(l.total ?? 0, l.currency ?? currency, locale)}</strong>
                         </div>
                       ) : (
-                        <p class="cart-small cart-warn">{t.unavailable}</p>
+                        <p class="cart-small cart-warn">{l.outOfStock ? t.soldOut : t.unavailable}</p>
                       )}
                     </div>
                     <button type="button" class="cart-rm" onClick={() => removeFromCart(storeId, l.productId, l.variantId)}>
@@ -112,6 +115,15 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
                 <a class="btn btn-block cart-go" href={checkoutUrl}>
                   {t.checkout}
                 </a>
+                {shopUrl ? (
+                  <a class="btn btn-block btn-ghost cart-more" href={shopUrl}>
+                    {t.keepShopping}
+                  </a>
+                ) : (
+                  <button type="button" class="btn btn-block btn-ghost cart-more" onClick={() => setOpen(false)}>
+                    {t.keepShopping}
+                  </button>
+                )}
               </footer>
             )}
           </div>

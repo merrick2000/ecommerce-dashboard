@@ -94,6 +94,8 @@ export interface CheckoutData {
     variantLabel: string | null
     variants: Variant[]
     inStock: boolean
+    /** Out of stock but reservations are accepted: the order form stays (without the cart). */
+    allowBackorder?: boolean
     /** Pack : produits inclus. */
     bundle: { productId: string; name: string; quantity: number; image: string | null; price: number }[] | null
   }
@@ -120,7 +122,9 @@ export interface CatalogData {
   store: PublicStore
   primaryColor: string
   cartEnabled?: boolean
-  products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; paymentMethod?: 'cod' | 'native' | 'integration'; thumbnail: string | null; price: DisplayPrice }[]
+  /** Buttons on the product list: add to cart only, buy only, or both. */
+  catalogButtons?: 'cart' | 'buy' | 'both'
+  products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration'; thumbnail: string | null; price: DisplayPrice }[]
 }
 
 export interface PublicOrder {
@@ -150,7 +154,7 @@ export interface PublicOrder {
 }
 
 export interface CreatedOrder {
-  order: { token: string; orderNumber: string; total: number; currency: string; paymentMethod: PaymentMethod; paymentStatus: PaymentStatus; eventId: string | null; pixelEvent?: 'Purchase' | 'Lead' }
+  order: { token: string; orderNumber: string; total: number; currency: string; paymentMethod: PaymentMethod; paymentStatus: PaymentStatus; eventId: string | null; pixelEvent?: 'Purchase' | 'Lead'; backorder?: boolean }
   promoError: string | null
 }
 

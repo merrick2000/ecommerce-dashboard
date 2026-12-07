@@ -447,6 +447,8 @@ export const products = pgTable(
     sku: varchar('sku', { length: 60 }),
     trackInventory: boolean('track_inventory').notNull().default(false),
     stock: integer('stock'),
+    /** Out of stock: false = cannot be ordered (default); true = customers can still reserve it. */
+    allowBackorder: boolean('allow_backorder').notNull().default(false),
     weightGrams: integer('weight_grams'),
     variantLabel: varchar('variant_label', { length: 40 }),
     createdAt: createdAt(),
@@ -679,6 +681,8 @@ export const orderItems = pgTable(
     role: varchar('role', { length: 10 }).$type<FunnelRole>().notNull().default('main'),
     /** Pack : contenu figé à la commande (livraison des fichiers, stock, coût). */
     bundle: jsonb('bundle').$type<{ productId: string; variantId: number | null; name: string; quantity: number }[] | null>(),
+    /** Reserved while out of stock: nothing was taken from stock for this line (and nothing is given back). */
+    backorder: boolean('backorder').notNull().default(false),
     total: money('total').notNull(),
   },
   (t) => [index('order_items_order_idx').on(t.orderId), index('order_items_product_idx').on(t.productId)],

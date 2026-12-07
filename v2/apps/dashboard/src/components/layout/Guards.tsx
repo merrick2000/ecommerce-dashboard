@@ -4,6 +4,7 @@ import { isStaleChunkError, reloadForNewVersion } from '@/lib/newVersion'
 import { useMe } from '@/hooks/auth'
 import { LAST_STORE_KEY, readLocal } from '@/lib/storage'
 import { ButtonLink, ErrorState, Spinner } from '../ui'
+import { UpdateNotice } from '../UpdateNotice'
 import { t } from '@/lib/i18n'
 
 export function Logo({ className }: { className?: string }) {
@@ -38,7 +39,12 @@ export function RequireAuth() {
       </div>
     )
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      <UpdateNotice />
+    </>
+  )
 }
 
 /** « / » → dernière boutique utilisée, première boutique, ou création. */

@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "bun run --cwd ../dashboard build && wrangler deploy",
-    "deploy:dev": "bun run --cwd ../dashboard build && wrangler deploy --env dev",
+    "deploy": "bun run --cwd ../dashboard build && bun scripts/keep-previous-assets.ts https://app.zurisell.store && wrangler deploy",
+    "deploy:dev": "bun run --cwd ../dashboard build && bun scripts/keep-previous-assets.ts https://app.zurisell.dev && wrangler deploy --env dev",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

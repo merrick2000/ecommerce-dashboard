@@ -6,7 +6,7 @@ import { Badge, Checkbox, cx } from '@/components/ui'
 import { money, prettyPhone, relative } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import type { OrderListItem } from '@/lib/types'
-import { PaymentBadge, StatusBadge } from '../shared'
+import { BackorderBadge, PaymentBadge, StatusBadge } from '../shared'
 import { AssigneeBadge, CustomerFlags, itemsText } from './common'
 import { OrderExpand } from './OrderExpand'
 
@@ -51,6 +51,7 @@ export function OrdersCompact({ rows, selected, onSelect, canUpdate }: { rows: O
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={o.fulfillmentStatus} />
                   {o.paymentMethod === 'cod' ? <Badge>COD</Badge> : <PaymentBadge status={o.paymentStatus} />}
+                  <BackorderBadge order={o} />
                   {o.callAttempts > 0 && <Badge tone="orange">{o.callAttempts} {o.callAttempts > 1 ? t('appels', 'calls') : t('appel', 'call')}</Badge>}
                   <CustomerFlags order={o} />
                   <AssigneeBadge order={o} canUpdate={canUpdate} />
