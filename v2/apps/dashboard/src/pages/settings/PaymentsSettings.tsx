@@ -1,13 +1,14 @@
-import { Check, Copy, Lock } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Check, ChevronDown, ChevronRight, Copy, CreditCard, HandCoins, Lock, Smartphone, Store } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, cx, EmptyState, ErrorState, Input, Segmented, Select, Skeleton, Switch } from '@/components/ui'
+import { Badge, Button, cx, EmptyState, ErrorState, Input, Segmented, Select, Skeleton, Switch } from '@/components/ui'
+import { PayLogo } from '@/components/PayLogo'
 import { useCan, useStoreId } from '@/hooks/auth'
 import { usePaymentAccounts, useSavePaymentAccount } from '@/hooks/resources'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { FIELD_LABEL, PROVIDER_LABEL } from '@/lib/labels'
 import { SaveBar } from '@/components/SaveBar'
-import { ManualPaymentCard } from './ManualPaymentSettings'
+import { ManualPaymentCard, useManualPayment } from './ManualPaymentSettings'
 import type { PaymentAccount } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
@@ -152,181 +153,284 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
   const filled = (m: 'sandbox' | 'live') => account.fields.every((f) => account[m][f])
   const configured = filled(account.mode)
   const other: 'sandbox' | 'live' = credMode === 'live' ? 'sandbox' : 'live'
-  // État en un coup d'oeil (carte repliée).
-  const state = account.enabled
-    ? configured
-      ? account.mode === 'live'
-        ? { tone: 'green' as const, label: t('Actif', 'On') }
-        : { tone: 'amber' as const, label: t('Actif en test', 'On in test mode') }
-      : { tone: 'orange' as const, label: t('Clés manquantes', 'Keys missing') }
-    : filled('live') || filled('sandbox')
-      ? { tone: 'neutral' as const, label: t('Prêt, désactivé', 'Ready, off') }
-      : { tone: 'neutral' as const, label: t('Non configuré', 'Not set up') }
-  const summary = account.enabled
-    ? `${account.mode === 'live' ? t('Production : les clients paient pour de vrai', 'Live: customers pay for real') : t('Test : aucun vrai paiement', 'Test: no real payment')}${configured ? '' : t(' · clés à compléter', ' · keys to complete')}`
-    : PROVIDER_INFO[account.provider]?.() ?? ''
+  const [open, setOpen] = useState(false)
+  const state = providerState(account)
+  const hosted = account.provider === 'chariow' || account.provider === 'maketou'
+  let step = 0
+  const next = () => ++step
 
   return (
-    <Card
-      collapsible
-      defaultOpen={false}
-      id={`pay-${account.provider}`}
-      title={
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className={cx('grid size-8 shrink-0 place-items-center rounded-lg text-[13px] font-bold', account.enabled && configured ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted')} aria-hidden>
-            {PROVIDER_LABEL[account.provider].charAt(0)}
+    <div id={`pay-${account.provider}`} className="scroll-mt-24">
+      <div className="flex items-center gap-3 px-3.5 py-3 sm:px-5 sm:py-3.5">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="-my-1 flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 text-left focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none">
+          <PayLogo id={account.provider} name={PROVIDER_LABEL[account.provider]} />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-[14.5px] font-semibold break-words">{PROVIDER_LABEL[account.provider]}</span>
+              {account.provider === 'orchestrator' && <Badge tone="amber">{t('Recommandé', 'Recommended')}</Badge>}
+            </span>
+            <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
+              <StatusDot tone={state.tone} />
+              <span className="truncate">{state.label}</span>
+              <span className="hidden truncate sm:inline">· {TAGLINE[account.provider]?.() ?? ''}</span>
+            </span>
           </span>
-          <span className="truncate">{PROVIDER_LABEL[account.provider]}</span>
-          <Badge tone={state.tone}>{state.label}</Badge>
-        </span>
-      }
-      summary={summary}
-      actions={<Switch checked={enabled} onChange={setEnabled} ariaLabel={`${t('Activer', 'Turn on')} ${PROVIDER_LABEL[account.provider]}`} />}
-    >
-      <form onSubmit={submit} className="space-y-5">
-        {PROVIDER_INFO[account.provider] && <p className="text-[13px] text-muted">{PROVIDER_INFO[account.provider]!()}</p>}
-        {(account.provider === 'chariow' || account.provider === 'maketou') && <HostedGuide provider={account.provider} webhookUrl={account.webhookUrl ?? null} />}
-        <div>
-          <p className="mb-1.5 text-[13px] font-semibold">{t('1. Mode', '1. Mode')}</p>
-          <Segmented
-            label={t('Mode actif', 'Active mode')}
-            value={mode}
-            onChange={(m) => {
-              setMode(m)
-              setCredMode(m)
-            }}
-            options={[
-              { value: 'sandbox', label: t('Test', 'Test') },
-              { value: 'live', label: t('Production', 'Live') },
-            ]}
-          />
-          <p className="mt-1.5 text-[12.5px] text-muted">{mode === 'live' ? t('Les clients paient pour de vrai. Utilise tes clés de production.', 'Customers pay for real. Use your live keys.') : t('Aucun vrai paiement : pour essayer avant d’ouvrir les ventes.', 'No real payment: to try it before opening sales.')}</p>
-        </div>
-        <div>
-          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-[13px] font-semibold">{credMode === 'live' ? t('2. Clés de production', '2. Live keys') : t('2. Clés de test', '2. Test keys')}</p>
-            <button type="button" onClick={() => setCredMode(other)} className="text-[12.5px] font-medium text-accent hover:underline">
-              {other === 'live' ? t('Modifier les clés de production', 'Edit live keys') : t('Modifier les clés de test', 'Edit test keys')}
-            </button>
-          </div>
-          {isPo && <p className="mb-2 text-[12.5px] text-muted">{t('Une clé sk_test_ est rangée en test, une clé sk_live_ en production, quel que soit l’onglet.', 'An sk_test_ key goes to test and an sk_live_ key to live, whatever the tab.')}</p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-        {/* autoComplete new-password : le navigateur ne remplit pas les clés avec un mot de passe enregistré. */}
-        {account.fields.map((f) => {
-              const key = `${credMode}.${f}`
-              const masked = current[f]
-              return (
-                <div key={key}>
-                  <Input
-                    label={
-                      <span className="inline-flex items-center gap-2">
-                        {FIELD_LABEL[f] ?? f}
-                        {masked && !cleared[key] && <code className="rounded bg-surface-2 px-1.5 text-[12px] font-normal text-muted">{masked}</code>}
-                      </span>
-                    }
-                    type="password"
-                    autoComplete="new-password"
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    placeholder={masked && !cleared[key] ? t('laisser vide pour conserver', 'leave empty to keep it') : t('Non renseigné', 'Not set')}
-                    value={values[credMode][f] ?? ''}
-                    onChange={(e) => {
-                      setValues((v) => ({ ...v, [credMode]: { ...v[credMode], [f]: e.target.value } }))
-                      setCleared((c) => ({ ...c, [key]: false }))
-                    }}
-                  />
-                  {masked && (
-                    <button type="button" onClick={() => setCleared((c) => ({ ...c, [key]: !c[key] }))} className="mt-1 text-[12px] font-medium text-red-600 hover:underline dark:text-red-400">
-                      {cleared[key] ? t('Annuler', 'Cancel') : t('Effacer', 'Clear')}
-                    </button>
-                  )}
+          <ChevronDown className={cx('size-4 shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} aria-hidden />
+        </button>
+        <Switch checked={enabled} onChange={setEnabled} ariaLabel={`${t('Activer', 'Turn on')} ${PROVIDER_LABEL[account.provider]}`} />
+      </div>
+      <div className={cx('grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="min-h-0 overflow-hidden" inert={!open}>
+          <form onSubmit={submit} className="space-y-5 border-t border-line bg-surface-2/40 px-3.5 py-4 sm:px-5 sm:py-5">
+            {PROVIDER_INFO[account.provider] && <p className="text-[13px] text-muted">{PROVIDER_INFO[account.provider]!()}</p>}
+            {hosted && <HostedGuide provider={account.provider as 'chariow' | 'maketou'} webhookUrl={account.webhookUrl ?? null} />}
+            <Step n={next()} title={t('Mode', 'Mode')}>
+              <Segmented
+                label={t('Mode actif', 'Active mode')}
+                value={mode}
+                onChange={(m) => {
+                  setMode(m)
+                  setCredMode(m)
+                }}
+                options={[
+                  { value: 'sandbox', label: t('Test', 'Test') },
+                  { value: 'live', label: t('Production', 'Live') },
+                ]}
+              />
+              <p className="mt-1.5 text-[12.5px] text-muted">{mode === 'live' ? t('Les clients paient pour de vrai. Utilise tes clés de production.', 'Customers pay for real. Use your live keys.') : t('Aucun vrai paiement : pour essayer avant d’ouvrir les ventes.', 'No real payment: to try it before opening sales.')}</p>
+            </Step>
+            <Step
+              n={next()}
+              title={credMode === 'live' ? t('Clés de production', 'Live keys') : t('Clés de test', 'Test keys')}
+              aside={
+                <button type="button" onClick={() => setCredMode(other)} className="text-[12.5px] font-medium text-accent hover:underline">
+                  {other === 'live' ? t('Voir les clés de production', 'See live keys') : t('Voir les clés de test', 'See test keys')}
+                </button>
+              }
+            >
+              {isPo && <p className="mb-2 text-[12.5px] text-muted">{t('Une clé sk_test_ est rangée en test, une clé sk_live_ en production, quel que soit l’onglet.', 'An sk_test_ key goes to test and an sk_live_ key to live, whatever the tab.')}</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {/* autoComplete new-password: the browser does not fill keys with a saved password. */}
+                {account.fields.map((f) => {
+                  const key = `${credMode}.${f}`
+                  const masked = current[f]
+                  return (
+                    <div key={key}>
+                      <Input
+                        label={
+                          <span className="inline-flex flex-wrap items-center gap-2">
+                            {FIELD_LABEL[f] ?? f}
+                            {masked && !cleared[key] && <code className="rounded bg-surface-2 px-1.5 text-[12px] font-normal text-muted">{masked}</code>}
+                          </span>
+                        }
+                        type="password"
+                        autoComplete="new-password"
+                        data-lpignore="true"
+                        data-1p-ignore="true"
+                        placeholder={masked && !cleared[key] ? t('laisser vide pour conserver', 'leave empty to keep it') : t('Non renseigné', 'Not set')}
+                        value={values[credMode][f] ?? ''}
+                        onChange={(e) => {
+                          setValues((v) => ({ ...v, [credMode]: { ...v[credMode], [f]: e.target.value } }))
+                          setCleared((c) => ({ ...c, [key]: false }))
+                        }}
+                      />
+                      {masked && (
+                        <button type="button" onClick={() => setCleared((c) => ({ ...c, [key]: !c[key] }))} className="mt-1 text-[12px] font-medium text-red-600 hover:underline dark:text-red-400">
+                          {cleared[key] ? t('Annuler', 'Cancel') : t('Effacer', 'Clear')}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </Step>
+            {account.provider !== 'maketou' && (
+              <Step n={next()} title={t('Adresse de notification (webhook)', 'Notification URL (webhook)')}>
+                {account.webhookUrl ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <code className="min-w-0 flex-1 truncate rounded-lg border border-line bg-surface px-3 py-2 text-[12.5px]" title={account.webhookUrl}>
+                        {account.webhookUrl}
+                      </code>
+                      <CopyButton text={account.webhookUrl} />
+                    </div>
+                    <p className="mt-1 text-[12.5px] text-muted">{t('À coller dans le tableau de bord de', 'Paste it in the dashboard of')} {PROVIDER_LABEL[account.provider]}.</p>
+                  </>
+                ) : (
+                  <p className="text-[12.5px] text-muted">{t('Elle apparaît après le premier enregistrement.', 'It appears after the first save.')}</p>
+                )}
+              </Step>
+            )}
+            {isPo && (
+              <details className="group rounded-lg border border-line bg-surface p-3 [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+                  {t('Réglages avancés (facultatif)', 'Advanced settings (optional)')}
+                  <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Select
+                      label={t('Affichage du paiement', 'Payment display')}
+                      value={settings.widgetMode}
+                      onChange={(e) => setSettings({ ...settings, widgetMode: e.target.value as typeof settings.widgetMode })}
+                      options={[
+                        { value: 'auto', label: t('Auto (fenêtre sur ordinateur, page sur mobile)', 'Auto (popup on computer, page on mobile)') },
+                        { value: 'modal', label: t('Fenêtre sur la page de vente', 'Popup on the sales page') },
+                        { value: 'redirect', label: t('Page de paiement séparée', 'Separate payment page') },
+                      ]}
+                    />
+                    <Select
+                      label={t('Langue', 'Language')}
+                      value={settings.locale ?? ''}
+                      onChange={(e) => setSettings({ ...settings, locale: (e.target.value || null) as typeof settings.locale })}
+                      options={[
+                        { value: '', label: t('Celle du navigateur du client', 'The customer browser language') },
+                        { value: 'fr', label: t('Français', 'French') },
+                        { value: 'en', label: t('Anglais', 'English') },
+                      ]}
+                    />
+                    <Input
+                      label={t('Pays autorisés', 'Allowed countries')}
+                      optional
+                      placeholder={t('BJ, CI, SN (vide = tous)', 'BJ, CI, SN (empty = all)')}
+                      value={settings.allowedCountries.join(', ')}
+                      onChange={(e) => setSettings({ ...settings, allowedCountries: e.target.value.toUpperCase().split(/[\s,;]+/).filter((x) => /^[A-Z]{2}$/.test(x)) })}
+                    />
+                    <Input
+                      label={t('Opérateurs autorisés', 'Allowed operators')}
+                      optional
+                      placeholder={t('mtn, moov, wave (vide = tous)', 'mtn, moov, wave (empty = all)')}
+                      value={settings.allowedOperators.join(', ')}
+                      onChange={(e) => setSettings({ ...settings, allowedOperators: e.target.value.toLowerCase().split(/[\s,;]+/).filter((x) => /^[a-z0-9_-]{2,20}$/.test(x)) })}
+                    />
+                    <Input
+                      label={t('Pays présélectionné', 'Preselected country')}
+                      optional
+                      placeholder={t('Pays de la boutique par défaut', 'Store country by default')}
+                      maxLength={2}
+                      value={settings.defaultCountry ?? ''}
+                      onChange={(e) => setSettings({ ...settings, defaultCountry: /^[A-Za-z]{2}$/.test(e.target.value) ? e.target.value.toUpperCase() : null })}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button size="sm" onClick={testConnection} disabled={!account[account.mode].secretKey}>
+                      {t('Tester la connexion', 'Test connection')}
+                    </Button>
+                    {testing && <span className="text-[13px] text-muted">{testing}</span>}
+                  </div>
                 </div>
-              )
-            })}
-          </div>
+              </details>
+            )}
+            {configured || !enabled ? null : <p className="text-[12.5px] text-orange-700 dark:text-orange-300">{t('Complète les clés du mode choisi pour que tes clients puissent payer.', 'Fill in the keys of the chosen mode so customers can pay.')}</p>}
+          </form>
         </div>
-        {isPo && (
-          <details className="group rounded-lg border border-line p-3 [&_summary::-webkit-details-marker]:hidden">
-            <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
-              {t('Réglages avancés (facultatif)', 'Advanced settings (optional)')}
-              <span className="text-[12px] font-normal text-muted">{t('affichage, langue, pays et opérateurs', 'display, language, countries and operators')}</span>
-            </summary>
-            <div className="mt-3 space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Select
-                label={t('Affichage du paiement', 'Payment display')}
-                value={settings.widgetMode}
-                onChange={(e) => setSettings({ ...settings, widgetMode: e.target.value as typeof settings.widgetMode })}
-                options={[
-                  { value: 'auto', label: t('Auto (fenêtre sur ordinateur, page sur mobile)', 'Auto (popup on computer, page on mobile)') },
-                  { value: 'modal', label: t('Fenêtre sur la page de vente', 'Popup on the sales page') },
-                  { value: 'redirect', label: t('Page de paiement séparée', 'Separate payment page') },
-                ]}
-              />
-              <Select
-                label={t('Langue', 'Language')}
-                value={settings.locale ?? ''}
-                onChange={(e) => setSettings({ ...settings, locale: (e.target.value || null) as typeof settings.locale })}
-                options={[
-                  { value: '', label: t('Celle du navigateur du client', 'The customer browser language') },
-                  { value: 'fr', label: t('Français', 'French') },
-                  { value: 'en', label: t('Anglais', 'English') },
-                ]}
-              />
-              <Input
-                label={t('Pays autorisés', 'Allowed countries')}
-                optional
-                placeholder={t('BJ, CI, SN (vide = tous)', 'BJ, CI, SN (empty = all)')}
-                value={settings.allowedCountries.join(', ')}
-                onChange={(e) => setSettings({ ...settings, allowedCountries: e.target.value.toUpperCase().split(/[\s,;]+/).filter((x) => /^[A-Z]{2}$/.test(x)) })}
-              />
-              <Input
-                label={t('Opérateurs autorisés', 'Allowed operators')}
-                optional
-                placeholder={t('mtn, moov, wave (vide = tous)', 'mtn, moov, wave (empty = all)')}
-                value={settings.allowedOperators.join(', ')}
-                onChange={(e) => setSettings({ ...settings, allowedOperators: e.target.value.toLowerCase().split(/[\s,;]+/).filter((x) => /^[a-z0-9_-]{2,20}$/.test(x)) })}
-              />
-              <Input
-                label={t('Pays présélectionné', 'Preselected country')}
-                optional
-                placeholder={t('Pays de la boutique par défaut', 'Store country by default')}
-                maxLength={2}
-                value={settings.defaultCountry ?? ''}
-                onChange={(e) => setSettings({ ...settings, defaultCountry: /^[A-Za-z]{2}$/.test(e.target.value) ? e.target.value.toUpperCase() : null })}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="sm" onClick={testConnection} disabled={!account[account.mode].secretKey}>
-                {t('Tester la connexion', 'Test connection')}
-              </Button>
-              {testing && <span className="text-[13px] text-muted">{testing}</span>}
-            </div>
-            </div>
-          </details>
-        )}
-        {account.provider === 'maketou' ? null : account.webhookUrl ? (
-          <div>
-            <p className="mb-1.5 text-[13px] font-semibold">{t('3. URL de webhook', '3. Webhook URL')}</p>
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]" title={account.webhookUrl}>
-                {account.webhookUrl}
-              </code>
-              <CopyButton text={account.webhookUrl} />
-            </div>
-            <p className="mt-1 text-[12.5px] text-muted">{t('À coller dans le tableau de bord de', 'Paste it in the dashboard of')} {PROVIDER_LABEL[account.provider]}.</p>
-          </div>
-        ) : (
-          <p className="text-[12.5px] text-muted">{t('L’URL de webhook apparaîtra après le premier enregistrement.', 'The webhook URL will appear after the first save.')}</p>
-        )}
-      </form>
-    </Card>
+      </div>
+    </div>
+  )
+}
+
+type Tone = 'green' | 'amber' | 'orange' | 'neutral'
+const DOT: Record<Tone, string> = { green: 'bg-emerald-500', amber: 'bg-amber-500', orange: 'bg-orange-500', neutral: 'bg-line-strong' }
+function StatusDot({ tone }: { tone: Tone }) {
+  return <span className={cx('size-2 shrink-0 rounded-full', DOT[tone])} aria-hidden />
+}
+
+/** Saved state of a provider, at a glance. */
+function providerState(a: PaymentAccount): { tone: Tone; label: string } {
+  const filled = (m: 'sandbox' | 'live') => a.fields.every((f) => a[m][f])
+  if (a.enabled) {
+    if (!filled(a.mode)) return { tone: 'orange', label: t('Clés manquantes', 'Keys missing') }
+    return a.mode === 'live' ? { tone: 'green', label: t('Actif', 'On') } : { tone: 'amber', label: t('Actif en test', 'On in test mode') }
+  }
+  return filled('live') || filled('sandbox') ? { tone: 'neutral', label: t('Prêt, désactivé', 'Ready, off') } : { tone: 'neutral', label: t('Non configuré', 'Not set up') }
+}
+const isLive = (a: PaymentAccount) => a.enabled && a.fields.every((f) => a[a.mode][f])
+
+/** Numbered step inside an opened provider. */
+function Step({ n, title, aside, children }: { n: number; title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-[13px] font-semibold">
+          <span className="grid size-5 place-items-center rounded-full bg-accent/15 text-[11px] font-bold text-accent" aria-hidden>
+            {n}
+          </span>
+          {title}
+        </p>
+        {aside}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** One-line description next to the state. */
+const TAGLINE: Partial<Record<PaymentAccount['provider'], () => string>> = {
+  orchestrator: () => t('tous les réseaux, un seul compte', 'every network, one account'),
+  feexpay: () => t('Afrique de l’Ouest', 'West Africa'),
+  fedapay: () => t('Afrique de l’Ouest et centrale', 'West and Central Africa'),
+  paydunya: () => t('Afrique de l’Ouest', 'West Africa'),
+  pawapay: () => t('nombreux pays d’Afrique', 'many African countries'),
+  chariow: () => t('le client paie sur Chariow', 'customers pay on Chariow'),
+  maketou: () => t('le client paie sur Maketou', 'customers pay on Maketou'),
+}
+
+/** Section of the page: icon, title, one sentence, content. */
+function PaySection({ id, icon, title, hint, aside, children }: { id: string; icon: ReactNode; title: string; hint: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-t`} className="scroll-mt-24 space-y-3">
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent" aria-hidden>
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id={`${id}-t`} className="text-[16px] leading-tight font-semibold">
+            {title}
+          </h2>
+          <p className="mt-0.5 text-[13px] text-muted">{hint}</p>
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** A bordered list of rows (providers, manual methods). */
+export function RowList({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">{children}</div>
+}
+
+/** Overview tile: what customers can use today, per kind of payment. */
+function KindTile({ href, icon, title, tone, status }: { href: string; icon: ReactNode; title: string; tone: Tone; status: string }) {
+  return (
+    <a
+      href={href}
+      onClick={(e) => {
+        e.preventDefault()
+        document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }}
+      className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-3.5 transition-colors hover:border-line-strong hover:bg-surface-2/50 sm:flex-col sm:items-start sm:gap-3 sm:p-4"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-fg" aria-hidden>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-semibold">{title}</span>
+        <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
+          <StatusDot tone={tone} />
+          <span className="truncate">{status}</span>
+        </span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted sm:hidden" aria-hidden />
+    </a>
   )
 }
 
 export function PaymentsSettings() {
   const isOwner = useCan('payments.manage')
   const { data, error, isPending, refetch } = usePaymentAccounts(isOwner)
+  const manual = useManualPayment()
   const [cards, setCards] = useState<Record<string, CardState>>({})
   const [saving, setSaving] = useState(false)
   const report = useCallback((provider: string, state: CardState) => setCards((c) => ({ ...c, [provider]: state })), [])
@@ -336,7 +440,7 @@ export function PaymentsSettings() {
     try {
       for (const c of dirtyCards) await c.save()
     } catch {
-      /* erreur déjà affichée par la carte */
+      /* error already shown by the card */
     } finally {
       setSaving(false)
     }
@@ -348,92 +452,112 @@ export function PaymentsSettings() {
   if (isPending)
     return (
       <div className="space-y-4">
-        <Skeleton className="h-56 rounded-xl" />
-        <Skeleton className="h-56 rounded-xl" />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-24 rounded-xl" />
+        </div>
+        <Skeleton className="h-64 rounded-xl" />
       </div>
     )
   const byId = (ids: string[]) => data.filter((a) => ids.includes(a.provider))
-  const card = (a: PaymentAccount) => <ProviderCard key={`${a.provider}-${a.enabled}-${a.mode}-${JSON.stringify(a.sandbox)}-${JSON.stringify(a.live)}`} account={a} report={report} />
-  const active = data.filter((a) => a.enabled && a.fields.every((f) => a[a.mode][f]))
-  const groups = [
-    { key: 'po', title: t('Recommandé', 'Recommended'), hint: t('Un seul compte pour tous les réseaux, avec bascule automatique si un prestataire tombe en panne.', 'One account for every network, with automatic switch if a provider goes down.'), items: byId(['orchestrator']) },
-    { key: 'mm', title: t('Autres prestataires Mobile Money', 'Other Mobile Money providers'), hint: t('Si tu as déjà un compte chez l’un d’eux. Un seul suffit.', 'If you already have an account with one of them. One is enough.'), items: byId(['feexpay', 'fedapay', 'paydunya', 'pawapay']) },
-    { key: 'ext', title: t('Plateformes de produits digitaux', 'Digital product platforms'), hint: t('Pour encaisser avec ton compte Chariow ou Maketou.', 'To collect payments with your Chariow or Maketou account.'), items: byId(['chariow', 'maketou']) },
-  ].filter((g) => g.items.length)
+  const row = (a: PaymentAccount) => <ProviderCard key={`${a.provider}-${a.enabled}-${a.mode}-${JSON.stringify(a.sandbox)}-${JSON.stringify(a.live)}`} account={a} report={report} />
+  const mobile = byId(['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay'])
+  const platforms = byId(['chariow', 'maketou'])
+  const mmOn = mobile.filter(isLive)
+  const manualCount = manual.data?.methods.length ?? 0
   return (
-    <div className="space-y-6">
-      {/* État général : ce que voient les clients aujourd'hui. */}
-      <div className={cx('rounded-xl border p-4', active.length ? 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30' : 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30')}>
-        <p className="text-sm font-semibold">
-          {active.length
-            ? active.length > 1
-              ? t(`${active.length} moyens de paiement actifs`, `${active.length} payment methods on`)
-              : t('1 moyen de paiement actif', '1 payment method on')
-            : t('Aucun paiement en ligne actif', 'No online payment on')}
-        </p>
-        <p className="mt-0.5 text-[13px] text-muted">
-          {active.length
-            ? active.map((a) => `${PROVIDER_LABEL[a.provider]} (${a.mode === 'live' ? t('production', 'live') : t('test', 'test')})`).join(', ')
-            : t('Tes clients ne peuvent pas encore payer en ligne. Active Payment Orchestrator ci-dessous : ça prend 5 minutes.', 'Your customers cannot pay online yet. Turn on Payment Orchestrator below: it takes 5 minutes.')}
-        </p>
-        <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
-          <Lock className="size-3.5" aria-hidden />
-          {t('Clés chiffrées, jamais affichées en entier.', 'Keys are encrypted and never shown in full.')}
-        </p>
+    <div className="space-y-8">
+      <div className="grid gap-2.5 sm:grid-cols-3 sm:gap-3">
+        <KindTile
+          href="#pay-kind-mobile"
+          icon={<Smartphone className="size-[18px]" />}
+          title={t('Mobile Money', 'Mobile Money')}
+          tone={mmOn.length ? (mmOn.some((a) => a.mode === 'live') ? 'green' : 'amber') : 'neutral'}
+          status={mmOn.length ? mmOn.map((a) => PROVIDER_LABEL[a.provider]).join(', ') : t('Pas encore activé', 'Not turned on yet')}
+        />
+        <KindTile href="#pay-kind-card" icon={<CreditCard className="size-[18px]" />} title={t('Carte bancaire', 'Bank card')} tone="amber" status={t('Bientôt disponible', 'Coming soon')} />
+        <KindTile
+          href="#pay-kind-manual"
+          icon={<HandCoins className="size-[18px]" />}
+          title={t('Paiement manuel', 'Manual payment')}
+          tone={manualCount ? 'green' : 'neutral'}
+          status={manualCount ? t(`${manualCount} moyen${manualCount > 1 ? 's' : ''} prêt${manualCount > 1 ? 's' : ''}`, `${manualCount} method${manualCount > 1 ? 's' : ''} ready`) : t('Aucun moyen', 'No method')}
+        />
       </div>
-      {groups.map((g) => (
-        <section key={g.key} aria-labelledby={`pay-g-${g.key}`} className="space-y-3">
-          <div>
-            <h2 id={`pay-g-${g.key}`} className="text-[15px] font-semibold">
-              {g.title}
-            </h2>
-            <p className="text-[13px] text-muted">{g.hint}</p>
-          </div>
-          {g.items.map(card)}
-        </section>
-      ))}
-      <section aria-labelledby="pay-g-manual" className="space-y-3">
-        <div>
-          <h2 id="pay-g-manual" className="text-[15px] font-semibold">
-            {t('Paiement manuel', 'Manual payment')}
-          </h2>
-          <p className="text-[13px] text-muted">{t('Le client paie lui-même (Nita, Wave, virement...) selon tes instructions, pays par pays.', 'Customers pay themselves (Nita, Wave, bank transfer...) following your instructions, country by country.')}</p>
-        </div>
+
+      <PaySection
+        id="pay-kind-mobile"
+        icon={<Smartphone className="size-[18px]" />}
+        title={t('Mobile Money', 'Mobile Money')}
+        hint={t('Le client paie depuis son téléphone (MTN, Moov, Orange, Wave...) et la commande est confirmée toute seule. Un seul prestataire suffit.', 'Customers pay from their phone (MTN, Moov, Orange, Wave...) and the order confirms itself. One provider is enough.')}
+      >
+        <RowList>{mobile.map(row)}</RowList>
+      </PaySection>
+
+      <PaySection
+        id="pay-kind-card"
+        icon={<CreditCard className="size-[18px]" />}
+        title={t('Carte bancaire et PayPal', 'Bank card and PayPal')}
+        hint={t('Visa, Mastercard et PayPal, pour vendre partout dans le monde. En préparation.', 'Visa, Mastercard and PayPal, to sell worldwide. In progress.')}
+      >
+        <ComingSoonProviders />
+      </PaySection>
+
+      <PaySection
+        id="pay-kind-manual"
+        icon={<HandCoins className="size-[18px]" />}
+        title={t('Paiement manuel', 'Manual payment')}
+        hint={t('Pour Nita, Wave, un virement ou ton lien PayPal. Après sa commande, le client voit tes instructions pour son pays et t’envoie la preuve. Tu marques ensuite la commande payée.', 'For Nita, Wave, a bank transfer or your PayPal link. After ordering, customers see your instructions for their country and send you the proof. You then mark the order paid.')}
+      >
         <ManualPaymentCard report={report} />
-      </section>
-      <ComingSoonProviders />
-      {/* Une seule barre pour toute la page : elle enregistre tous les moyens de paiement modifiés. */}
+      </PaySection>
+
+      {platforms.length > 0 && (
+        <PaySection
+          id="pay-kind-platforms"
+          icon={<Store className="size-[18px]" />}
+          title={t('Plateformes de produits digitaux', 'Digital product platforms')}
+          hint={t('Si tu vends déjà sur Chariow ou Maketou : le client paie chez eux, Zuri reçoit la vente et livre l’accès.', 'If you already sell on Chariow or Maketou: customers pay there, Zuri receives the sale and delivers access.')}
+        >
+          <RowList>{platforms.map(row)}</RowList>
+        </PaySection>
+      )}
+
+      <p className="flex items-center justify-center gap-1.5 text-[12px] text-muted">
+        <Lock className="size-3.5" aria-hidden />
+        {t('Clés chiffrées, jamais affichées en entier.', 'Keys are encrypted and never shown in full.')}
+      </p>
+      {/* One bar for the whole page: it saves every edited payment method. */}
       <SaveBar dirty={dirtyCards.length > 0} saving={saving} onSave={() => void saveAll()} onDiscard={discardAll} alwaysOnMobile={false} label={dirtyCards.length > 1 ? `${t('Enregistrer', 'Save')} (${dirtyCards.length})` : t('Enregistrer', 'Save')} />
     </div>
   )
 }
 
-/** Moyens de paiement prévus : affichés grisés, non activables, sans date annoncée. */
-const COMING_SOON: { name: string; readonly text: string }[] = [
-  { name: 'Stripe', get text() { return t('Cartes bancaires Visa et Mastercard, Apple Pay et Google Pay, pour vendre dans de nombreux pays.', 'Visa and Mastercard cards, Apple Pay and Google Pay, to sell in many countries.') } },
-  { name: 'Dodo Payments', get text() { return t('Paiement par carte dans le monde entier, taxes et factures gérées pour toi.', 'Card payments worldwide, with taxes and invoices handled for you.') } },
-  { name: 'PayPal', get text() { return t('Le compte PayPal du client ou sa carte, très utilisé en Europe et en Amérique du Nord.', 'The customer PayPal account or card, widely used in Europe and North America.') } },
-  { name: 'Paystack', get text() { return t('Cartes, virements et Mobile Money au Nigeria, au Ghana, au Kenya et en Afrique du Sud.', 'Cards, bank transfers and Mobile Money in Nigeria, Ghana, Kenya and South Africa.') } },
-  { name: 'Flutterwave', get text() { return t('Cartes et Mobile Money dans de nombreux pays d’Afrique.', 'Cards and Mobile Money in many African countries.') } },
+/** Planned providers: shown with their logo, not activable, no date announced. */
+const COMING_SOON: { id: string; name: string; readonly text: string }[] = [
+  { id: 'stripe', name: 'Stripe', get text() { return t('Visa, Mastercard, Apple Pay, Google Pay', 'Visa, Mastercard, Apple Pay, Google Pay') } },
+  { id: 'paypal', name: 'PayPal', get text() { return t('Compte PayPal ou carte', 'PayPal account or card') } },
+  { id: 'dodo', name: 'Dodo Payments', get text() { return t('Cartes dans le monde entier', 'Cards worldwide') } },
+  { id: 'paystack', name: 'Paystack', get text() { return t('Nigeria, Ghana, Kenya, Afrique du Sud', 'Nigeria, Ghana, Kenya, South Africa') } },
+  { id: 'flutterwave', name: 'Flutterwave', get text() { return t('Cartes et Mobile Money en Afrique', 'Cards and Mobile Money in Africa') } },
 ]
 
 function ComingSoonProviders() {
   return (
-    <section aria-labelledby="coming-soon-title" className="space-y-2">
-      <h2 id="coming-soon-title" className="text-[15px] font-semibold">
-        {t('Bientôt disponible', 'Coming soon')}
-      </h2>
-      <ul className="flex flex-wrap gap-2">
-        {COMING_SOON.map((p) => (
-          <li key={p.name} aria-disabled="true" title={p.text} className="inline-flex cursor-not-allowed items-center gap-2 rounded-full border border-dashed border-line bg-surface-2/60 py-1.5 pr-3 pl-1.5 text-[13px] text-muted select-none">
-            <span className="grid size-6 place-items-center rounded-full bg-surface text-[11px] font-bold" aria-hidden>
-              {p.name.charAt(0)}
+    <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      {COMING_SOON.map((p) => (
+        <li key={p.id} aria-disabled="true" className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface/70 p-3 select-none">
+          <PayLogo id={p.id} name={p.name} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center justify-between gap-2">
+              <span className="truncate text-[14px] font-semibold">{p.name}</span>
+              <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">{t('Bientôt', 'Soon')}</span>
             </span>
-            {p.name}
-          </li>
-        ))}
-      </ul>
-      <p className="text-[12.5px] text-muted">{t('Cartes bancaires, PayPal et d’autres moyens arrivent sur Zuri. Ils ne peuvent pas encore être activés.', 'Bank cards, PayPal and more are coming to Zuri. They cannot be turned on yet.')}</p>
-    </section>
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{p.text}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
