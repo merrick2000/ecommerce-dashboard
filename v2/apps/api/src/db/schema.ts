@@ -251,6 +251,8 @@ export const stores = pgTable('stores', {
   pausedAt: ts('paused_at'),
   /** Message affiché aux visiteurs pendant la pause. */
   pauseMessage: varchar('pause_message', { length: 300 }),
+  /** Manual payment methods (Nita, Wave, bank transfer...) with per-country instructions. */
+  manualPayment: jsonb('manual_payment').$type<{ methods: { id: string; name: string; details: string; countries: string[] }[] }>(),
   /** Mention « Boutique créée avec Zuri » retirée (prise en compte seulement si la formule le permet). */
   hideBranding: boolean('hide_branding').notNull().default(false),
   /** Prix convertis au taux du jour dans la devise du pays du visiteur (les prix fixés par le vendeur passent toujours avant). */

@@ -137,6 +137,7 @@ export async function initiatePayment(token: string, raw: { country: string; net
   if (order.paymentStatus === 'paid') return { status: 'paid' }
   if (order.paymentStatus !== 'pending') throw conflict('Cette commande ne peut plus être payée', 'not_payable')
   if (order.paymentMethod === 'cod') throw badRequest('Cette commande se paie à la livraison', 'cod_order')
+  if (order.paymentMethod === 'manual') throw badRequest('Cette commande se paie selon les instructions de la boutique', 'manual_order')
 
   const [{ attempts } = { attempts: 0 }] = await db
     .select({ attempts: dsql<number>`count(*)::int` })

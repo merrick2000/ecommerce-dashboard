@@ -1,5 +1,5 @@
-import { buyerLang } from '@zuri/shared/lang'
-import { DIGITAL_ACCESS_MINUTES } from '@zuri/shared'
+import { buyerLang, countryOfPhone } from '@zuri/shared/lang'
+import { DIGITAL_ACCESS_MINUTES, manualMethodsFor } from '@zuri/shared'
 import { digitalItems, EMAIL_LINK_DAYS } from '../services/digital-access'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -8,7 +8,7 @@ import { decrypt } from '../lib/crypto'
 import { env } from '../lib/env'
 import { abandonedCartEmail, formatMoney } from '../services/emails'
 import { notifyPlatformAdmins } from '../services/admin-notify'
-import { customerDigitalEmail, customerOrderEmail, customerStatusEmail, type EmailOrder, type SaleEmailData } from '../services/order-emails'
+import { customerDigitalEmail, customerManualPaymentEmail, customerOrderEmail, customerStatusEmail, type EmailOrder, type SaleEmailData } from '../services/order-emails'
 import { publicUrl } from '../services/storage'
 import { displayPrice } from '../services/pricing'
 import { localMidnight } from '../routes/stats'
@@ -47,6 +47,10 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
       ? en
         ? 'Cash on delivery'
         : 'Paiement à la livraison'
+      : order.paymentMethod === 'manual'
+        ? en
+          ? 'Manual payment'
+          : 'Paiement manuel'
       : order.poOperator
         ? `${order.poOperator.toUpperCase()} Mobile Money`
         : order.paymentProvider
@@ -70,6 +74,7 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
     total: Number(order.total),
     currency: order.currency,
     cod: order.paymentMethod === 'cod',
+    manualMethods: order.paymentMethod === 'manual' ? manualMethodsFor(o.store.manualPayment?.methods ?? [], countryOfPhone(order.customerPhone, o.store.country)).map((x) => ({ name: x.name, details: x.details })) : undefined,
     digital: order.kind === 'digital',
     paymentLabel,
     support: { phone: o.store.supportPhone || waProduct, email: o.store.supportEmail },
@@ -86,6 +91,7 @@ export async function digitalAccessEmail(o: Loaded) {
 
 /** Email client adapté : accès au produit (digital payé) ou confirmation de commande (physique). */
 async function customerConfirmation(o: Loaded) {
+  if (o.order.paymentMethod === 'manual' && o.order.paymentStatus !== 'paid') return customerManualPaymentEmail(await emailOrder(o))
   return o.order.kind === 'digital' && o.order.paymentStatus === 'paid' ? digitalAccessEmail(o) : customerOrderEmail(await emailOrder(o))
 }
 
@@ -114,7 +120,8 @@ async function todayStats(storeId: string, tz: string) {
  * quand le vendeur a choisi de ne déclarer l'achat qu'à la confirmation ou à la livraison (alors Lead).
  */
 export const arrivalEvent = (o: { paymentMethod: string }, codPurchaseOn: string | null | undefined): 'Purchase' | 'Lead' =>
-  o.paymentMethod === 'cod' && (codPurchaseOn ?? 'delivered') !== 'created' ? 'Lead' : 'Purchase'
+  // Manual payment: not paid yet at arrival, the Purchase goes out once the seller marks it paid.
+  o.paymentMethod === 'manual' || (o.paymentMethod === 'cod' && (codPurchaseOn ?? 'delivered') !== 'created') ? 'Lead' : 'Purchase'
 
 async function capiPurchase(o: Loaded, eventName: 'Purchase' | 'Lead' = 'Purchase', eventTime: Date = o.order.createdAt) {
   const pixelId = o.cfg?.facebookPixelId

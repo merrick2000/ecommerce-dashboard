@@ -274,6 +274,11 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
         {order.paidAt && <Stat label={t('Payée le', 'Paid on')} value={dateTime(order.paidAt)} />}
         {order.paymentProvider && !order.poSessionId && <Stat label={t('Prestataire', 'Provider')} value={order.paymentProvider} sub={order.paymentRef ?? undefined} />}
       </dl>
+      {order.paymentMethod === 'manual' && order.paymentStatus === 'pending' && order.source !== 'manual' && (
+        <p className="mt-3 rounded-md bg-amber-50 px-2.5 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          {t('Le client a reçu tes instructions de paiement manuel. Vérifie sa preuve de paiement, puis passe le statut à « Payé ».', 'The customer received your manual payment instructions. Check their proof of payment, then set the status to “Paid”.')}
+        </p>
+      )}
       {order.poSessionId && (
         <div className="mt-4 rounded-lg border border-line p-3">
           <p className="mb-2 flex items-center gap-2 text-[13px] font-medium">

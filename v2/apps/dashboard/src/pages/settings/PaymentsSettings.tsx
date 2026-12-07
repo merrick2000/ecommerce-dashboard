@@ -7,6 +7,7 @@ import { usePaymentAccounts, useSavePaymentAccount } from '@/hooks/resources'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { FIELD_LABEL, PROVIDER_LABEL } from '@/lib/labels'
 import { SaveBar } from '@/components/SaveBar'
+import { ManualPaymentCard } from './ManualPaymentSettings'
 import type { PaymentAccount } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
@@ -391,6 +392,15 @@ export function PaymentsSettings() {
           {g.items.map(card)}
         </section>
       ))}
+      <section aria-labelledby="pay-g-manual" className="space-y-3">
+        <div>
+          <h2 id="pay-g-manual" className="text-[15px] font-semibold">
+            {t('Paiement manuel', 'Manual payment')}
+          </h2>
+          <p className="text-[13px] text-muted">{t('Le client paie lui-même (Nita, Wave, virement...) selon tes instructions, pays par pays.', 'Customers pay themselves (Nita, Wave, bank transfer...) following your instructions, country by country.')}</p>
+        </div>
+        <ManualPaymentCard report={report} />
+      </section>
       <ComingSoonProviders />
       {/* Une seule barre pour toute la page : elle enregistre tous les moyens de paiement modifiés. */}
       <SaveBar dirty={dirtyCards.length > 0} saving={saving} onSave={() => void saveAll()} onDiscard={discardAll} alwaysOnMobile={false} label={dirtyCards.length > 1 ? `${t('Enregistrer', 'Save')} (${dirtyCards.length})` : t('Enregistrer', 'Save')} />

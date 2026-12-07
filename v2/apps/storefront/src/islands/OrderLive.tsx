@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { api } from '../client/http'
 import { getJSON } from '../client/storage'
 import { purchaseOnce, setTrackConfig } from '../client/track'
-import type { OrderStrings, PayStrings } from '../lib/i18n'
+import type { ManualStrings, OrderStrings, PayStrings } from '../lib/i18n'
+import ManualPay from './ManualPay'
+import { money } from '../lib/format'
 import PaymentStep from './PaymentStep'
 import PoPayStep from './PoPayStep'
 import type { PaymentGateway } from '../lib/types'
@@ -33,6 +35,9 @@ export interface OrderLiveProps {
   pt: PayStrings
   gateway?: PaymentGateway
   externalPayment?: { platform: string | null; url: string | null } | null
+  /** Manual payment not received yet: how to pay (the seller marks the order paid). */
+  manualMethods?: { name: string; details: string }[] | null
+  mt?: ManualStrings
 }
 
 /** Produit livré : fichier ou lien, et texte libre du vendeur (HTML nettoyé par le serveur). */
@@ -48,7 +53,8 @@ const POLL_MS = 4000
 const POLL_MAX_MS = 3 * 60_000
 
 export default function OrderLive(p: OrderLiveProps) {
-  const pendingOnline = p.paymentStatus === 'pending' && p.paymentMethod !== 'cod'
+  const pendingOnline = p.paymentStatus === 'pending' && p.paymentMethod !== 'cod' && p.paymentMethod !== 'manual'
+  const pendingManual = p.paymentStatus === 'pending' && p.paymentMethod === 'manual'
   const [showPay, setShowPay] = useState(false)
   const [items, setItems] = useState<DigitalItem[] | null>(null)
   const [expiresAt, setExpiresAt] = useState<number | null>(p.access?.expiresAt && !p.access.expired ? Date.parse(p.access.expiresAt) : null)
@@ -198,6 +204,10 @@ export default function OrderLive(p: OrderLiveProps) {
           )}
           {dlError && <p class="err">{dlError}</p>}
         </div>
+      )}
+
+      {pendingManual && p.mt && (
+        <ManualPay methods={p.manualMethods ?? []} amount={money(p.total, p.currency, p.locale)} orderNumber={p.orderNumber ?? ''} whatsapp={p.storeWhatsapp} t={p.mt} />
       )}
 
       {pendingOnline && (

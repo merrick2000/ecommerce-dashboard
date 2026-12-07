@@ -41,6 +41,8 @@ export interface EmailOrder {
   support: { phone: string | null; email: string | null }
   trackUrl: string
   etaLabel: string | null
+  /** Manual payment: the store's instructions for the customer's country (empty otherwise). */
+  manualMethods?: { name: string; details: string }[]
   /** Langue de la boutique. */
   lang?: 'fr' | 'en'
 }
@@ -269,6 +271,36 @@ ${steps(
         ],
   o.color,
 )}
+<div style="margin:18px 0 0">${btn(o.trackUrl, t(o, 'Suivre ma commande', 'Track my order'), o.color)}</div>`,
+      footer: supportFooter(o),
+    }),
+  }
+}
+
+/** Manual payment: order received, how to pay (the store's instructions for the customer's country). */
+export function customerManualPaymentEmail(o: EmailOrder) {
+  const lang = L(o)
+  const m = (n: number) => money(n, o.currency, lang)
+  const name = first(o.customerName)
+  const methods = o.manualMethods ?? []
+  const how = methods
+    .map((x) => box(`<strong>${e(x.name)}</strong><br><span style="white-space:pre-line">${e(x.details)}</span>`))
+    .join('\n')
+  const proof = o.support.phone
+    ? t(o, `Une fois le paiement fait, envoyez la capture sur WhatsApp au <strong>${e(o.support.phone)}</strong> en indiquant le numéro de commande <strong>${e(o.orderNumber)}</strong>.`, `Once paid, send the screenshot on WhatsApp to <strong>${e(o.support.phone)}</strong> with the order number <strong>${e(o.orderNumber)}</strong>.`)
+    : t(o, `Une fois le paiement fait, gardez la capture : la boutique vous contactera pour la vérifier (commande <strong>${e(o.orderNumber)}</strong>).`, `Once paid, keep the screenshot: the store will contact you to check it (order <strong>${e(o.orderNumber)}</strong>).`)
+  return {
+    subject: t(o, `Commande ${o.orderNumber} reçue : paiement à effectuer · ${o.storeName}`, `Order ${o.orderNumber} received: payment to make · ${o.storeName}`),
+    html: layout({
+      lang,
+      storeName: o.storeName,
+      color: o.color,
+      preheader: t(o, `Pour finaliser, payez ${m(o.total)} selon les instructions.`, `To complete it, pay ${m(o.total)} following the instructions.`),
+      inner: `${hero(t(o, `Merci ${name} ! Votre commande est bien reçue`, `Thank you ${name}! Your order is received`), t(o, `Pour la finaliser, payez <strong>${m(o.total)}</strong> avec l’un de ces moyens :`, `To complete it, pay <strong>${m(o.total)}</strong> with one of these methods:`))}
+${how}
+<p style="margin:0 0 18px;font-size:14px;line-height:1.6">${proof}</p>
+${itemsTable(o, true)}
+${totals(o, t(o, 'À payer', 'To pay'))}
 <div style="margin:18px 0 0">${btn(o.trackUrl, t(o, 'Suivre ma commande', 'Track my order'), o.color)}</div>`,
       footer: supportFooter(o),
     }),

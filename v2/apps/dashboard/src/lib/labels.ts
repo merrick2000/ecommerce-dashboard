@@ -52,7 +52,7 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = lmap({
   cod: ['Paiement à la livraison', 'Cash on delivery'],
   mobile_money: ['Mobile money', 'Mobile money'],
   external: ['Lien externe', 'External link'],
-  manual: ['Manuel', 'Manual'],
+  manual: ['Paiement manuel', 'Manual payment'],
 })
 
 export const PROVIDER_LABEL: Record<PaymentProvider, string> = {

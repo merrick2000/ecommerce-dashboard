@@ -48,7 +48,7 @@ export interface CartLine {
   variantName?: string | null
   image?: string | null
   type?: 'physical' | 'digital'
-  paymentMethod?: 'cod' | 'native' | 'integration'
+  paymentMethod?: 'cod' | 'native' | 'integration' | 'manual'
   unitPrice?: number
   quantity?: number
   total?: number
