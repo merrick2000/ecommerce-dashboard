@@ -1,0 +1,64 @@
+import { PROVIDER_FAMILY, type PaymentFamily, type PaymentProvider } from '@zuri/shared'
+import { Chariow } from './providers/chariow'
+import { FedaPay } from './providers/fedapay'
+import { FeexPay } from './providers/feexpay'
+import { Maketou } from './providers/maketou'
+import { PawaPay } from './providers/pawapay'
+import { PayDunya } from './providers/paydunya'
+import type { PaymentProviderClient, ProviderMode } from './types'
+
+/**
+ * What each provider can do. Adding a provider means: one client in providers/, one entry here,
+ * one case in the factory below. The rest of the payment flow reads these capabilities.
+ */
+export interface ProviderSpec {
+  family: PaymentFamily
+  /** Hosted platform (Chariow, Maketou): live keys only, a sale marked failed can still turn paid later. */
+  hosted: boolean
+  /** Currencies the provider can charge. null: it charges the order currency as is. */
+  currencies: readonly string[] | null
+  /** Paid by network (MTN, Moov...) through the ROUTING table, with automatic fallback between providers. */
+  routed: boolean
+  /** The provider can refund a paid payment through its API. */
+  refunds: boolean
+}
+
+export const PROVIDER_SPECS: Record<PaymentProvider, ProviderSpec> = {
+  // Payment Orchestrator: a payment session of its own (services/po.ts), never called through a client.
+  orchestrator: { family: PROVIDER_FAMILY.orchestrator, hosted: false, currencies: null, routed: false, refunds: false },
+  feexpay: { family: PROVIDER_FAMILY.feexpay, hosted: false, currencies: null, routed: true, refunds: false },
+  fedapay: { family: PROVIDER_FAMILY.fedapay, hosted: false, currencies: null, routed: true, refunds: false },
+  paydunya: { family: PROVIDER_FAMILY.paydunya, hosted: false, currencies: null, routed: true, refunds: false },
+  pawapay: { family: PROVIDER_FAMILY.pawapay, hosted: false, currencies: null, routed: true, refunds: false },
+  chariow: { family: PROVIDER_FAMILY.chariow, hosted: true, currencies: null, routed: false, refunds: false },
+  maketou: { family: PROVIDER_FAMILY.maketou, hosted: true, currencies: null, routed: false, refunds: false },
+}
+
+export const specOf = (provider: string): ProviderSpec | null => PROVIDER_SPECS[provider as PaymentProvider] ?? null
+export const isHosted = (provider: string) => specOf(provider)?.hosted === true
+export const HOSTED_PROVIDERS = (Object.keys(PROVIDER_SPECS) as PaymentProvider[]).filter((p) => PROVIDER_SPECS[p].hosted)
+
+/** Client factory, replaceable in tests. Returns null when the keys are incomplete. */
+export let makeClient = (provider: PaymentProvider, mode: ProviderMode, c: Record<string, string>): PaymentProviderClient | null => {
+  switch (provider) {
+    case 'feexpay':
+      return c.apiKey && c.shopId ? new FeexPay({ apiKey: c.apiKey, shopId: c.shopId }) : null
+    case 'fedapay':
+      return c.apiKey ? new FedaPay({ apiKey: c.apiKey }, mode) : null
+    case 'paydunya':
+      return c.masterKey && c.publicKey && c.privateKey && c.token ? new PayDunya({ masterKey: c.masterKey, publicKey: c.publicKey, privateKey: c.privateKey, token: c.token }, mode) : null
+    case 'pawapay':
+      return c.apiKey ? new PawaPay({ apiKey: c.apiKey }, mode) : null
+    // Hosted platforms: no sandbox, always the live keys.
+    case 'chariow':
+      return c.apiKey ? new Chariow({ apiKey: c.apiKey, webhookSecret: c.webhookSecret }) : null
+    case 'maketou':
+      return c.apiKey ? new Maketou({ apiKey: c.apiKey }) : null
+    case 'orchestrator':
+      return null
+  }
+}
+
+export function setClientFactory(f: typeof makeClient) {
+  makeClient = f
+}

@@ -589,6 +589,21 @@ async function restock(tx: Tx, orderId: string, sign: 1 | -1 = 1) {
   }
 }
 
+/**
+ * Paid order refunded at the provider (refund or lost chargeback), as confirmed by the provider's API.
+ * Same effect as a refund marked by the seller, without a user. Once only.
+ */
+export async function markOrderRefunded(orderId: string, info: { provider: string; ref: string; note: string }) {
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update').limit(1)
+    if (!order || order.paymentStatus !== 'paid') return false
+    await tx.update(orders).set({ paymentStatus: 'refunded' }).where(eq(orders.id, orderId))
+    await tx.insert(orderEvents).values({ orderId, type: 'payment_refunded', message: info.note, data: { provider: info.provider, ref: info.ref } })
+    if (order.walletCollected) await (await import('./wallet')).debitRefund(tx, order)
+    return true
+  })
+}
+
 export async function setPaymentStatus(store: Store, orderId: string, status: PaymentStatus, userId: number, note?: string) {
   const [order] = await db.select().from(orders).where(and(eq(orders.id, orderId), eq(orders.storeId, store.id))).limit(1)
   if (!order) throw notFound('Commande')

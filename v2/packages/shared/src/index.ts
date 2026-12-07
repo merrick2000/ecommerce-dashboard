@@ -278,6 +278,22 @@ export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'payduny
 export const paymentProviderSchema = z.enum(PAYMENT_PROVIDERS)
 export type PaymentProvider = z.infer<typeof paymentProviderSchema>
 
+/**
+ * Payment families: how the customer pays. Every provider belongs to exactly one family, which decides
+ * what the checkout asks for (a phone and a network for Mobile Money, nothing for a hosted card page...).
+ */
+export const PAYMENT_FAMILIES = ['mobile_money', 'card', 'wallet', 'manual', 'platform'] as const
+export type PaymentFamily = (typeof PAYMENT_FAMILIES)[number]
+export const PROVIDER_FAMILY: Record<PaymentProvider, PaymentFamily> = {
+  orchestrator: 'mobile_money',
+  feexpay: 'mobile_money',
+  fedapay: 'mobile_money',
+  paydunya: 'mobile_money',
+  pawapay: 'mobile_money',
+  chariow: 'platform',
+  maketou: 'platform',
+}
+
 export const TEMPLATES = ['classic', 'dark_premium', 'minimalist_card'] as const
 export const templateSchema = z.enum(TEMPLATES)
 

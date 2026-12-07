@@ -5,8 +5,10 @@ export type ProviderMode = 'sandbox' | 'live'
 export interface PaymentRequest {
   orderId: string
   orderNumber: string
+  /** Amount to charge, in `currency`: the order total, converted when the provider does not take the order currency. */
   amount: number
   currency: string
+  /** Mobile Money only (empty for card, wallet and platform payments). */
   phone: string
   country: string
   network: string
@@ -32,7 +34,8 @@ export type InitiateResult =
   | { status: 'failed'; error: string; raw?: unknown }
 
 export interface StatusResult {
-  status: 'paid' | 'failed' | 'pending'
+  /** refunded and disputed only concern a payment that was paid (refund, chargeback). */
+  status: 'paid' | 'failed' | 'pending' | 'refunded' | 'disputed'
   /** Montant confirmé par le provider, quand son API le renvoie : vérifié contre la commande. */
   amount?: number
   /** Devise de ce montant : le contrôle ne se fait que si elle est celle de la commande. */
@@ -43,12 +46,27 @@ export interface StatusResult {
 /** Lecture d'un en-tête de la requête de webhook (insensible à la casse). */
 export type HeaderGetter = (name: string) => string | undefined
 
+/**
+ * What a webhook is about. Its content is NEVER trusted: the payment is always checked again with checkStatus.
+ * payment: a payment changed (paid, failed); refund and dispute: a paid payment was refunded or contested.
+ */
+export interface WebhookEvent {
+  kind: 'payment' | 'refund' | 'dispute'
+  ref: string
+}
+
+export type RefundResult = { ok: true; ref: string } | { ok: false; error: string }
+
 export interface PaymentProviderClient {
   readonly name: PaymentProvider
   initiate(req: PaymentRequest): Promise<InitiateResult>
   checkStatus(ref: string): Promise<StatusResult>
   /** Extrait la référence d'un webhook. Le statut n'est JAMAIS cru : on revérifie via checkStatus. */
   webhookRef(payload: unknown): string | null
+  /** Richer reading of a webhook (refunds, disputes). Without it, every webhook is a payment event on webhookRef. */
+  parseWebhook?(payload: unknown, header: HeaderGetter): WebhookEvent | null
+  /** Refund of a paid payment, for providers that support it (amount in the charge currency). */
+  refund?(ref: string, amount: number, currency: string): Promise<RefundResult>
   /**
    * Signature du webhook, quand la plateforme en fournit une. false : webhook ignoré. La vente reste de toute
    * façon revérifiée par l'API : la signature évite seulement des appels inutiles provoqués par un tiers.

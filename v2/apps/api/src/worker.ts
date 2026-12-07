@@ -27,7 +27,16 @@ await boss.work('leads.remind', async () => {
   await handleLeadsNotifySellers()
 })
 
-await boss.work('payments.reconcile', async () => reconcilePendingPayments())
+await boss.work('payments.reconcile', async () => {
+  const r = await reconcilePendingPayments()
+  if (r.paid || r.unfinished || r.webhooks) console.log(`[paiements] ${r.checked} vérifié(s), ${r.paid} payé(s), ${r.unfinished} reporté(s), ${r.webhooks} webhook(s) rattrapé(s)`)
+})
+// Webhooks: several at a time, a failure is retried by the queue (backoff), then by the reconciliation.
+await boss.work<JobPayloads['payments.webhook']>('payments.webhook', { batchSize: 10 }, async (jobs) => {
+  const { processWebhookEvent } = await import('./payments/webhooks')
+  const states = await Promise.all(jobs.map((j) => processWebhookEvent(j.data.eventId)))
+  if (states.includes('failed')) throw new Error('webhook processing failed, retrying')
+})
 await boss.work<JobPayloads['order.capi-purchase']>('order.capi-purchase', async ([job]) => job && handleCapiPurchase(job.data))
 await boss.work<JobPayloads['announcement.push']>('announcement.push', async ([job]) => job && pushAnnouncement(job.data.id))
 await boss.work<JobPayloads['referral.check']>('referral.check', async ([job]) => job && checkReferralReward(job.data.storeId))

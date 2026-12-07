@@ -250,12 +250,15 @@ export interface PaymentTransaction {
   id: number
   provider: string
   providerRef: string | null
-  status: 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed'
+  status: 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed' | 'refunded' | 'disputed'
   network: string | null
   country?: string | null
   phone?: string | null
   amount: number
   currency?: string
+  /** Amount actually charged by the provider, when it differs from the order currency. */
+  chargeAmount?: number | null
+  chargeCurrency?: string | null
   errorMessage: string | null
   createdAt: Iso
 }
