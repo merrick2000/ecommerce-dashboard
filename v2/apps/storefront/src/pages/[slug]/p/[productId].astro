@@ -214,7 +214,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
   {mktCfg && <script is:inline type="application/json" id="sf-mkt" set:html={jsonForScript(mktCfg)} />}
 
   {
-    product.inStock && sticky.enabled && (
+    (product.inStock || product.allowBackorder) && sticky.enabled && (
       <div
         id="sf-sticky"
         class={`sticky${sticky.position === 'top' ? ' sticky-top' : ''}${sticky.devices === 'all' ? ' sticky-all' : ''}${sticky.animation !== 'none' ? ` anim-${sticky.animation}` : ''}`}

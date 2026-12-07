@@ -8,7 +8,7 @@ import { dateTime, money, prettyPhone } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { PAYMENT_METHOD_LABEL } from '@/lib/labels'
 import type { OrderListItem } from '@/lib/types'
-import { PaymentBadge, StatusBadge } from '../shared'
+import { BackorderBadge, PaymentBadge, StatusBadge } from '../shared'
 import { AssigneeBadge, CustomerFlags, itemsText } from './common'
 import { OrderExpand } from './OrderExpand'
 import { TABLE_COLUMNS, type ColumnKey, type Density } from './prefs'
@@ -81,6 +81,7 @@ export function OrdersTable({
         return (
           <div className="flex flex-col items-start gap-1">
             <StatusBadge status={o.fulfillmentStatus} />
+            <BackorderBadge order={o} />
             {o.callAttempts > 0 && <Badge tone="orange">{o.callAttempts} {o.callAttempts > 1 ? t('appels', 'calls') : t('appel', 'call')}</Badge>}
           </div>
         )

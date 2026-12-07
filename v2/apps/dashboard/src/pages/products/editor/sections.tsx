@@ -573,6 +573,20 @@ function PhysicalDelivery(p: SectionProps) {
           </div>
           {form.trackInventory && !hasVariants && <NumberField label={t('Stock disponible', 'Available stock')} value={form.stock} onChange={(stock) => set({ stock })} error={errors.stock} />}
           {form.trackInventory && hasVariants && <p className="text-[13px] text-muted sm:col-span-2">{t('Le stock est géré par variante ci-dessous.', 'Stock is managed per variant below.')}</p>}
+          {form.trackInventory && (
+            <div className="sm:col-span-2">
+              <Switch
+                checked={Boolean(form.allowBackorder)}
+                onChange={(allowBackorder) => set({ allowBackorder })}
+                label={t('Accepter les réservations en rupture de stock', 'Accept reservations when out of stock')}
+                description={
+                  form.allowBackorder
+                    ? t('En rupture, le client peut quand même remplir le formulaire : il est prévenu que le produit est épuisé et que vous le contacterez dès son retour. La commande arrive marquée « Réservation ». Le panier reste fermé pour ce produit.', 'When out of stock, customers can still fill in the form: they are told the product is sold out and that you will contact them once it is back. The order arrives marked “Reservation”. The cart stays closed for this product.')
+                    : t('Désactivé : en rupture, le produit ne peut être ni commandé ni ajouté au panier.', 'Off: when out of stock, the product can be neither ordered nor added to the cart.')
+                }
+              />
+            </div>
+          )}
         </div>
       </Card>
 

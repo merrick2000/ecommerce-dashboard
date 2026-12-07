@@ -128,6 +128,7 @@ export interface Product {
   sku: string | null
   trackInventory: boolean
   stock: number | null
+  allowBackorder?: boolean
   weightGrams: number | null
   variantLabel: string | null
   variants: ProductVariant[]
@@ -150,7 +151,7 @@ export interface OrderBase {
   deliveryZoneId: number | null
   customerNote: string | null
   /** customFields : réponses aux champs personnalisés du formulaire de commande. */
-  metadata?: { customFields?: { key: string; label: string; value: string }[]; flagged?: string } | null
+  metadata?: { customFields?: { key: string; label: string; value: string }[]; flagged?: string; backorder?: boolean } | null
   kind: OrderKind
   subtotal: number
   discount: number

@@ -31,7 +31,7 @@ const m = (n: number) => money(n, price.currency, store.locale)
     )
   }
   {
-    product.inStock && (product.variants.length === 0 || product.variants.some((v) => v.inStock)) ? (
+    product.allowBackorder || (product.inStock && (product.variants.length === 0 || product.variants.some((v) => v.inStock))) ? (
       <OrderForm
         preview={Boolean(d.preview)}
         client:idle
@@ -48,6 +48,7 @@ const m = (n: number) => money(n, price.currency, store.locale)
         variants={product.variants}
         variantLabel={product.variantLabel}
         inStock={product.inStock}
+        allowBackorder={Boolean(product.allowBackorder)}
         zones={zones}
         method={product.payment.method}
         externalUrl={product.payment.externalUrl}
