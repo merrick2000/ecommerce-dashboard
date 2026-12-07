@@ -1,4 +1,4 @@
-import { checkoutSettingsSchema, storeCloseSchema, storeCreateSchema, storePauseSchema, storeUpdateSchema, timezoneForCountry, trackingSettingsSchema } from '@zuri/shared'
+import { checkoutSettingsSchema, isReservedSlug, RESERVED_SLUG_MESSAGE, storeCloseSchema, storeCreateSchema, storePauseSchema, storeUpdateSchema, timezoneForCountry, trackingSettingsSchema } from '@zuri/shared'
 import { and, count, eq, gte, inArray, ne, or, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { db } from '../db/client'
@@ -110,6 +110,10 @@ const storeScoped = new Hono<AppEnv>()
   .patch('/', requirePermission('store.settings'), v('json', storeUpdateSchema), async (c) => {
     const store = c.get('store')
     const input = c.req.valid('json')
+    for (const k of ['slug', 'subdomain'] as const) {
+      const val = input[k]
+      if (val && val !== store[k] && isReservedSlug(val)) throw new HttpError(422, RESERVED_SLUG_MESSAGE, 'reserved_slug')
+    }
     await assertUnique(input, store.id)
     const plan = await planForStore(store.id)
     if (input.hideBranding && !plan.features.removeBranding) throw new HttpError(403, 'Retirer la mention Zuri est inclus à partir de la formule Pro', 'plan_feature')
