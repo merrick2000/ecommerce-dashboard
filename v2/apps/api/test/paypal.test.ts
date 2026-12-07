@@ -183,7 +183,7 @@ describe('PayPal settings', () => {
     expect(r.status).toBe(200)
     const row = await paypalRow()
     const creds = decryptJson<Record<string, Record<string, string>>>(row.credentialsEnc, {})
-    const [[id, hook]] = [...fake.webhooks]
+    const [id, hook] = [...fake.webhooks][0]!
     expect(creds.sandbox).toEqual({ clientId: 'sb_ok_app1', clientSecret: 'secret1', webhookId: id })
     expect(hook!.host).toBe('api-m.sandbox.paypal.com')
     expect(hook!.url.endsWith(`/api/v1/webhooks/paypal/${row.webhookToken}`)).toBe(true)
