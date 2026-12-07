@@ -5,6 +5,7 @@ import { FeexPay } from './providers/feexpay'
 import { Maketou } from './providers/maketou'
 import { PawaPay } from './providers/pawapay'
 import { PayDunya } from './providers/paydunya'
+import { Paypal, PAYPAL_CURRENCIES } from './providers/paypal'
 import { Stripe } from './providers/stripe'
 import type { PaymentProviderClient, ProviderMode } from './types'
 
@@ -35,6 +36,8 @@ export const PROVIDER_SPECS: Record<PaymentProvider, ProviderSpec> = {
   maketou: { family: PROVIDER_FAMILY.maketou, hosted: true, currencies: null, routed: false, refunds: false },
   // Stripe charges the order currency as is (FCFA included, settled by Stripe in the seller's currency).
   stripe: { family: PROVIDER_FAMILY.stripe, hosted: false, currencies: null, routed: false, refunds: false },
+  // PayPal refuses FCFA: such orders are charged in euros at the fixed parity (first currency of the list).
+  paypal: { family: PROVIDER_FAMILY.paypal, hosted: false, currencies: PAYPAL_CURRENCIES, routed: false, refunds: false },
 }
 
 export const specOf = (provider: string): ProviderSpec | null => PROVIDER_SPECS[provider as PaymentProvider] ?? null
@@ -59,6 +62,8 @@ export let makeClient = (provider: PaymentProvider, mode: ProviderMode, c: Recor
       return c.apiKey ? new Maketou({ apiKey: c.apiKey }) : null
     case 'stripe':
       return c.secretKey ? new Stripe({ secretKey: c.secretKey, webhookSecret: c.webhookSecret }) : null
+    case 'paypal':
+      return c.clientId && c.clientSecret ? new Paypal({ clientId: c.clientId, clientSecret: c.clientSecret, webhookId: c.webhookId }, mode) : null
     case 'orchestrator':
       return null
   }

@@ -51,14 +51,17 @@ export async function loadAccounts(storeId: string, onlyEnabled = true): Promise
 
 export const webhookUrl = (provider: string, token: string) => `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/${provider}/${token}`
 
+/** Families included in the card plan feature (Pro and above): bank card and PayPal. */
+const PLAN_FAMILIES: readonly PaymentFamily[] = ['card', 'wallet']
+
 /**
- * Accounts customers can pay with right now. Bank card accounts only count while the store's plan includes card
- * payments (Pro and above): a downgraded store keeps its keys, the card simply stops being offered.
+ * Accounts customers can pay with right now. Bank card and PayPal accounts only count while the store's plan
+ * includes them (Pro and above): a downgraded store keeps its keys, they simply stop being offered.
  */
 async function payableAccounts(storeId: string): Promise<LoadedAccount[]> {
   const accounts = await loadAccounts(storeId)
-  if (!accounts.some((a) => a.spec.family === 'card')) return accounts
-  return (await planForStore(storeId)).features.cardPayments ? accounts : accounts.filter((a) => a.spec.family !== 'card')
+  if (!accounts.some((a) => PLAN_FAMILIES.includes(a.spec.family))) return accounts
+  return (await planForStore(storeId)).features.cardPayments ? accounts : accounts.filter((a) => !PLAN_FAMILIES.includes(a.spec.family))
 }
 
 function networksOf(accounts: LoadedAccount[]) {
@@ -78,19 +81,28 @@ export async function availableNetworks(storeId: string) {
   return (await paymentOptions(storeId)).networks
 }
 
-/** Everything the checkout can offer: Mobile Money networks by country, and bank card (test: no real charge). */
-export async function paymentOptions(storeId: string): Promise<{ networks: { country: string; networks: string[] }[]; card: { provider: PaymentProvider; test: boolean } | null }> {
+type MethodOption = { provider: PaymentProvider; test: boolean }
+
+/**
+ * Everything the checkout can offer: Mobile Money networks by country, bank card and PayPal (test: no real charge).
+ * paypal.currency: what PayPal charges for an order in `currency` when it does not take it (euros for FCFA).
+ */
+export async function paymentOptions(storeId: string): Promise<{ networks: { country: string; networks: string[] }[]; card: MethodOption | null; paypal: (MethodOption & { currencies: readonly string[] }) | null }> {
   const owner = await storeOwner(storeId)
-  if (!owner || !(await resolveFeatures(owner)).onlinePayments) return { networks: [], card: null }
+  if (!owner || !(await resolveFeatures(owner)).onlinePayments) return { networks: [], card: null, paypal: null }
   const accounts = await payableAccounts(storeId)
-  const card = accounts.find((a) => a.spec.family === 'card')
-  return { networks: networksOf(accounts), card: card ? { provider: card.provider, test: card.mode === 'sandbox' } : null }
+  const pick = (family: PaymentFamily) => {
+    const a = accounts.find((x) => x.spec.family === family)
+    return a ? { provider: a.provider, test: a.mode === 'sandbox', currencies: a.spec.currencies ?? [] } : null
+  }
+  const card = pick('card')
+  return { networks: networksOf(accounts), card: card ? { provider: card.provider, test: card.test } : null, paypal: pick('wallet') }
 }
 
 /** The store can take an online payment through its own accounts (Mobile Money or card). */
 export async function hasOnlinePayment(storeId: string) {
   const o = await paymentOptions(storeId)
-  return o.networks.length > 0 || o.card !== null
+  return o.networks.length > 0 || o.card !== null || o.paypal !== null
 }
 
 async function loadPayableOrder(token: string) {

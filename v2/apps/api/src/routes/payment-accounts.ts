@@ -14,6 +14,7 @@ import { decryptJson, encryptJson, randomToken } from '../lib/crypto'
 import { env } from '../lib/env'
 import { v } from '../lib/validate'
 import { connectStripe, disconnectStripe, StripeApiError, stripeKeyMode, type StripeConnection } from '../payments/providers/stripe'
+import { connectPaypal, disconnectPaypal, PaypalApiError, type PaypalConnection } from '../payments/providers/paypal'
 import { webhookUrl } from '../payments/service'
 
 /** Champs attendus par provider (les noms correspondent aux docs des providers). */
@@ -27,13 +28,52 @@ export const PROVIDER_FIELDS: Record<PaymentProvider, string[]> = {
   maketou: ['apiKey'],
   // The webhook secret is created by Zuri in the seller's account (connectStripe), never typed.
   stripe: ['secretKey'],
+  // The webhook id is created by Zuri in the seller's PayPal app (connectPaypal), never typed.
+  paypal: ['clientId', 'clientSecret'],
 }
 
 type Mode = 'sandbox' | 'live'
 type Creds = Partial<Record<Mode, Record<string, string>>>
 type StripeMeta = Partial<Record<Mode, StripeConnection>>
+type PaypalMeta = Partial<Record<Mode, PaypalConnection>>
 
-const CARD_PLAN_MESSAGE = 'La carte bancaire est incluse à partir de la formule Pro.'
+const CARD_PLAN_MESSAGE = 'La carte bancaire et PayPal sont inclus à partir de la formule Pro.'
+
+/**
+ * PayPal: client ID and secret of the seller's REST app, per mode. Changed credentials are checked with PayPal and
+ * the notifications are set up in the seller's app; credentials of another app take their old notifications away.
+ */
+async function applyPaypalCredentials(body: z.infer<typeof updateSchema>, before: Creds, creds: Creds, meta: PaypalMeta, hookUrl: string, cardAllowed: boolean) {
+  for (const m of ['sandbox', 'live'] as const) {
+    const prev = before[m] ?? {}
+    const cur = creds[m] ?? {}
+    if (prev.clientId === cur.clientId && prev.clientSecret === cur.clientSecret) continue
+    if (!cur.clientId || !cur.clientSecret) {
+      if (prev.webhookId) await disconnectPaypal(m, prev)
+      delete cur.webhookId
+      creds[m] = cur
+      delete meta[m]
+      continue
+    }
+    if (!cardAllowed) throw new HttpError(402, CARD_PLAN_MESSAGE, 'plan_feature')
+    let r: Awaited<ReturnType<typeof connectPaypal>>
+    try {
+      r = await connectPaypal(m, { clientId: cur.clientId, clientSecret: cur.clientSecret }, hookUrl)
+    } catch (e) {
+      if (e instanceof PaypalApiError && e.code === 'wrong_mode')
+        throw new HttpError(422, m === 'live' ? 'Ces identifiants sont ceux du mode Sandbox (test). Colle-les dans les clés de test, ou prends ceux de l’onglet Live sur developer.paypal.com.' : 'Ces identifiants sont ceux du mode Live (production). Colle-les dans les clés de production, ou prends ceux de l’onglet Sandbox.', 'paypal_wrong_mode')
+      if (e instanceof PaypalApiError) throw new HttpError(422, 'PayPal refuse ces identifiants. Vérifie le Client ID et le Secret, copiés en entier.', 'paypal_credentials_invalid')
+      throw new HttpError(503, 'PayPal ne répond pas pour le moment. Réessaie dans un instant.', 'paypal_unreachable')
+    }
+    // Another app: its notifications to Zuri are removed. Same app (secret renewed): the same webhook is reused.
+    if (prev.webhookId && prev.clientId !== cur.clientId) await disconnectPaypal(m, prev)
+    if (r.webhookId) cur.webhookId = r.webhookId
+    else delete cur.webhookId
+    creds[m] = cur
+    meta[m] = r.connection
+  }
+  if (body.enabled && !(creds[body.mode]?.clientId && creds[body.mode]?.clientSecret)) throw new HttpError(422, 'Colle le Client ID et le Secret PayPal du mode choisi avant d’activer PayPal.', 'paypal_credentials_missing')
+}
 
 /**
  * Stripe: the seller pastes one secret key. Its prefix says its mode (sk_test_ or sk_live_, rk_ for a restricted
@@ -113,7 +153,7 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
           // URL de webhook propre à cette boutique : à coller dans le dashboard du provider.
           webhookUrl: row ? (provider === 'orchestrator' ? `${env.APP_URL}/api/v1/webhooks/payment-orchestrator/${row.webhookToken}` : `${env.APP_URL}/api/v1/webhooks/${provider}/${row.webhookToken}`) : null,
           settings: provider === 'orchestrator' ? poSettingsSchema.parse(row?.settings ?? {}) : null,
-          ...(provider === 'stripe' ? { connection: ((row?.settings as { stripe?: StripeMeta } | null)?.stripe ?? {}) as StripeMeta, locked: cardAllowed ? null : ('plan' as const) } : {}),
+          ...(provider === 'stripe' || provider === 'paypal' ? { connection: ((row?.settings as Record<string, unknown> | null)?.[provider] ?? {}) as StripeMeta | PaypalMeta, locked: cardAllowed ? null : ('plan' as const) } : {}),
         }
       }),
     )
@@ -127,6 +167,7 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
     await assertFeature(plan, 'onlinePayments')
     const [row] = await db.select().from(paymentAccounts).where(and(eq(paymentAccounts.storeId, storeId), eq(paymentAccounts.provider, provider))).limit(1)
     const creds = decryptJson<Creds>(row?.credentialsEnc, {})
+    const before: Creds = structuredClone(creds)
     const webhookToken = row?.webhookToken ?? randomToken(24)
     let extraSettings: Record<string, unknown> | null = null
     if (provider === 'stripe') {
@@ -147,6 +188,12 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
         else if (typeof val === 'string' && val.trim() !== '') current[field] = val.trim()
       }
       creds[m] = current
+    }
+    if (provider === 'paypal') {
+      if (body.enabled && !plan.features.cardPayments) throw new HttpError(402, CARD_PLAN_MESSAGE, 'plan_feature')
+      const meta: PaypalMeta = { ...((row?.settings as { paypal?: PaypalMeta } | null)?.paypal ?? {}) }
+      await applyPaypalCredentials(body, before, creds, meta, webhookUrl(provider, webhookToken), plan.features.cardPayments)
+      extraSettings = { paypal: meta }
     }
     if (provider === 'orchestrator') {
       // Le préfixe de la clé dit son mode : une clé collée sous le mauvais onglet est rangée au bon endroit
