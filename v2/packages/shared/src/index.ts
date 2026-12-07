@@ -274,7 +274,7 @@ export const PAYMENT_METHODS = ['mobile_money', 'cod', 'external', 'manual'] as 
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS)
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>
 
-export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou', 'stripe'] as const
+export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou', 'stripe', 'paypal'] as const
 export const paymentProviderSchema = z.enum(PAYMENT_PROVIDERS)
 export type PaymentProvider = z.infer<typeof paymentProviderSchema>
 
@@ -293,6 +293,7 @@ export const PROVIDER_FAMILY: Record<PaymentProvider, PaymentFamily> = {
   chariow: 'platform',
   maketou: 'platform',
   stripe: 'card',
+  paypal: 'wallet',
 }
 
 export const TEMPLATES = ['classic', 'dark_premium', 'minimalist_card'] as const
@@ -565,7 +566,7 @@ export function manualMethodsFor(methods: ManualPaymentMethod[], country: string
   return [...methods.filter((m) => c && m.countries.includes(c)), ...methods.filter((m) => !m.countries.length)]
 }
 
-export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'stripe'] as const
+export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'stripe', 'paypal'] as const
 
 /**
  * Payment Orchestrator (payment.zurisell.store) : réglages d'affichage du paiement, par boutique.
@@ -1328,7 +1329,7 @@ export interface PlanDef {
   intl: { usd: number; eur: number; usdYear: number; eurYear: number }
   /** Limites (null = illimité). */
   limits: { stores: number | null; products: number | null; ordersPerMonth: number | null; members: number | null }
-  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. cardPayments: bank card with the seller's own Stripe account. */
+  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. cardPayments: bank card (Stripe) and PayPal with the seller's own account. */
   features: { onlinePayments: boolean; cardPayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
   highlight?: boolean
 }

@@ -56,7 +56,7 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = lmap({
 })
 
 /** How an order is paid, as the seller reads it: an online order paid by card says so (the method is set at ordering). */
-export const paymentMethodLabel = (o: { paymentMethod: PaymentMethod; paymentProvider?: string | null }) => (o.paymentMethod === 'mobile_money' && o.paymentProvider === 'stripe' ? t('Carte bancaire', 'Bank card') : PAYMENT_METHOD_LABEL[o.paymentMethod])
+export const paymentMethodLabel = (o: { paymentMethod: PaymentMethod; paymentProvider?: string | null }) => (o.paymentMethod === 'mobile_money' && o.paymentProvider === 'stripe' ? t('Carte bancaire', 'Bank card') : o.paymentMethod === 'mobile_money' && o.paymentProvider === 'paypal' ? 'PayPal' : PAYMENT_METHOD_LABEL[o.paymentMethod])
 
 export const PROVIDER_LABEL: Record<PaymentProvider, string> = {
   orchestrator: 'Payment Orchestrator',
@@ -67,6 +67,7 @@ export const PROVIDER_LABEL: Record<PaymentProvider, string> = {
   chariow: 'Chariow',
   maketou: 'Maketou',
   stripe: 'Stripe',
+  paypal: 'PayPal',
 }
 
 export const FIELD_LABEL: Record<string, string> = lmap({
@@ -78,6 +79,8 @@ export const FIELD_LABEL: Record<string, string> = lmap({
   publicKey: ['Clé publique', 'Public key'],
   privateKey: ['Clé privée', 'Private key'],
   token: ['Token', 'Token'],
+  clientId: ['Client ID', 'Client ID'],
+  clientSecret: ['Secret', 'Secret'],
 })
 
 /** Libellés des rôles (mêmes clés que ROLE_LABELS de @zuri/shared, mais bilingues). */

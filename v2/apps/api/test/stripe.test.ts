@@ -223,7 +223,7 @@ describe('Stripe settings', () => {
 describe('Stripe checkout', () => {
   test('checkout offers the card (test mode) and the sales page takes online orders', async () => {
     const o = await visitor.get('/api/v1/stores/card-shop/payment-options')
-    expect(o.body).toEqual({ networks: [], card: { provider: 'stripe', test: true } })
+    expect(o.body).toEqual({ networks: [], card: { provider: 'stripe', test: true }, paypal: null })
     const page = await visitor.get(`/api/v1/checkout/card-shop/${productId}`)
     expect(page.body.onlinePaymentEnabled).toBe(true)
   })

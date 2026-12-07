@@ -361,18 +361,19 @@ export interface PaymentAccount {
   webhookUrl: string | null
   /** Payment Orchestrator : réglages du widget (null pour les autres moyens). */
   settings?: PoSettings | null
-  /** Stripe: account connected with each key (checked by Zuri when the key is saved). */
-  connection?: Partial<Record<'sandbox' | 'live', StripeConnection>>
-  /** Stripe: plan: the store's plan does not include the bank card. */
+  /** Stripe and PayPal: account connected with each key (checked by Zuri when the key is saved). */
+  connection?: Partial<Record<'sandbox' | 'live', ProviderConnection>>
+  /** Stripe and PayPal: plan: the store's plan does not include card and PayPal. */
   locked?: 'plan' | null
 }
 
-export interface StripeConnection {
-  accountId: string
-  name: string | null
-  country: string | null
-  currency: string | null
-  chargesEnabled: boolean
+/** Stripe fills the account fields; PayPal only says the credentials work and the notifications are set up. */
+export interface ProviderConnection {
+  accountId?: string
+  name?: string | null
+  country?: string | null
+  currency?: string | null
+  chargesEnabled?: boolean
   /** Notifications set up by Zuri in the seller's Stripe account. */
   webhook: boolean
   connectedAt: string
