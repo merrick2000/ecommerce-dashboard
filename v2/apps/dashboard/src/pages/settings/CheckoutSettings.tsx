@@ -154,7 +154,29 @@ function Form({ initial, canEdit, section }: { initial: CheckoutSettings; canEdi
         </Card>
 
         {cartAllowed && <Card collapsible title={t('Panier', 'Cart')} description={t('Le client peut ajouter plusieurs produits de votre boutique et passer une seule commande. Les produits doivent se payer de la même façon (tous à la livraison, ou tous en ligne).', 'Customers can add several products from your store and place a single order. The products must be paid the same way (all on delivery, or all online).')}>
-          <Switch checked={s.cart.enabled} onChange={(enabled) => set({ cart: { enabled } })} label={t('Activer le panier', 'Turn on the cart')} description={s.cart.enabled ? t('Un bouton « Ajouter au panier » apparaît sur vos pages et sur la page d’accueil de la boutique.', 'An "Add to cart" button appears on your pages and on the store home page.') : t('Désactivé : chaque commande concerne un seul produit, comme aujourd’hui.', 'Off: each order is for a single product, as it is today.')} />
+          <Switch checked={s.cart.enabled} onChange={(enabled) => set({ cart: { ...s.cart, enabled } })} label={t('Activer le panier', 'Turn on the cart')} description={s.cart.enabled ? t('Un bouton « Ajouter au panier » apparaît sur vos pages et sur la page d’accueil de la boutique.', 'An "Add to cart" button appears on your pages and on the store home page.') : t('Désactivé : chaque commande concerne un seul produit, comme aujourd’hui.', 'Off: each order is for a single product, as it is today.')} />
+          {s.cart.enabled && (
+            <div className="mt-4">
+              <Segmented
+                showLabel
+                label={t('Boutons sur la liste des produits', 'Buttons on the product list')}
+                value={s.cart.catalogButtons ?? 'cart'}
+                onChange={(catalogButtons) => set({ cart: { ...s.cart, catalogButtons } })}
+                options={[
+                  { value: 'cart', label: t('Ajouter au panier', 'Add to cart') },
+                  { value: 'buy', label: t('Acheter', 'Buy') },
+                  { value: 'both', label: t('Les deux', 'Both') },
+                ]}
+              />
+              <p className="mt-1.5 text-[13px] text-muted">
+                {(s.cart.catalogButtons ?? 'cart') === 'cart'
+                  ? t('Le client ajoute les produits au panier sans quitter la liste.', 'Customers add products to the cart without leaving the list.')
+                  : (s.cart.catalogButtons ?? 'cart') === 'buy'
+                    ? t('« Acheter » ouvre directement le formulaire de commande du produit.', '“Buy” opens the product’s order form directly.')
+                    : t('Chaque produit affiche « Ajouter au panier » et « Acheter ».', 'Each product shows “Add to cart” and “Buy”.')}
+              </p>
+            </div>
+          )}
         </Card>}
         <Card collapsible title={t('Apparence', 'Appearance')}>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -192,6 +192,7 @@ const fr = {
     choose: 'Choisir',
     soldOut: 'Rupture de stock',
     reserve: 'Réserver',
+    buy: 'Acheter',
   },
   cart: {
     add: 'Ajouter au panier',
@@ -204,6 +205,7 @@ const fr = {
     also: 'Aussi dans votre commande',
     unavailable: 'Plus disponible',
     soldOut: 'Rupture de stock',
+    keepShopping: 'Continuer mes achats',
     total: 'Total des articles',
     separate: 'Ce produit se commande séparément',
     close: 'Fermer',
@@ -411,6 +413,7 @@ const en: Dict = {
     choose: 'Choose',
     soldOut: 'Out of stock',
     reserve: 'Reserve',
+    buy: 'Buy now',
   },
   cart: {
     add: 'Add to cart',
@@ -423,6 +426,7 @@ const en: Dict = {
     also: 'Also in your order',
     unavailable: 'No longer available',
     soldOut: 'Out of stock',
+    keepShopping: 'Keep shopping',
     total: 'Items total',
     separate: 'This product is ordered separately',
     close: 'Close',

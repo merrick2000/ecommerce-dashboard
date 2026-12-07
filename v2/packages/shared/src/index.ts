@@ -916,7 +916,13 @@ export const checkoutSettingsSchema = z.object({
   /** Bouton d'achat collant qui suit le défilement (page de vente). */
   stickyCta: stickyCtaSchema.default(STICKY_CTA_DEFAULTS),
   /** Panier : le client ajoute plusieurs produits et passe une seule commande. */
-  cart: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),
+  cart: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Buttons on the store's product list: add to cart only, buy only, or both. */
+      catalogButtons: z.enum(['cart', 'buy', 'both']).default('cart'),
+    })
+    .default({ enabled: false, catalogButtons: 'cart' }),
   salesPopup: z
     .object({
       enabled: z.boolean().default(false),

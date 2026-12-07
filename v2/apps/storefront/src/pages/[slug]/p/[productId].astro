@@ -209,7 +209,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
     )
   }
 
-  {checkout.cart?.enabled && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} currency={d.currency?.current} />}
+  {checkout.cart?.enabled && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} currency={d.currency?.current} shopUrl={storeUrl(Astro.locals, '/')} />}
   <Footer store={store} />
   {mktCfg && <script is:inline type="application/json" id="sf-mkt" set:html={jsonForScript(mktCfg)} />}
 

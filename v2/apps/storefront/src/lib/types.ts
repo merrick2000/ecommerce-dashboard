@@ -122,6 +122,8 @@ export interface CatalogData {
   store: PublicStore
   primaryColor: string
   cartEnabled?: boolean
+  /** Buttons on the product list: add to cart only, buy only, or both. */
+  catalogButtons?: 'cart' | 'buy' | 'both'
   products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration'; thumbnail: string | null; price: DisplayPrice }[]
 }
 

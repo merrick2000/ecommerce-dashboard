@@ -185,7 +185,8 @@ export default function OrderForm(p: OrderFormProps) {
   const [cartMsg, setCartMsg] = useState(false)
   const addCurrentToCart = () => {
     addToCart(p.storeId, { productId: p.productId, variantId: physical && variant ? variant.id : null, quantity: physical ? quantity : 1 })
-    window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: p.storeId, open: true } }))
+    // Stays on the page: the cart button counts the item, the customer keeps shopping.
+    window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: p.storeId } }))
     setCartMsg(true)
     setTimeout(() => setCartMsg(false), 2500)
   }
