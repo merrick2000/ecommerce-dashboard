@@ -34,7 +34,7 @@ const pct = price.promoPercent ?? (compareAt ? Math.round((1 - price.effective /
 const promoText = promo.label && promo.display !== 'strikethrough' ? promo.label : null
 
 const video = block === 'video' && content.video ? parseVideo(content.video.url) : null
-const badges = checkout.trustBadges.length ? checkout.trustBadges : isCod ? t.badgesCod : t.badgesDigital
+const badges = checkout.trustBadges.length ? checkout.trustBadges : isCod ? t.badgesCod : product.type === 'physical' ? t.badgesPhysical : t.badgesDigital
 const LOGO: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', orange: 'Orange Money', wave: 'Wave', free: 'Free Money', airtel: 'Airtel Money', mpesa: 'M-Pesa', visa: 'VISA', mastercard: 'Mastercard', paypal: 'PayPal', celtiis: 'Celtiis', togocom: 'T-Money' }
 ---
 
@@ -214,7 +214,7 @@ const LOGO: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', oran
         <span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-0.15em"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
         <div>
           <strong>{t.guaranteeTitle}</strong>
-          <p class="muted">{isCod ? t.guaranteeCod : t.guaranteeDigital}</p>
+          <p class="muted">{isCod ? t.guaranteeCod : product.type === 'physical' ? t.guaranteePhysical : t.guaranteeDigital}</p>
         </div>
       </div>
     </section>

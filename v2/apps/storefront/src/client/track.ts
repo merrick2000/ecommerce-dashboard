@@ -231,6 +231,16 @@ export function purchaseOnce(token: string, data: { value: number; currency: str
   setJSON('sf_purchased', [...fired.slice(-49), token])
 }
 
+/** Order placed but paid later by hand (manual payment): Lead now, Purchase on the order page once paid. */
+export function leadOnce(token: string, data: { value: number; currency: string; numItems?: number }): void {
+  if (noTrack()) return
+  const fired = getJSON<string[]>('sf_lead') ?? []
+  if (fired.includes(token)) return
+  pixel('Lead', 'PlaceAnOrder', { value: data.value, currency: data.currency, numItems: data.numItems })
+  loadPixels()
+  setJSON('sf_lead', [...fired.slice(-49), token])
+}
+
 /** Premier focus dans le formulaire. */
 export function initiateCheckout(): void {
   if (once.has('ic')) return

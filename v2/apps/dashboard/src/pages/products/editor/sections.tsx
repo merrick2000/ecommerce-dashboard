@@ -15,7 +15,8 @@ import {
   type ProductInput,
   type QuantityOffer,
 } from '@zuri/shared'
-import { CreditCard, ExternalLink, FileUp, GripVertical, Paperclip, Star, Trash2, Truck, Wallet } from 'lucide-react'
+import { CreditCard, ExternalLink, FileUp, GripVertical, HandCoins, Paperclip, Star, Trash2, Truck, Wallet } from 'lucide-react'
+import { useManualPayment } from '@/pages/settings/ManualPaymentSettings'
 import { DescriptionAI } from './DescriptionAI'
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -775,9 +776,45 @@ export function PaymentSection(p: SectionProps) {
           disabled={form.type === 'digital'}
           description={form.type === 'digital' ? t('Réservé aux produits physiques.', 'For physical products only.') : t('Le client paie le livreur. Vous confirmez la commande par téléphone ou WhatsApp.', 'The customer pays the courier. You confirm the order by phone or WhatsApp.')}
         />
+        <ChoiceCard
+          value="manual"
+          current={pay.method}
+          onSelect={select}
+          icon={<HandCoins className="size-5" />}
+          title={t('Paiement manuel', 'Manual payment')}
+          description={t('Nita, Wave, virement... Après sa commande, le client voit vos instructions pour son pays. Vous marquez la commande payée à réception.', 'Nita, Wave, bank transfer... After ordering, customers see your instructions for their country. You mark the order paid once received.')}
+        >
+          <ManualPaymentHint />
+        </ChoiceCard>
         {errors['payment.method'] && <p className="text-[13px] text-red-600">{errors['payment.method']}</p>}
       </div>
     </Card>
+  )
+}
+
+/** Manual payment chosen: reminds which methods customers will see, or that none is set up yet. */
+function ManualPaymentHint() {
+  const { storeId } = useCurrentStore()
+  const isOwner = useCan('payments.manage')
+  const manual = useManualPayment()
+  const methods = manual.data?.methods ?? []
+  const link = (
+    <Link to={`/stores/${storeId}/settings?tab=payments`} className="font-medium text-accent underline">
+      {t('Paramètres → Paiements', 'Settings → Payments')}
+    </Link>
+  )
+  if (!isOwner) return <p className="text-[13px] text-muted">{t('Les instructions se règlent dans', 'Instructions are set in')} {link}.</p>
+  if (manual.isPending) return null
+  if (!methods.length)
+    return (
+      <p className="text-[13px] text-orange-700 dark:text-orange-400">
+        {t('Aucun moyen de paiement manuel n’est encore réglé : ajoutez vos instructions dans', 'No manual payment method is set up yet: add your instructions in')} {link}.
+      </p>
+    )
+  return (
+    <p className="text-[13px] text-muted">
+      {t('Moyens proposés :', 'Methods offered:')} {methods.map((m) => m.name).join(', ')}. {t('À modifier dans', 'Edit them in')} {link}.
+    </p>
   )
 }
 

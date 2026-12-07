@@ -37,7 +37,7 @@ export function liveRate(r: Rates, from: string, to: string): number | null {
 /** Ce produit peut-il être payé dans une autre devise que celle de la boutique ? */
 export function currencyEligible(product: Pick<ProductRow, 'payment'>, hasOrchestrator: boolean): boolean {
   const m = product.payment.method
-  if (m === 'cod') return true
+  if (m === 'cod' || m === 'manual') return true
   if (m === 'native') return hasOrchestrator
   const platform = product.payment.integration?.platform
   return platform === 'selar' || platform === 'link'

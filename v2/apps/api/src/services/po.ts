@@ -158,6 +158,7 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
   if (order.paymentStatus === 'paid') return { paid: true }
   if (order.paymentStatus !== 'pending') throw conflict('Cette commande ne peut plus être payée', 'not_payable')
   if (order.paymentMethod === 'cod') throw badRequest('Cette commande se paie à la livraison', 'cod_order')
+  if (order.paymentMethod === 'manual') throw badRequest('Cette commande se paie selon les instructions de la boutique', 'manual_order')
   if (order.paymentMethod === 'external') throw badRequest('Cette commande se paie sur une plateforme externe', 'external_order')
   const acc = await poAccount(store.id)
   if (!acc) throw badRequest('Le paiement en ligne n’est pas activé pour cette boutique', 'payments_disabled')

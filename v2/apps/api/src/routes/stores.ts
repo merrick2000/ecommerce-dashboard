@@ -1,4 +1,4 @@
-import { checkoutSettingsSchema, isReservedSlug, RESERVED_SLUG_MESSAGE, storeCloseSchema, storeCreateSchema, storePauseSchema, storeUpdateSchema, timezoneForCountry, trackingSettingsSchema } from '@zuri/shared'
+import { checkoutSettingsSchema, isReservedSlug, manualPaymentSchema, RESERVED_SLUG_MESSAGE, storeCloseSchema, storeCreateSchema, storePauseSchema, storeUpdateSchema, timezoneForCountry, trackingSettingsSchema } from '@zuri/shared'
 import { and, count, eq, gte, inArray, ne, or, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { db } from '../db/client'
@@ -240,6 +240,17 @@ const storeScoped = new Hono<AppEnv>()
     await db.insert(checkoutSettings).values({ storeId, settings }).onConflictDoUpdate({ target: checkoutSettings.storeId, set: { settings } })
     await logActivity(c, { entityType: 'store', entityId: storeId, action: 'checkout_updated', message: 'Réglages du formulaire de commande modifiés' })
     return c.json({ settings })
+  })
+  /** Manual payment methods (Nita, Wave, bank transfer...) with per-country instructions. */
+  .get('/manual-payment', requirePermission('store.settings'), async (c) => {
+    return c.json({ methods: c.get('store').manualPayment?.methods ?? [] })
+  })
+  .put('/manual-payment', requirePermission('store.settings'), v('json', manualPaymentSchema), async (c) => {
+    const store = c.get('store')
+    const manualPayment = c.req.valid('json')
+    await db.update(stores).set({ manualPayment }).where(eq(stores.id, store.id))
+    await logActivity(c, { entityType: 'store', entityId: store.id, action: 'updated', message: 'Paiement manuel modifié' })
+    return c.json(manualPayment)
   })
   .put('/tracking', requirePermission('store.settings'), v('json', trackingSettingsSchema), async (c) => {
     const storeId = c.get('store').id

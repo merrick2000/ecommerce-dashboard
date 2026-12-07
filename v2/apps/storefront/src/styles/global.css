@@ -2547,3 +2547,50 @@ textarea.input {
   background: #111827;
   color: #fff;
 }
+/* Manual payment: store instructions after ordering and on the order page. */
+.manual-pay {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 4px;
+  text-align: left;
+}
+.manual-title {
+  font-size: 1.05rem;
+  margin: 0;
+}
+.manual-intro {
+  margin: 0;
+}
+.manual-method {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface, #fff);
+  min-width: 0;
+}
+.manual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.manual-copy {
+  flex: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.manual-copy:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.manual-details {
+  margin: 6px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

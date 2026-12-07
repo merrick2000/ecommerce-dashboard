@@ -35,7 +35,7 @@ const m = (n: number) => money(n, o?.currency ?? 'XOF', store?.locale)
 const isCod = o?.paymentMethod === 'cod'
 const fs = o?.fulfillmentStatus
 const stepIndex = fs === 'delivered' ? 3 : fs === 'shipped' ? 2 : fs === 'confirmed' ? 1 : 0
-const statusLabel = o ? (isCod && o.paymentStatus === 'pending' ? t.cod : t[o.paymentStatus as 'paid' | 'pending' | 'failed' | 'refunded']) : ''
+const statusLabel = o ? (isCod && o.paymentStatus === 'pending' ? t.cod : o.paymentMethod === 'manual' && o.paymentStatus === 'pending' ? T.manual.pending : t[o.paymentStatus as 'paid' | 'pending' | 'failed' | 'refunded']) : ''
 const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
 ---
 
@@ -88,6 +88,8 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
             pt={T.pay}
             gateway={o.paymentGateway}
             externalPayment={o.externalPayment ?? null}
+            manualMethods={o.manualMethods ?? null}
+            mt={T.manual}
             orderNumber={o.orderNumber}
           />
         </section>

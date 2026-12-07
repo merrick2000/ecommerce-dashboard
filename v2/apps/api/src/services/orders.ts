@@ -164,7 +164,9 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       const online = account ? await (await import('./platform')).storeOnlinePayments(store.id) : false
       if (!online && !(await (await import('./po')).poAccount(store.id))) throw badRequest('Le paiement en ligne n’est pas activé pour cette boutique', 'payments_disabled')
     }
-    const paymentMethod: PaymentMethod = choice === 'cod' ? 'cod' : choice === 'integration' ? 'external' : 'mobile_money'
+    // Manual: the customer pays with the store's instructions (Nita, Wave, transfer...), the seller marks it paid.
+    if (choice === 'manual' && !store.manualPayment?.methods?.length) throw badRequest('Le paiement manuel n’est pas configuré pour cette boutique', 'manual_not_configured')
+    const paymentMethod: PaymentMethod = choice === 'cod' ? 'cod' : choice === 'integration' ? 'external' : choice === 'manual' ? 'manual' : 'mobile_money'
 
     // Devise du client (prix fixé par le vendeur, sinon taux du jour si la boutique l'a choisi) : tout est recalculé ici.
     const hasOrchestrator = choice === 'native' && input.currency && input.currency !== store.currency ? Boolean(await (await import('./po')).poAccount(store.id)) : false
@@ -373,15 +375,16 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     await tx.insert(orderEvents).values({
       orderId: order.id,
       type: 'created',
-      message: paymentMethod === 'cod' ? 'Commande reçue (paiement à la livraison)' : 'Commande créée',
+      message: paymentMethod === 'cod' ? 'Commande reçue (paiement à la livraison)' : paymentMethod === 'manual' ? 'Commande reçue (paiement manuel, en attente du paiement)' : 'Commande créée',
       data: { quantity: q.quantity, offerId: q.offerId, total: q.total, ...(extras.length ? { cartItems: extras.length + 1 } : {}) },
     })
 
     return { order, promoError: q.promoError, store }
   })
 
-  if (result.order.paymentMethod === 'cod') {
+  if (result.order.paymentMethod === 'cod' || result.order.paymentMethod === 'manual') {
     // Une commande COD est une vente (à confirmer) : on notifie tout de suite.
+    // Manual payment too: the seller has to check the customer's payment.
     // Avec des upsells, on attend la fin du tunnel (total final) ; filet de sécurité à 5 min si le client part.
     const hasUpsells = Boolean((await db.select({ funnel: products.funnel }).from(products).where(eq(products.id, input.productId)).limit(1))[0]?.funnel?.upsells.length)
     await enqueue('order.notify-new', { orderId: result.order.id }, hasUpsells ? { startAfter: 300 } : {})
