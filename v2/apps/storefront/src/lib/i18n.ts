@@ -193,6 +193,8 @@ const fr = {
     soldOut: 'Rupture de stock',
     reserve: 'Réserver',
     buy: 'Acheter',
+    allProducts: 'Tous les produits',
+    backHome: 'Retour à l’accueil de la boutique',
   },
   cart: {
     add: 'Ajouter au panier',
@@ -414,6 +416,8 @@ const en: Dict = {
     soldOut: 'Out of stock',
     reserve: 'Reserve',
     buy: 'Buy now',
+    allProducts: 'All products',
+    backHome: 'Back to the store home page',
   },
   cart: {
     add: 'Add to cart',
