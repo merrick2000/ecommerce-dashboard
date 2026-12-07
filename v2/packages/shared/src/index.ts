@@ -522,11 +522,31 @@ export const DIGITAL_ACCESS_MINUTES = 5
  * - `native`      : API de paiement interne (FeexPay, FedaPay, PayDunya, PawaPay),
  *                   possible seulement si la boutique a activé au moins un de ces moyens ;
  * - `integration` : paiement hébergé chez une plateforme (Chariow, Maketou) ou lien externe (Selar, autre) ;
- * - `cod`         : paiement à la livraison (produits physiques uniquement).
+ * - `cod`         : paiement à la livraison (produits physiques uniquement) ;
+ * - `manual`      : paiement manuel (Nita, Wave, virement...) : le client paie lui-même selon les instructions
+ *                   de la boutique pour son pays, le vendeur marque la commande payée.
  */
-export const PAYMENT_CHOICES = ['native', 'integration', 'cod'] as const
+export const PAYMENT_CHOICES = ['native', 'integration', 'cod', 'manual'] as const
 export const paymentChoiceSchema = z.enum(PAYMENT_CHOICES)
 export type PaymentChoice = z.infer<typeof paymentChoiceSchema>
+
+/** One manual payment method of a store (Nita, Wave, bank transfer...), shown to customers of the listed countries. */
+export const manualPaymentMethodSchema = z.object({
+  id: z.string().min(1).max(24),
+  name: z.string().trim().min(1, 'Donnez un nom (ex. Wave)').max(40),
+  details: z.string().trim().min(3, 'Écrivez les instructions de paiement').max(600),
+  /** ISO country codes; empty = every country. */
+  countries: z.array(z.string().length(2).toUpperCase()).max(80).default([]),
+})
+export type ManualPaymentMethod = z.infer<typeof manualPaymentMethodSchema>
+export const manualPaymentSchema = z.object({ methods: z.array(manualPaymentMethodSchema).max(12).default([]) })
+export type ManualPaymentSettings = z.infer<typeof manualPaymentSchema>
+
+/** Methods a customer of `country` sees: the ones for their country, then the ones for every country. */
+export function manualMethodsFor(methods: ManualPaymentMethod[], country: string | null | undefined): ManualPaymentMethod[] {
+  const c = country?.toUpperCase() ?? null
+  return [...methods.filter((m) => c && m.countries.includes(c)), ...methods.filter((m) => !m.countries.length)]
+}
 
 export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay'] as const
 

@@ -51,6 +51,9 @@ const m = (n: number) => money(n, price.currency, store.locale)
         allowBackorder={Boolean(product.allowBackorder)}
         zones={zones}
         method={product.payment.method}
+        manualMethods={product.manualPayment?.methods ?? []}
+        whatsapp={store.supportPhone || (product.content.whatsapp?.enabled ? product.content.whatsapp.phone : null) || null}
+        mt={T.manual}
         externalUrl={product.payment.externalUrl}
         onlineEnabled={d.onlinePaymentEnabled}
         ctaText={checkout.ctaText}

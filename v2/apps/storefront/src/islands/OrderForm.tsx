@@ -10,9 +10,10 @@ import { DIAL, dialFor, fullPhone, validEmail } from '../client/phone'
 import { visitorCountry } from '../client/geo'
 import CountryPicker from './CountryPicker'
 import { getJSON, getStr, setJSON, setStr } from '../client/storage'
-import { initiateCheckout, noTrack, orderAttribution, purchaseOnce, track } from '../client/track'
+import { initiateCheckout, leadOnce, noTrack, orderAttribution, purchaseOnce, track } from '../client/track'
+import ManualPay, { methodsFor, type ManualMethod } from './ManualPay'
 import { money, roundMoney } from '../lib/format'
-import type { CartStrings, FormStrings, PayStrings } from '../lib/i18n'
+import type { CartStrings, FormStrings, ManualStrings, PayStrings } from '../lib/i18n'
 import { addToCart, clearCart, readCart, removeFromCart, type CartLine } from '../client/cart'
 import type { CreatedOrder, DisplayPrice, PaymentGateway, PaymentResponse, PublicFunnel, PublicOffer, Variant, Zone } from '../lib/types'
 import PoPayStep from './PoPayStep'
@@ -35,7 +36,11 @@ export interface OrderFormProps {
   /** Out of stock but reservations are accepted: the form stays, without the cart. */
   allowBackorder?: boolean
   zones: Zone[]
-  method: 'cod' | 'native' | 'integration'
+  method: 'cod' | 'native' | 'integration' | 'manual'
+  /** Manual payment: the store's methods and WhatsApp for the proof. */
+  manualMethods?: ManualMethod[]
+  whatsapp?: string | null
+  mt?: ManualStrings
   externalUrl: string | null
   onlineEnabled: boolean
   ctaText: string
@@ -71,7 +76,7 @@ type Buyer = { name?: string; phone?: string; dial?: string; cc?: string; email?
 type Promo = { code: string; status: 'checking' | 'ok' | 'bad'; discount: number; subtotal: number; reason?: string }
 /** Offre en cours du tunnel : index de l'upsell, et s'il s'agit de son offre de repli. */
 type OfferStage = { kind: 'offer'; token: string; orderNumber: string; total: number; eventId: string | null; pixelEvent?: 'Purchase' | 'Lead'; method: string; idx: number; down: boolean; added: number }
-type Stage = { kind: 'form' } | { kind: 'done'; orderNumber: string; token: string; backorder?: boolean } | { kind: 'pay'; token: string; total: number } | { kind: 'lead' } | { kind: 'redirect' } | OfferStage
+type Stage = { kind: 'form' } | { kind: 'done'; orderNumber: string; token: string; backorder?: boolean; manual?: { methods: ManualMethod[]; total: number } } | { kind: 'pay'; token: string; total: number } | { kind: 'lead' } | { kind: 'redirect' } | OfferStage
 
 const ISSUE_FIELD: Record<string, Field> = { customerName: 'name', customerPhone: 'phone', customerEmail: 'email', city: 'city', address: 'address', variantId: 'variant', note: 'note' }
 
@@ -412,6 +417,13 @@ export default function OrderForm(p: OrderFormProps) {
       return
     }
 
+    if (o.paymentMethod === 'manual') {
+      // Not paid yet: a lead for the pixels; Purchase fires on the order page once the seller marks it paid.
+      leadOnce(o.token, { value: o.total, currency: o.currency, numItems: quantity })
+      setStage({ kind: 'done', orderNumber: o.orderNumber, token: o.token, backorder: Boolean(o.backorder), manual: { methods: methodsFor(p.manualMethods ?? [], cc), total: o.total } })
+      requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: 'start' }))
+      return
+    }
     if (o.paymentMethod === 'cod') {
       purchaseOnce(o.token, { value: o.total, currency: o.currency, eventId: o.eventId, numItems: quantity, event: o.pixelEvent })
       setStage({ kind: 'done', orderNumber: o.orderNumber, token: o.token, backorder: Boolean(o.backorder) })
@@ -541,9 +553,10 @@ export default function OrderForm(p: OrderFormProps) {
             <p>
               <strong>{fmt(stage.backorder ? t.reserved : t.received, stage.orderNumber)}</strong>
             </p>
-            <p class="muted">{stage.backorder ? t.callWhenBack : t.callSoon}</p>
+            {!stage.manual && <p class="muted">{stage.backorder ? t.callWhenBack : t.callSoon}</p>}
           </>
         )}
+        {stage.manual && p.mt && <ManualPay methods={stage.manual.methods} amount={fmtMoney(stage.manual.total)} orderNumber={stage.orderNumber} whatsapp={p.whatsapp} t={p.mt} />}
         {p.preview ? (
           <>
             <p class="muted">Aperçu : aucune commande n’a été créée.</p>
@@ -979,7 +992,7 @@ export default function OrderForm(p: OrderFormProps) {
     }
   }
 
-  const assure = texts.footnote ? tx(texts.footnote) : p.method === 'cod' ? t.codNote : leadMode ? '' : p.method === 'integration' ? t.externalNote : t.secureNote
+  const assure = texts.footnote ? tx(texts.footnote) : p.method === 'cod' ? t.codNote : leadMode ? '' : p.method === 'manual' ? (p.mt?.note ?? '') : p.method === 'integration' ? t.externalNote : t.secureNote
 
   return (
     <div ref={rootRef}>

@@ -2,7 +2,8 @@
  * API publique consommée par le storefront (/api/v1). Aucune authentification :
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
-import { COUNTRY_CURRENCY, funnelAnswerSchema, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
+import { COUNTRY_CURRENCY, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
+import { countryOfPhone } from '@zuri/shared/lang'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -335,6 +336,8 @@ export const publicRoutes = new Hono<AppEnv>()
         variantLabel: product.variantLabel,
         variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0 })),
         inStock: bundle ? bundle.inStock : !product.trackInventory || product.stock == null || product.stock > 0,
+        /** Manual payment: every method of the store (the form shows the ones of the customer's phone country). */
+        manualPayment: product.payment.method === 'manual' ? { methods: (store.manualPayment?.methods ?? []).map((m) => ({ name: m.name, details: m.details, countries: m.countries })) } : null,
         /** Out of stock but the seller accepts reservations: the order form stays, without the cart. */
         allowBackorder: product.type === 'physical' && product.allowBackorder,
         /** Pack : produits inclus (pour la page de vente). */
@@ -410,9 +413,15 @@ export const publicRoutes = new Hono<AppEnv>()
       const integ = prod?.payment.method === 'integration' ? prod.payment.integration : null
       externalPayment = { platform: integ?.platform ?? order.paymentProvider ?? null, url: integ?.url ?? null }
     }
+    // Manual payment not received yet: the store's instructions for the customer's country (phone number).
+    const manualMethods =
+      order.paymentMethod === 'manual' && order.paymentStatus !== 'paid' && store
+        ? manualMethodsFor(store.manualPayment?.methods ?? [], countryOfPhone(order.customerPhone, store.country)).map((m) => ({ name: m.name, details: m.details }))
+        : null
     return c.json({
       orderNumber: order.orderNumber,
       externalPayment,
+      manualMethods,
       whatsapp,
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
       store: store ? await publicStore(store) : null,

@@ -21,6 +21,8 @@ const fr = {
     guaranteeDigital: 'Accès garanti : votre produit vous est envoyé par email dès la confirmation du paiement. Un souci ? Notre support vous répond rapidement.',
     badgesCod: ['Paiement à la livraison', 'Livraison rapide', 'Service client réactif'],
     badgesDigital: ['Paiement sécurisé', 'Accès immédiat', 'Support réactif'],
+    guaranteePhysical: 'Votre commande est préparée dès réception du paiement, puis livrée chez vous. Un souci ? Notre service client vous répond rapidement.',
+    badgesPhysical: ['Paiement sécurisé', 'Livraison rapide', 'Service client réactif'],
     playVideo: 'Lire la vidéo',
     orderTitle: 'Passer ma commande',
     whatsapp: 'Une question ? Écrivez-nous',
@@ -149,6 +151,18 @@ const fr = {
     poFailed: 'Paiement refusé. Vérifiez votre solde ou essayez un autre numéro.',
     poConfirming: 'Paiement reçu, confirmation en cours…',
   },
+  manual: {
+    title: 'Finalisez votre paiement',
+    intro: 'Payez {amount} avec l’un des moyens ci-dessous. Votre commande est préparée dès réception du paiement.',
+    none: 'La boutique vous contacte pour le paiement de {amount}.',
+    copy: 'Copier',
+    copied: 'Copié',
+    proof: 'Envoyer la preuve de paiement sur WhatsApp',
+    proofMessage: 'Bonjour, voici la preuve de paiement de ma commande {n} ({amount}).',
+    keepProof: 'Gardez votre reçu de paiement : la boutique peut vous le demander.',
+    note: 'Après la commande, vous verrez comment payer. La boutique confirme dès réception.',
+    pending: 'En attente de votre paiement',
+  },
   order: {
     title: 'Ma commande',
     number: 'Commande n°',
@@ -193,6 +207,8 @@ const fr = {
     soldOut: 'Rupture de stock',
     reserve: 'Réserver',
     buy: 'Acheter',
+    allProducts: 'Tous les produits',
+    backHome: 'Retour à l’accueil de la boutique',
   },
   cart: {
     add: 'Ajouter au panier',
@@ -242,6 +258,8 @@ const en: Dict = {
     guaranteeDigital: 'Guaranteed access: your product is emailed to you as soon as payment is confirmed. Any issue? Our support answers quickly.',
     badgesCod: ['Pay on delivery', 'Fast delivery', 'Responsive support'],
     badgesDigital: ['Secure payment', 'Instant access', 'Responsive support'],
+    guaranteePhysical: 'Your order is prepared as soon as payment is received, then delivered to you. Any issue? Our support answers quickly.',
+    badgesPhysical: ['Secure payment', 'Fast delivery', 'Responsive support'],
     playVideo: 'Play video',
     orderTitle: 'Place my order',
     whatsapp: 'Questions? Message us',
@@ -370,6 +388,18 @@ const en: Dict = {
     poFailed: 'Payment declined. Check your balance or try another number.',
     poConfirming: 'Payment received, confirming…',
   },
+  manual: {
+    title: 'Complete your payment',
+    intro: 'Pay {amount} with one of the methods below. Your order is prepared as soon as the payment is received.',
+    none: 'The store will contact you about the payment of {amount}.',
+    copy: 'Copy',
+    copied: 'Copied',
+    proof: 'Send the payment proof on WhatsApp',
+    proofMessage: 'Hello, here is the payment proof for my order {n} ({amount}).',
+    keepProof: 'Keep your payment receipt: the store may ask for it.',
+    note: 'After ordering, you will see how to pay. The store confirms as soon as it is received.',
+    pending: 'Awaiting your payment',
+  },
   order: {
     title: 'My order',
     number: 'Order #',
@@ -414,6 +444,8 @@ const en: Dict = {
     soldOut: 'Out of stock',
     reserve: 'Reserve',
     buy: 'Buy now',
+    allProducts: 'All products',
+    backHome: 'Back to the store home page',
   },
   cart: {
     add: 'Add to cart',
@@ -450,3 +482,4 @@ export type FormStrings = Dict['form']
 export type CartStrings = Dict['cart']
 export type PayStrings = Dict['pay']
 export type OrderStrings = Dict['order']
+export type ManualStrings = Dict['manual']

@@ -90,7 +90,9 @@ export interface CheckoutData {
     compareAtPrice: number | null
     offers: QuantityOffer[]
     content: ProductContent
-    payment: { method: 'native' | 'integration' | 'cod'; externalUrl: string | null; platform: string | null }
+    payment: { method: 'native' | 'integration' | 'cod' | 'manual'; externalUrl: string | null; platform: string | null }
+    /** Manual payment: the store's methods (the form keeps the ones of the customer's phone country). */
+    manualPayment?: { methods: { name: string; details: string; countries: string[] }[] } | null
     variantLabel: string | null
     variants: Variant[]
     inStock: boolean
@@ -124,7 +126,7 @@ export interface CatalogData {
   cartEnabled?: boolean
   /** Buttons on the product list: add to cart only, buy only, or both. */
   catalogButtons?: 'cart' | 'buy' | 'both'
-  products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration'; thumbnail: string | null; price: DisplayPrice }[]
+  products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration' | 'manual'; thumbnail: string | null; price: DisplayPrice }[]
 }
 
 export interface PublicOrder {
@@ -133,6 +135,8 @@ export interface PublicOrder {
   externalPayment?: { platform: string | null; url: string | null } | null
   /** WhatsApp à proposer : boutique, sinon produit. */
   whatsapp?: string | null
+  /** Manual payment not received yet: how to pay, for the customer's country. */
+  manualMethods?: { name: string; details: string }[] | null
   paymentGateway?: PaymentGateway
   store: PublicStore | null
   customerName: string
