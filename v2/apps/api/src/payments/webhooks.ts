@@ -82,7 +82,7 @@ async function handle(event: typeof paymentWebhookEvents.$inferSelect): Promise<
     return { status: 'ignored', outcome: 'invalid signature' }
   }
   const ref = client.webhookRef(payload)
-  const parsed: WebhookEvent | null = client.parseWebhook ? client.parseWebhook(payload, header) : ref ? { kind: 'payment', ref } : null
+  const parsed: WebhookEvent | null = client.parseWebhook ? await client.parseWebhook(payload, header) : ref ? { kind: 'payment', ref } : null
   if (!parsed) return { status: 'ignored', outcome: 'no payment reference' }
   const { kind } = parsed
 

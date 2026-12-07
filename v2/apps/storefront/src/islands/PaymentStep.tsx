@@ -1,4 +1,7 @@
-/** Paiement Mobile Money natif : pays + réseau → /pay → redirection, OTP ou attente (polling). */
+/**
+ * Native payment. Mobile Money: country + network, then /pay, then redirect, OTP or waiting (polling).
+ * Bank card: /pay sends the customer to the store's Stripe Checkout page, then back to the order page.
+ */
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PayStrings } from '../lib/i18n'
 import type { PaymentResponse } from '../lib/types'
@@ -28,6 +31,25 @@ export interface PaymentStepProps {
 }
 
 type Stage = 'form' | 'sending' | 'otp' | 'processing' | 'stalled' | 'paid'
+type Networks = { country: string; networks: string[] }[]
+type Options = { networks: Networks; card: { provider: string; test: boolean } | null }
+
+function CardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 10h19M6.5 15h4" />
+    </svg>
+  )
+}
+function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M11 18h2" />
+    </svg>
+  )
+}
 
 function countryName(cc: string, locale: string): string {
   try {
@@ -38,7 +60,9 @@ function countryName(cc: string, locale: string): string {
 }
 
 export default function PaymentStep(p: PaymentStepProps) {
-  const [networks, setNetworks] = useState<{ country: string; networks: string[] }[] | null>(null)
+  const [networks, setNetworks] = useState<Networks | null>(null)
+  const [card, setCard] = useState<Options['card']>(null)
+  const [method, setMethod] = useState<'mobile' | 'card'>('mobile')
   const [country, setCountry] = useState(p.storeCountry)
   const [network, setNetwork] = useState('')
   const [phone, setPhone] = useState(p.phone ?? '')
@@ -51,18 +75,29 @@ export default function PaymentStep(p: PaymentStepProps) {
 
   const load = async () => {
     setError(null)
-    const r = await api<{ country: string; networks: string[] }[]>(`/stores/${encodeURIComponent(p.slug)}/payment-networks`)
+    let r = await api<Options>(`/stores/${encodeURIComponent(p.slug)}/payment-options`)
+    // API not updated yet: Mobile Money only, as before.
+    if (!r.ok && !r.network) {
+      const old = await api<Networks>(`/stores/${encodeURIComponent(p.slug)}/payment-networks`)
+      r = { ...old, data: old.data ? { networks: old.data, card: null } : null } as typeof r
+    }
     if (!r.ok || !r.data) {
       setNetworks([])
       setError(r.network ? null : p.t.noNetwork)
       return
     }
-    setNetworks(r.data)
-    const c = r.data.find((x) => x.country === p.storeCountry) ?? r.data[0]
-    if (c) {
-      setCountry(c.country)
-      setNetwork(c.networks[0] ?? '')
+    const { networks: list, card: c } = r.data
+    setNetworks(list)
+    setCard(c)
+    const here = list.find((x) => x.country === p.storeCountry) ?? list[0]
+    if (here) {
+      setCountry(here.country)
+      setNetwork(here.networks[0] ?? '')
     }
+    // Card first when there is no Mobile Money, or when the customer's number is from a country without it (diaspora).
+    const intl = p.phone?.trim().startsWith('+') ? p.phone.replace(/\D/g, '') : ''
+    const mmPhone = !intl || list.some((x) => intl.startsWith(dialFor(x.country)))
+    setMethod(c && (!list.length || !mmPhone) ? 'card' : 'mobile')
   }
 
   useEffect(() => {
@@ -134,6 +169,20 @@ export default function PaymentStep(p: PaymentStepProps) {
     handle(r.data)
   }
 
+  const payCard = async (e: Event) => {
+    e.preventDefault()
+    if (stage === 'sending' || !card) return
+    setError(null)
+    setStage('sending')
+    const r = await api<PaymentResponse>(`/orders/${p.token}/pay`, { body: { method: 'card', provider: card.provider }, timeoutMs: 45_000 })
+    if (!r.ok || !r.data) {
+      setStage('form')
+      setError(errorOf(r))
+      return
+    }
+    handle(r.data)
+  }
+
   const sendOtp = async (e: Event) => {
     e.preventDefault()
     if (otp.trim().length < 3) return
@@ -193,60 +242,85 @@ export default function PaymentStep(p: PaymentStepProps) {
     )
   }
 
+  const hasMobile = (networks?.length ?? 0) > 0
+  const both = hasMobile && card !== null
+  const showCard = card !== null && (method === 'card' || !hasMobile)
+
   return (
-    <form class="pay" onSubmit={pay} noValidate>
-      <h3 class="pay-title">{p.t.title}</h3>
+    <form class="pay" onSubmit={showCard ? payCard : pay} noValidate>
+      <h3 class="pay-title">{both ? p.t.titleAny : showCard ? p.t.cardTitle : p.t.title}</h3>
       {networks === null ? (
         <p class="muted">{p.t.loading}</p>
-      ) : networks.length === 0 ? (
+      ) : !hasMobile && !card ? (
         <p class="notice warn">{error ?? p.t.noNetwork}</p>
       ) : (
         <>
-          {networks.length > 1 && (
-            <label class="field">
-              <span>{p.t.country}</span>
-              <select
-                class="input"
-                value={country}
-                onChange={(e) => {
-                  const c = e.currentTarget.value
-                  setCountry(c)
-                  setNetwork(networks.find((n) => n.country === c)?.networks[0] ?? '')
-                }}
-              >
-                {networks.map((n) => (
-                  <option value={n.country} key={n.country}>
-                    {flag(n.country)} {countryName(n.country, p.locale)}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {both && (
+            <div class="chips pay-methods" role="radiogroup" aria-label={p.t.titleAny}>
+              <label class={`chip${method === 'mobile' ? ' on' : ''}`}>
+                <input type="radio" name="pay-method" value="mobile" checked={method === 'mobile'} onChange={() => (setMethod('mobile'), setError(null))} />
+                <PhoneIcon /> {p.t.methodMobile}
+              </label>
+              <label class={`chip${method === 'card' ? ' on' : ''}`}>
+                <input type="radio" name="pay-method" value="card" checked={method === 'card'} onChange={() => (setMethod('card'), setError(null))} />
+                <CardIcon /> {p.t.methodCard}
+              </label>
+            </div>
           )}
-          <fieldset class="field">
-            <legend>{p.t.network}</legend>
-            <div class="chips">
-              {current?.networks.map((n) => (
-                <label class={`chip${network === n ? ' on' : ''}`} key={n}>
-                  <input type="radio" name="network" value={n} checked={network === n} onChange={() => setNetwork(n)} />
-                  {NETWORK[n] ?? n.toUpperCase()}
+          {showCard ? (
+            <>
+              <p class="muted">{p.t.cardHint}</p>
+              {card!.test && <p class="notice">{p.t.cardTest}</p>}
+            </>
+          ) : (
+            <>
+              {networks.length > 1 && (
+                <label class="field">
+                  <span>{p.t.country}</span>
+                  <select
+                    class="input"
+                    value={country}
+                    onChange={(e) => {
+                      const c = e.currentTarget.value
+                      setCountry(c)
+                      setNetwork(networks.find((n) => n.country === c)?.networks[0] ?? '')
+                    }}
+                  >
+                    {networks.map((n) => (
+                      <option value={n.country} key={n.country}>
+                        {flag(n.country)} {countryName(n.country, p.locale)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              ))}
-            </div>
-          </fieldset>
-          <label class="field">
-            <span>{p.t.phone}</span>
-            <div class="tel">
-              <span class="dial">+{dialFor(country)}</span>
-              <input class="input" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onInput={(e) => setPhone(e.currentTarget.value)} />
-            </div>
-          </label>
+              )}
+              <fieldset class="field">
+                <legend>{p.t.network}</legend>
+                <div class="chips">
+                  {current?.networks.map((n) => (
+                    <label class={`chip${network === n ? ' on' : ''}`} key={n}>
+                      <input type="radio" name="network" value={n} checked={network === n} onChange={() => setNetwork(n)} />
+                      {NETWORK[n] ?? n.toUpperCase()}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label class="field">
+                <span>{p.t.phone}</span>
+                <div class="tel">
+                  <span class="dial">+{dialFor(country)}</span>
+                  <input class="input" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onInput={(e) => setPhone(e.currentTarget.value)} />
+                </div>
+              </label>
+            </>
+          )}
           {error && (
             <p class="err" role="alert">
               {error}
             </p>
           )}
           <button class="btn btn-block" disabled={stage === 'sending'}>
-            {stage === 'sending' ? p.t.paying : fmt(p.t.pay, amount)}
+            {stage === 'sending' ? (showCard ? p.t.cardRedirect : p.t.paying) : fmt(showCard ? p.t.cardPay : p.t.pay, amount)}
           </button>
         </>
       )}

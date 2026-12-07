@@ -8,7 +8,7 @@ import type { AppEnv } from '../lib/context'
 import { notFound } from '../lib/errors'
 import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
-import { availableNetworks, confirmOtp, initiatePayment, paymentStatus, type PayInput } from '../payments/service'
+import { availableNetworks, confirmOtp, initiatePayment, paymentOptions, paymentStatus, type PayInput } from '../payments/service'
 import { ingestWebhook } from '../payments/webhooks'
 import { createPoSession, handlePoWebhook } from '../services/po'
 
@@ -26,6 +26,13 @@ export const paymentRoutes = new Hono<AppEnv>()
     if (!store) throw notFound('Boutique')
     c.header('Cache-Control', 'public, max-age=60')
     return c.json(await availableNetworks(store.id))
+  })
+  /** Everything the checkout can offer: Mobile Money networks by country, and bank card. */
+  .get('/stores/:slug/payment-options', async (c) => {
+    const [store] = await db.select({ id: stores.id }).from(stores).where(eq(stores.slug, c.req.param('slug'))).limit(1)
+    if (!store) throw notFound('Boutique')
+    c.header('Cache-Control', 'public, max-age=60')
+    return c.json(await paymentOptions(store.id))
   })
   .post(
     '/orders/:token/pay',

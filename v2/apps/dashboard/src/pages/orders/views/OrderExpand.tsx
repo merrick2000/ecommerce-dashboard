@@ -2,7 +2,7 @@ import { useCan, useCurrentStore } from '@/hooks/auth'
 import { FxHint } from '@/components/FxHint'
 import { money } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { PAYMENT_METHOD_LABEL } from '@/lib/labels'
+import { paymentMethodLabel } from '@/lib/labels'
 import type { OrderListItem } from '@/lib/types'
 import { ContactButtons, StatusActions, whatsappUrl } from '../shared'
 import { AssigneeBadge, OPEN_STATUSES } from './common'
@@ -32,7 +32,7 @@ export function OrderExpand({ order, canUpdate }: { order: OrderListItem; canUpd
             <FxHint order={order} className="ml-1 text-[11px] text-muted" />
             {order.shippingFee > 0 && <> {t('dont livraison', 'incl. delivery')} {money(order.shippingFee, order.currency)}</>}
             {' · '}
-            {PAYMENT_METHOD_LABEL[order.paymentMethod]}
+            {paymentMethodLabel(order)}
           </p>
         </div>
         {physical && (

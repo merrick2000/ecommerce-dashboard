@@ -361,6 +361,21 @@ export interface PaymentAccount {
   webhookUrl: string | null
   /** Payment Orchestrator : réglages du widget (null pour les autres moyens). */
   settings?: PoSettings | null
+  /** Stripe: account connected with each key (checked by Zuri when the key is saved). */
+  connection?: Partial<Record<'sandbox' | 'live', StripeConnection>>
+  /** Stripe: plan: the store's plan does not include the bank card. */
+  locked?: 'plan' | null
+}
+
+export interface StripeConnection {
+  accountId: string
+  name: string | null
+  country: string | null
+  currency: string | null
+  chargesEnabled: boolean
+  /** Notifications set up by Zuri in the seller's Stripe account. */
+  webhook: boolean
+  connectedAt: string
 }
 
 export interface KpiBlock {

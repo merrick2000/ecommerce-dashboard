@@ -21,7 +21,8 @@ import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
 import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
 import { rateBetween, rates } from '../services/fx'
-import { planForStore, storeCartAllowed, storeOnlinePayments, storeOwner } from '../services/platform'
+import { planForStore, storeCartAllowed, storeOwner } from '../services/platform'
+import { hasOnlinePayment } from '../payments/service'
 import { referralCodeFor } from '../services/referrals'
 import { displayPrice, evaluatePromoCode, roundMoney } from '../services/pricing'
 import { chooseCurrency, convertProduct, convertPromoRule, convertVariant, liveRate, orderCurrency } from '../services/visitor-currency'
@@ -296,7 +297,7 @@ export const publicRoutes = new Hono<AppEnv>()
     ])
     // Payment Orchestrator (compte de la boutique, ou de la plateforme pour le super admin) : passe avant les autres moyens.
     const poAcc = product.payment.method === 'native' ? await poAccount(store.id) : null
-    const onlinePaymentEnabled = Boolean(poAcc) || (providers.some((p) => (NATIVE_PROVIDERS as readonly string[]).includes(p.provider)) && (await storeOnlinePayments(store.id)))
+    const onlinePaymentEnabled = Boolean(poAcc) || (providers.some((p) => (NATIVE_PROVIDERS as readonly string[]).includes(p.provider)) && (await hasOnlinePayment(store.id)))
     // Devise du visiteur : son choix (cur) ou celle de son pays (vcur), si le produit s'y vend (voir visitor-currency).
     const money = await chooseCurrency(store, product, { wanted: c.req.query('cur'), visitor: c.req.query('vcur'), hasOrchestrator: Boolean(poAcc) })
     const sold = convertProduct(product, money.factor, money.current)

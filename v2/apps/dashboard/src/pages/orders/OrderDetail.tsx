@@ -15,7 +15,7 @@ import { useAssignees, useAssignOrder, useClaimOrder, useReleaseOrder } from '@/
 import { strOrNull } from '@/lib/form'
 import { currencyLabel, dateTime, money, prettyPhone } from '@/lib/format'
 import { lmap, t } from '@/lib/i18n'
-import { countryName, FULFILLMENT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, type Tone } from '@/lib/labels'
+import { countryName, FULFILLMENT_LABEL, paymentMethodLabel, PAYMENT_STATUS_LABEL, PROVIDER_LABEL, type Tone } from '@/lib/labels'
 import type { OrderDetail as Order, OrderEvent, PaymentTransaction } from '@/lib/types'
 import { BackorderBadge, ContactButtons, PaymentBadge, StatusActions, StatusBadge, whatsappUrl } from './shared'
 
@@ -283,10 +283,10 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
   return (
     <Card title={t('Paiement', 'Payment')}>
       <dl className="grid grid-cols-2 gap-3">
-        <Stat label={t('Méthode', 'Method')} value={<span className="font-medium">{PAYMENT_METHOD_LABEL[order.paymentMethod]}</span>} />
+        <Stat label={t('Méthode', 'Method')} value={<span className="font-medium">{paymentMethodLabel(order)}</span>} />
         <Stat label={t('Statut', 'Status')} value={<PaymentBadge status={order.paymentStatus} />} />
         {order.paidAt && <Stat label={t('Payée le', 'Paid on')} value={dateTime(order.paidAt)} />}
-        {order.paymentProvider && !order.poSessionId && <Stat label={t('Prestataire', 'Provider')} value={order.paymentProvider} sub={order.paymentRef ?? undefined} />}
+        {order.paymentProvider && !order.poSessionId && <Stat label={t('Prestataire', 'Provider')} value={PROVIDER_LABEL[order.paymentProvider as keyof typeof PROVIDER_LABEL] ?? order.paymentProvider} sub={order.paymentRef ?? undefined} />}
       </dl>
       {order.paymentMethod === 'manual' && order.paymentStatus === 'pending' && order.source !== 'manual' && (
         <p className="mt-3 rounded-md bg-amber-50 px-2.5 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
