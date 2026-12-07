@@ -8,7 +8,7 @@ import { PawaPay } from '../src/payments/providers/pawapay'
 import { toMsisdn } from '../src/payments/routing'
 import { reconcilePendingPayments, setClientFactory } from '../src/payments/service'
 import type { PaymentProviderClient, StatusResult } from '../src/payments/types'
-import { Client } from './helpers'
+import { Client, runWebhookJobs } from './helpers'
 
 /** Provider simulé : on pilote ses réponses depuis le test. */
 const state: Record<string, { initiate: 'ok' | 'fail' | 'redirect'; status: StatusResult; calls: number }> = {}
@@ -86,12 +86,14 @@ describe('paiement intégré', () => {
     const [acc] = await db.select().from(paymentAccounts).where(and(eq(paymentAccounts.provider, 'feexpay'), eq(paymentAccounts.storeId, storeId)))
     const hook = await visitor.post(`/api/v1/webhooks/feexpay/${acc!.webhookToken}`, { ref: `feexpay-ref-${o!.id}`, status: 'SUCCESSFUL' })
     expect(hook.status).toBe(200)
+    expect(await runWebhookJobs()).toEqual(['pending'])
     const [after] = await db.select().from(orders).where(eq(orders.id, o!.id))
     expect(after!.paymentStatus).toBe('pending')
 
     // Le provider confirme → le même webhook marque la commande payée.
     state.feexpay.status = { status: 'paid', amount: 5000 }
     await visitor.post(`/api/v1/webhooks/feexpay/${acc!.webhookToken}`, { ref: `feexpay-ref-${o!.id}` })
+    expect(await runWebhookJobs()).toEqual(['processed'])
     const [paid] = await db.select().from(orders).where(eq(orders.id, o!.id))
     expect(paid!.paymentStatus).toBe('paid')
   })
@@ -99,6 +101,7 @@ describe('paiement intégré', () => {
   test('webhook avec un mauvais jeton d’URL : sans effet', async () => {
     const r = await visitor.post('/api/v1/webhooks/feexpay/mauvais-jeton-0000000000', { ref: 'x' })
     expect(r.status).toBe(200)
+    expect(await runWebhookJobs()).toEqual([])
   })
 
   test('montant payé inférieur au total : commande non livrée, incident tracé', async () => {

@@ -241,6 +241,8 @@ export const orderRoutes = new Hono<AppEnv>()
           phone: paymentTransactions.phone,
           amount: paymentTransactions.amount,
           currency: paymentTransactions.currency,
+          chargeAmount: paymentTransactions.chargeAmount,
+          chargeCurrency: paymentTransactions.chargeCurrency,
           errorMessage: paymentTransactions.errorMessage,
           createdAt: paymentTransactions.createdAt,
         })

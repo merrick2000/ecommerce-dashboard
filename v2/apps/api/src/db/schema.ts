@@ -747,9 +747,15 @@ export const paymentTransactions = pgTable(
     country: varchar('country', { length: 2 }),
     network: varchar('network', { length: 30 }),
     phone: varchar('phone', { length: 30 }),
-    status: varchar('status', { length: 15 }).$type<'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed'>().notNull(),
+    status: varchar('status', { length: 15 }).$type<PaymentTxStatus>().notNull(),
+    /** Order total and currency when the payment started. */
     amount: money('amount').notNull(),
     currency: varchar('currency', { length: 5 }).notNull(),
+    /** What the provider was asked to charge, when it differs from the order (provider without the order currency). */
+    chargeAmount: money('charge_amount'),
+    chargeCurrency: varchar('charge_currency', { length: 5 }),
+    /** Multiplier from the order currency to the charge currency, frozen when the payment started. */
+    fxRate: numeric('fx_rate', { precision: 20, scale: 10, mode: 'number' }),
     providerResponse: jsonb('provider_response'),
     webhookPayload: jsonb('webhook_payload'),
     errorMessage: varchar('error_message', { length: 500 }),
@@ -758,6 +764,40 @@ export const paymentTransactions = pgTable(
   },
   (t) => [index('payment_tx_order_idx').on(t.orderId), uniqueIndex('payment_tx_provider_ref_uq').on(t.provider, t.providerRef)],
 )
+
+export type PaymentTxStatus = 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed' | 'refunded' | 'disputed'
+
+/**
+ * Inbox of payment provider webhooks. The webhook route only stores the event and answers at once; a worker
+ * job processes it. A provider that sends the same event twice (same body) is processed once, unless the first
+ * processing ended still pending (then it is checked again).
+ */
+export const paymentWebhookEvents = pgTable(
+  'payment_webhook_events',
+  {
+    id: id(),
+    accountId: fk('account_id')
+      .notNull()
+      .references(() => paymentAccounts.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 20 }).notNull(),
+    /** sha256 of the raw body: identical deliveries share it. */
+    dedupeKey: varchar('dedupe_key', { length: 64 }).notNull(),
+    raw: text('raw').notNull(),
+    headers: jsonb('headers').$type<Record<string, string>>().notNull(),
+    status: varchar('status', { length: 12 }).$type<WebhookEventStatus>().notNull().default('received'),
+    /** What the event is about, once read: payment, refund or dispute. */
+    kind: varchar('kind', { length: 10 }).$type<'payment' | 'refund' | 'dispute'>(),
+    attempts: integer('attempts').notNull().default(0),
+    /** What the processing found (order paid, no matching payment, bad signature...). */
+    outcome: varchar('outcome', { length: 255 }),
+    receivedAt: ts('received_at').notNull().defaultNow(),
+    /** Last processing attempt. */
+    processedAt: ts('processed_at'),
+  },
+  (t) => [uniqueIndex('payment_webhook_events_dedupe_uq').on(t.accountId, t.dedupeKey), index('payment_webhook_events_status_idx').on(t.status, t.receivedAt)],
+)
+/** received: to process; processing: claimed by a worker; pending: payment not final yet, checked again later. */
+export type WebhookEventStatus = 'received' | 'processing' | 'pending' | 'processed' | 'ignored' | 'failed'
 
 export const downloads = pgTable(
   'downloads',

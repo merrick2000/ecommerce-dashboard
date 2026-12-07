@@ -8,7 +8,7 @@ import { Chariow } from '../src/payments/providers/chariow'
 import { canonicalJson, Maketou, setSigningKey, signingKey } from '../src/payments/providers/maketou'
 import { reconcilePendingPayments, setClientFactory } from '../src/payments/service'
 import type { PaymentProviderClient, PaymentRequest, StatusResult } from '../src/payments/types'
-import { Client } from './helpers'
+import { Client, runWebhookJobs } from './helpers'
 
 /**
  * Chariow et Maketou : formats réels de leurs documentations (Pulse successful.sale de Chariow, panier
@@ -182,6 +182,7 @@ describe('paiement validé en retard (Chariow, Maketou)', () => {
     status = { status: 'paid', amount: 4000, currency: 'XOF' }
     const r = await visitor.post(`/api/v1/webhooks/chariow/${acc!.webhookToken}`, { event: 'successful.sale', sale: { id: `chariow-${order.id}`, status: 'completed' } })
     expect(r.status).toBe(200)
+    expect(await runWebhookJobs()).toEqual(['processed'])
     const [after] = await db.select().from(orders).where(eq(orders.id, order.id))
     expect(after!.paymentStatus).toBe('paid')
     const events = await db.select().from(orderEvents).where(eq(orderEvents.orderId, order.id))
