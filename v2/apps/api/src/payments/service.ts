@@ -1,5 +1,5 @@
 import type { PaymentFamily, PaymentProvider } from '@zuri/shared'
-import { resolveFeatures, storeOwner } from '../services/platform'
+import { planForStore, resolveFeatures, storeOwner } from '../services/platform'
 import { refreshBillingByRef } from '../services/billing'
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -29,6 +29,7 @@ export interface LoadedAccount {
   id: number
   provider: PaymentProvider
   spec: ProviderSpec
+  mode: ProviderMode
   webhookToken: string
   client: PaymentProviderClient
 }
@@ -44,17 +45,24 @@ export async function loadAccounts(storeId: string, onlyEnabled = true): Promise
     if (!spec) return []
     const mode: ProviderMode = spec.hosted ? 'live' : row.mode
     const client = makeClient(row.provider, mode, creds[mode] ?? {})
-    return client ? [{ id: row.id, provider: row.provider, spec, webhookToken: row.webhookToken, client }] : []
+    return client ? [{ id: row.id, provider: row.provider, spec, mode, webhookToken: row.webhookToken, client }] : []
   })
 }
 
 export const webhookUrl = (provider: string, token: string) => `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/${provider}/${token}`
 
-/** Pays et réseaux réellement payables pour cette boutique (selon les moyens activés). */
-export async function availableNetworks(storeId: string) {
-  const owner = await storeOwner(storeId)
-  if (!owner || !(await resolveFeatures(owner)).onlinePayments) return []
-  const enabled = new Set((await loadAccounts(storeId)).map((a) => a.provider as string))
+/**
+ * Accounts customers can pay with right now. Bank card accounts only count while the store's plan includes card
+ * payments (Pro and above): a downgraded store keeps its keys, the card simply stops being offered.
+ */
+async function payableAccounts(storeId: string): Promise<LoadedAccount[]> {
+  const accounts = await loadAccounts(storeId)
+  if (!accounts.some((a) => a.spec.family === 'card')) return accounts
+  return (await planForStore(storeId)).features.cardPayments ? accounts : accounts.filter((a) => a.spec.family !== 'card')
+}
+
+function networksOf(accounts: LoadedAccount[]) {
+  const enabled = new Set(accounts.filter((a) => a.spec.routed).map((a) => a.provider as string))
   const out: { country: string; networks: string[] }[] = []
   for (const [country, networks] of Object.entries(ROUTING)) {
     const ok = Object.entries(networks)
@@ -63,6 +71,26 @@ export async function availableNetworks(storeId: string) {
     if (ok.length) out.push({ country, networks: ok })
   }
   return out
+}
+
+/** Pays et réseaux réellement payables pour cette boutique (selon les moyens activés). */
+export async function availableNetworks(storeId: string) {
+  return (await paymentOptions(storeId)).networks
+}
+
+/** Everything the checkout can offer: Mobile Money networks by country, and bank card (test: no real charge). */
+export async function paymentOptions(storeId: string): Promise<{ networks: { country: string; networks: string[] }[]; card: { provider: PaymentProvider; test: boolean } | null }> {
+  const owner = await storeOwner(storeId)
+  if (!owner || !(await resolveFeatures(owner)).onlinePayments) return { networks: [], card: null }
+  const accounts = await payableAccounts(storeId)
+  const card = accounts.find((a) => a.spec.family === 'card')
+  return { networks: networksOf(accounts), card: card ? { provider: card.provider, test: card.mode === 'sandbox' } : null }
+}
+
+/** The store can take an online payment through its own accounts (Mobile Money or card). */
+export async function hasOnlinePayment(storeId: string) {
+  const o = await paymentOptions(storeId)
+  return o.networks.length > 0 || o.card !== null
 }
 
 async function loadPayableOrder(token: string) {
@@ -89,6 +117,7 @@ function buildRequest(order: Order, store: StoreAddress, input: { country: strin
     network: input.network,
     customerName: order.customerName,
     customerEmail: order.customerEmail,
+    label: product?.name ?? undefined,
     returnUrl: storeLink(store, `/order/${order.accessToken}`),
     cancelUrl: product ? storeLink(store, `/p/${product.id}#commander`) : undefined,
     webhookUrl: webhookUrl(account.provider, account.webhookToken),
@@ -157,7 +186,7 @@ export async function initiatePayment(token: string, raw: PayInput): Promise<Pub
     .where(and(eq(paymentTransactions.orderId, order.id), gte(paymentTransactions.createdAt, new Date(Date.now() - 3600_000))))
   if (attempts >= MAX_ATTEMPTS_PER_HOUR) throw new HttpError(429, 'Trop de tentatives de paiement. Réessayez dans une heure.', 'too_many_attempts')
 
-  const picked = candidatesFor(order, product, raw, await loadAccounts(store.id))
+  const picked = candidatesFor(order, product, raw, await payableAccounts(store.id))
   if (!Array.isArray(picked)) return { status: 'redirect', redirectUrl: picked.redirectUrl }
 
   const errors: string[] = []

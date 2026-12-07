@@ -14,6 +14,8 @@ export interface PaymentRequest {
   network: string
   customerName: string | null
   customerEmail: string | null
+  /** What the customer buys, shown on hosted card pages (product name). */
+  label?: string
   /** Où renvoyer le client après un paiement hébergé (page commande du storefront). */
   returnUrl: string
   /** Où renvoyer le client qui abandonne le paiement (page de vente du produit), si le prestataire le distingue. */
@@ -64,7 +66,7 @@ export interface PaymentProviderClient {
   /** Extrait la référence d'un webhook. Le statut n'est JAMAIS cru : on revérifie via checkStatus. */
   webhookRef(payload: unknown): string | null
   /** Richer reading of a webhook (refunds, disputes). Without it, every webhook is a payment event on webhookRef. */
-  parseWebhook?(payload: unknown, header: HeaderGetter): WebhookEvent | null
+  parseWebhook?(payload: unknown, header: HeaderGetter): WebhookEvent | null | Promise<WebhookEvent | null>
   /** Refund of a paid payment, for providers that support it (amount in the charge currency). */
   refund?(ref: string, amount: number, currency: string): Promise<RefundResult>
   /**

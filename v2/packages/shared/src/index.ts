@@ -274,7 +274,7 @@ export const PAYMENT_METHODS = ['mobile_money', 'cod', 'external', 'manual'] as 
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS)
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>
 
-export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou'] as const
+export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou', 'stripe'] as const
 export const paymentProviderSchema = z.enum(PAYMENT_PROVIDERS)
 export type PaymentProvider = z.infer<typeof paymentProviderSchema>
 
@@ -292,6 +292,7 @@ export const PROVIDER_FAMILY: Record<PaymentProvider, PaymentFamily> = {
   pawapay: 'mobile_money',
   chariow: 'platform',
   maketou: 'platform',
+  stripe: 'card',
 }
 
 export const TEMPLATES = ['classic', 'dark_premium', 'minimalist_card'] as const
@@ -564,7 +565,7 @@ export function manualMethodsFor(methods: ManualPaymentMethod[], country: string
   return [...methods.filter((m) => c && m.countries.includes(c)), ...methods.filter((m) => !m.countries.length)]
 }
 
-export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay'] as const
+export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'stripe'] as const
 
 /**
  * Payment Orchestrator (payment.zurisell.store) : réglages d'affichage du paiement, par boutique.
@@ -1327,17 +1328,17 @@ export interface PlanDef {
   intl: { usd: number; eur: number; usdYear: number; eurYear: number }
   /** Limites (null = illimité). */
   limits: { stores: number | null; products: number | null; ordersPerMonth: number | null; members: number | null }
-  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. */
-  features: { onlinePayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
+  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. cardPayments: bank card with the seller's own Stripe account. */
+  features: { onlinePayments: boolean; cardPayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
   highlight?: boolean
 }
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
 }
 /** Durées d'abonnement proposées. 1 et 6 mois : prix plein. 1 an : 2 mois offerts. 2 ans : 6 mois offerts (-25 %). */
 export const BILLING_MONTHS = [1, 6, 12, 24] as const

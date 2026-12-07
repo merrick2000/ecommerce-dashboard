@@ -1128,6 +1128,7 @@ textarea.input {
   border-radius: 10px;
   background: var(--surface);
   font-weight: 600;
+  white-space: nowrap;
 }
 .err {
   color: var(--danger);
@@ -1437,6 +1438,24 @@ textarea.input {
 .pay-title {
   font-size: 1.1rem;
   margin: 0;
+}
+/* Mobile Money or bank card: two equal choices, side by side down to 320px. */
+.pay-methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.pay-methods .chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  text-align: center;
+  line-height: 1.2;
+  font-size: 0.9rem;
+}
+.pay-methods .chip svg {
+  flex-shrink: 0;
 }
 .soldout {
   text-align: center;
