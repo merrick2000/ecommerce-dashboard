@@ -65,6 +65,8 @@ function whopApi(url: URL, init: RequestInit): Response {
   if (path.startsWith('/webhooks/') && method === 'DELETE') return fake.webhooks.delete(path.split('/').pop()!) ? json({}) : json({ error: { type: 'not_found', message: 'nope' } }, 404)
   if (path === '/checkout_configurations' && method === 'POST') {
     // Real Whop refuses an inline renewal plan without product details (sandbox, 2026-12-08).
+    // Real Whop adds initial_price on top of the first renewal: a monthly plan must not set both.
+    if (body.variant?.billing_type === 'renewal' && body.variant.initial_price) return json({ error: { type: 'bad_request', message: 'test: initial_price would double the first charge' } }, 400)
     if (body.variant?.billing_type === 'renewal' && !body.variant.product?.title) return json({ error: { type: 'bad_request', message: 'Failed to create dynamic plan: In order to create a renewal plan, you must pass in product details.' } }, 400)
     const id = `ch_${++fake.seq}`
     const variantId = `plan_${fake.seq}`
@@ -102,7 +104,7 @@ function pay(checkout: Checkout, over: Partial<Payment> = {}): Payment {
     status: 'paid',
     substatus: 'succeeded',
     currency: v.currency,
-    subtotal: { amount: String(v.initial_price), currency: v.currency },
+    subtotal: { amount: String(v.billing_type === 'renewal' ? v.initial_price + v.renewal_price : v.initial_price), currency: v.currency },
     metadata: checkout.body.metadata,
     membership_id: over.membership_id ?? null,
     checkout_configuration_id: checkout.id,
@@ -213,7 +215,7 @@ describe('subscriptions by card (Zuri Whop account)', () => {
     const c = lastCheckout()
     expect(r.body.redirectUrl).toBe(`https://whop.com/checkout/${c.variantId}/?session=${c.id}`)
     const { amount } = await cardPrice('pro', 1, 'usd')
-    expect(c.body.variant).toMatchObject({ billing_type: 'renewal', billing_period: 30, initial_price: amount, renewal_price: amount, currency: 'usd' })
+    expect(c.body.variant).toMatchObject({ billing_type: 'renewal', billing_period: 30, initial_price: 0, renewal_price: amount, currency: 'usd' })
     expect(c.body.metadata).toMatchObject({ kind: 'billing', billing_payment_id: String(r.body.id), plan: 'pro', months: '1' })
     const row = await billingRow(r.body.id)
     expect(row).toMatchObject({ provider: 'whop', currency: 'USD', amount, status: 'pending', providerRef: c.variantId })
