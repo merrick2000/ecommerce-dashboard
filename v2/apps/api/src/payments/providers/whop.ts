@@ -118,7 +118,10 @@ export async function createWhopCheckout(
       title: input.title.slice(0, 80),
       currency: input.currency.toLowerCase(),
       initial_price: price,
-      ...(input.renewal ? { billing_type: 'renewal', renewal_price: price, billing_period: 30 } : { billing_type: 'one_time' }),
+      // Whop refuses an inline renewal plan without product details (checked in the sandbox): one product per title.
+      ...(input.renewal
+        ? { billing_type: 'renewal', renewal_price: price, billing_period: 30, product: { title: input.title.slice(0, 80), external_identifier: `zuri-${input.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}` } }
+        : { billing_type: 'one_time' }),
       visibility: 'hidden',
       force_create_new_plan: true,
       // Subaccount of Zuri: Zuri's fee, in major units, taken from the payment (the rest goes to the seller).
@@ -165,7 +168,7 @@ export async function connectWhop(mode: ProviderMode, creds: Pick<WhopCreds, 'ap
   }
   if (previousWebhookId) await whopCall(mode, creds.apiKey, 'DELETE', `/webhooks/${encodeURIComponent(previousWebhookId)}`).catch(() => undefined)
   try {
-    const list = await whopCall<{ data?: { id: string; url: string }[] }>(mode, creds.apiKey, 'GET', `/webhooks?${new URLSearchParams({ resource_id: creds.companyId, first: '100' })}`)
+    const list = await whopCall<{ data?: { id: string; url: string }[] }>(mode, creds.apiKey, 'GET', `/webhooks?${new URLSearchParams({ account_id: creds.companyId, first: '100' })}`)
     for (const w of list?.data ?? []) if (w?.url === url) await whopCall(mode, creds.apiKey, 'DELETE', `/webhooks/${encodeURIComponent(w.id)}`).catch(() => undefined)
   } catch {
     /* listing is a nicety: creation below says whether the key works */
