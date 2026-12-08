@@ -15,6 +15,7 @@ import { env } from '../lib/env'
 import { v } from '../lib/validate'
 import { connectStripe, disconnectStripe, StripeApiError, stripeKeyMode, type StripeConnection } from '../payments/providers/stripe'
 import { connectPaypal, disconnectPaypal, PaypalApiError, type PaypalConnection } from '../payments/providers/paypal'
+import { connectWhop, disconnectWhop, WhopApiError, type WhopConnection } from '../payments/providers/whop'
 import { webhookUrl } from '../payments/service'
 
 /** Champs attendus par provider (les noms correspondent aux docs des providers). */
@@ -30,14 +31,54 @@ export const PROVIDER_FIELDS: Record<PaymentProvider, string[]> = {
   stripe: ['secretKey'],
   // The webhook id is created by Zuri in the seller's PayPal app (connectPaypal), never typed.
   paypal: ['clientId', 'clientSecret'],
+  // The webhook (and its secret) is created by Zuri in the seller's Whop account (connectWhop), never typed.
+  whop: ['apiKey', 'companyId'],
 }
 
 type Mode = 'sandbox' | 'live'
 type Creds = Partial<Record<Mode, Record<string, string>>>
 type StripeMeta = Partial<Record<Mode, StripeConnection>>
 type PaypalMeta = Partial<Record<Mode, PaypalConnection>>
+type WhopMeta = Partial<Record<Mode, WhopConnection>>
 
 const CARD_PLAN_MESSAGE = 'La carte bancaire et PayPal sont inclus à partir de la formule Pro.'
+
+/**
+ * Whop: API key and company id (biz_..., in the address of the Whop dashboard), per mode. Changed credentials are
+ * checked with Whop and the notifications are set up in the seller's account; removed ones take them away.
+ */
+async function applyWhopCredentials(body: z.infer<typeof updateSchema>, before: Creds, creds: Creds, meta: WhopMeta, hookUrl: string, cardAllowed: boolean) {
+  for (const m of ['sandbox', 'live'] as const) {
+    const prev = before[m] ?? {}
+    const cur = creds[m] ?? {}
+    if (cur.companyId && !/^biz_[A-Za-z0-9]{6,40}$/.test(cur.companyId)) throw new HttpError(422, 'L’identifiant d’entreprise Whop commence par biz_ (dans l’adresse de ton tableau de bord Whop).', 'whop_company_format')
+    if (prev.apiKey === cur.apiKey && prev.companyId === cur.companyId) continue
+    if (!cur.apiKey || !cur.companyId) {
+      if (prev.apiKey && prev.webhookId) await disconnectWhop(m, prev.apiKey, prev.webhookId)
+      delete cur.webhookId
+      delete cur.webhookSecret
+      creds[m] = cur
+      delete meta[m]
+      continue
+    }
+    if (!cardAllowed) throw new HttpError(402, CARD_PLAN_MESSAGE, 'plan_feature')
+    let r: Awaited<ReturnType<typeof connectWhop>>
+    try {
+      r = await connectWhop(m, { apiKey: cur.apiKey, companyId: cur.companyId }, hookUrl, prev.apiKey === cur.apiKey ? prev.webhookId : null)
+    } catch (e) {
+      if (e instanceof WhopApiError && e.status === 401) throw new HttpError(422, m === 'live' ? 'Whop refuse cette clé. Vérifie qu’elle vient de whop.com (pas du bac à sable) et qu’elle est copiée en entier.' : 'Whop refuse cette clé. En mode test, la clé vient de sandbox.whop.com.', 'whop_key_invalid')
+      if (e instanceof WhopApiError && (e.status === 403 || e.status === 404)) throw new HttpError(422, 'Whop refuse l’accès : vérifie l’identifiant biz_ et donne à la clé les droits paiements, paiements par lien (checkout) et webhooks.', 'whop_key_permissions')
+      if (e instanceof WhopApiError) throw new HttpError(422, `Whop : ${e.message}`, 'whop_error')
+      throw new HttpError(503, 'Whop ne répond pas pour le moment. Réessaie dans un instant.', 'whop_unreachable')
+    }
+    if (prev.apiKey && prev.webhookId && prev.apiKey !== cur.apiKey) await disconnectWhop(m, prev.apiKey, prev.webhookId)
+    cur.webhookId = r.webhookId
+    cur.webhookSecret = r.webhookSecret
+    creds[m] = cur
+    meta[m] = { companyId: cur.companyId, name: r.name, webhook: true, connectedAt: new Date().toISOString() }
+  }
+  if (body.enabled && !(creds[body.mode]?.apiKey && creds[body.mode]?.companyId)) throw new HttpError(422, 'Colle la clé API et l’identifiant biz_ Whop du mode choisi avant d’activer Whop.', 'whop_credentials_missing')
+}
 
 /**
  * PayPal: client ID and secret of the seller's REST app, per mode. Changed credentials are checked with PayPal and
@@ -153,7 +194,7 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
           // URL de webhook propre à cette boutique : à coller dans le dashboard du provider.
           webhookUrl: row ? (provider === 'orchestrator' ? `${env.APP_URL}/api/v1/webhooks/payment-orchestrator/${row.webhookToken}` : `${env.APP_URL}/api/v1/webhooks/${provider}/${row.webhookToken}`) : null,
           settings: provider === 'orchestrator' ? poSettingsSchema.parse(row?.settings ?? {}) : null,
-          ...(provider === 'stripe' || provider === 'paypal' ? { connection: ((row?.settings as Record<string, unknown> | null)?.[provider] ?? {}) as StripeMeta | PaypalMeta, locked: cardAllowed ? null : ('plan' as const) } : {}),
+          ...(provider === 'stripe' || provider === 'paypal' || provider === 'whop' ? { connection: ((row?.settings as Record<string, unknown> | null)?.[provider] ?? {}) as StripeMeta | PaypalMeta | WhopMeta, locked: cardAllowed ? null : ('plan' as const) } : {}),
         }
       }),
     )
@@ -194,6 +235,12 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
       const meta: PaypalMeta = { ...((row?.settings as { paypal?: PaypalMeta } | null)?.paypal ?? {}) }
       await applyPaypalCredentials(body, before, creds, meta, webhookUrl(provider, webhookToken), plan.features.cardPayments)
       extraSettings = { paypal: meta }
+    }
+    if (provider === 'whop') {
+      if (body.enabled && !plan.features.cardPayments) throw new HttpError(402, CARD_PLAN_MESSAGE, 'plan_feature')
+      const meta: WhopMeta = { ...((row?.settings as { whop?: WhopMeta } | null)?.whop ?? {}) }
+      await applyWhopCredentials(body, before, creds, meta, webhookUrl(provider, webhookToken), plan.features.cardPayments)
+      extraSettings = { whop: meta }
     }
     if (provider === 'orchestrator') {
       // Le préfixe de la clé dit son mode : une clé collée sous le mauvais onglet est rangée au bon endroit

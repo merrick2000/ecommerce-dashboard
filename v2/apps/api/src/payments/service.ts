@@ -87,16 +87,16 @@ type MethodOption = { provider: PaymentProvider; test: boolean }
  * Everything the checkout can offer: Mobile Money networks by country, bank card and PayPal (test: no real charge).
  * paypal.currency: what PayPal charges for an order in `currency` when it does not take it (euros for FCFA).
  */
-export async function paymentOptions(storeId: string): Promise<{ networks: { country: string; networks: string[] }[]; card: MethodOption | null; paypal: (MethodOption & { currencies: readonly string[] }) | null }> {
+export async function paymentOptions(storeId: string): Promise<{ networks: { country: string; networks: string[] }[]; card: (MethodOption & { currencies: readonly string[] }) | null; paypal: (MethodOption & { currencies: readonly string[] }) | null }> {
   const owner = await storeOwner(storeId)
   if (!owner || !(await resolveFeatures(owner)).onlinePayments) return { networks: [], card: null, paypal: null }
   const accounts = await payableAccounts(storeId)
   const pick = (family: PaymentFamily) => {
-    const a = accounts.find((x) => x.spec.family === family)
+    // Card: Stripe first when both are connected (it charges the order currency as is), then Whop.
+    const a = accounts.find((x) => x.spec.family === family && x.provider === 'stripe') ?? accounts.find((x) => x.spec.family === family)
     return a ? { provider: a.provider, test: a.mode === 'sandbox', currencies: a.spec.currencies ?? [] } : null
   }
-  const card = pick('card')
-  return { networks: networksOf(accounts), card: card ? { provider: card.provider, test: card.test } : null, paypal: pick('wallet') }
+  return { networks: networksOf(accounts), card: pick('card'), paypal: pick('wallet') }
 }
 
 /** The store can take an online payment through its own accounts (Mobile Money or card). */

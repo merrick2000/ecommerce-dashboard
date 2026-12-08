@@ -22,19 +22,25 @@ interface BillingInfo {
   networks: { country: string; networks: string[] }[]
   /** Payment Orchestrator (widget) si le compte de la plateforme est configuré. */
   gateway?: { kind: 'orchestrator'; widgetMode: 'auto' | 'modal' | 'redirect'; locale: string | null; widgetUrl: string; test: boolean } | { kind: 'direct' }
-  payments: { id: number; plan: string; months: number; amount: number; status: string; provider: string; createdAt: string; paidAt: string | null }[]
+  payments: { id: number; plan: string; months: number; amount: number; currency: string; status: string; provider: string; createdAt: string; paidAt: string | null }[]
   /** Offre en cours (Black Friday…), déjà appliquée par le serveur au moment du paiement. */
   promo?: BillingPromo | null
   /** Devise d'affichage détectée (pays du profil ou de la connexion). */
   display?: { country: string | null; currency: BillingCurrency }
   /** Paiement par carte bientôt : contact du support (WhatsApp ou email). */
   cardContact?: CardContact & { href: string }
+  /** Card through Whop (dollars or euros), when Zuri's account is connected. */
+  card?: { test: boolean; currencies: readonly ('usd' | 'eur')[] } | null
+  /** Monthly card renewal in progress; canceled: it stops at the end of the paid period. */
+  renewal?: { canceled: boolean; until: string } | null
 }
 
 const fcfa = (n: number) => `${new Intl.NumberFormat(intlLocale()).format(n)} F`
 /** Montant dans la devise affichée (FCFA, euro ou dollar). */
 const money = (n: number, cur: BillingCurrency) =>
   cur === 'xof' ? fcfa(n) : new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: cur === 'eur' ? 'EUR' : 'USD', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n)
+/** Amount of a payment in its own currency (FCFA, or dollars and euros by card). */
+const paidMoney = (n: number, currency: string) => money(n, currency === 'USD' ? 'usd' : currency === 'EUR' ? 'eur' : 'xof')
 const CUR_KEY = 'zuri-billing-cur'
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '')
 const NETWORK: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', orange: 'Orange Money', wave: 'Wave', celtiis: 'Celtiis Cash', tmoney: 'Mixx by Yas (T-Money)', free: 'Free Money', airtel: 'Airtel Money', airteltigo: 'AirtelTigo', telecel: 'Telecel Cash', africell: 'Afrimoney', mpesa: 'M-Pesa' }
@@ -56,7 +62,7 @@ export function planSummary(p: EffectivePlan) {
   }
 }
 
-function PlanCard({ plan, current, months, onPick, canPay, promo, cur }: { plan: PlanDef; current: boolean; months: BillingMonths; onPick: () => void; canPay: boolean; promo?: BillingPromo | null; cur: BillingCurrency }) {
+function PlanCard({ plan, current, months, onPick, canPay, promo, cur, card }: { plan: PlanDef; current: boolean; months: BillingMonths; onPick: () => void; canPay: boolean; promo?: BillingPromo | null; cur: BillingCurrency; card: boolean }) {
   const xof = promoPrice(priceFor(plan.id, months), promo)
   const full = cur === 'xof' ? priceFor(plan.id, months) : intlPriceFor(plan.id, cur, months)
   const price = cur === 'xof' ? xof : promoPriceIntl(full, promo)
@@ -81,7 +87,8 @@ function PlanCard({ plan, current, months, onPick, canPay, promo, cur }: { plan:
             : t(`Soit ${fmtc(perMonth)} par mois, payé en une fois`, `That is ${fmtc(perMonth)} per month, paid at once`)}
         </p>
       )}
-      {cur !== 'xof' && plan.priceXof > 0 && <p className="mt-1 text-[12px] text-muted">{t(`Réglé aujourd’hui en FCFA par Mobile Money : ${fcfa(xof)}`, `Paid today in CFA francs by Mobile Money: ${fcfa(xof)}`)}</p>}
+      {cur !== 'xof' && plan.priceXof > 0 && !card && <p className="mt-1 text-[12px] text-muted">{t(`Réglé aujourd’hui en FCFA par Mobile Money : ${fcfa(xof)}`, `Paid today in CFA francs by Mobile Money: ${fcfa(xof)}`)}</p>}
+      {card && plan.priceXof > 0 && <p className="mt-1 text-[12px] text-muted">{months === 1 ? t('Par carte : renouvelé chaque mois, arrêt en un clic', 'By card: renews monthly, stop in one click') : t('Payé en une fois, par carte ou Mobile Money', 'Paid once, by card or Mobile Money')}</p>}
       <ul className="mt-4 flex-1 space-y-2 text-sm">
         <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.stores === 1 ? t('1 boutique', '1 store') : lim(plan.limits.stores, 'boutiques', 'stores')}</li>
         <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.limits.products === 1 ? t('1 produit', '1 product') : lim(plan.limits.products, 'produits', 'products')}</li>
@@ -222,7 +229,7 @@ function CustomDialog({ onClose, phone }: { onClose: () => void; phone?: string 
 const CARD_KEY = 'zuri-card-waitlist'
 
 /** Moyens de paiement : Mobile Money disponible, carte bancaire bientôt (demande enregistrée ou support). */
-function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
+function PaymentMethods({ contact, card }: { contact?: BillingInfo['cardContact']; card?: BillingInfo['card'] }) {
   const toast = useToast()
   const [asked, setAsked] = useState(() => readLocal(CARD_KEY) === '1')
   const ask = useMutation({ mutationFn: () => api.post('/billing/request', { kind: 'card' }) })
@@ -259,12 +266,17 @@ function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 font-semibold">
-              {t('Carte bancaire', 'Bank card')} <Badge tone="amber">{t('Bientôt', 'Soon')}</Badge>
+              {t('Carte bancaire', 'Bank card')} {card ? <Badge tone="green">{t('Disponible', 'Available')}</Badge> : <Badge tone="amber">{t('Bientôt', 'Soon')}</Badge>}
+              {card?.test && <Badge tone="neutral">{t('Mode test', 'Test mode')}</Badge>}
             </p>
+            {card ? (
+              <p className="mt-0.5 text-[13px] text-muted">{t('Visa, Mastercard, Apple Pay ou Google Pay, en dollars ou en euros, sur la page sécurisée de Whop. Au mois, le renouvellement est automatique et tu l’arrêtes quand tu veux.', 'Visa, Mastercard, Apple Pay or Google Pay, in dollars or euros, on Whop’s secure page. Monthly plans renew automatically and you can stop anytime.')}</p>
+            ) : (
             <p className="mt-0.5 text-[13px] text-muted">{t('Visa et Mastercard, en euros ou en dollars. Besoin de payer par carte dès maintenant ? Le support regarde les possibilités avec vous.', 'Visa and Mastercard, in euros or dollars. Need to pay by card now? Support will look at the options with you.')}</p>
+            )}
           </div>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {!card && <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {asked ? (
             <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-2 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
               <Check className="size-4" /> {t('Vous serez prévenu', 'You will be notified')}
@@ -280,14 +292,27 @@ function PaymentMethods({ contact }: { contact?: BillingInfo['cardContact'] }) {
               {contact.channel === 'whatsapp' ? t('Écrire sur WhatsApp', 'Message on WhatsApp') : t('Écrire au support', 'Email support')}
             </a>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   )
 }
 
 /** Formule actuelle : sobre, nom et statut, échéance et action. */
-function CurrentPlan({ plan, title, text }: { plan: EffectivePlan; title: string; text: string }) {
+function CurrentPlan({ plan, title, text, renewal }: { plan: EffectivePlan; title: string; text: string; renewal?: BillingInfo['renewal'] }) {
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [confirmStop, setConfirmStop] = useState(false)
+  const toggle = useMutation({ mutationFn: (canceled: boolean) => api.post('/billing/renewal', { canceled }) })
+  const setCanceled = (canceled: boolean) =>
+    toggle.mutate(canceled, {
+      onSuccess: () => {
+        setConfirmStop(false)
+        toast.success(canceled ? t('Renouvellement arrêté : ta formule reste active jusqu’à la fin de la période payée', 'Renewal stopped: your plan stays active until the end of the paid period') : t('Renouvellement automatique relancé', 'Automatic renewal resumed'))
+        void qc.invalidateQueries({ queryKey: ['billing'] })
+      },
+      onError: (e) => toast.error(e),
+    })
   const days = plan.until ? Math.max(0, Math.ceil((Date.parse(plan.until) - Date.now()) / 86_400_000)) : null
   const status =
     plan.reason === 'subscription'
@@ -308,6 +333,28 @@ function CurrentPlan({ plan, title, text }: { plan: EffectivePlan; title: string
             <Badge tone={status.tone}>{status.label}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted">{title !== `Formule ${PLANS[plan.plan].name}` && title !== `${PLANS[plan.plan].name} plan` ? `${title}. ` : ''}{text}</p>
+          {renewal && (
+            <div className="mt-3 flex flex-col gap-2 rounded-lg bg-surface-2/70 p-3 text-[13px] sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-start gap-2">
+                <CreditCard className="mt-0.5 size-4 shrink-0 text-accent" />
+                <span>{renewal.canceled ? t(`Renouvellement arrêté : rien ne sera plus prélevé. Ta formule reste active jusqu’au ${date(renewal.until)}.`, `Renewal stopped: nothing more will be charged. Your plan stays active until ${date(renewal.until)}.`) : t(`Renouvellement automatique par carte, chaque mois. Prochain prélèvement vers le ${date(renewal.until)}.`, `Automatic card renewal every month. Next charge around ${date(renewal.until)}.`)}</span>
+              </p>
+              {renewal.canceled ? (
+                <Button size="sm" loading={toggle.isPending} onClick={() => setCanceled(false)}>
+                  {t('Relancer le renouvellement', 'Resume renewal')}
+                </Button>
+              ) : confirmStop ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => setConfirmStop(false)}>{t('Garder', 'Keep')}</Button>
+                  <Button size="sm" variant="danger" loading={toggle.isPending} onClick={() => setCanceled(true)}>{t('Confirmer l’arrêt', 'Confirm stop')}</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => setConfirmStop(true)}>
+                  {t('Arrêter le renouvellement', 'Stop renewal')}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
         {days !== null && (
           <div className="flex items-center justify-between gap-4 border-t border-line bg-surface-2/60 px-5 py-4 sm:w-64 sm:flex-col sm:items-start sm:justify-center sm:border-t-0 sm:border-l">
@@ -325,10 +372,12 @@ function CurrentPlan({ plan, title, text }: { plan: EffectivePlan; title: string
   )
 }
 
-function Faq() {
+function Faq({ card }: { card: boolean }) {
   const items: [string, string, string, string][] = [
     ['Est-ce que je perds des jours si je paie maintenant ?', 'Non. Si tu paies pendant une offre gratuite ou une formule encore active, ta nouvelle période commence à la fin de celle en cours.', 'Do I lose days if I pay now?', 'No. If you pay during a free offer or an active plan, your new period starts when the current one ends.'],
-    ['Y a-t-il un engagement ?', 'Aucun. Tu paies au mois, ou d’avance pour 6 mois, 1 an ou 2 ans pour profiter des mois offerts. Rien n’est prélevé automatiquement.', 'Is there a commitment?', 'None. Pay monthly, or upfront for 6 months, 1 year or 2 years to get free months. Nothing is charged automatically.'],
+    card
+      ? ['Y a-t-il un engagement ?', 'Aucun. Au mois par carte, le renouvellement est automatique et tu l’arrêtes en un clic sur cette page : ta formule reste active jusqu’à la fin du mois payé. Par Mobile Money, ou d’avance pour 6 mois, 1 an ou 2 ans, rien n’est prélevé automatiquement.', 'Is there a commitment?', 'None. Monthly by card renews automatically and you stop it in one click on this page: your plan stays active until the end of the paid month. By Mobile Money, or upfront for 6 months, 1 year or 2 years, nothing is charged automatically.']
+      : ['Y a-t-il un engagement ?', 'Aucun. Tu paies au mois, ou d’avance pour 6 mois, 1 an ou 2 ans pour profiter des mois offerts. Rien n’est prélevé automatiquement.', 'Is there a commitment?', 'None. Pay monthly, or upfront for 6 months, 1 year or 2 years to get free months. Nothing is charged automatically.'],
     ['Que se passe-t-il à la fin de ma formule ?', 'Tu es prévenu par email avant la fin. Si tu ne renouvelles pas, ta boutique, tes produits et tes commandes restent en place : rien n’est supprimé, tu reprends quand tu veux.', 'What happens when my plan ends?', 'You get an email before it ends. If you do not renew, your store, products and orders stay in place: nothing is deleted, you can resume any time.'],
     ['Est-ce que je reçois un reçu ?', 'Oui, un reçu détaillé (formule, durée, montant, dates) part par email juste après chaque paiement. L’historique est aussi en bas de cette page.', 'Do I get a receipt?', 'Yes, a detailed receipt (plan, duration, amount, dates) is emailed right after each payment. The history is also at the bottom of this page.'],
     ['Zuri prend-il une commission sur mes ventes ?', 'Non, 0 % de commission sur toutes les formules. Tu paies seulement l’abonnement.', 'Does Zuri take a commission on my sales?', 'No, 0% commission on every plan. You only pay the subscription.'],
@@ -351,7 +400,7 @@ function Faq() {
   )
 }
 
-function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: PlanDef; months: BillingMonths; onClose: () => void }) {
+function Checkout({ info, plan, months, cur, onClose }: { info: BillingInfo; plan: PlanDef; months: BillingMonths; cur: BillingCurrency; onClose: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [country, setCountry] = useState(info.networks[0]?.country ?? '')
@@ -361,6 +410,19 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
   const [pending, setPending] = useState<{ id: number; message: string } | null>(null)
   useEffect(() => setNetwork(nets[0] ?? ''), [country]) // eslint-disable-line react-hooks/exhaustive-deps
   const po = info.gateway?.kind === 'orchestrator' ? info.gateway : null
+  // Card (Whop): offered first to sellers who look at prices in dollars or euros.
+  const [method, setMethod] = useState<'mobile_money' | 'card'>(info.card && cur !== 'xof' ? 'card' : 'mobile_money')
+  const [cardCur, setCardCur] = useState<'usd' | 'eur'>(cur === 'usd' ? 'usd' : 'eur')
+  const cardPrice = promoPriceIntl(intlPriceFor(plan.id, cardCur, months), info.promo)
+  const payCard = useMutation({ mutationFn: () => api.post<{ id: number; status: string; redirectUrl?: string }>('/billing/checkout', { plan: plan.id, months, method: 'card', currency: cardCur }) })
+  const startCard = () =>
+    payCard.mutate(undefined, {
+      onSuccess: (r) => {
+        if (r.redirectUrl) window.location.href = r.redirectUrl
+      },
+      onError: (e) => toast.error(e),
+    })
+  const card = Boolean(info.card) && method === 'card'
   const start = useMutation({
     mutationFn: () =>
       api.post<{ id: number; status: string; message?: string; redirectUrl?: string; sessionId?: string; url?: string; mode?: 'auto' | 'modal' | 'redirect'; locale?: string }>('/billing/checkout', po ? { plan: plan.id, months } : { plan: plan.id, months, phone, country, network }),
@@ -404,13 +466,17 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
     <Dialog
       open
       onClose={onClose}
-      title={`${t(`Formule ${plan.name}`, `${plan.name} plan`)} · ${periodLabel(months, t('', 'en') === 'en')} · ${fcfa(promoPrice(priceFor(plan.id, months), info.promo))}`}
+      title={`${t(`Formule ${plan.name}`, `${plan.name} plan`)} · ${periodLabel(months, t('', 'en') === 'en')} · ${card ? money(cardPrice, cardCur) : fcfa(promoPrice(priceFor(plan.id, months), info.promo))}`}
       size="sm"
       footer={
         !pending && (
           <>
             <Button onClick={onClose}>{t('Annuler', 'Cancel')}</Button>
-            {po ? (
+            {card ? (
+              <Button variant="primary" loading={payCard.isPending} onClick={startCard}>
+                <CreditCard className="size-4" /> {t(`Payer ${money(cardPrice, cardCur)}`, `Pay ${money(cardPrice, cardCur)}`)}
+              </Button>
+            ) : po ? (
               <Button variant="primary" loading={start.isPending} onClick={payWithPo}>
                 {t('Payer par Mobile Money', 'Pay with Mobile Money')}
               </Button>
@@ -436,7 +502,26 @@ function Checkout({ info, plan, months, onClose }: { info: BillingInfo; plan: Pl
         )
       }
     >
-      {pending ? (
+      {!pending && info.card && (
+        <Segmented
+          className="mb-4 w-full"
+          label={t('Moyen de paiement', 'Payment method')}
+          value={method}
+          onChange={(v) => setMethod(v as 'mobile_money' | 'card')}
+          options={[
+            { value: 'card', label: t('Carte bancaire', 'Bank card') },
+            { value: 'mobile_money', label: 'Mobile Money' },
+          ]}
+        />
+      )}
+      {!pending && card ? (
+        <div className="space-y-3 text-sm">
+          <Segmented label={t('Devise', 'Currency')} value={cardCur} onChange={(v) => setCardCur(v as 'usd' | 'eur')} options={[{ value: 'usd', label: '$ USD' }, { value: 'eur', label: '€ EUR' }]} />
+          <p>{months === 1 ? t(`${money(cardPrice, cardCur)} prélevés aujourd’hui, puis automatiquement chaque mois. Tu arrêtes le renouvellement quand tu veux depuis cette page, ta formule reste active jusqu’à la fin du mois payé.`, `${money(cardPrice, cardCur)} charged today, then automatically every month. Stop the renewal anytime from this page; your plan stays active until the end of the paid month.`) : t(`${money(cardPrice, cardCur)} payés une seule fois pour ${periodLabel(months)}. Rien n’est prélevé ensuite.`, `${money(cardPrice, cardCur)} paid once for ${periodLabel(months, true)}. Nothing is charged afterwards.`)}</p>
+          <p className="text-[12px] text-muted">{t('Visa, Mastercard, Apple Pay ou Google Pay, sur la page sécurisée de Whop. Tu reviens ici une fois le paiement fait.', 'Visa, Mastercard, Apple Pay or Google Pay, on Whop’s secure page. You come back here once paid.')}</p>
+          {info.card?.test && <p className="rounded-lg bg-amber-50 p-2 text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Mode test : aucun argent réel n’est débité (carte 4242 4242 4242 4242).', 'Test mode: no real money is charged (card 4242 4242 4242 4242).')}</p>}
+        </div>
+      ) : pending ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           <Smartphone className="size-10 text-accent" />
           <p className="font-medium">{pending.message}</p>
@@ -552,7 +637,7 @@ export default function Billing() {
           <Skeleton className="mt-6 h-96 rounded-xl" />
         ) : (
           <>
-            <CurrentPlan plan={data.plan} title={sum?.title ?? ''} text={sum?.text ?? ''} />
+            <CurrentPlan plan={data.plan} title={sum?.title ?? ''} text={sum?.text ?? ''} renewal={data.renewal} />
             {data.promo && (
               <div className="mt-6 flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3">
                 <Tag className="mt-0.5 size-5 shrink-0 text-accent" />
@@ -564,7 +649,7 @@ export default function Billing() {
                 </div>
               </div>
             )}
-            <PaymentMethods contact={data.cardContact} />
+            <PaymentMethods contact={data.cardContact} card={data.card} />
             <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t('Les formules', 'Plans')}</h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -575,13 +660,13 @@ export default function Billing() {
             {!data.canPay && <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Le paiement des formules ouvre très bientôt. Tu seras prévenu par email avant la fin de ton offre.', 'Plan payments open very soon. You will be notified by email before your offer ends.')}</p>}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {data.plans.map((p) => (
-                <PlanCard key={p.id} plan={p} months={months} current={data.plan.reason === 'subscription' && data.plan.plan === p.id} canPay={data.canPay} promo={data.promo} cur={cur} onPick={() => setPicked(p)} />
+                <PlanCard key={p.id} plan={p} months={months} current={data.plan.reason === 'subscription' && data.plan.plan === p.id} canPay={data.canPay} promo={data.promo} cur={cur} card={Boolean(data.card)} onPick={() => setPicked(p)} />
               ))}
             </div>
             <CustomPlan onContact={() => setCustom(true)} />
             <div className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
               {[
-                [ShieldCheck, t('Sans engagement', 'No commitment'), t('Rien n’est prélevé automatiquement.', 'Nothing is charged automatically.')],
+                [ShieldCheck, t('Sans engagement', 'No commitment'), data.card ? t('Au mois par carte, tu arrêtes le renouvellement en un clic.', 'Monthly by card, stop the renewal in one click.') : t('Rien n’est prélevé automatiquement.', 'Nothing is charged automatically.')],
                 [CalendarClock, t('Aucun jour perdu', 'No day lost'), t('La période payée commence après celle en cours.', 'The paid period starts after the current one.')],
                 [Receipt, t('Reçu par email', 'Receipt by email'), t('Après chaque paiement, avec la durée et les dates.', 'After each payment, with duration and dates.')],
               ].map(([Icon, title, text]) => {
@@ -597,7 +682,7 @@ export default function Billing() {
                 )
               })}
             </div>
-            <Faq />
+            <Faq card={Boolean(data.card)} />
             {data.payments.length > 0 && (
               <Card title={t('Historique des paiements', 'Payment history')} className="mt-8">
                 <ul className="divide-y divide-line text-sm">
@@ -606,7 +691,7 @@ export default function Billing() {
                       <span>
                         {PLANS[p.plan as keyof typeof PLANS]?.name ?? p.plan} · {periodLabel(p.months, t('', 'en') === 'en')}
                       </span>
-                      <span className="tabular">{fcfa(p.amount)}</span>
+                      <span className="tabular">{paidMoney(p.amount, p.currency)}</span>
                       <span className="text-muted">{date(p.paidAt ?? p.createdAt)}</span>
                       <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'neutral'}>{p.status === 'paid' ? t('Payé', 'Paid') : p.status === 'failed' ? t('Échoué', 'Failed') : t('En attente', 'Pending')}</Badge>
                     </li>
@@ -618,7 +703,7 @@ export default function Billing() {
         )}
       </main>
       {custom && <CustomDialog phone={me?.phone} onClose={() => setCustom(false)} />}
-      {picked && data && <Checkout info={data} plan={picked} months={months} onClose={() => setPicked(null)} />}
+      {picked && data && <Checkout info={data} plan={picked} months={months} cur={cur} onClose={() => setPicked(null)} />}
     </div>
   )
 }

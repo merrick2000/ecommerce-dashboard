@@ -8,6 +8,9 @@ import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { billingGateway, billingHistory, billingNetworks, billingPromo, refreshBillingPayment, startBillingPayment } from '../services/billing'
 import { countOwnedStores, getSetting, planForUser, resolveFeatures } from '../services/platform'
+import { setRenewalCanceled, whopGateway } from '../services/billing-whop'
+import { subscriptions } from '../db/schema'
+import { eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { contactMessages } from '../db/schema'
 import { clientIp } from '../lib/rate-limit'
@@ -43,7 +46,19 @@ export const billingRoutes = new Hono<AppEnv>()
         return { country, currency: billingCurrencyFor(country) }
       })(),
       cardContact: await cardContact(),
+      /** Card through Whop, when the platform account is connected: dollars or euros. */
+      card: features.billing ? await whopGateway() : null,
+      /** Monthly card renewal in progress (canceled: stops at the end of the paid period). */
+      renewal: await (async () => {
+        const [s] = await db.select({ ref: subscriptions.renewalRef, canceled: subscriptions.renewalCanceled, until: subscriptions.currentPeriodEnd }).from(subscriptions).where(eq(subscriptions.userId, user.id)).limit(1)
+        return s?.ref ? { canceled: s.canceled, until: s.until.toISOString() } : null
+      })(),
     })
+  })
+  /** Stops (or resumes) the monthly card renewal. The plan stays active until the end of the paid period. */
+  .post('/renewal', rateLimit({ key: 'billing-renewal', limit: 10, windowSec: 600 }), v('json', z.object({ canceled: z.boolean() })), async (c) => {
+    await setRenewalCanceled(c.get('user').id, c.req.valid('json').canceled)
+    return c.json({ ok: true })
   })
   /**
    * Demandes depuis la page Abonnement : offre sur mesure (projet à étudier) ou paiement par carte souhaité.

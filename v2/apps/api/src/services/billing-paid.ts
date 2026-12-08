@@ -19,6 +19,7 @@ import { getSetting } from './platform'
 type Paid = typeof billingPayments.$inferSelect
 
 const METHOD: Record<string, [string, string]> = {
+  whop: ['Carte bancaire', 'Bank card'],
   orchestrator: ['Mobile Money', 'Mobile Money'],
   feexpay: ['Mobile Money', 'Mobile Money'],
   fedapay: ['Mobile Money', 'Mobile Money'],

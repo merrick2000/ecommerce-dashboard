@@ -69,6 +69,13 @@ export const paymentRoutes = new Hono<AppEnv>()
     const status = await handlePoWebhook(await c.req.text(), c.req.header('x-po-signature'))
     return c.json({ received: status === 200 }, status as 200 | 400 | 500)
   })
+  /** Whop account of the platform (subscriptions paid by card): signed, answered at once. */
+  .post('/webhooks/whop-billing/:token', async (c) => {
+    const raw = await c.req.text().catch(() => '')
+    const { handleWhopBillingWebhook } = await import('../services/billing-whop')
+    const status = await handleWhopBillingWebhook(c.req.param('token'), raw, (n) => c.req.header(n))
+    return c.json({ received: status === 200 }, status)
+  })
   /**
    * URL de webhook par compte : /webhooks/:provider/:webhookToken. The delivery is stored and processed by the
    * worker (payments/webhooks.ts): the answer is immediate, and always 200 (no oracle on tokens).

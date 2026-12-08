@@ -24,6 +24,7 @@ interface PlatformSettings {
   cardContact: CardContact
   firecrawl: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null }
   po: { configured: boolean; source: 'admin' | 'env' | null; hint: string | null; livemode: boolean | null; webhookSecretSet: boolean; webhookUrl: string }
+  whop: { configured: true; mode: 'sandbox' | 'live'; companyId: string; name: string | null; hint: string; connectedAt: string } | { configured: false }
   myStores: { id: string; name: string; accounts: { provider: string; enabled: boolean; mode: string }[] }[]
 }
 
@@ -64,6 +65,14 @@ export default function AdminSettings() {
         description={t('Les vendeurs paient leur formule par Mobile Money sur ton compte payment.zurisell.store. Il encaisse aussi les ventes de tes propres boutiques, jamais celles des autres vendeurs.', 'Sellers pay their plan by Mobile Money to your payment.zurisell.store account. It also collects sales from your own stores, never other sellers’ sales.')}
       >
         <PoPlatform po={data.po} billingEnabled={data.billingEnabled} onSave={(body, msg) => put(body, msg)} />
+      </Card>
+      <Card
+        collapsible
+        title={t('Abonnements par carte (Whop)', 'Card subscriptions (Whop)')}
+        summary={data.whop.configured ? (data.whop.mode === 'live' ? t('En production', 'Live') : t('Mode test', 'Test mode')) : t('Non configuré', 'Not set up')}
+        description={t('Les vendeurs paient leur formule par carte, en dollars ou en euros, sur ton compte Whop. Au mois, le prélèvement est automatique jusqu’à ce que le vendeur l’arrête. Le paiement des formules doit aussi être ouvert (bloc précédent).', 'Sellers pay their plan by card, in dollars or euros, to your Whop account. Monthly plans are charged automatically until the seller stops them. Plan payments must also be open (previous block).')}
+      >
+        <WhopPlatform whop={data.whop} />
       </Card>
       <Card
         collapsible
@@ -324,6 +333,73 @@ function PoPlatform({ po, billingEnabled, onSave }: { po: PlatformSettings['po']
           {t('Débrancher ce compte', 'Disconnect this account')}
         </Button>
       )}
+    </div>
+  )
+}
+
+/** Zuri's Whop account: key and company id; Zuri checks them and creates the webhook itself. */
+function WhopPlatform({ whop }: { whop: PlatformSettings['whop'] }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [mode, setMode] = useState<'sandbox' | 'live'>(whop.configured ? whop.mode : 'sandbox')
+  const [companyId, setCompanyId] = useState(whop.configured ? whop.companyId : '')
+  const [apiKey, setApiKey] = useState('')
+  const done = () => void qc.invalidateQueries({ queryKey: ['admin', 'settings'] })
+  const save = useMutation({ mutationFn: () => api.put<{ ok: boolean; name: string | null }>('/admin/whop', { mode, companyId: companyId.trim(), apiKey: apiKey.trim() }) })
+  const remove = useMutation({ mutationFn: () => api.del('/admin/whop') })
+  return (
+    <div className="space-y-4">
+      {whop.configured ? (
+        <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+          <p className="flex flex-wrap items-center gap-2">
+            {t('Connecté à', 'Connected to')} <strong>{whop.name ?? whop.companyId}</strong>
+            <Badge tone={whop.mode === 'live' ? 'blue' : 'amber'}>{whop.mode === 'live' ? 'production' : 'test'}</Badge>
+          </p>
+          <p className="mt-1 text-[13px]">
+            {t('Clé', 'Key')} <code>{whop.hint}</code> · {t('notifications installées par Zuri dans ton compte Whop', 'notifications set up by Zuri in your Whop account')}
+          </p>
+          {whop.mode === 'sandbox' && <p className="mt-1 text-[13px]">{t('Mode test : aucun vrai paiement (carte 4242 4242 4242 4242). Passe en production avec une clé de whop.com pour encaisser.', 'Test mode: no real payments (card 4242 4242 4242 4242). Switch to live with a whop.com key to collect.')}</p>}
+        </div>
+      ) : (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          {t('Pas encore branché : la page Abonnement annonce la carte « bientôt ».', 'Not connected yet: the Subscription page shows card as coming soon.')}
+        </div>
+      )}
+      <ol className="list-decimal space-y-1.5 pl-5 text-[13px] text-muted">
+        <li>{t('Pour essayer sans vrai paiement, crée un compte sur sandbox.whop.com ; pour encaisser, utilise whop.com.', 'To try without real payments, create an account on sandbox.whop.com; to collect, use whop.com.')}</li>
+        <li>{t('L’identifiant d’entreprise commence par biz_ : il est dans l’adresse de ton tableau de bord.', 'The company ID starts with biz_: it is in the address of your dashboard.')}</li>
+        <li>{t('Dans Développeur, crée une clé API avec les droits paiements, checkout, abonnements (memberships) et webhooks.', 'In Developer, create an API key with payments, checkout, memberships and webhooks permissions.')}</li>
+      </ol>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate(undefined, {
+            onSuccess: (r) => {
+              setApiKey('')
+              toast.success(t(`Whop connecté${r.name ? ` : ${r.name}` : ''}`, `Whop connected${r.name ? `: ${r.name}` : ''}`))
+              done()
+            },
+            onError: (err) => toast.error(err),
+          })
+        }}
+      >
+        <Segmented label={t('Compte', 'Account')} value={mode} onChange={(v) => setMode(v as 'sandbox' | 'live')} options={[{ value: 'sandbox', label: t('Test (sandbox.whop.com)', 'Test (sandbox.whop.com)') }, { value: 'live', label: t('Production (whop.com)', 'Live (whop.com)') }]} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input label={t('Identifiant d’entreprise', 'Company ID')} placeholder="biz_…" value={companyId} onChange={(e) => setCompanyId(e.target.value)} autoComplete="off" />
+          <Input label={t('Clé API', 'API key')} placeholder={whop.configured ? t('Nouvelle clé', 'New key') : t('Clé API Whop', 'Whop API key')} value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="new-password" data-lpignore="true" type="password" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" loading={save.isPending} disabled={!apiKey.trim() || !/^biz_/.test(companyId.trim())}>
+            {whop.configured ? t('Remplacer', 'Replace') : t('Connecter', 'Connect')}
+          </Button>
+          {whop.configured && (
+            <Button type="button" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => (toast.success(t('Whop débranché', 'Whop disconnected')), done()), onError: (err) => toast.error(err) })}>
+              {t('Débrancher', 'Disconnect')}
+            </Button>
+          )}
+        </div>
+      </form>
     </div>
   )
 }

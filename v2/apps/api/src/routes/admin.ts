@@ -2,7 +2,13 @@
  * Super admin : vue d'ensemble de la plateforme (comptes, inscriptions, provenance, boutiques, commandes,
  * abonnements) et réglages globaux. Réservé aux comptes isPlatformAdmin.
  */
-import { fxFactor, fxFactorToColumn, rates } from '../services/fx'
+import { fxFactor, fxFactorToColumn, rateBetween, rates } from '../services/fx'
+
+/** Subscription amount in FCFA: card payments are in dollars or euros. */
+async function billingXof(): Promise<SQL> {
+  const r = await rates()
+  return dsql`(amount * case currency when 'EUR' then ${rateBetween(r, 'EUR', 'XOF')}::float when 'USD' then ${rateBetween(r, 'USD', 'XOF')}::float else 1 end)`
+}
 import { effectivePlan, PLAN_IDS, type PlanId } from '@zuri/shared'
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql as dsql, type SQL, isNull } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -36,6 +42,7 @@ import { devGate } from '../lib/dev-env'
 import { sendApprovedEmail } from '../services/dev-approval'
 import { resetFirecrawlKeyCache } from '../services/page-fetch'
 import { platformPo, po, PoError } from '../services/po'
+import { connectPlatformWhop, disconnectPlatformWhop, platformWhop } from '../services/billing-whop'
 import { decrypt, decryptJson, encrypt, encryptJson } from '../lib/crypto'
 
 const requirePlatformAdmin = createMiddleware<AppEnv>(async (c, next) => {
@@ -112,7 +119,8 @@ export const adminRoutes = new Hono<AppEnv>()
       if (l) landings.set(l, (landings.get(l) ?? 0) + 1)
     }
     const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([label, count]) => ({ label, count }))
-    const [b] = await db.select({ paid: dsql`coalesce(sum(amount) filter (where status = 'paid'), 0)`, count: dsql`count(*) filter (where status = 'paid')` }).from(billingPayments)
+    const xof = await billingXof()
+    const [b] = await db.select({ paid: dsql`coalesce(round(sum(${xof}) filter (where status = 'paid')), 0)`, count: dsql`count(*) filter (where status = 'paid')` }).from(billingPayments)
     const subs = await db.select({ plan: subscriptions.plan, n: dsql<number>`count(*)::int` }).from(subscriptions).where(dsql`${subscriptions.currentPeriodEnd} > now()`).groupBy(subscriptions.plan)
     // Parcours des inscrits des 30 derniers jours (hors invitations d'équipe) : où ils s'arrêtent.
     const funnelRows = await db.select({ stage: STAGE, n: dsql<number>`count(*)::int` }).from(users).where(dsql`${users.createdAt} > now() - interval '30 days' and ${users.isPlatformAdmin} = false and coalesce(${users.signupSource}->>'method', '') <> 'invite'`).groupBy(STAGE)
@@ -374,9 +382,10 @@ export const adminRoutes = new Hono<AppEnv>()
       where b.status in ('pending', 'failed') and u.is_platform_admin = false and u.disabled_at is null
         and not exists (select 1 from billing_payments p where p.user_id = u.id and p.status = 'paid' and p.created_at >= b.created_at)
       order by u.id, b.created_at desc`)
+    const xof = await billingXof()
     const [stats] = await db.execute<{ total: number; last30: number; paid_count: number; active: number }>(dsql`
-      select coalesce(sum(amount) filter (where status = 'paid'), 0)::bigint as total,
-        coalesce(sum(amount) filter (where status = 'paid' and paid_at >= now() - interval '30 days'), 0)::bigint as last30,
+      select coalesce(sum(${xof}) filter (where status = 'paid'), 0)::bigint as total,
+        coalesce(sum(${xof}) filter (where status = 'paid' and paid_at >= now() - interval '30 days'), 0)::bigint as last30,
         count(*) filter (where status = 'paid')::int as paid_count,
         (select count(*)::int from subscriptions where source = 'paid' and current_period_end > now()) as active
       from billing_payments`)
@@ -413,6 +422,10 @@ export const adminRoutes = new Hono<AppEnv>()
           webhookSecretSet: Boolean(acc?.webhookSecret),
           webhookUrl: `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/payment-orchestrator`,
         }
+      })(),
+      whop: await (async () => {
+        const w = await platformWhop()
+        return w ? { configured: true, mode: w.mode, companyId: w.companyId, name: w.name, hint: `${w.apiKey.slice(0, 6)}…${w.apiKey.slice(-4)}`, connectedAt: w.connectedAt } : { configured: false as const }
       })(),
       ai: { configured: aiAvailable() },
       billingPromo: await getSetting<BillingPromo>('billing.promo', DEFAULT_PROMO),
@@ -646,6 +659,15 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ boxes: await mailBoxes() })
   })
   /** Payment Orchestrator de la plateforme : test de la clé (GET /ping). */
+  /** Zuri's Whop account (subscriptions paid by card): key checked, webhook created by Zuri. */
+  .put('/whop', v('json', z.object({ mode: z.enum(['sandbox', 'live']), apiKey: z.string().trim().min(10, 'Clé API Whop trop courte').max(300), companyId: z.string().trim().regex(/^biz_[A-Za-z0-9]{6,40}$/, 'L’identifiant commence par biz_ (dans l’adresse de ton tableau de bord Whop)') })), async (c) => {
+    const w = await connectPlatformWhop(c.req.valid('json'))
+    return c.json({ ok: true, name: w.name, mode: w.mode })
+  })
+  .delete('/whop', async (c) => {
+    await disconnectPlatformWhop()
+    return c.json({ ok: true })
+  })
   .post('/po/test', async (c) => {
     const acc = await platformPo()
     if (!acc) return c.json({ ok: false, error: 'Aucune clé enregistrée' })
