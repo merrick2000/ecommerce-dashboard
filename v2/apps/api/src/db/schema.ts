@@ -5,6 +5,7 @@ import {
   bigserial,
   boolean,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -917,6 +918,11 @@ export const subscriptions = pgTable('subscriptions', {
   /** offered (offert par la plateforme) | paid */
   source: varchar('source', { length: 10 }).notNull().default('paid'),
   note: varchar('note', { length: 300 }),
+  /** Monthly card renewal: provider (whop) and its membership id (mem_...). null: nothing is charged automatically. */
+  renewalProvider: varchar('renewal_provider', { length: 20 }),
+  renewalRef: varchar('renewal_ref', { length: 64 }),
+  /** The seller stopped the renewal: the plan runs until currentPeriodEnd, then stops. */
+  renewalCanceled: boolean('renewal_canceled').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -931,9 +937,11 @@ export const billingPayments = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     plan: varchar('plan', { length: 20 }).$type<PlanId>().notNull(),
     months: smallint('months').notNull(),
-    amount: integer('amount').notNull(),
+    /** Major units in the payment currency (FCFA, or 16.99 for a card payment in USD). */
+    amount: doublePrecision('amount').notNull(),
     currency: varchar('currency', { length: 5 }).notNull(),
-    provider: varchar('provider', { length: 20 }).$type<PaymentProvider>().notNull(),
+    /** whop: subscription paid by card through Whop (platform account). */
+    provider: varchar('provider', { length: 20 }).$type<PaymentProvider | 'whop'>().notNull(),
     providerRef: varchar('provider_ref', { length: 255 }),
     /** pending | paid | failed */
     status: varchar('status', { length: 10 }).notNull().default('pending'),
@@ -948,7 +956,7 @@ export const billingPayments = pgTable(
     /** Capture du paiement (bucket privé). */
     proofKey: varchar('proof_key', { length: 255 }),
     /** Prix normal avant remise (facture). */
-    listAmount: integer('list_amount'),
+    listAmount: doublePrecision('list_amount'),
     /** Super admin qui a enregistré le paiement manuel. */
     recordedBy: fk('recorded_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),

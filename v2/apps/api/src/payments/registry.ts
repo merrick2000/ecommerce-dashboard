@@ -7,6 +7,7 @@ import { PawaPay } from './providers/pawapay'
 import { PayDunya } from './providers/paydunya'
 import { Paypal, PAYPAL_CURRENCIES } from './providers/paypal'
 import { Stripe } from './providers/stripe'
+import { Whop, WHOP_CURRENCIES } from './providers/whop'
 import type { PaymentProviderClient, ProviderMode } from './types'
 
 /**
@@ -38,6 +39,8 @@ export const PROVIDER_SPECS: Record<PaymentProvider, ProviderSpec> = {
   stripe: { family: PROVIDER_FAMILY.stripe, hosted: false, currencies: null, routed: false, refunds: false },
   // PayPal refuses FCFA: such orders are charged in euros at the fixed parity (first currency of the list).
   paypal: { family: PROVIDER_FAMILY.paypal, hosted: false, currencies: PAYPAL_CURRENCIES, routed: false, refunds: false },
+  // Whop: card payments in the seller's Whop account; FCFA is charged in euros at the fixed parity.
+  whop: { family: PROVIDER_FAMILY.whop, hosted: false, currencies: WHOP_CURRENCIES, routed: false, refunds: false },
 }
 
 export const specOf = (provider: string): ProviderSpec | null => PROVIDER_SPECS[provider as PaymentProvider] ?? null
@@ -64,6 +67,8 @@ export let makeClient = (provider: PaymentProvider, mode: ProviderMode, c: Recor
       return c.secretKey ? new Stripe({ secretKey: c.secretKey, webhookSecret: c.webhookSecret }) : null
     case 'paypal':
       return c.clientId && c.clientSecret ? new Paypal({ clientId: c.clientId, clientSecret: c.clientSecret, webhookId: c.webhookId }, mode) : null
+    case 'whop':
+      return c.apiKey && c.companyId ? new Whop({ apiKey: c.apiKey, companyId: c.companyId, webhookSecret: c.webhookSecret }, mode) : null
     case 'orchestrator':
       return null
   }

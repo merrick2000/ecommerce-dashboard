@@ -1,6 +1,6 @@
 /**
  * Native payment. Mobile Money: country + network, then /pay, then redirect, OTP or waiting (polling).
- * Bank card and PayPal: /pay sends the customer to the store's Stripe or PayPal page, then back to the order page.
+ * Bank card and PayPal: /pay sends the customer to the store's Stripe, Whop or PayPal page, then back to the order page.
  */
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PayStrings } from '../lib/i18n'
@@ -33,7 +33,7 @@ export interface PaymentStepProps {
 type Stage = 'form' | 'sending' | 'otp' | 'processing' | 'stalled' | 'paid'
 type Networks = { country: string; networks: string[] }[]
 type Method = 'mobile' | 'card' | 'paypal'
-type Options = { networks: Networks; card: { provider: string; test: boolean } | null; paypal?: { provider: string; test: boolean; currencies: string[] } | null }
+type Options = { networks: Networks; card: { provider: string; test: boolean; currencies?: string[] } | null; paypal?: { provider: string; test: boolean; currencies: string[] } | null }
 
 /** FCFA to euro, fixed parity (what the server charges PayPal). */
 const XOF_PER_EUR = 655.957
@@ -268,6 +268,8 @@ export default function PaymentStep(p: PaymentStepProps) {
   const title = methods.length > 1 ? p.t.titleAny : active === 'card' ? p.t.cardTitle : active === 'paypal' ? p.t.paypalTitle : p.t.title
   // What PayPal charges when it does not take the order currency.
   const paypalNote = paypal && !paypal.currencies.includes(p.currency.toUpperCase()) ? (['XOF', 'XAF'].includes(p.currency.toUpperCase()) ? fmt(p.t.paypalEuro, money(Math.round((p.total / XOF_PER_EUR) * 100) / 100, 'EUR', p.locale)) : p.t.paypalConvert) : null
+  // Card through a provider that does not take the order currency (Whop and FCFA): charged in euros.
+  const cardNote = card?.currencies?.length && !card.currencies.includes(p.currency.toUpperCase()) ? (['XOF', 'XAF'].includes(p.currency.toUpperCase()) ? fmt(p.t.cardEuro, money(Math.round((p.total / XOF_PER_EUR) * 100) / 100, 'EUR', p.locale)) : p.t.cardConvert) : null
 
   return (
     <form class="pay" onSubmit={hosted ? payHosted : pay} noValidate>
@@ -299,7 +301,8 @@ export default function PaymentStep(p: PaymentStepProps) {
             </>
           ) : active === 'card' ? (
             <>
-              <p class="muted">{p.t.cardHint}</p>
+              <p class="muted">{card!.provider === 'whop' ? p.t.cardHintWhop : p.t.cardHint}</p>
+              {cardNote && <p class="notice">{cardNote}</p>}
               {card!.test && <p class="notice">{p.t.cardTest}</p>}
             </>
           ) : (

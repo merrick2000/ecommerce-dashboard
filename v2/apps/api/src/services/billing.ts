@@ -4,7 +4,7 @@
  * La formule n'est prolongée qu'après confirmation serveur (montant exact), une seule fois.
  */
 import { BILLING_MONTHS, DEFAULT_PROMO, PLANS, type BillingMonths, priceFor, promoActive, promoPrice, type BillingPromo, type PlanId } from '@zuri/shared'
-import { and, desc, eq, gte } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray } from 'drizzle-orm'
 import { db } from '../db/client'
 import { billingPayments, paymentAccounts, subscriptions, type User } from '../db/schema'
 import { env } from '../lib/env'
@@ -72,8 +72,9 @@ async function startPoBilling(user: User, input: { plan: Exclude<PlanId, 'free'>
   }
 }
 
-export async function startBillingPayment(user: User, input: { plan: Exclude<PlanId, 'free'>; months: BillingMonths; phone?: string; country?: string; network?: string }) {
+export async function startBillingPayment(user: User, input: { plan: Exclude<PlanId, 'free'>; months: BillingMonths; phone?: string; country?: string; network?: string; method?: 'mobile_money' | 'card'; currency?: 'usd' | 'eur' }) {
   if (!(BILLING_MONTHS as readonly number[]).includes(input.months)) throw badRequest('Durée invalide')
+  if (input.method === 'card') return (await import('./billing-whop')).startWhopBilling(user, { plan: input.plan, months: input.months, currency: input.currency ?? 'usd' })
   if (await platformPo()) return startPoBilling(user, input)
   if (!input.phone || !input.country || !input.network) throw badRequest('Numéro, pays et réseau requis')
   const phone = input.phone
@@ -121,6 +122,12 @@ export async function startBillingPayment(user: User, input: { plan: Exclude<Pla
 export async function refreshBillingPayment(id: number, userId?: number) {
   const [bp] = await db.select().from(billingPayments).where(userId ? and(eq(billingPayments.id, id), eq(billingPayments.userId, userId)) : eq(billingPayments.id, id)).limit(1)
   if (!bp) throw new HttpError(404, 'Paiement introuvable', 'not_found')
+  if (bp.provider === 'whop') {
+    // A refused card leaves the page open: another card can still pay this checkout.
+    if (bp.status === 'paid' || !bp.providerRef) return bp.status
+    const st = await (await import('./billing-whop')).refreshWhopBilling(bp)
+    return st === 'paid' ? 'paid' : bp.status
+  }
   if (bp.status !== 'pending' || !bp.providerRef) return bp.status
   if (bp.provider === 'orchestrator') {
     // Lecture serveur de la session (jamais la parole du navigateur) ; montant et devise vérifiés.
@@ -164,7 +171,7 @@ export async function refreshBillingPayment(id: number, userId?: number) {
   return 'paid'
 }
 
-export async function refreshBillingByRef(provider: PaymentProvider, ref: string) {
+export async function refreshBillingByRef(provider: PaymentProvider | 'whop', ref: string) {
   const [bp] = await db.select({ id: billingPayments.id }).from(billingPayments).where(and(eq(billingPayments.provider, provider), eq(billingPayments.providerRef, ref))).limit(1)
   if (bp) await refreshBillingPayment(bp.id)
 }
@@ -177,8 +184,10 @@ export async function billingPromo(): Promise<BillingPromo | null> {
 }
 
 /** Paiement confirmé : prolonge l'abonnement puis prévient le vendeur et les super admins (sans bloquer). */
-async function activatePaid(bp: typeof billingPayments.$inferSelect) {
-  const { start, end } = await extendSubscriptionRange(bp.userId, bp.plan as PlanId, bp.months, 'paid')
+export async function activatePaid(bp: typeof billingPayments.$inferSelect, opts: { days?: number } = {}) {
+  const { start, end } = await extendSubscriptionRange(bp.userId, bp.plan as PlanId, bp.months, 'paid', undefined, opts)
+  // Paid another way (or another plan) while a monthly card renewal runs: that renewal stops, nothing is charged twice.
+  if (!(bp.provider === 'whop' && bp.months === 1)) void import('./billing-whop').then((m) => m.stopRenewal(bp.userId)).catch((e) => console.error('[billing-whop] stop renewal', e))
   void import('./billing-paid').then((m) => m.onSubscriptionPaid(bp, start, end)).catch((e) => console.error('[billing-paid]', e))
 }
 
@@ -186,14 +195,16 @@ export async function extendSubscription(userId: number, plan: PlanId, months: n
   return (await extendSubscriptionRange(userId, plan, months, source, note)).end
 }
 
-export async function extendSubscriptionRange(userId: number, plan: PlanId, months: number, source: 'paid' | 'offered', note?: string) {
+/** days: period length in days instead of months (monthly card renewals, charged every 30 days). */
+export async function extendSubscriptionRange(userId: number, plan: PlanId, months: number, source: 'paid' | 'offered', note?: string, opts: { days?: number } = {}) {
   const [cur] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1)
   let start = cur && cur.currentPeriodEnd > new Date() && cur.plan === plan ? cur.currentPeriodEnd : new Date()
   // Payé pendant l'offre de lancement (tout gratuit) : la période payée commence à la fin de l'offre, rien n'est perdu.
   const launchEnd = new Date((await launchCalendar()).unlimitedUntil)
   if (source === 'paid' && launchEnd > start) start = launchEnd
   const end = new Date(start)
-  end.setMonth(end.getMonth() + months)
+  if (opts.days) end.setTime(end.getTime() + opts.days * 86_400_000)
+  else end.setMonth(end.getMonth() + months)
   await db
     .insert(subscriptions)
     .values({ userId, plan, currentPeriodEnd: end, source, note })
@@ -208,12 +219,12 @@ export async function billingHistory(userId: number) {
 export const planCatalog = () => Object.values(PLANS)
 export { paymentAccounts }
 
-/** Réconciliation des abonnements payés via Payment Orchestrator (sessions de moins de 24 h). */
+/** Reconciliation of subscriptions paid through Payment Orchestrator or Whop (checkouts under 24 h old). */
 export async function reconcilePoBilling() {
   const rows = await db
     .select({ id: billingPayments.id })
     .from(billingPayments)
-    .where(and(eq(billingPayments.provider, 'orchestrator'), eq(billingPayments.status, 'pending'), gte(billingPayments.createdAt, new Date(Date.now() - 24 * 3600_000))))
+    .where(and(inArray(billingPayments.provider, ['orchestrator', 'whop']), eq(billingPayments.status, 'pending'), gte(billingPayments.createdAt, new Date(Date.now() - 24 * 3600_000))))
     .limit(100)
   let paid = 0
   for (const r of rows) if ((await refreshBillingPayment(r.id)) === 'paid') paid++

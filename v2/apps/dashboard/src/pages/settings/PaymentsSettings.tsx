@@ -47,6 +47,31 @@ const PROVIDER_INFO: Partial<Record<PaymentAccount['provider'], () => string>> =
   maketou: () => t('Le client paie sur Maketou ; Zuri reçoit la vente et livre l’accès.', 'The customer pays on Maketou; Zuri receives the sale and delivers access.'),
   stripe: () => t('Ton propre compte Stripe : l’argent des ventes arrive directement sur ton compte, Zuri n’y touche jamais.', 'Your own Stripe account: sales money goes straight to your account, Zuri never touches it.'),
   paypal: () => t('Ton propre compte PayPal Business : l’argent arrive directement chez toi. PayPal n’accepte pas le franc CFA : le client paie en euros, au taux fixe (655,957 F pour 1 €).', 'Your own PayPal Business account: the money goes straight to you. PayPal does not accept CFA francs: customers pay in euros, at the fixed rate (655.957 F for €1).'),
+  whop: () => t('Ton propre compte Whop : le client paie par carte et l’argent arrive sur ton solde Whop, Zuri n’y touche jamais. Une commande en franc CFA est payée en euros, au taux fixe (655,957 F pour 1 €).', 'Your own Whop account: customers pay by card and the money goes to your Whop balance, Zuri never touches it. A CFA franc order is paid in euros, at the fixed rate (655.957 F for €1).'),
+}
+
+/** Whop: where to find the API key and the company id. */
+function WhopGuide() {
+  const steps = [
+    t('Ouvre ton compte sur whop.com (ou crée-le, c’est gratuit). Pour essayer sans vrai paiement, utilise sandbox.whop.com.', 'Open your account on whop.com (or create one, it is free). To try without real payments, use sandbox.whop.com.'),
+    t('Copie l’identifiant de ton entreprise : il commence par biz_ et se trouve dans l’adresse de ton tableau de bord (whop.com/dashboard/biz_…).', 'Copy your company ID: it starts with biz_ and is in the address of your dashboard (whop.com/dashboard/biz_…).'),
+    t('Va dans Développeur, puis crée une clé API avec les droits paiements, checkout et webhooks. Copie-la.', 'Go to Developer, then create an API key with payments, checkout and webhooks permissions. Copy it.'),
+    t('Colle les deux ci-dessous (clés de test pour sandbox.whop.com, de production pour whop.com) et enregistre. Zuri installe tout seul les notifications dans ton compte Whop.', 'Paste both below (test keys for sandbox.whop.com, live keys for whop.com) and save. Zuri sets up the notifications in your Whop account by itself.'),
+  ]
+  return (
+    <details className="group rounded-lg border border-line p-3 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+        {t('Comment le connecter', 'How to connect it')}
+        <span className="text-[12px] font-normal text-muted">{t(`${steps.length} étapes`, `${steps.length} steps`)}</span>
+      </summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-[13px]">
+        {steps.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[12.5px] text-muted">{t('Les remboursements et contestations se font dans Whop : Zuri les reporte tout seul sur la commande.', 'Refunds and disputes are handled in Whop: Zuri reports them on the order by itself.')}</p>
+    </details>
+  )
 }
 
 /** PayPal: where to find the client ID and secret. */
@@ -108,7 +133,7 @@ function ConnectionStatus({ account, mode }: { account: PaymentAccount; mode: 's
       <p className="flex items-center gap-2">
         <StatusDot tone="green" />
         <span className="min-w-0 break-words">
-          {c.accountId ? (
+          {c.accountId || c.name ? (
             <>
               {t('Connecté à', 'Connected to')} <span className="font-semibold">{c.name ?? c.accountId}</span>
               {where && <span className="text-muted"> ({where})</span>}
@@ -173,7 +198,8 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
   const isPo = account.provider === 'orchestrator'
   const isStripe = account.provider === 'stripe'
   const isPaypal = account.provider === 'paypal'
-  const connects = isStripe || isPaypal
+  const isWhop = account.provider === 'whop'
+  const connects = isStripe || isPaypal || isWhop
   const locked = account.locked === 'plan'
   const initialSettings = account.settings ?? { widgetMode: 'auto' as const, locale: null, allowedCountries: [], allowedOperators: [], defaultCountry: null }
   const [settings, setSettings] = useState(initialSettings)
@@ -272,6 +298,7 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
             {connects && locked && <PlanLock />}
             {isStripe && <StripeGuide />}
             {isPaypal && <PaypalGuide />}
+            {isWhop && <WhopGuide />}
             <Step n={next()} title={t('Mode', 'Mode')}>
               <Segmented
                 label={t('Mode actif', 'Active mode')}
@@ -469,6 +496,7 @@ const TAGLINE: Partial<Record<PaymentAccount['provider'], () => string>> = {
   maketou: () => t('le client paie sur Maketou', 'customers pay on Maketou'),
   stripe: () => t('Visa, Mastercard, Apple Pay, Google Pay', 'Visa, Mastercard, Apple Pay, Google Pay'),
   paypal: () => t('compte PayPal ou carte, payé en euros', 'PayPal account or card, paid in euros'),
+  whop: () => t('Visa, Mastercard, Apple Pay, Google Pay', 'Visa, Mastercard, Apple Pay, Google Pay'),
 }
 
 /** The store's plan does not include the bank card. */
@@ -575,7 +603,7 @@ export function PaymentsSettings() {
   const row = (a: PaymentAccount) => <ProviderCard key={`${a.provider}-${a.enabled}-${a.mode}-${JSON.stringify(a.sandbox)}-${JSON.stringify(a.live)}`} account={a} report={report} />
   const mobile = byId(['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay'])
   const platforms = byId(['chariow', 'maketou'])
-  const cardProviders = byId(['stripe', 'paypal'])
+  const cardProviders = byId(['stripe', 'whop', 'paypal'])
   const mmOn = mobile.filter(isLive)
   const cardOn = cardProviders.filter((a) => isLive(a) && a.locked !== 'plan')
   const manualCount = manual.data?.methods.length ?? 0
@@ -618,7 +646,7 @@ export function PaymentsSettings() {
         id="pay-kind-card"
         icon={<CreditCard className="size-[18px]" />}
         title={t('Carte bancaire et PayPal', 'Bank card and PayPal')}
-        hint={t('Pour vendre partout dans le monde, diaspora comprise. Le client paie sur la page sécurisée de Stripe ou de PayPal et l’argent arrive directement sur ton compte.', 'To sell worldwide, diaspora included. Customers pay on Stripe’s or PayPal’s secure page and the money goes straight to your account.')}
+        hint={t('Pour vendre partout dans le monde, diaspora comprise. Le client paie sur la page sécurisée de Stripe, Whop ou PayPal et l’argent arrive directement sur ton compte. Un seul suffit.', 'To sell worldwide, diaspora included. Customers pay on Stripe’s, Whop’s or PayPal’s secure page and the money goes straight to your account. One is enough.')}
       >
         {cardProviders.length > 0 && <RowList>{cardProviders.map(row)}</RowList>}
         <ComingSoonProviders />

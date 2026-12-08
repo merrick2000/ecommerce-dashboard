@@ -5,13 +5,13 @@
  * en journée seulement, désinscription respectée.
  * Une tentative qui n'a même pas pu démarrer (erreur de configuration côté Zuri) ne déclenche aucune relance.
  */
-import { BILLING_MONTHS, periodLabel, PLANS, priceFor, promoPrice, type PlanId } from '@zuri/shared'
+import { BILLING_MONTHS, intlPriceFor, periodLabel, PLANS, priceFor, promoPrice, promoPriceIntl, type PlanId } from '@zuri/shared'
 import { desc, eq, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { billingPayments, onboardingEmails, users } from '../db/schema'
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
-import { button, layout, small } from './emails'
+import { button, formatMoney, layout, small } from './emails'
 import { sendPushToUser } from './notifications'
 import { sendEmail, ZURI_FROM } from './notify'
 import { langOf, unsubscribeUrl } from './onboarding'
@@ -36,6 +36,7 @@ type Attempt = {
   plan: Exclude<PlanId, 'free'>
   months: number
   amount: number
+  currency: string
   created_at: Date | string
   sent_steps: number[] | null
 }
@@ -51,10 +52,10 @@ export function dueBillingStep(createdAt: Date, sentSteps: number[], now = Date.
   return null
 }
 
-function billingReminder(step: number, c: { launchEnd: string; lang: 'fr' | 'en'; name: string; plan: string; months: number; amount: number; link: string; whatsapp: string | null; unsubscribe: string; promo?: { label: string; percent: number; endsAt: string; price: number } | null }) {
+function billingReminder(step: number, c: { launchEnd: string; lang: 'fr' | 'en'; name: string; plan: string; months: number; amount: number; currency: string; link: string; whatsapp: string | null; unsubscribe: string; promo?: { label: string; percent: number; endsAt: string; price: number } | null }) {
   const en = c.lang === 'en'
   const first = escapeHtml(c.name.split(/\s+/)[0] ?? '')
-  const price = `${c.amount.toLocaleString('fr-FR')} FCFA`
+  const price = c.currency === 'XOF' ? `${c.amount.toLocaleString('fr-FR')} FCFA` : formatMoney(c.amount, c.currency)
   const period = periodLabel(c.months, en)
   const launchEnd = new Date(c.launchEnd)
   const launchSoon = launchEnd.getTime() > Date.now()
@@ -83,7 +84,7 @@ function billingReminder(step: number, c: { launchEnd: string; lang: 'fr' | 'en'
         ? `<p>Your <strong>Zuri ${c.plan}</strong> payment (${period}, ${price}) is still not completed.${launchSoon ? ` The free launch offer ends on ${endLabel}: choose your plan now to keep all your features without interruption.` : ''}</p><p>If it did not work with one number or network, try another one.</p>`
         : `<p>Le paiement de <strong>Zuri ${c.plan}</strong> (${period}, ${price}) n’est toujours pas terminé.${launchSoon ? ` L’offre de lancement gratuite se termine le ${endLabel} : choisissez votre formule maintenant pour garder toutes vos fonctions sans coupure.` : ''}</p><p>Si ça n’a pas marché avec un numéro ou un réseau, essayez-en un autre.</p>`
   const offer = c.promo
-    ? `<p style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px"><strong>${escapeHtml(c.promo.label)} : -${c.promo.percent} %${en ? ' until ' : ' jusqu’au '}${new Date(c.promo.endsAt).toLocaleDateString(en ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' })}.</strong><br>Zuri ${c.plan} : <s>${price}</s> <strong>${c.promo.price.toLocaleString('fr-FR')} FCFA</strong></p>`
+    ? `<p style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px"><strong>${escapeHtml(c.promo.label)} : -${c.promo.percent} %${en ? ' until ' : ' jusqu’au '}${new Date(c.promo.endsAt).toLocaleDateString(en ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' })}.</strong><br>Zuri ${c.plan} : <s>${price}</s> <strong>${c.currency === 'XOF' ? `${c.promo.price.toLocaleString('fr-FR')} FCFA` : formatMoney(c.promo.price, c.currency)}</strong></p>`
     : ''
   const html = layout(
     'Zuri',
@@ -101,7 +102,7 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
   const rows = await db.execute<Attempt>(dsql`
     select distinct on (u.id) u.id as user_id, u.email, u.name, u.signup_source, u.ui_locale, u.is_platform_admin, u.features,
       (select s.locale from stores s join store_members m on m.store_id = s.id and m.role = 'owner' where m.user_id = u.id order by s.created_at limit 1) as store_locale,
-      b.id as attempt_id, b.plan, b.months, b.amount, b.created_at,
+      b.id as attempt_id, b.plan, b.months, b.amount, b.currency, b.created_at,
       (select array_agg(e.step) from onboarding_emails e where e.user_id = u.id and e.kind = 'billing_' || b.id) as sent_steps
     from billing_payments b join users u on u.id = b.user_id
     where b.status in ('pending', 'failed') and b.provider_ref is not null
@@ -131,10 +132,11 @@ export async function runBillingRecovery(now = new Date()): Promise<number> {
       plan: PLANS[r.plan]?.name ?? r.plan,
       months: r.months,
       amount: r.amount,
+      currency: r.currency,
       link,
       whatsapp,
       unsubscribe: unsubscribeUrl(r.user_id),
-      promo: promo ? { ...promo, price: promoPrice(priceFor(r.plan, r.months), promo) } : null,
+      promo: promo ? { ...promo, price: r.currency === 'XOF' ? promoPrice(priceFor(r.plan, r.months), promo) : promoPriceIntl(intlPriceFor(r.plan, r.currency === 'EUR' ? 'eur' : 'usd', r.months), promo) } : null,
     })
     await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, ...(replyTo ? { replyTo } : {}) }).catch(() => undefined)
     await sendPushToUser(r.user_id, { title: mail.subject, body: mail.push, url: link, tag: `billing-${r.attempt_id}`, event: 'platform', sound: 'soft' }).catch(() => 0)
