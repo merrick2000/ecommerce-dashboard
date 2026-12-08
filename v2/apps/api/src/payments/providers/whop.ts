@@ -15,6 +15,8 @@ export const whopBase = (mode: ProviderMode) => (mode === 'live' ? 'https://api.
 export const WHOP_EVENTS = ['payment.succeeded', 'payment.failed', 'refund.created', 'refund.updated', 'dispute.created', 'dispute.updated', 'membership.deactivated', 'membership.cancel_at_period_end_changed'] as const
 /** Currencies offered to sellers: an FCFA order is charged in euros at the fixed parity (first of the list). */
 export const WHOP_CURRENCIES = ['EUR', 'USD', 'GBP', 'CAD', 'AUD', 'CHF'] as const
+/** Zuri's own account also hears about its subaccounts (KYC, their payments). */
+export const WHOP_PLATFORM_EVENTS = [...WHOP_EVENTS, 'account.updated', 'identity_profile.updated'] as const
 
 export class WhopApiError extends Error {
   constructor(
@@ -102,7 +104,7 @@ export function verifyWhopSignature(raw: string, header: HeaderGetter, secret: s
 export async function createWhopCheckout(
   mode: ProviderMode,
   creds: Pick<WhopCreds, 'apiKey' | 'companyId'>,
-  input: { title: string; amount: number; currency: string; renewal?: boolean; metadata: Record<string, string>; redirectUrl: string; idempotencyKey: string },
+  input: { title: string; amount: number; currency: string; renewal?: boolean; metadata: Record<string, string>; redirectUrl: string; idempotencyKey: string; applicationFee?: number },
 ): Promise<{ id: string; purchaseUrl: string; variantId: string }> {
   const price = Math.round(input.amount * 100) / 100
   const c = await whopCall(mode, creds.apiKey, 'POST', '/checkout_configurations', {
@@ -119,6 +121,8 @@ export async function createWhopCheckout(
       ...(input.renewal ? { billing_type: 'renewal', renewal_price: price, billing_period: 30 } : { billing_type: 'one_time' }),
       visibility: 'hidden',
       force_create_new_plan: true,
+      // Subaccount of Zuri: Zuri's fee, in major units, taken from the payment (the rest goes to the seller).
+      ...(input.applicationFee ? { application_fee_amount: input.applicationFee } : {}),
       metadata: input.metadata,
     },
   }, { idempotencyKey: input.idempotencyKey })
@@ -151,7 +155,7 @@ export async function cancelWhopMembership(mode: ProviderMode, apiKey: string, m
  * Checks the key and creates the webhook in the Whop account. The secret is only given back at creation:
  * a webhook left by an earlier connection to the same address is deleted first.
  */
-export async function connectWhop(mode: ProviderMode, creds: Pick<WhopCreds, 'apiKey' | 'companyId'>, url: string, previousWebhookId?: string | null): Promise<{ webhookId: string; webhookSecret: string; name: string | null }> {
+export async function connectWhop(mode: ProviderMode, creds: Pick<WhopCreds, 'apiKey' | 'companyId'>, url: string, previousWebhookId?: string | null, opts: { events?: readonly string[]; childResourceEvents?: boolean } = {}): Promise<{ webhookId: string; webhookSecret: string; name: string | null }> {
   let name: string | null = null
   try {
     const co = await whopCall(mode, creds.apiKey, 'GET', `/companies/${encodeURIComponent(creds.companyId)}`, undefined, { timeoutMs: 15_000 })
@@ -166,7 +170,7 @@ export async function connectWhop(mode: ProviderMode, creds: Pick<WhopCreds, 'ap
   } catch {
     /* listing is a nicety: creation below says whether the key works */
   }
-  const hook = await whopCall(mode, creds.apiKey, 'POST', '/webhooks', { url, events: [...WHOP_EVENTS], api_version_date: WHOP_API_VERSION, resource_id: creds.companyId, title: 'Zuri', enabled: true })
+  const hook = await whopCall(mode, creds.apiKey, 'POST', '/webhooks', { url, events: [...(opts.events ?? WHOP_EVENTS)], api_version_date: WHOP_API_VERSION, resource_id: creds.companyId, title: 'Zuri', enabled: true, ...(opts.childResourceEvents ? { child_resource_events: true } : {}) })
   if (!hook?.id || !hook?.webhook_secret) throw new WhopApiError('Whop : webhook créé sans secret', 502, 'no_webhook_secret')
   return { webhookId: String(hook.id), webhookSecret: String(hook.webhook_secret), name: name ? String(name).slice(0, 120) : null }
 }
@@ -261,4 +265,99 @@ export interface WhopConnection {
   name: string | null
   webhook: boolean
   connectedAt: string
+}
+
+/** Whop subaccount (biz_...) as read from the API: identity verification and payout capability. */
+export interface WhopAccount {
+  id: string
+  status?: string | null
+  verification?: { individual?: { status?: string } | null; business?: { status?: string } | null } | null
+  capabilities?: { standard_payout?: string; accept_card_payments?: string } | null
+}
+
+/** Creates (or finds again, same email and external id) the subaccount of a seller under Zuri's account. */
+export async function createWhopAccount(mode: ProviderMode, apiKey: string, input: { email: string; title: string; externalId: string; country?: string | null; website?: string | null; metadata?: Record<string, string> }): Promise<WhopAccount> {
+  const a = await whopCall<WhopAccount>(mode, apiKey, 'POST', '/accounts', {
+    email: input.email,
+    title: input.title.slice(0, 80),
+    external_id: input.externalId,
+    ...(input.country ? { country: input.country } : {}),
+    ...(input.website ? { website: input.website } : {}),
+    metadata: input.metadata ?? {},
+  }, { idempotencyKey: `zuri-subaccount-${input.externalId}` })
+  if (!a?.id) throw new WhopApiError('Whop : sous-compte créé sans identifiant', 502, 'no_account_id')
+  return a
+}
+
+export const getWhopAccount = (mode: ProviderMode, apiKey: string, id: string) => whopCall<WhopAccount>(mode, apiKey, 'GET', `/accounts/${encodeURIComponent(id)}`, undefined, { timeoutMs: 15_000 })
+
+/** Hosted Whop page: identity verification (account_onboarding) or payouts (payouts_portal). Short-lived. */
+export async function createWhopAccountLink(mode: ProviderMode, apiKey: string, input: { accountId: string; useCase: 'account_onboarding' | 'payouts_portal'; returnUrl: string; refreshUrl: string }): Promise<string> {
+  const r = await whopCall(mode, apiKey, 'POST', '/account_links', { account_id: input.accountId, use_case: input.useCase, return_url: input.returnUrl, refresh_url: input.refreshUrl })
+  if (!r?.url) throw new WhopApiError('Whop : lien sans adresse', 502, 'no_link_url')
+  return String(r.url)
+}
+
+/** Verification state of a subaccount, simplified for Zuri. */
+export function whopKycOf(a: WhopAccount): { kycStatus: 'not_started' | 'pending' | 'approved' | 'rejected'; payoutsActive: boolean } {
+  const st = [a.verification?.individual?.status, a.verification?.business?.status].filter(Boolean) as string[]
+  const kycStatus = st.includes('approved') ? 'approved' : st.includes('rejected') ? 'rejected' : st.some((x) => x === 'pending' || x === 'manual_review') ? 'pending' : 'not_started'
+  return { kycStatus, payoutsActive: a.capabilities?.standard_payout === 'active' }
+}
+
+/** Platform fee for a payment: percent of the amount plus a fixed part (already in the charge currency), 2 decimals. */
+export const platformFee = (amount: number, percent: number, fixed: number) => Math.round((amount * percent) / 100 * 100 + fixed * 100) / 100
+
+/**
+ * Card payment on the Whop subaccount Zuri opened for an approved seller. Zuri's own key creates the checkout on
+ * the subaccount with Zuri's fee; Whop's fees and disputes are the subaccount's. creds: accountId and the fee the
+ * seller accepted (percent, fixed cents in USD, minimum price cents in USD). Webhooks reach Zuri's own account.
+ */
+export class WhopPlatform implements PaymentProviderClient {
+  readonly name = 'whop_platform' as const
+  constructor(
+    private creds: { accountId: string; feePercent: number; feeFixedCents: number; minPriceCents: number },
+    private mode: ProviderMode,
+    private platform: () => Promise<{ mode: ProviderMode; apiKey: string } | null>,
+    private toUsd: (amount: number, currency: string) => Promise<number>,
+  ) {}
+
+  private async key() {
+    const p = await this.platform()
+    // A subaccount only exists in the mode it was created in: never charge it through the other one.
+    return p && p.mode === this.mode ? p.apiKey : null
+  }
+
+  async initiate(req: PaymentRequest): Promise<InitiateResult> {
+    const apiKey = await this.key()
+    if (!apiKey) return { status: 'failed', error: 'Whop (Zuri) : compte de la plateforme indisponible' }
+    try {
+      const usd = await this.toUsd(req.amount, req.currency)
+      if (usd * 100 < this.creds.minPriceCents) return { status: 'failed', error: `Montant inférieur au minimum de ${(this.creds.minPriceCents / 100).toFixed(2)} $ pour la carte` }
+      const fixed = this.creds.feeFixedCents ? (this.creds.feeFixedCents / 100) * (req.amount / Math.max(usd, 0.01)) : 0
+      const fee = platformFee(req.amount, this.creds.feePercent, fixed)
+      const c = await createWhopCheckout(this.mode, { apiKey, companyId: this.creds.accountId }, {
+        title: req.label || `Commande ${req.orderNumber}`,
+        amount: req.amount,
+        currency: req.currency,
+        metadata: { order_id: req.orderId, order_number: req.orderNumber, source: 'zuri' },
+        redirectUrl: req.returnUrl,
+        idempotencyKey: `zuri-order-${req.orderId}-${Date.now()}`,
+        ...(fee > 0 && fee < req.amount ? { applicationFee: fee } : {}),
+      })
+      return { status: 'redirect', ref: c.variantId, redirectUrl: c.purchaseUrl }
+    } catch (e) {
+      return { status: 'failed', error: e instanceof Error ? e.message : 'Whop injoignable' }
+    }
+  }
+
+  async checkStatus(ref: string): Promise<StatusResult> {
+    const apiKey = await this.key()
+    if (!apiKey) return { status: 'pending', raw: { error: 'platform unavailable' } }
+    return new Whop({ apiKey, companyId: this.creds.accountId }, this.mode).checkStatus(ref)
+  }
+
+  webhookRef(payload: any): string | null {
+    return typeof payload?.type === 'string' && payload.type.startsWith('payment.') && payload?.data ? whopVariantOf(payload.data) : null
+  }
 }

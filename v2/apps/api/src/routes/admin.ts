@@ -43,6 +43,7 @@ import { sendApprovedEmail } from '../services/dev-approval'
 import { resetFirecrawlKeyCache } from '../services/page-fetch'
 import { platformPo, po, PoError } from '../services/po'
 import { connectPlatformWhop, disconnectPlatformWhop, platformWhop } from '../services/billing-whop'
+import { adminList as subaccountList, approveSubaccount, rejectSubaccount, saveSubaccountSettings, subaccountSettings, suspendSubaccount } from '../services/whop-subaccounts'
 import { decrypt, decryptJson, encrypt, encryptJson } from '../lib/crypto'
 
 const requirePlatformAdmin = createMiddleware<AppEnv>(async (c, next) => {
@@ -667,6 +668,19 @@ export const adminRoutes = new Hono<AppEnv>()
   .delete('/whop', async (c) => {
     await disconnectPlatformWhop()
     return c.json({ ok: true })
+  })
+  /** Level 3: Whop subaccounts of Zuri (requests, approval, fee for new requests). */
+  .get('/whop-subaccounts', async (c) => c.json({ settings: await subaccountSettings(), platform: Boolean(await platformWhop()), items: await subaccountList() }))
+  .put('/whop-subaccounts/settings', v('json', z.object({ enabled: z.boolean(), feePercent: z.number().min(0).max(30), feeFixedCents: z.number().int().min(0).max(1000), minPriceCents: z.number().int().min(100, 'Prix minimum : 1 $ au moins').max(100_000) })), async (c) => {
+    await saveSubaccountSettings(c.req.valid('json'))
+    return c.json({ ok: true })
+  })
+  .post('/whop-subaccounts/:id/approve', v('param', z.object({ id: z.coerce.number().int() })), async (c) => c.json(await approveSubaccount(c.req.valid('param').id, c.get('user').id)))
+  .post('/whop-subaccounts/:id/reject', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ reason: z.string().trim().min(5, 'Explique le motif en quelques mots').max(500) })), async (c) => c.json(await rejectSubaccount(c.req.valid('param').id, c.get('user').id, c.req.valid('json').reason)))
+  .post('/whop-subaccounts/:id/suspend', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ suspended: z.boolean(), reason: z.string().trim().max(500).default('') })), async (c) => {
+    const b = c.req.valid('json')
+    if (b.suspended && b.reason.length < 5) throw badRequest('Explique le motif en quelques mots')
+    return c.json(await suspendSubaccount(c.req.valid('param').id, c.get('user').id, b.reason, b.suspended))
   })
   .post('/po/test', async (c) => {
     const acc = await platformPo()

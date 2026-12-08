@@ -54,6 +54,7 @@ export const router = createBrowserRouter([
               { path: 'stores', lazy: page(() => import('@/pages/admin/Stores')) },
               { path: 'subscriptions', lazy: page(() => import('@/pages/admin/Subscriptions')) },
               { path: 'withdrawals', lazy: page(() => import('@/pages/admin/Withdrawals')) },
+              { path: 'card-accounts', lazy: page(() => import('@/pages/admin/CardAccounts')) },
               { path: 'messages', lazy: page(() => import('@/pages/admin/Messages')) },
               { path: 'reviews', lazy: page(() => import('@/pages/admin/Reviews')) },
               { path: 'announcements', lazy: page(() => import('@/pages/admin/Announcements')) },

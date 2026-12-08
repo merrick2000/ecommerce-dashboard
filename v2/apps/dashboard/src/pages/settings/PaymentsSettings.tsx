@@ -10,6 +10,7 @@ import { api, ApiError, errorMessage } from '@/lib/api'
 import { FIELD_LABEL, PROVIDER_LABEL } from '@/lib/labels'
 import { SaveBar } from '@/components/SaveBar'
 import { ManualPaymentCard, useManualPayment } from './ManualPaymentSettings'
+import { ZuriCardSettings } from './ZuriCardSettings'
 import type { PaymentAccount } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
@@ -568,6 +569,7 @@ function KindTile({ href, icon, title, tone, status }: { href: string; icon: Rea
 
 export function PaymentsSettings() {
   const isOwner = useCan('payments.manage')
+  const storeId = useStoreId()
   const { data, error, isPending, refetch } = usePaymentAccounts(isOwner)
   const manual = useManualPayment()
   const [cards, setCards] = useState<Record<string, CardState>>({})
@@ -649,6 +651,7 @@ export function PaymentsSettings() {
         hint={t('Pour vendre partout dans le monde, diaspora comprise. Le client paie sur la page sécurisée de Stripe, Whop ou PayPal et l’argent arrive directement sur ton compte. Un seul suffit.', 'To sell worldwide, diaspora included. Customers pay on Stripe’s, Whop’s or PayPal’s secure page and the money goes straight to your account. One is enough.')}
       >
         {cardProviders.length > 0 && <RowList>{cardProviders.map(row)}</RowList>}
+        <ZuriCardSettings storeId={storeId} />
         <ComingSoonProviders />
       </PaySection>
 

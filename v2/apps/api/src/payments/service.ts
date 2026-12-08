@@ -59,9 +59,13 @@ const PLAN_FAMILIES: readonly PaymentFamily[] = ['card', 'wallet']
  * includes them (Pro and above): a downgraded store keeps its keys, they simply stop being offered.
  */
 async function payableAccounts(storeId: string): Promise<LoadedAccount[]> {
-  const accounts = await loadAccounts(storeId)
-  if (!accounts.some((a) => PLAN_FAMILIES.includes(a.spec.family))) return accounts
-  return (await planForStore(storeId)).features.cardPayments ? accounts : accounts.filter((a) => !PLAN_FAMILIES.includes(a.spec.family))
+  let accounts = await loadAccounts(storeId)
+  // Card through a Zuri subaccount: digital products only. An active physical product in the store takes it away.
+  if (accounts.some((a) => a.provider === 'whop_platform') && (await (await import('../services/whop-subaccounts')).storeHasPhysical(storeId))) accounts = accounts.filter((a) => a.provider !== 'whop_platform')
+  // The subaccount is approved by Zuri and carries Zuri's fee: it does not depend on the plan's card feature.
+  const planned = (a: LoadedAccount) => PLAN_FAMILIES.includes(a.spec.family) && a.provider !== 'whop_platform'
+  if (!accounts.some(planned)) return accounts
+  return (await planForStore(storeId)).features.cardPayments ? accounts : accounts.filter((a) => !planned(a))
 }
 
 function networksOf(accounts: LoadedAccount[]) {
@@ -198,8 +202,16 @@ export async function initiatePayment(token: string, raw: PayInput): Promise<Pub
     .where(and(eq(paymentTransactions.orderId, order.id), gte(paymentTransactions.createdAt, new Date(Date.now() - 3600_000))))
   if (attempts >= MAX_ATTEMPTS_PER_HOUR) throw new HttpError(429, 'Trop de tentatives de paiement. Réessayez dans une heure.', 'too_many_attempts')
 
-  const picked = candidatesFor(order, product, raw, await payableAccounts(store.id))
+  let picked = candidatesFor(order, product, raw, await payableAccounts(store.id))
   if (!Array.isArray(picked)) return { status: 'redirect', redirectUrl: picked.redirectUrl }
+  // Never a physical product through a Zuri subaccount, whatever the store had when the page was opened.
+  if (picked.some((a) => a.provider === 'whop_platform')) {
+    const [physical] = await db.select({ id: orderItems.id }).from(orderItems).where(and(eq(orderItems.orderId, order.id), eq(orderItems.productType, 'physical'))).limit(1)
+    if (physical) {
+      picked = picked.filter((a) => a.provider !== 'whop_platform')
+      if (!picked.length) throw badRequest('La carte n’est pas disponible pour cette commande', 'method_unavailable')
+    }
+  }
 
   const errors: string[] = []
   for (const account of picked) {

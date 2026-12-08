@@ -7,7 +7,7 @@ import { PawaPay } from './providers/pawapay'
 import { PayDunya } from './providers/paydunya'
 import { Paypal, PAYPAL_CURRENCIES } from './providers/paypal'
 import { Stripe } from './providers/stripe'
-import { Whop, WHOP_CURRENCIES } from './providers/whop'
+import { Whop, WHOP_CURRENCIES, WhopPlatform } from './providers/whop'
 import type { PaymentProviderClient, ProviderMode } from './types'
 
 /**
@@ -41,6 +41,8 @@ export const PROVIDER_SPECS: Record<PaymentProvider, ProviderSpec> = {
   paypal: { family: PROVIDER_FAMILY.paypal, hosted: false, currencies: PAYPAL_CURRENCIES, routed: false, refunds: false },
   // Whop: card payments in the seller's Whop account; FCFA is charged in euros at the fixed parity.
   whop: { family: PROVIDER_FAMILY.whop, hosted: false, currencies: WHOP_CURRENCIES, routed: false, refunds: false },
+  // Whop subaccount opened by Zuri for an approved seller (digital products only, Zuri's fee on each sale).
+  whop_platform: { family: PROVIDER_FAMILY.whop_platform, hosted: false, currencies: WHOP_CURRENCIES, routed: false, refunds: false },
 }
 
 export const specOf = (provider: string): ProviderSpec | null => PROVIDER_SPECS[provider as PaymentProvider] ?? null
@@ -69,6 +71,15 @@ export let makeClient = (provider: PaymentProvider, mode: ProviderMode, c: Recor
       return c.clientId && c.clientSecret ? new Paypal({ clientId: c.clientId, clientSecret: c.clientSecret, webhookId: c.webhookId }, mode) : null
     case 'whop':
       return c.apiKey && c.companyId ? new Whop({ apiKey: c.apiKey, companyId: c.companyId, webhookSecret: c.webhookSecret }, mode) : null
+    case 'whop_platform':
+      return c.accountId
+        ? new WhopPlatform(
+            { accountId: c.accountId, feePercent: Number(c.feePercent ?? 0), feeFixedCents: Number(c.feeFixedCents ?? 0), minPriceCents: Number(c.minPriceCents ?? 0) },
+            mode,
+            async () => (await import('../services/billing-whop')).platformWhop(),
+            async (amount, currency) => (await import('../services/fx')).convert(amount, currency, 'USD'),
+          )
+        : null
     case 'orchestrator':
       return null
   }
