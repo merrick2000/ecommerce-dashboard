@@ -53,6 +53,8 @@ function whopApi(url: URL, init: RequestInit): Response {
     fake.links.push(body)
     return json({ url: `https://whop.com/onboarding/${body.account_id}?use=${body.use_case}`, expires_at: new Date(Date.now() + 600_000).toISOString() })
   }
+  // Real Whop answers 400 "account_id is required" without it (sandbox, 2026-12-08).
+  if (path === '/webhooks' && method === 'GET' && !url.searchParams.get('account_id')) return json({ error: { type: 'bad_request', message: 'account_id is required' } }, 400)
   if (path === '/webhooks' && method === 'GET') return json({ data: [...fake.webhooks].map(([id, w]) => ({ id, url: w.url })) })
   if (path === '/webhooks' && method === 'POST') {
     const id = `hook_${++fake.seq}`
@@ -62,6 +64,8 @@ function whopApi(url: URL, init: RequestInit): Response {
   }
   if (path.startsWith('/webhooks/') && method === 'DELETE') return fake.webhooks.delete(path.split('/').pop()!) ? json({}) : json({ error: { type: 'not_found', message: 'nope' } }, 404)
   if (path === '/checkout_configurations' && method === 'POST') {
+    // Real Whop refuses an inline renewal plan without product details (sandbox, 2026-12-08).
+    if (body.variant?.billing_type === 'renewal' && !body.variant.product?.title) return json({ error: { type: 'bad_request', message: 'Failed to create dynamic plan: In order to create a renewal plan, you must pass in product details.' } }, 400)
     const id = `ch_${++fake.seq}`
     const variantId = `plan_${fake.seq}`
     fake.checkouts.set(id, { id, variantId, body, host: url.hostname })
