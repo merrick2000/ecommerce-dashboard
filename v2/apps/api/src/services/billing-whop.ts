@@ -15,7 +15,7 @@ import { billingPayments, subscriptions, type User } from '../db/schema'
 import { decryptJson, encryptJson, randomToken, safeEqual } from '../lib/crypto'
 import { env } from '../lib/env'
 import { HttpError } from '../lib/errors'
-import { cancelWhopMembership, connectWhop, createWhopCheckout, disconnectWhop, getWhopPayment, isWhopPaid, listWhopPayments, verifyWhopSignature, whopPaidAmount, whopPaymentIdOf, whopVariantOf, WhopApiError, type WhopPayment } from '../payments/providers/whop'
+import { cancelWhopMembership, connectWhop, WHOP_PLATFORM_EVENTS, createWhopCheckout, disconnectWhop, getWhopPayment, isWhopPaid, listWhopPayments, verifyWhopSignature, whopPaidAmount, whopPaymentIdOf, whopVariantOf, WhopApiError, type WhopPayment } from '../payments/providers/whop'
 import type { ProviderMode } from '../payments/types'
 import { activatePaid, billingPromo } from './billing'
 import { getSetting, setSetting } from './platform'
@@ -47,7 +47,7 @@ export async function connectPlatformWhop(input: { mode: ProviderMode; apiKey: s
   const token = prev?.token ?? randomToken(24)
   let r: Awaited<ReturnType<typeof connectWhop>>
   try {
-    r = await connectWhop(input.mode, input, whopBillingWebhookUrl(token), prev && prev.apiKey === input.apiKey && prev.mode === input.mode ? prev.webhookId : null)
+    r = await connectWhop(input.mode, input, whopBillingWebhookUrl(token), prev && prev.apiKey === input.apiKey && prev.mode === input.mode ? prev.webhookId : null, { events: WHOP_PLATFORM_EVENTS, childResourceEvents: true })
   } catch (e) {
     if (e instanceof WhopApiError && e.status === 401) throw new HttpError(422, input.mode === 'live' ? 'Whop refuse cette clé. Une clé de production vient de whop.com, pas de sandbox.whop.com.' : 'Whop refuse cette clé. En mode test, la clé vient de sandbox.whop.com.', 'whop_key_invalid')
     if (e instanceof WhopApiError && (e.status === 403 || e.status === 404)) throw new HttpError(422, 'Whop refuse l’accès : vérifie l’identifiant biz_ et les droits de la clé (paiements, checkout, abonnements et webhooks).', 'whop_key_permissions')
@@ -245,6 +245,8 @@ export async function handleWhopBillingWebhook(token: string, raw: string, heade
   }
   const type = String(payload?.type ?? '')
   try {
+    // Subaccounts of Zuri (level 3): their identity checks and their orders' payments.
+    if (await (await import('./whop-subaccounts')).handleSubaccountEvent(payload)) return 200
     if (type === 'payment.succeeded') {
       const id = whopPaymentIdOf(payload)
       if (id) await applyWhopPayment(await getWhopPayment(cfg.mode, cfg.apiKey, id))

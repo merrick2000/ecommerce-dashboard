@@ -387,6 +387,39 @@ export const checkoutSettings = pgTable('checkout_settings', {
   updatedAt: updatedAt(),
 })
 
+/**
+ * Card payments through a Whop subaccount of Zuri (sellers without their own processor). Never automatic: the seller
+ * applies (digital products only, terms accepted), a super admin approves, then Zuri creates the subaccount.
+ * The fee accepted with the terms stays the seller's fee (feeSnapshot), whatever the current setting.
+ */
+export const whopSubaccounts = pgTable('whop_subaccounts', {
+  id: id(),
+  storeId: ref('store_id')
+    .notNull()
+    .unique()
+    .references(() => stores.id, { onDelete: 'cascade' }),
+  /** pending | approved | rejected | suspended */
+  status: varchar('status', { length: 12 }).notNull().default('pending'),
+  productUrl: varchar('product_url', { length: 500 }).notNull(),
+  socialUrl: varchar('social_url', { length: 500 }).notNull(),
+  note: varchar('note', { length: 1000 }),
+  termsAcceptedAt: ts('terms_accepted_at').notNull(),
+  termsAcceptedIp: varchar('terms_accepted_ip', { length: 64 }),
+  feeSnapshot: jsonb('fee_snapshot').$type<{ percent: number; fixedCents: number; minPriceCents: number }>().notNull(),
+  rejectionReason: varchar('rejection_reason', { length: 500 }),
+  /** Whop subaccount (biz_...) and the mode of Zuri's Whop account it belongs to. */
+  accountId: varchar('account_id', { length: 64 }),
+  mode: varchar('mode', { length: 10 }).$type<'sandbox' | 'live'>(),
+  /** not_started | pending | approved | rejected (Whop identity verification) */
+  kycStatus: varchar('kyc_status', { length: 16 }).notNull().default('not_started'),
+  payoutsActive: boolean('payouts_active').notNull().default(false),
+  kycCheckedAt: ts('kyc_checked_at'),
+  reviewedBy: fk('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: ts('reviewed_at'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
 /** Identifiants des moyens de paiement, PAR boutique, chiffrés. */
 export const paymentAccounts = pgTable(
   'payment_accounts',

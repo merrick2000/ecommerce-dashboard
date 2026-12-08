@@ -17,6 +17,8 @@ import { connectStripe, disconnectStripe, StripeApiError, stripeKeyMode, type St
 import { connectPaypal, disconnectPaypal, PaypalApiError, type PaypalConnection } from '../payments/providers/paypal'
 import { connectWhop, disconnectWhop, WhopApiError, type WhopConnection } from '../payments/providers/whop'
 import { webhookUrl } from '../payments/service'
+import { applyForSubaccount, sellerView, subaccountLink } from '../services/whop-subaccounts'
+import { clientIp, rateLimit } from '../lib/rate-limit'
 
 /** Champs attendus par provider (les noms correspondent aux docs des providers). */
 export const PROVIDER_FIELDS: Record<PaymentProvider, string[]> = {
@@ -33,6 +35,8 @@ export const PROVIDER_FIELDS: Record<PaymentProvider, string[]> = {
   paypal: ['clientId', 'clientSecret'],
   // The webhook (and its secret) is created by Zuri in the seller's Whop account (connectWhop), never typed.
   whop: ['apiKey', 'companyId'],
+  // Set by Zuri on approval (services/whop-subaccounts.ts), never typed by the seller.
+  whop_platform: [],
 }
 
 type Mode = 'sandbox' | 'live'
@@ -180,7 +184,8 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
     const rows = await db.select().from(paymentAccounts).where(eq(paymentAccounts.storeId, c.get('store').id))
     const cardAllowed = (await planForStore(c.get('store').id)).features.cardPayments
     return c.json(
-      PAYMENT_PROVIDERS.map((provider) => {
+      // The Zuri subaccount has its own block (request, approval), never typed keys.
+      PAYMENT_PROVIDERS.filter((p) => p !== 'whop_platform').map((provider) => {
         const row = rows.find((r) => r.provider === provider)
         const creds = decryptJson<Creds>(row?.credentialsEnc, {})
         const describe = (m: 'sandbox' | 'live') => Object.fromEntries(PROVIDER_FIELDS[provider].map((f) => [f, creds[m]?.[f] ? mask(creds[m]![f]!) : null]))
@@ -203,6 +208,7 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
     const storeId = c.get('store').id
     const { provider } = c.req.valid('param')
     const body = c.req.valid('json')
+    if (provider === 'whop_platform') throw new HttpError(403, 'La carte via Zuri s’active par une demande, depuis le bloc dédié.', 'subaccount_managed')
     if (!(await resolveFeatures(c.get('user'))).onlinePayments) throw new HttpError(403, 'Les paiements en ligne ne sont pas encore ouverts sur ton compte. Le paiement à la livraison reste disponible.', 'online_payments_disabled')
     const plan = await planForStore(storeId)
     await assertFeature(plan, 'onlinePayments')
@@ -277,6 +283,20 @@ export const paymentAccountRoutes = new Hono<AppEnv>()
     await logActivity(c, { entityType: 'payment_account', entityLabel: provider, action: 'updated', message: `Moyen de paiement ${provider} ${body.enabled ? 'activé' : 'désactivé'} (${body.mode === 'live' ? 'production' : 'test'})` })
     return c.json({ ok: true })
   })
+  /** Card through a Zuri Whop subaccount (level 3): eligibility, request and its state. */
+  .get('/whop-subaccount', async (c) => c.json(await sellerView(c.get('store').id)))
+  .post(
+    '/whop-subaccount',
+    rateLimit({ key: 'subaccount-apply', limit: 5, windowSec: 3600 }),
+    v('json', z.object({ productUrl: z.string().trim().url('Lien du produit invalide (https://…)').max(500), socialUrl: z.string().trim().url('Lien invalide (https://…)').max(500), note: z.string().trim().max(1000).optional(), termsAccepted: z.literal(true, { message: 'Accepte les conditions d’activation' }) })),
+    async (c) => {
+      if (!(await resolveFeatures(c.get('user'))).onlinePayments) throw new HttpError(403, 'Les paiements en ligne ne sont pas encore ouverts sur ton compte.', 'online_payments_disabled')
+      const r = await applyForSubaccount(c.get('store').id, c.req.valid('json'), clientIp((n) => c.req.header(n)))
+      await logActivity(c, { entityType: 'payment_account', entityLabel: 'whop_platform', action: 'updated', message: 'Demande de paiement par carte via Zuri envoyée' })
+      return c.json(r, 201)
+    },
+  )
+  .post('/whop-subaccount/link', v('json', z.object({ useCase: z.enum(['account_onboarding', 'payouts_portal']) })), async (c) => c.json({ url: await subaccountLink(c.get('store').id, c.req.valid('json').useCase) }))
   /** Payment Orchestrator : test de la clé du mode actif (GET /ping). */
   .post('/orchestrator/test', async (c) => {
     const [row] = await db.select().from(paymentAccounts).where(and(eq(paymentAccounts.storeId, c.get('store').id), eq(paymentAccounts.provider, 'orchestrator'))).limit(1)

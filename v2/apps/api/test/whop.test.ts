@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
-import { billingPayments, orders, paymentAccounts, subscriptions, users } from '../src/db/schema'
+import { billingPayments, orders, paymentAccounts, products, stores, subscriptions, users } from '../src/db/schema'
 import { decryptJson } from '../src/lib/crypto'
-import { verifyWhopSignature, WHOP_EVENTS } from '../src/payments/providers/whop'
+import { verifyWhopSignature, WHOP_EVENTS, WHOP_PLATFORM_EVENTS } from '../src/payments/providers/whop'
 import { cardPrice, platformWhop } from '../src/services/billing-whop'
 import { setSetting } from '../src/services/platform'
 import { Client, runWebhookJobs } from './helpers'
@@ -18,7 +18,9 @@ type Payment = Record<string, any>
 const fake = {
   checkouts: new Map<string, Checkout>(),
   payments: new Map<string, Payment>(),
-  webhooks: new Map<string, { url: string; events: string[]; secret: string; host: string }>(),
+  webhooks: new Map<string, { url: string; events: string[]; secret: string; host: string; child: boolean }>(),
+  accounts: new Map<string, { id: string; body: any; kyc: string }>(),
+  links: [] as any[],
   cancels: [] as { id: string; atPeriodEnd: boolean }[],
   patches: [] as { id: string; body: any }[],
   calls: [] as string[],
@@ -36,11 +38,26 @@ function whopApi(url: URL, init: RequestInit): Response {
   if (headers['Api-Version-Date'] !== '2026-12-08-1') return json({ error: { type: 'bad_request', message: 'version' } }, 400)
   const body = typeof init.body === 'string' && init.body ? JSON.parse(init.body) : null
   if (path.startsWith('/companies/')) return json({ id: path.split('/').pop(), title: 'ZuriSell' })
+  if (path === '/accounts' && method === 'POST') {
+    const found = [...fake.accounts.values()].find((a) => a.body.external_id === body.external_id)
+    if (found) return json({ id: found.id, email: found.body.email })
+    const id = `biz_sub${++fake.seq}`
+    fake.accounts.set(id, { id, body, kyc: 'not_started' })
+    return json({ id, email: body.email, title: body.title, external_id: body.external_id, verification: { individual: null, business: null } }, 201)
+  }
+  if (path.startsWith('/accounts/') && method === 'GET') {
+    const a = fake.accounts.get(path.split('/').pop()!)
+    return a ? json({ id: a.id, verification: { individual: { status: a.kyc }, business: null }, capabilities: { standard_payout: a.kyc === 'approved' ? 'active' : 'inactive' } }) : json({ error: { type: 'not_found', message: 'nope' } }, 404)
+  }
+  if (path === '/account_links' && method === 'POST') {
+    fake.links.push(body)
+    return json({ url: `https://whop.com/onboarding/${body.account_id}?use=${body.use_case}`, expires_at: new Date(Date.now() + 600_000).toISOString() })
+  }
   if (path === '/webhooks' && method === 'GET') return json({ data: [...fake.webhooks].map(([id, w]) => ({ id, url: w.url })) })
   if (path === '/webhooks' && method === 'POST') {
     const id = `hook_${++fake.seq}`
     const secret = `ws_${Buffer.from(`secret-${id}-0123456789`).toString('base64')}`
-    fake.webhooks.set(id, { url: body.url, events: body.events, secret, host: url.hostname })
+    fake.webhooks.set(id, { url: body.url, events: body.events, secret, host: url.hostname, child: Boolean(body.child_resource_events) })
     return json({ id, url: body.url, events: body.events, webhook_secret: secret, enabled: true }, 201)
   }
   if (path.startsWith('/webhooks/') && method === 'DELETE') return fake.webhooks.delete(path.split('/').pop()!) ? json({}) : json({ error: { type: 'not_found', message: 'nope' } }, 404)
@@ -52,7 +69,8 @@ function whopApi(url: URL, init: RequestInit): Response {
   }
   if (path === '/payments' && method === 'GET') {
     const v = url.searchParams.get('variant_id')
-    return json({ data: [...fake.payments.values()].filter((p) => p.line_items[0].variant_id === v).reverse(), page_info: { has_next_page: false } })
+    const acc = url.searchParams.get('account_id')
+    return json({ data: [...fake.payments.values()].filter((p) => p.line_items[0].variant_id === v && (!p.account_id || p.account_id === acc)).reverse(), page_info: { has_next_page: false } })
   }
   if (path.startsWith('/payments/')) {
     const p = fake.payments.get(path.split('/').pop()!)
@@ -140,6 +158,7 @@ afterAll(async () => {
   globalThis.fetch = realFetch
   await setSetting('billing.enabled', null)
   await setSetting('whop.platform', null)
+  await setSetting('whop.subaccounts', null)
 })
 
 describe('Whop signature', () => {
@@ -174,7 +193,7 @@ describe('subscriptions by card (Zuri Whop account)', () => {
     const hook = fake.webhooks.get(cfg.webhookId)!
     expect(hook.host).toBe('sandbox-api.whop.com')
     expect(hook.url.endsWith(`/api/v1/webhooks/whop-billing/${cfg.token}`)).toBe(true)
-    expect(hook.events).toEqual([...WHOP_EVENTS])
+    expect(hook.events).toEqual([...WHOP_PLATFORM_EVENTS])
     const s = await admin.get('/api/admin/settings')
     expect(s.body.whop).toMatchObject({ configured: true, mode: 'sandbox', companyId: 'biz_zuri12345', name: 'ZuriSell' })
     expect(JSON.stringify(s.body)).not.toContain('whop_ok_platform')
@@ -343,5 +362,136 @@ describe('Whop for sellers (their own account)', () => {
     expect(res.status).toBe(200)
     await runWebhookJobs()
     expect((await db.select().from(orders).where(eq(orders.id, order!.id)))[0]!.paymentStatus).toBe('refunded')
+  })
+})
+
+describe('card through a Zuri subaccount (level 3)', () => {
+  const owner2 = new Client()
+  let store2 = ''
+  let digital2 = ''
+  const base = () => `/api/stores/${store2}/payment-accounts`
+  const view = async () => (await owner2.get(`${base()}/whop-subaccount`)).body
+  const apply = (body: Record<string, unknown> = {}) => owner2.post(`${base()}/whop-subaccount`, { productUrl: 'https://zuri.test/p/ebook', socialUrl: 'https://instagram.com/awa', termsAccepted: true, ...body })
+  /** A store older than store kinds can hold both: the kind is switched only to create the physical product. */
+  async function addPhysical(storeId: string, name: string) {
+    await db.update(stores).set({ kind: 'physical' }).where(eq(stores.id, storeId))
+    const r = await owner2.post(`/api/stores/${storeId}/products`, { type: 'physical', name, isActive: true, price: 6560 })
+    await db.update(stores).set({ kind: 'digital' }).where(eq(stores.id, storeId))
+    expect(r.status).toBe(201)
+    return r.body.id as string
+  }
+  const requestId = async () => (await admin.get('/api/admin/whop-subaccounts')).body.items.find((i: any) => i.storeId === store2).id as number
+
+  beforeAll(async () => {
+    await db.insert(users).values({ email: 'whop-digital@test.dev', name: 'Kofi Digital', features: { onlinePayments: true }, passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await owner2.post('/api/auth/login', { email: 'whop-digital@test.dev', password: 'motdepasse-solide' })
+    store2 = (await owner2.post('/api/stores', { name: 'Ebooks Kofi', slug: 'ebooks-kofi', kind: 'digital' })).body.id
+    digital2 = (await owner2.post(`/api/stores/${store2}/products`, { type: 'digital', name: 'Ebook Excel', isActive: true, price: 6560, delivery: { type: 'external_url', url: 'https://x.test/ebook' } })).body.id
+  })
+
+  test('closed by default: hidden from sellers', async () => {
+    expect((await view()).available).toBe(false)
+    expect((await apply()).body.code).toBe('subaccount_unavailable')
+  })
+
+  test('opened by the super admin: Zuri webhook also hears subaccounts; the seller sees the offer and the fee', async () => {
+    expect((await admin.put('/api/admin/whop-subaccounts/settings', { enabled: true, feePercent: 2, feeFixedCents: 20, minPriceCents: 500 })).status).toBe(200)
+    const cfg = (await platformWhop())!
+    expect(fake.webhooks.get(cfg.webhookId)!.child).toBe(true)
+    expect(fake.webhooks.get(cfg.webhookId)!.events).toContain('account.updated')
+    const v = await view()
+    expect(v).toMatchObject({ available: true, eligible: true, request: null, fee: { percent: 2, fixedCents: 20, minPriceCents: 500 } })
+  })
+
+  test('terms must be accepted; the request keeps date, IP and fee; a second request waits', async () => {
+    expect((await apply({ termsAccepted: false })).status).toBe(422)
+    const r = await apply()
+    expect(r.status).toBe(201)
+    expect(r.body.request).toMatchObject({ status: 'pending', fee: { percent: 2, fixedCents: 20, minPriceCents: 500 } })
+    expect((await apply()).body.code).toBe('subaccount_exists')
+    const item = (await admin.get('/api/admin/whop-subaccounts')).body.items.find((i: any) => i.storeId === store2)
+    expect(item).toMatchObject({ status: 'pending', productUrl: 'https://zuri.test/p/ebook', termsAcceptedIp: '10.0.0.1', owner: { email: 'whop-digital@test.dev' }, products: { digital: 1, physical: 0 } })
+  })
+
+  test('rejected with a reason, then applied again', async () => {
+    expect((await admin.post(`/api/admin/whop-subaccounts/${await requestId()}/reject`, { reason: 'Lien du produit introuvable' })).status).toBe(200)
+    expect((await view()).request).toMatchObject({ status: 'rejected', rejectionReason: 'Lien du produit introuvable' })
+    expect((await apply({ productUrl: 'https://zuri.test/p/ebook-2' })).status).toBe(201)
+  })
+
+  test('approved: Zuri creates the subaccount and the card is offered; sellers never type its keys', async () => {
+    const r = await admin.post(`/api/admin/whop-subaccounts/${await requestId()}/approve`)
+    expect(r.status).toBe(200)
+    const acc = [...fake.accounts.values()].find((a) => a.body.external_id === store2)!
+    expect(acc.body).toMatchObject({ email: 'whop-digital@test.dev', title: 'Ebooks Kofi' })
+    expect(r.body).toMatchObject({ status: 'approved', accountId: acc.id, mode: 'sandbox' })
+    expect((await view()).request).toMatchObject({ status: 'approved', kycStatus: 'not_started' })
+    const listed = (await owner2.get(base())).body.map((a: any) => a.provider)
+    expect(listed).not.toContain('whop_platform')
+    expect((await owner2.put(`${base()}/whop_platform`, { enabled: true, mode: 'sandbox' })).body.code).toBe('subaccount_managed')
+    expect((await visitor.get('/api/v1/stores/ebooks-kofi/payment-options')).body.card).toMatchObject({ provider: 'whop_platform', test: true })
+  })
+
+  test('paid on the subaccount with Zuri fee; the payment heard on Zuri webhook marks the order paid', async () => {
+    const created = await visitor.post('/api/v1/orders', { storeSlug: 'ebooks-kofi', productId: digital2, customerName: 'Ama', customerPhone: '+33612345679', customerEmail: 'ama@test.dev' })
+    const token = created.body.order.token as string
+    const r = await visitor.post(`/api/v1/orders/${token}/pay`, { method: 'card', provider: 'whop_platform' })
+    expect(r.status).toBe(200)
+    const c = lastCheckout()
+    const child = [...fake.accounts.values()].find((a) => a.body.external_id === store2)!.id
+    expect(c.body.account_id).toBe(child)
+    expect(c.body.variant).toMatchObject({ currency: 'eur', initial_price: 10 })
+    // 2 % of 10 € plus 0.20 $ in euros.
+    expect(c.body.variant.application_fee_amount).toBeGreaterThan(0.3)
+    expect(c.body.variant.application_fee_amount).toBeLessThan(0.45)
+    const p = pay(c, { account_id: child })
+    expect((await billingHook({ type: 'payment.succeeded', account_id: child, data: p })).status).toBe(200)
+    const [order] = await db.select().from(orders).where(eq(orders.accessToken, token))
+    expect(order!.paymentStatus).toBe('paid')
+    expect(order!.paymentProvider).toBe('whop_platform')
+  })
+
+  test('identity check on Whop: link opened by the seller, status updated by the account webhook', async () => {
+    const r = await owner2.post(`${base()}/whop-subaccount/link`, { useCase: 'account_onboarding' })
+    const child = [...fake.accounts.values()].find((a) => a.body.external_id === store2)!
+    expect(r.body.url).toBe(`https://whop.com/onboarding/${child.id}?use=account_onboarding`)
+    expect(fake.links.at(-1)).toMatchObject({ account_id: child.id, use_case: 'account_onboarding' })
+    expect(fake.links.at(-1).return_url).toContain(`/stores/${store2}/settings?tab=payments`)
+    child.kyc = 'approved'
+    expect((await billingHook({ type: 'account.updated', data: { id: child.id } })).status).toBe(200)
+    expect((await view()).request).toMatchObject({ kycStatus: 'approved', payoutsActive: true })
+  })
+
+  test('a physical product goes online: the card through Zuri stops, and a physical order is never charged on it', async () => {
+    const physical = await addPhysical(store2, 'Livre papier')
+    expect((await view()).blockedByPhysical).toBe(true)
+    expect((await visitor.get('/api/v1/stores/ebooks-kofi/payment-options')).body.card).toBeNull()
+    const created = await visitor.post('/api/v1/orders', { storeSlug: 'ebooks-kofi', productId: physical, customerName: 'Ama', customerPhone: '+33612345679', customerEmail: 'ama@test.dev', address: 'Rue 12', city: 'Lomé' })
+    if (created.status === 201) {
+      const r = await visitor.post(`/api/v1/orders/${created.body.order.token}/pay`, { method: 'card', provider: 'whop_platform' })
+      // A physical order is either cash on delivery or refused for this provider: never charged on the subaccount.
+      expect(['method_unavailable', 'cod_order']).toContain(r.body.code)
+    }
+    await db.update(products).set({ isActive: false }).where(eq(products.id, physical))
+    expect((await view()).blockedByPhysical).toBe(false)
+  })
+
+  test('suspended by the super admin: no more card; reactivated', async () => {
+    const id = await requestId()
+    expect((await admin.post(`/api/admin/whop-subaccounts/${id}/suspend`, { suspended: true, reason: 'Produit interdit' })).status).toBe(200)
+    expect((await visitor.get('/api/v1/stores/ebooks-kofi/payment-options')).body.card).toBeNull()
+    expect((await view()).request).toMatchObject({ status: 'suspended', rejectionReason: 'Produit interdit' })
+    expect((await admin.post(`/api/admin/whop-subaccounts/${id}/suspend`, { suspended: false })).status).toBe(200)
+    expect((await visitor.get('/api/v1/stores/ebooks-kofi/payment-options')).body.card).toMatchObject({ provider: 'whop_platform' })
+  })
+
+  test('a store with physical products cannot apply', async () => {
+    const s3 = (await owner2.post('/api/stores', { name: 'Mixte', slug: 'mixte-kofi', kind: 'digital' })).body.id
+    await owner2.post(`/api/stores/${s3}/products`, { type: 'digital', name: 'Guide', isActive: true, price: 6560, delivery: { type: 'external_url', url: 'https://x.test/g' } })
+    await addPhysical(s3, 'Tasse')
+    const v = (await owner2.get(`/api/stores/${s3}/payment-accounts/whop-subaccount`)).body
+    expect(v.eligible).toBe(false)
+    const r = await owner2.post(`/api/stores/${s3}/payment-accounts/whop-subaccount`, { productUrl: 'https://zuri.test/p/g', socialUrl: 'https://instagram.com/awa', termsAccepted: true })
+    expect(r.body.code).toBe('physical_products')
   })
 })

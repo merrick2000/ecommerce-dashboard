@@ -301,7 +301,7 @@ export default function PaymentStep(p: PaymentStepProps) {
             </>
           ) : active === 'card' ? (
             <>
-              <p class="muted">{card!.provider === 'whop' ? p.t.cardHintWhop : p.t.cardHint}</p>
+              <p class="muted">{card!.provider.startsWith('whop') ? p.t.cardHintWhop : p.t.cardHint}</p>
               {cardNote && <p class="notice">{cardNote}</p>}
               {card!.test && <p class="notice">{p.t.cardTest}</p>}
             </>

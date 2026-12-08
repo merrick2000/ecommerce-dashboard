@@ -56,7 +56,7 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = lmap({
 })
 
 /** How an order is paid, as the seller reads it: an online order paid by card says so (the method is set at ordering). */
-export const paymentMethodLabel = (o: { paymentMethod: PaymentMethod; paymentProvider?: string | null }) => (o.paymentMethod === 'mobile_money' && (o.paymentProvider === 'stripe' || o.paymentProvider === 'whop') ? t('Carte bancaire', 'Bank card') : o.paymentMethod === 'mobile_money' && o.paymentProvider === 'paypal' ? 'PayPal' : PAYMENT_METHOD_LABEL[o.paymentMethod])
+export const paymentMethodLabel = (o: { paymentMethod: PaymentMethod; paymentProvider?: string | null }) => (o.paymentMethod === 'mobile_money' && (o.paymentProvider === 'stripe' || o.paymentProvider === 'whop' || o.paymentProvider === 'whop_platform') ? t('Carte bancaire', 'Bank card') : o.paymentMethod === 'mobile_money' && o.paymentProvider === 'paypal' ? 'PayPal' : PAYMENT_METHOD_LABEL[o.paymentMethod])
 
 export const PROVIDER_LABEL: Record<PaymentProvider, string> = {
   orchestrator: 'Payment Orchestrator',
@@ -69,6 +69,7 @@ export const PROVIDER_LABEL: Record<PaymentProvider, string> = {
   stripe: 'Stripe',
   paypal: 'PayPal',
   whop: 'Whop',
+  whop_platform: 'Carte via Zuri (Whop)',
 }
 
 export const FIELD_LABEL: Record<string, string> = lmap({

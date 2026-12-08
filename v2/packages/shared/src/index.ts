@@ -274,7 +274,7 @@ export const PAYMENT_METHODS = ['mobile_money', 'cod', 'external', 'manual'] as 
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS)
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>
 
-export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou', 'stripe', 'paypal', 'whop'] as const
+export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou', 'stripe', 'paypal', 'whop', 'whop_platform'] as const
 export const paymentProviderSchema = z.enum(PAYMENT_PROVIDERS)
 export type PaymentProvider = z.infer<typeof paymentProviderSchema>
 
@@ -295,6 +295,8 @@ export const PROVIDER_FAMILY: Record<PaymentProvider, PaymentFamily> = {
   stripe: 'card',
   paypal: 'wallet',
   whop: 'card',
+  /** Card through a Whop subaccount of Zuri (approved sellers, digital products only, platform fee). */
+  whop_platform: 'card',
 }
 
 export const TEMPLATES = ['classic', 'dark_premium', 'minimalist_card'] as const
@@ -567,7 +569,7 @@ export function manualMethodsFor(methods: ManualPaymentMethod[], country: string
   return [...methods.filter((m) => c && m.countries.includes(c)), ...methods.filter((m) => !m.countries.length)]
 }
 
-export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'stripe', 'paypal', 'whop'] as const
+export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'stripe', 'paypal', 'whop', 'whop_platform'] as const
 
 /**
  * Payment Orchestrator (payment.zurisell.store) : réglages d'affichage du paiement, par boutique.

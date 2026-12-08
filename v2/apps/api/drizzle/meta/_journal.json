@@ -309,6 +309,13 @@
       "when": 1796720561726,
       "tag": "0043_billing_card",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796724051550,
+      "tag": "0044_whop_subaccounts",
+      "breakpoints": true
     }
   ]
 }
