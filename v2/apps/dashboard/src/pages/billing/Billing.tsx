@@ -400,7 +400,7 @@ function Faq({ card }: { card: boolean }) {
   )
 }
 
-function Checkout({ info, plan, months, cur, onClose }: { info: BillingInfo; plan: PlanDef; months: BillingMonths; cur: BillingCurrency; onClose: () => void }) {
+function Checkout({ info, plan, months, cur, onCur, onClose }: { info: BillingInfo; plan: PlanDef; months: BillingMonths; cur: BillingCurrency; onCur: (c: BillingCurrency) => void; onClose: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [country, setCountry] = useState(info.networks[0]?.country ?? '')
@@ -516,7 +516,11 @@ function Checkout({ info, plan, months, cur, onClose }: { info: BillingInfo; pla
       )}
       {!pending && card ? (
         <div className="space-y-3 text-sm">
-          <Segmented label={t('Devise', 'Currency')} value={cardCur} onChange={(v) => setCardCur(v as 'usd' | 'eur')} options={[{ value: 'usd', label: '$ USD' }, { value: 'eur', label: '€ EUR' }]} />
+          <Segmented label={t('Devise', 'Currency')} value={cardCur} onChange={(v) => {
+            // Kept on the page too, so prices behind and the next checkout use the same currency.
+            setCardCur(v as 'usd' | 'eur')
+            onCur(v as BillingCurrency)
+          }} options={[{ value: 'usd', label: '$ USD' }, { value: 'eur', label: '€ EUR' }]} />
           <p>{months === 1 ? t(`${money(cardPrice, cardCur)} prélevés aujourd’hui, puis automatiquement chaque mois. Tu arrêtes le renouvellement quand tu veux depuis cette page, ta formule reste active jusqu’à la fin du mois payé.`, `${money(cardPrice, cardCur)} charged today, then automatically every month. Stop the renewal anytime from this page; your plan stays active until the end of the paid month.`) : t(`${money(cardPrice, cardCur)} payés une seule fois pour ${periodLabel(months)}. Rien n’est prélevé ensuite.`, `${money(cardPrice, cardCur)} paid once for ${periodLabel(months, true)}. Nothing is charged afterwards.`)}</p>
           <p className="text-[12px] text-muted">{t('Visa, Mastercard, Apple Pay ou Google Pay, sur la page sécurisée de Whop. Tu reviens ici une fois le paiement fait.', 'Visa, Mastercard, Apple Pay or Google Pay, on Whop’s secure page. You come back here once paid.')}</p>
           {info.card?.test && <p className="rounded-lg bg-amber-50 p-2 text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('Mode test : aucun argent réel n’est débité (carte 4242 4242 4242 4242).', 'Test mode: no real money is charged (card 4242 4242 4242 4242).')}</p>}
@@ -703,7 +707,7 @@ export default function Billing() {
         )}
       </main>
       {custom && <CustomDialog phone={me?.phone} onClose={() => setCustom(false)} />}
-      {picked && data && <Checkout info={data} plan={picked} months={months} cur={cur} onClose={() => setPicked(null)} />}
+      {picked && data && <Checkout info={data} plan={picked} months={months} cur={cur} onCur={pickCur} onClose={() => setPicked(null)} />}
     </div>
   )
 }
