@@ -117,7 +117,8 @@ export async function createWhopCheckout(
       account_id: creds.companyId,
       title: input.title.slice(0, 80),
       currency: input.currency.toLowerCase(),
-      initial_price: price,
+      // For a renewal plan Whop charges initial_price on top of the first renewal_price: it must stay 0 there.
+      initial_price: input.renewal ? 0 : price,
       // Whop refuses an inline renewal plan without product details (checked in the sandbox): one product per title.
       ...(input.renewal
         ? { billing_type: 'renewal', renewal_price: price, billing_period: 30, product: { title: input.title.slice(0, 80), external_identifier: `zuri-${input.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}` } }
