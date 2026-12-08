@@ -36,7 +36,9 @@ type Item = {
   createdAt: string
   reviewedAt: string | null
 }
-type Data = { settings: Fee & { enabled: boolean }; platform: boolean; items: Item[] }
+/** Admin settings as stored by the API (the seller-facing fee uses the shorter Fee shape). */
+type Settings = { enabled: boolean; feePercent: number; feeFixedCents: number; minPriceCents: number }
+type Data = { settings: Settings; platform: boolean; items: Item[] }
 
 const STATUS: Record<Item['status'], { label: () => string; tone: 'amber' | 'green' | 'red' | 'neutral' }> = {
   pending: { label: () => t('À examiner', 'To review'), tone: 'amber' },
@@ -168,8 +170,8 @@ export default function AdminCardAccounts() {
 function FeeSettings({ settings, onSaved }: { settings: Data['settings']; onSaved: () => void }) {
   const toast = useToast()
   const [enabled, setEnabled] = useState(settings.enabled)
-  const [percent, setPercent] = useState(String(settings.percent))
-  const [fixed, setFixed] = useState((settings.fixedCents / 100).toFixed(2))
+  const [percent, setPercent] = useState(String(settings.feePercent))
+  const [fixed, setFixed] = useState((settings.feeFixedCents / 100).toFixed(2))
   const [min, setMin] = useState((settings.minPriceCents / 100).toFixed(2))
   const save = useMutation({ mutationFn: (body: unknown) => api.put('/admin/whop-subaccounts/settings', body) })
   const submit = (en = enabled) =>
@@ -178,7 +180,7 @@ function FeeSettings({ settings, onSaved }: { settings: Data['settings']; onSave
       { onSuccess: onSaved, onError: (e) => toast.error(e) },
     )
   return (
-    <Card collapsible title={t('Offre et commission', 'Offer and fee')} summary={enabled ? t(`Ouverte · ${settings.percent} % + ${(settings.fixedCents / 100).toFixed(2)} $`, `Open · ${settings.percent}% + ${(settings.fixedCents / 100).toFixed(2)} $`) : t('Fermée', 'Closed')} description={t('La commission s’applique aux nouvelles demandes. Chaque vendeur garde celle qu’il a acceptée.', 'The fee applies to new requests. Each seller keeps the one they accepted.')}>
+    <Card collapsible title={t('Offre et commission', 'Offer and fee')} summary={enabled ? t(`Ouverte · ${settings.feePercent} % + ${(settings.feeFixedCents / 100).toFixed(2)} $`, `Open · ${settings.feePercent}% + ${(settings.feeFixedCents / 100).toFixed(2)} $`) : t('Fermée', 'Closed')} description={t('La commission s’applique aux nouvelles demandes. Chaque vendeur garde celle qu’il a acceptée.', 'The fee applies to new requests. Each seller keeps the one they accepted.')}>
       <div className="space-y-3">
         <Switch label={enabled ? t('Ouverte : les vendeurs éligibles peuvent faire une demande', 'Open: eligible sellers can apply') : t('Fermée : le bloc est caché aux vendeurs', 'Closed: the block is hidden from sellers')} checked={enabled} onChange={(v) => (setEnabled(v), submit(v))} />
         <form
