@@ -71,7 +71,15 @@ export interface PublicFunnel {
 
 export type PaymentGateway = { kind: 'orchestrator'; widgetMode: 'auto' | 'modal' | 'redirect'; locale: 'fr' | 'en' | null; widgetUrl: string; test: boolean } | { kind: 'direct' }
 
+/** Store-wide currency menu (site header). One currency only: no menu. */
+export interface CurrencyMenu {
+  list: string[]
+  current: string
+  auto: string
+}
+
 export interface CheckoutData {
+  currencyMenu?: CurrencyMenu
   store: PublicStore
   /** Store site (beta) published with the menu on product pages: logo, theme, menus (no sections). */
   site?: (Pick<StoreSite, 'logo' | 'logoHeight' | 'theme' | 'nav' | 'system' | 'pages' | 'homePageId'> & { header?: StoreSite['header'] }) | null
@@ -142,6 +150,7 @@ export interface ProductPage {
 }
 
 export interface CatalogData {
+  currencyMenu?: CurrencyMenu
   store: PublicStore
   primaryColor: string
   cartEnabled?: boolean
