@@ -512,6 +512,8 @@ export const adminRoutes = new Hono<AppEnv>()
     const at = c.req.valid('json').at
     return c.json(await (await import('../services/site-beta-campaign')).scheduleSiteBetaCampaign(at ? new Date(at) : null))
   })
+  .post('/campaigns/site-beta/repair', async (c) => c.json(await (await import('../services/site-beta-campaign')).repairSiteBetaFromResend()))
+  .post('/campaigns/site-beta/resume', async (c) => c.json(await (await import('../services/site-beta-campaign')).resumeSiteBetaCampaign()))
   .post('/campaigns/site-beta/close', async (c) => {
     await (await import('../services/site-beta-campaign')).closeSiteBetaNow()
     return c.json({ ok: true })

@@ -2,7 +2,7 @@
  * Store site beta: the email (and push) a seller receives when the platform admin opens the beta on their account.
  * Sent once per account, ever: the claim lives in onboarding_emails (kind site_beta).
  */
-import { sql as dsql } from 'drizzle-orm'
+import { and, eq, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { onboardingEmails } from '../db/schema'
 import { env } from '../lib/env'
@@ -165,7 +165,13 @@ export async function notifySiteBetaOpened(userId: number): Promise<boolean> {
   const { sendPushToUser } = await import('./notifications')
   const ctx = await contextFor(r)
   const mail = siteBetaEmail(ctx)
-  await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, replyTo: SITE_BETA_CONTACT }).catch((e) => console.error('[site-beta] email', (e as Error)?.message))
+  try {
+    await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, replyTo: SITE_BETA_CONTACT })
+  } catch (e) {
+    // Quota or mail service down: forget the claim so opening the beta again (or a later retry) sends it.
+    console.error('[site-beta] email', (e as Error)?.message)
+    await db.delete(onboardingEmails).where(and(eq(onboardingEmails.userId, userId), eq(onboardingEmails.kind, KIND)))
+  }
   const en = ctx.lang === 'en'
   await sendPushToUser(userId, {
     title: en ? 'Your store website is open' : 'Le site de votre boutique est ouvert',

@@ -4,7 +4,7 @@
  * Joining opens the beta on the account right away and sends the how-to email (site-beta-notice).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { eq, sql as dsql } from 'drizzle-orm'
+import { and, eq, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { onboardingEmails, users } from '../db/schema'
 import { env } from '../lib/env'
@@ -24,7 +24,7 @@ const PAPER = '#fffcf7'
 const LOGO = 'https://zurisell.store/brand/zuri-icone-192.png'
 const SANS = '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif'
 
-type Camp = { at: string; runAt: string; closesAt: string; done?: boolean; sentAt?: string } | null
+type Camp = { at: string; runAt: string; closesAt: string; done?: boolean; sentAt?: string; paused?: string | null; pausedAt?: string } | null
 export type BetaState = 'none' | 'scheduled' | 'open' | 'closed'
 
 const appUrl = () => env.APP_URL.replace(/\/$/, '')
@@ -316,6 +316,60 @@ export async function cancelSiteBetaCampaign() {
   await setSetting(SETTING, null)
 }
 
+/** Sends to the accounts not reached yet (after a pause on the mail quota), while sign-ups are open. */
+export async function resumeSiteBetaCampaign() {
+  const { setSetting } = await import('./platform')
+  const { enqueue } = await import('../jobs/queue')
+  const current = await getCamp()
+  if (!current) throw new HttpError(404, 'Aucune campagne', 'not_found')
+  if ((await betaWindow()).state !== 'open') throw new HttpError(409, 'Les inscriptions ne sont pas ouvertes : rien à reprendre.', 'not_open')
+  await setSetting(SETTING, { ...current, done: false, paused: null })
+  await enqueue('campaign.siteBeta', { at: current.at }, { singletonKey: `campaign-site-beta-${current.at}-${Date.now()}`, expireInSeconds: 3 * 3600 })
+  return { ok: true }
+}
+
+/**
+ * Repair after a quota pause: accounts marked as sent whose email Resend never accepted go back to « to receive ».
+ * The list of emails really sent comes from Resend (subject of this campaign, since it went out).
+ */
+export async function repairSiteBetaFromResend(): Promise<{ checked: number; delivered: number; requeued: number }> {
+  const camp = await getCamp()
+  if (!camp) throw new HttpError(404, 'Aucune campagne', 'not_found')
+  if (!env.RESEND_API_KEY) throw new HttpError(400, 'Resend n’est pas configuré sur ce serveur.', 'no_resend')
+  const subjects = new Set(['fr', 'en'].flatMap((l) => {
+    const s = siteBetaCampaignEmail({ lang: l as 'fr' | 'en', name: 'x', closesAt: camp.closesAt, joinUrl: '', pageUrl: '', assets: '', unsubscribe: '' }).subject
+    return [s, `[DEV] ${s}`]
+  }))
+  const since = new Date(camp.runAt).getTime() - 60_000
+  const delivered = new Set<string>()
+  let after: string | undefined
+  let checked = 0
+  for (let page = 0; page < 200; page++) {
+    const url = `https://api.resend.com/emails?limit=100${after ? `&after=${after}` : ''}`
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${env.RESEND_API_KEY}` }, signal: AbortSignal.timeout(15_000) })
+    if (!res.ok) throw new HttpError(502, `Resend ne donne pas la liste des emails (${res.status}). Vérifie dans le tableau de bord Resend.`, 'resend_list')
+    const body = (await res.json()) as { has_more?: boolean; data?: { id: string; to: string[] | string; subject: string; created_at: string; last_event?: string }[] }
+    const rows = body.data ?? []
+    let older = false
+    for (const e of rows) {
+      checked++
+      if (new Date(e.created_at).getTime() < since) {
+        older = true
+        continue
+      }
+      if (!subjects.has(e.subject) || e.last_event === 'failed') continue
+      for (const to of Array.isArray(e.to) ? e.to : [e.to]) delivered.add(to.toLowerCase())
+    }
+    if (!body.has_more || older || !rows.length) break
+    after = rows[rows.length - 1]!.id
+  }
+  // Accounts claimed for this campaign whose address is not in Resend's list did not get it.
+  const claimed = await db.execute<{ id: number; email: string }>(dsql`select u.id::int as id, lower(u.email) as email from onboarding_emails e join users u on u.id = e.user_id where e.kind = ${SENT}`)
+  const missing = claimed.filter((c) => !delivered.has(c.email)).map((c) => c.id)
+  if (missing.length) await db.execute(dsql`delete from onboarding_emails where kind = ${SENT} and user_id in (${dsql.join(missing.map((id) => dsql`${id}`), dsql`, `)})`)
+  return { checked, delivered: claimed.length - missing.length, requeued: missing.length }
+}
+
 /** Closes sign-ups now (before the 24 hours are over). */
 export async function closeSiteBetaNow() {
   const { setSetting } = await import('./platform')
@@ -332,6 +386,7 @@ export async function runSiteBetaCampaign(at: string): Promise<{ sent: number; s
   const camp = await getCamp()
   if (!camp || camp.at !== at) return { sent: 0, skipped: 'programmation annulée ou remplacée' }
   let sent = 0
+  let paused: string | null = null
   for (const r of await recipients({ pending: true })) {
     if ((await getSetting<Camp>(SETTING, null))?.at !== at) break
     if (Date.now() >= new Date(camp.closesAt).getTime()) break
@@ -339,7 +394,15 @@ export async function runSiteBetaCampaign(at: string): Promise<{ sent: number; s
     if (!claimed.length) continue
     const ctx = await contextFor(r, camp.closesAt)
     const mail = siteBetaCampaignEmail(ctx)
-    await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, replyTo: SITE_BETA_CONTACT }).catch(() => undefined)
+    try {
+      await sendEmail(r.email, mail.subject, mail.html, { ...ZURI_FROM, replyTo: SITE_BETA_CONTACT })
+    } catch (e) {
+      // Sending quota reached or mail service down: this seller has not received it. Give the claim back and
+      // pause, so the admin resumes later without anyone being skipped.
+      await db.delete(onboardingEmails).where(and(eq(onboardingEmails.userId, r.id), eq(onboardingEmails.kind, SENT)))
+      paused = (e as { code?: string })?.code ?? 'mail_error'
+      break
+    }
     const en = ctx.lang === 'en'
     await sendPushToUser(r.id, {
       title: en ? 'Store website beta: 24h to join' : 'Bêta du site de boutique : 24 h pour s’inscrire',
@@ -354,6 +417,9 @@ export async function runSiteBetaCampaign(at: string): Promise<{ sent: number; s
   }
   // Re-read: the admin may have closed sign-ups early while emails were going out.
   const latest = await getCamp()
-  if (latest?.at === at) await setSetting(SETTING, { ...latest, done: true, sentAt: new Date().toISOString() })
-  return { sent }
+  if (latest?.at === at) {
+    if (paused) await setSetting(SETTING, { ...latest, done: false, paused, pausedAt: new Date().toISOString() })
+    else await setSetting(SETTING, { ...latest, done: true, paused: null, sentAt: new Date().toISOString() })
+  }
+  return paused ? { sent, skipped: `en pause (${paused})` } : { sent }
 }
