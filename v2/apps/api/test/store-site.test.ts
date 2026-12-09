@@ -191,3 +191,16 @@ describe('store site (beta): home page in sections', () => {
     expect((await home()).body.site.site.home.sections).toHaveLength(5)
   })
 })
+
+describe('store site (beta): header bar settings', () => {
+  test('defaults for old sites, valid settings saved, bad colours refused', async () => {
+    const { storeSiteSchema } = await import('@zuri/shared')
+    const old = storeSiteSchema.parse({ home: { sections: [] } })
+    expect(old.header).toMatchObject({ sticky: 'always', layout: 'classic', colors: 'light', transparent: false, shrink: true })
+    expect(old.header.announcement.text).toBe('')
+    const ok = storeSiteSchema.safeParse({ header: { sticky: 'reveal', layout: 'center', colors: 'custom', background: '#112233', foreground: '#ffffff', announcement: { text: 'Livraison offerte', link: { kind: 'shop', ref: '' } } } })
+    expect(ok.success).toBe(true)
+    expect(storeSiteSchema.safeParse({ header: { colors: 'custom', background: 'red' } }).success).toBe(false)
+    expect(storeSiteSchema.safeParse({ header: { sticky: 'floating' } }).success).toBe(false)
+  })
+})

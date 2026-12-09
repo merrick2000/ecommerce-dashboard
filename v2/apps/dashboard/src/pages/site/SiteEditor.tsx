@@ -5,8 +5,9 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Navigate } from 'react-router'
 import { ExternalLink, Eye, FileText, House, LayoutGrid, Mail, Monitor, Plus, ShoppingBag, ShoppingCart, Smartphone, Trash2 } from 'lucide-react'
-import { categorySlug, SITE_FONT_FAMILY, SITE_FONTS, type SiteFont, type SiteLinkTarget, type SiteNavItem, type SitePage, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
+import { categorySlug, defaultSiteHeader, SITE_FONT_FAMILY, SITE_FONTS, type SiteFont, type SiteHeader, type SiteLinkTarget, type SiteNavItem, type SitePage, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
 import { Badge, Button, Card, cx, ErrorState, Input, PageHeader, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
 import { ConfirmDialog, Dialog } from '@/components/Dialog'
 import { Select } from '@/components/Select'
@@ -17,7 +18,7 @@ import { useProducts } from '@/hooks/resources'
 import { api } from '@/lib/api'
 import { dateTime } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { storefrontUrl } from '@/lib/storefront'
+import { platformStoreUrl, storefrontUrl } from '@/lib/storefront'
 import { ImageUpload } from '@/pages/products/editor/fields'
 import { Group, makeSection, Mover, move, newId, SECTION_INFO, SectionList, SiteLinksContext, type ListProps, type SiteData } from './sections'
 
@@ -125,13 +126,15 @@ export default function SiteEditor() {
     ]
   }, [site, categories])
 
+  // No beta access (yet): the presentation page explains it and holds the sign-up button when it is open.
+  if (q.isError && (q.error as { code?: string }).code === 'site_beta_closed') return <Navigate to={`/stores/${storeId}/beta`} replace />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   if (!site || !q.data || !store) return <Skeleton className="h-96" />
 
   const data = q.data
   const unpublished = saving === 'idle' && JSON.stringify(data.draft) !== JSON.stringify(data.published)
   const path = pagePath(site, tab === 'pages' ? current : 'home', categories[0] ?? null)
-  const previewUrl = `${storefrontUrl(store.slug)}${path === '/' ? '/' : path}?site_preview=${encodeURIComponent(data.preview.token)}&v=${reload}`
+  const previewUrl = `${platformStoreUrl(store.slug)}${path === '/' ? '/' : path}?site_preview=${encodeURIComponent(data.preview.token)}&v=${reload}`
   const status = saving === 'pending' || saving === 'saving' ? t('Enregistrement…', 'Saving…') : saving === 'error' ? t('Non enregistré', 'Not saved') : t('Brouillon enregistré', 'Draft saved')
   const preview = <iframe key={`${device}-${path}`} title={t('Aperçu du site', 'Site preview')} src={previewUrl} className={cx('h-full w-full rounded-xl border border-line bg-white', device === 'mobile' && 'mx-auto block max-w-[390px]')} />
 
@@ -517,7 +520,9 @@ function MenuPanel({ site, setSite, productList, categories }: { site: StoreSite
   const newLeaf = (): Leaf => ({ id: newId(), label: '', target: { kind: 'home', ref: '' } })
   return (
     <div className="space-y-4">
-      <Card title={t('Menu du haut', 'Top menu')} description={t('Les liens en haut de chaque page. Glissez pour changer l’ordre. Un texte vide reprend le nom de la page.', 'Links at the top of every page. Drag to reorder. An empty text uses the page name.')}>
+      <HeaderCard site={site} setSite={setSite} />
+      <AnnouncementCard site={site} setSite={setSite} productList={productList} categories={categories} />
+      <Card collapsible id="site-menu-links" title={t('Liens du menu', 'Menu links')} summary={t(`${header.length} lien${header.length > 1 ? 's' : ''}`, `${header.length} link${header.length > 1 ? 's' : ''}`)} description={t('Les liens en haut de chaque page. Glissez pour changer l’ordre. Un texte vide reprend le nom de la page.', 'Links at the top of every page. Drag to reorder. An empty text uses the page name.')}>
         <ul ref={sort.listRef} className={cx('space-y-2', sort.dragging && 'select-none')}>
           {header.map((n, i) => (
             <li key={n.id} {...sort.itemProps(i)} className={cx('space-y-3 rounded-xl border border-line bg-surface p-3', sort.dragIndex === i && draggingClass)}>
@@ -563,7 +568,7 @@ function MenuPanel({ site, setSite, productList, categories }: { site: StoreSite
         </Button>
       </Card>
 
-      <Card title={t('Pied de page', 'Footer')} description={t('Jusqu’à 3 colonnes de liens et un court texte de présentation, en bas de chaque page.', 'Up to 3 link columns and a short about text, at the bottom of every page.')}>
+      <Card collapsible id="site-menu-footer" title={t('Pied de page', 'Footer')} summary={footer.columns.length ? t(`${footer.columns.length} colonne${footer.columns.length > 1 ? 's' : ''} de liens`, `${footer.columns.length} link column${footer.columns.length > 1 ? 's' : ''}`) : t('Aucune colonne de liens', 'No link column')} description={t('Jusqu’à 3 colonnes de liens et un court texte de présentation, en bas de chaque page.', 'Up to 3 link columns and a short about text, at the bottom of every page.')}>
         <div className="space-y-3">
           <Textarea label={t('Texte de présentation', 'About text')} optional value={footer.text} onChange={(e) => setFooter({ ...footer, text: e.target.value })} maxLength={500} rows={3} />
           {footer.columns.map((col, ci) => (
@@ -604,6 +609,200 @@ function MenuPanel({ site, setSite, productList, categories }: { site: StoreSite
         </div>
       </Card>
     </div>
+  )
+}
+
+/** A choice shown as a card: small drawing, title and one line of explanation. */
+function ChoiceCards<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; title: string; text: string; art?: ReactNode }[] }) {
+  return (
+    <div className="space-y-2" role="radiogroup" aria-label={label}>
+      <p className="text-[13px] font-medium">{label}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {options.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)} className={cx('flex flex-col justify-start rounded-xl border p-3 text-left transition', value === o.value ? 'border-accent bg-accent/5 ring-1 ring-accent' : 'border-line hover:border-fg/30')}>
+            {o.art && <span className="mb-2 block text-muted">{o.art}</span>}
+            <span className="block text-[13.5px] font-semibold">{o.title}</span>
+            <span className="mt-0.5 block text-[12px] leading-snug text-muted">{o.text}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Tiny drawing of a header layout: logo block, menu lines, icons. */
+function LayoutArt({ kind }: { kind: SiteHeader['layout'] }) {
+  const logo = 'fill-current opacity-70'
+  const line = 'fill-current opacity-35'
+  return (
+    <svg viewBox="0 0 120 40" className="h-9 w-full rounded-md border border-line bg-page" aria-hidden="true">
+      {kind === 'classic' && (
+        <>
+          <rect x="8" y="15" width="18" height="10" rx="2" className={logo} />
+          <rect x="40" y="18" width="12" height="4" rx="2" className={line} />
+          <rect x="55" y="18" width="12" height="4" rx="2" className={line} />
+          <rect x="70" y="18" width="12" height="4" rx="2" className={line} />
+          <circle cx="108" cy="20" r="4" className={line} />
+        </>
+      )}
+      {kind === 'left' && (
+        <>
+          <rect x="8" y="15" width="18" height="10" rx="2" className={logo} />
+          <rect x="32" y="18" width="12" height="4" rx="2" className={line} />
+          <rect x="47" y="18" width="12" height="4" rx="2" className={line} />
+          <rect x="62" y="18" width="12" height="4" rx="2" className={line} />
+          <circle cx="108" cy="20" r="4" className={line} />
+        </>
+      )}
+      {kind === 'center' && (
+        <>
+          <rect x="51" y="6" width="18" height="10" rx="2" className={logo} />
+          <circle cx="108" cy="11" r="4" className={line} />
+          <rect x="35" y="26" width="14" height="4" rx="2" className={line} />
+          <rect x="53" y="26" width="14" height="4" rx="2" className={line} />
+          <rect x="71" y="26" width="14" height="4" rx="2" className={line} />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function ColorPick({ label, value, fallback, onChange }: { label: string; value: string | null; fallback: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-[13px]">
+      <input type="color" aria-label={label} value={value ?? fallback} onChange={(e) => onChange(e.target.value)} className="h-9 w-11 cursor-pointer rounded-lg border border-line-strong bg-surface p-1" />
+      <span>{label}</span>
+    </label>
+  )
+}
+
+const STICKY_LABEL: Record<SiteHeader['sticky'], () => string> = {
+  always: () => t('Toujours visible', 'Always visible'),
+  reveal: () => t('Réapparaît en remontant', 'Comes back when scrolling up'),
+  none: () => t('Défile avec la page', 'Scrolls with the page'),
+}
+const COLORS_LABEL: Record<SiteHeader['colors'], () => string> = {
+  light: () => t('Clair', 'Light'),
+  dark: () => t('Sombre', 'Dark'),
+  brand: () => t('Couleur de la boutique', 'Store color'),
+  custom: () => t('Sur mesure', 'Custom'),
+}
+
+/** The header bar: how it behaves on scroll, its layout and colours. */
+function HeaderCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite) => void }) {
+  const hd = { ...defaultSiteHeader(), ...site.header }
+  const set = (patch: Partial<SiteHeader>) => setSite({ ...site, header: { ...hd, ...patch } })
+  const hasHero = (() => {
+    const first = site.home.sections.find((x) => x.visible)
+    return Boolean(first && (first.type === 'slideshow' || first.type === 'video'))
+  })()
+  return (
+    <Card
+      collapsible
+      id="site-menu-bar"
+      title={t('Barre du menu', 'Menu bar')}
+      summary={`${STICKY_LABEL[hd.sticky]()} · ${COLORS_LABEL[hd.colors]()}`}
+      description={t('Comment la barre du haut se comporte quand on fait défiler la page, sa disposition et ses couleurs.', 'How the top bar behaves when the page scrolls, its layout and its colors.')}
+    >
+      <div className="space-y-5">
+        <ChoiceCards
+          label={t('Au défilement', 'On scroll')}
+          value={hd.sticky}
+          onChange={(sticky) => set({ sticky })}
+          options={[
+            { value: 'always', title: STICKY_LABEL.always(), text: t('La barre reste collée en haut de l’écran.', 'The bar stays stuck at the top of the screen.') },
+            { value: 'reveal', title: STICKY_LABEL.reveal(), text: t('Se cache quand on descend, revient dès qu’on remonte. Plus de place pour vos produits.', 'Hides when going down, comes back as soon as you scroll up. More room for your products.') },
+            { value: 'none', title: STICKY_LABEL.none(), text: t('La barre reste en haut de la page et disparaît en descendant.', 'The bar stays at the top of the page and goes away when scrolling down.') },
+          ]}
+        />
+        <Switch
+          label={t('Barre plus fine en défilant', 'Slimmer bar when scrolling')}
+          description={t('La barre et le logo rétrécissent un peu, avec une légère ombre.', 'The bar and logo get a little smaller, with a soft shadow.')}
+          checked={hd.shrink}
+          onChange={(shrink) => set({ shrink })}
+        />
+        <ChoiceCards
+          label={t('Disposition', 'Layout')}
+          value={hd.layout}
+          onChange={(layout) => set({ layout })}
+          options={[
+            { value: 'classic', title: t('Classique', 'Classic'), text: t('Logo à gauche, menu au centre.', 'Logo on the left, menu in the middle.'), art: <LayoutArt kind="classic" /> },
+            { value: 'left', title: t('Tout à gauche', 'All left'), text: t('Le menu suit le logo.', 'The menu follows the logo.'), art: <LayoutArt kind="left" /> },
+            { value: 'center', title: t('Logo centré', 'Centered logo'), text: t('Logo au milieu, menu en dessous.', 'Logo in the middle, menu below.'), art: <LayoutArt kind="center" /> },
+          ]}
+        />
+        <div className="space-y-2">
+          <Select
+            label={t('Couleurs de la barre', 'Bar colors')}
+            value={hd.colors}
+            onChange={(e) => set({ colors: e.target.value as SiteHeader['colors'] })}
+            options={(['light', 'dark', 'brand', 'custom'] as const).map((c) => ({ value: c, label: COLORS_LABEL[c]() }))}
+          />
+          {hd.colors === 'custom' && (
+            <div className="flex flex-wrap gap-4">
+              <ColorPick label={t('Fond', 'Background')} value={hd.background} fallback="#ffffff" onChange={(background) => set({ background })} />
+              <ColorPick label={t('Texte et icônes', 'Text and icons')} value={hd.foreground} fallback="#111111" onChange={(foreground) => set({ foreground })} />
+            </div>
+          )}
+        </div>
+        <Switch
+          label={t('Transparente sur le diaporama d’accueil', 'See-through over the home slideshow')}
+          description={
+            hasHero
+              ? t('Quand l’accueil commence par un diaporama ou une vidéo, la barre se pose dessus en texte blanc, puis reprend ses couleurs dès qu’on descend.', 'When the home page starts with a slideshow or a video, the bar sits on it in white text, then gets its colors back as soon as you scroll.')
+              : t('Ajoutez d’abord un diaporama ou une vidéo tout en haut de l’accueil.', 'First add a slideshow or a video at the very top of the home page.')
+          }
+          checked={hd.transparent}
+          onChange={(transparent) => set({ transparent })}
+        />
+      </div>
+    </Card>
+  )
+}
+
+/** Thin bar above the header: free delivery, a promotion, a new collection. */
+function AnnouncementCard({ site, setSite, productList, categories }: { site: StoreSite; setSite: (s: StoreSite) => void; productList: ListProps['productList']; categories: string[] }) {
+  const hd = { ...defaultSiteHeader(), ...site.header }
+  const ann = hd.announcement
+  const set = (patch: Partial<SiteHeader['announcement']>) => setSite({ ...site, header: { ...hd, announcement: { ...ann, ...patch } } })
+  const preview = ann.colors === 'brand' ? { background: 'var(--color-accent, #f59e0b)', color: '#111' } : ann.colors === 'custom' ? { background: ann.background ?? '#111111', color: ann.foreground ?? '#ffffff' } : { background: '#141416', color: '#fff' }
+  return (
+    <Card
+      collapsible
+      defaultOpen={false}
+      id="site-menu-announcement"
+      title={t('Bandeau d’annonce', 'Announcement bar')}
+      summary={ann.text ? ann.text : t('Désactivé', 'Off')}
+      description={t('Une ligne tout en haut du site : livraison offerte, promotion, nouvelle collection… Laissez vide pour ne rien afficher.', 'One line at the very top of the site: free delivery, a promotion, a new collection… Leave empty to show nothing.')}
+    >
+      <div className="space-y-3">
+        <Input label={t('Message', 'Message')} optional value={ann.text} onChange={(e) => set({ text: e.target.value })} maxLength={160} placeholder={t('Livraison offerte à Dakar dès 20 000 FCFA', 'Free delivery from $50')} />
+        <Switch label={t('Le bandeau mène vers une page', 'The bar leads to a page')} checked={Boolean(ann.link)} onChange={(on) => set({ link: on ? { kind: 'shop', ref: '' } : null })} />
+        {ann.link && <TargetPicker value={ann.link} onChange={(link) => set({ link })} site={site} productList={productList} categories={categories} />}
+        <Segmented
+          showLabel
+          label={t('Couleurs', 'Colors')}
+          value={ann.colors}
+          onChange={(colors) => set({ colors })}
+          options={[
+            { value: 'dark', label: t('Sombre', 'Dark') },
+            { value: 'brand', label: t('Boutique', 'Store') },
+            { value: 'custom', label: t('Sur mesure', 'Custom') },
+          ]}
+        />
+        {ann.colors === 'custom' && (
+          <div className="flex flex-wrap gap-4">
+            <ColorPick label={t('Fond', 'Background')} value={ann.background} fallback="#111111" onChange={(background) => set({ background })} />
+            <ColorPick label={t('Texte', 'Text')} value={ann.foreground} fallback="#ffffff" onChange={(foreground) => set({ foreground })} />
+          </div>
+        )}
+        {ann.text && (
+          <div className="truncate rounded-lg px-3 py-2 text-center text-[13px] font-semibold" style={preview}>
+            {ann.text}
+          </div>
+        )}
+      </div>
+    </Card>
   )
 }
 

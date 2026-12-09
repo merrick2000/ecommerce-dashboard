@@ -74,7 +74,7 @@ export type PaymentGateway = { kind: 'orchestrator'; widgetMode: 'auto' | 'modal
 export interface CheckoutData {
   store: PublicStore
   /** Store site (beta) published with the menu on product pages: logo, theme, menus (no sections). */
-  site?: Pick<StoreSite, 'logo' | 'logoHeight' | 'theme' | 'nav' | 'system' | 'pages' | 'homePageId'> | null
+  site?: (Pick<StoreSite, 'logo' | 'logoHeight' | 'theme' | 'nav' | 'system' | 'pages' | 'homePageId'> & { header?: StoreSite['header'] }) | null
   /** Aperçu depuis le tableau de bord : aucune commande, aucun suivi. */
   preview?: boolean
   product: {
