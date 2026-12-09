@@ -15,6 +15,7 @@ import { sendPushToUser, telegramEnabled } from './notifications'
 import { sendEmail, sendTelegramTo, ZURI_FROM } from './notify'
 import { langOf } from './onboarding'
 import { getSetting } from './platform'
+import { billingRef } from '../lib/billing-ref'
 
 type Paid = typeof billingPayments.$inferSelect
 
@@ -53,7 +54,7 @@ export async function onSubscriptionPaid(bp: Paid, start: Date, end: Date) {
     start: day(start, en),
     end: day(end, en),
     startsLater: start.getTime() > Date.now() + 60_000,
-    ref: `ZURI-${bp.id}`,
+    ref: billingRef(bp.id),
     method,
     link: `${app}/billing`,
   })
