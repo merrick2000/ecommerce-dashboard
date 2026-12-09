@@ -9,9 +9,9 @@ import { money, roundMoney } from '../lib/format'
 import type { CartStrings } from '../lib/i18n'
 
 /** shopUrl: the store's product list. Given on product pages (link back); absent on the list itself (just closes). */
-export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted, shopUrl }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings; currency?: string | null; shopUrl?: string }) {
+export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted, shopUrl, inline = false }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings; currency?: string | null; shopUrl?: string; /** Full cart page (store site): always open, in the page, no floating button. */ inline?: boolean }) {
   const [count, setCount] = useState(0)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(inline)
   const [bump, setBump] = useState(0)
   const [lines, setLines] = useState<CartLine[] | null>(null)
 
@@ -41,7 +41,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
     return () => document.removeEventListener('keydown', esc)
   }, [open])
 
-  if (!count && !open) return null
+  if (!inline && !count && !open) return null
   const ok = (lines ?? []).filter((l) => l.available)
   const currency = ok[0]?.currency ?? 'XOF'
   const total = roundMoney(ok.reduce((s, l) => s + (l.total ?? 0), 0), currency)
@@ -49,25 +49,9 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
   const first = ok[0]
   const checkoutUrl = first ? `${productBase}${first.productId}?panier=1#commander` : null
 
-  return (
+  const body = (
     <>
-      <button type="button" key={bump} class={`cart-pill${bump ? ' bump' : ''}`} onClick={() => setOpen(true)} aria-label={`${t.open} (${count})`}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="8" cy="21" r="1" />
-          <circle cx="19" cy="21" r="1" />
-          <path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 6H5.1" />
-        </svg>
-        <span class="cart-count">{count}</span>
-      </button>
-      {open && (
-        <div class="cart-back" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div class="cart-drawer" role="dialog" aria-modal="true" aria-label={t.title}>
-            <header class="cart-head">
-              <h2>{t.title}</h2>
-              <button type="button" class="cart-x" onClick={() => setOpen(false)} aria-label={t.close}>
-                ×
-              </button>
-            </header>
+
             {lines == null ? (
               <p class="muted cart-pad">…</p>
             ) : !lines.length ? (
@@ -126,6 +110,30 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
                 )}
               </footer>
             )}
+    </>
+  )
+  if (inline) return <div class="cart-page" aria-label={t.title}>{body}</div>
+
+  return (
+    <>
+      <button type="button" key={bump} class={`cart-pill${bump ? ' bump' : ''}`} onClick={() => setOpen(true)} aria-label={`${t.open} (${count})`}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="21" r="1" />
+          <circle cx="19" cy="21" r="1" />
+          <path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 6H5.1" />
+        </svg>
+        <span class="cart-count">{count}</span>
+      </button>
+      {open && (
+        <div class="cart-back" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <div class="cart-drawer" role="dialog" aria-modal="true" aria-label={t.title}>
+            <header class="cart-head">
+              <h2>{t.title}</h2>
+              <button type="button" class="cart-x" onClick={() => setOpen(false)} aria-label={t.close}>
+                ×
+              </button>
+            </header>
+            {body}
           </div>
         </div>
       )}

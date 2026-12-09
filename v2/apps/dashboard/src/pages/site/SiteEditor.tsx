@@ -1,12 +1,13 @@
 /**
- * Store site editor (beta): the home page as a list of sections, the logo, a live preview of the draft,
- * and publishing. The draft is saved automatically; customers only see what is published.
+ * Store site editor (beta): pages (home, shop, contact, cart, categories, the seller's pages) made of sections,
+ * menus, logo, a live preview of the draft, and publishing. The draft is saved automatically; customers only
+ * see what is published.
  */
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, BadgeCheck, BookOpen, ChevronDown, CircleHelp, Copy, ExternalLink, Eye, EyeOff, GalleryHorizontal, LayoutGrid, Monitor, Package, Plus, Smartphone, Star, Trash2, Type, Video, type LucideIcon } from 'lucide-react'
-import { SITE_FEATURE_ICONS, siteSectionSchema, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
-import { Badge, Button, Card, Checkbox, cx, ErrorState, Input, PageHeader, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
+import { ExternalLink, Eye, FileText, House, LayoutGrid, Mail, Monitor, Plus, ShoppingBag, ShoppingCart, Smartphone, Trash2 } from 'lucide-react'
+import { categorySlug, type SiteLinkTarget, type SiteNavItem, type SitePage, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
+import { Badge, Button, Card, cx, ErrorState, Input, PageHeader, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
 import { ConfirmDialog, Dialog } from '@/components/Dialog'
 import { Select } from '@/components/Select'
 import { DragHandle, draggingClass, useSortable } from '@/components/Sortable'
@@ -18,82 +19,31 @@ import { dateTime } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { storefrontUrl } from '@/lib/storefront'
 import { ImageUpload } from '@/pages/products/editor/fields'
+import { Group, makeSection, Mover, move, newId, SECTION_INFO, SectionList, SiteLinksContext, type ListProps, type SiteData } from './sections'
 
-const RichText = lazy(() => import('@/pages/products/editor/RichText'))
+type PageKey = 'home' | 'shop' | 'contact' | 'cart' | 'collections' | `page:${string}`
+type Tab = 'pages' | 'menu' | 'identity'
 
-type SiteData = { draft: StoreSite; published: StoreSite | null; publishedAt: string | null; updatedAt: string | null; preview: { token: string; expiresAt: string } }
+/** Address part typed by the seller, cleaned as they type: lowercase, dashes, no accents. */
+const slugify = (v: string) =>
+  v
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-/, '')
+    .slice(0, 60)
 
-const SECTION_INFO: Record<SiteSectionType, { icon: LucideIcon; label: () => string; description: () => string }> = {
-  slideshow: { icon: GalleryHorizontal, label: () => t('Diaporama', 'Slideshow'), description: () => t('De grands visuels qui défilent, avec un titre et un bouton.', 'Large pictures that slide, with a title and a button.') },
-  video: { icon: Video, label: () => t('Vidéo', 'Video'), description: () => t('Une vidéo YouTube, Vimeo ou un fichier, chargée seulement au clic.', 'A YouTube, Vimeo or file video, loaded only on click.') },
-  products: { icon: Package, label: () => t('Produits', 'Products'), description: () => t('Tout le catalogue, une catégorie ou une sélection, en grille ou en carrousel.', 'The whole catalog, a category or a selection, as a grid or a carousel.') },
-  categories: { icon: LayoutGrid, label: () => t('Catégories', 'Categories'), description: () => t('Des tuiles avec image qui mènent à chaque catégorie.', 'Picture tiles leading to each category.') },
-  imageText: { icon: BookOpen, label: () => t('Univers de marque', 'Brand story'), description: () => t('Un texte mis en forme à côté d’une image : votre histoire, votre concept.', 'Formatted text next to a picture: your story, your concept.') },
-  richText: { icon: Type, label: () => t('Texte libre', 'Free text'), description: () => t('Du texte, des liens et des boutons (WhatsApp, téléchargement…).', 'Text, links and buttons (WhatsApp, download…).') },
-  testimonials: { icon: Star, label: () => t('Avis clients', 'Customer reviews'), description: () => t('Les avis 4 et 5 étoiles déjà saisis sur vos produits.', 'The 4 and 5 star reviews already on your products.') },
-  faq: { icon: CircleHelp, label: () => t('Questions fréquentes', 'FAQ'), description: () => t('Questions et réponses qui s’ouvrent au clic.', 'Questions and answers that open on click.') },
-  features: { icon: BadgeCheck, label: () => t('Atouts', 'Highlights'), description: () => t('3 ou 4 points forts avec une icône : livraison, paiement sécurisé…', '3 or 4 strengths with an icon: delivery, secure payment…') },
-}
+const SYSTEM_LABEL = { shop: () => t('Boutique', 'Shop'), contact: () => t('Contact', 'Contact'), cart: () => t('Panier', 'Cart') }
 
-const ICON_LABEL: Record<(typeof SITE_FEATURE_ICONS)[number], () => string> = {
-  truck: () => t('Livraison', 'Delivery'),
-  shield: () => t('Sécurité', 'Security'),
-  refresh: () => t('Retour, échange', 'Returns'),
-  chat: () => t('Discussion', 'Chat'),
-  star: () => t('Étoile', 'Star'),
-  gift: () => t('Cadeau', 'Gift'),
-  clock: () => t('Horloge', 'Clock'),
-  leaf: () => t('Naturel', 'Natural'),
-  heart: () => t('Cœur', 'Heart'),
-  phone: () => t('Téléphone', 'Phone'),
-}
-
-const newId = () => Math.random().toString(36).slice(2, 10)
-
-/** A new section with sensible content, so the preview shows something right away. */
-function makeSection(type: SiteSectionType): SiteSection {
-  const base = { id: newId(), type }
-  switch (type) {
-    case 'slideshow':
-      return siteSectionSchema.parse({ ...base, slides: [{}] })
-    case 'faq':
-      return siteSectionSchema.parse({ ...base, title: t('Questions fréquentes', 'Frequently asked questions'), items: [{ q: '', a: '' }] })
-    case 'features':
-      return siteSectionSchema.parse({
-        ...base,
-        items: [
-          { icon: 'truck', title: t('Livraison rapide', 'Fast delivery'), text: '' },
-          { icon: 'shield', title: t('Paiement sécurisé', 'Secure payment'), text: '' },
-          { icon: 'chat', title: t('Service client à l’écoute', 'Helpful customer service'), text: '' },
-        ],
-      })
-    case 'imageText':
-      return siteSectionSchema.parse({ ...base, title: t('Notre histoire', 'Our story') })
-    case 'testimonials':
-      return siteSectionSchema.parse({ ...base, title: t('Ils nous font confiance', 'What our customers say') })
-    default:
-      return siteSectionSchema.parse(base)
-  }
-}
-
-/** One line under the section name, so the list reads without opening anything. */
-function summaryOf(s: SiteSection): string {
-  switch (s.type) {
-    case 'slideshow':
-      return t(`${s.slides.filter((x) => x.image).length} visuel(s)`, `${s.slides.filter((x) => x.image).length} picture(s)`)
-    case 'video':
-      return s.url ? s.title || s.url : t('Aucune vidéo', 'No video')
-    case 'products':
-      return s.title || (s.source === 'all' ? t('Tous les produits', 'All products') : s.source === 'category' ? s.category || t('Choisir une catégorie', 'Pick a category') : t(`${s.productIds.length} produit(s) choisi(s)`, `${s.productIds.length} product(s) picked`))
-    case 'categories':
-      return s.items.length ? t(`${s.items.length} catégorie(s)`, `${s.items.length} category(ies)`) : t('Toutes les catégories', 'All categories')
-    case 'faq':
-      return t(`${s.items.filter((i) => i.q).length} question(s)`, `${s.items.filter((i) => i.q).length} question(s)`)
-    case 'features':
-      return s.items.map((i) => i.title).filter(Boolean).join(', ') || t('Aucun atout', 'No highlight')
-    default:
-      return s.title || ''
-  }
+/** Store path of a page of the site (for the preview and the address shown to the seller). */
+function pagePath(site: StoreSite, key: PageKey, firstCategory: string | null): string {
+  if (key === 'home') return '/'
+  if (key === 'shop' || key === 'contact' || key === 'cart') return `/${site.system[key].slug}`
+  if (key === 'collections') return firstCategory ? `/${site.system.collections.slug}/${categorySlug(firstCategory)}` : `/${site.system.shop.slug}`
+  const page = site.pages.find((p) => `page:${p.id}` === key)
+  return page ? `/pages/${page.slug}` : '/'
 }
 
 export default function SiteEditor() {
@@ -104,8 +54,8 @@ export default function SiteEditor() {
   const key = ['store', storeId, 'site']
   const q = useQuery({ queryKey: key, queryFn: () => api.get<SiteData>(`/stores/${storeId}/site`), retry: false })
   const [site, setSite] = useState<StoreSite | null>(null)
-  const [open, setOpen] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [tab, setTab] = useState<Tab>('pages')
+  const [current, setCurrent] = useState<PageKey>('home')
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [mobilePreview, setMobilePreview] = useState(false)
   const [confirm, setConfirm] = useState<'discard' | 'unpublish' | null>(null)
@@ -154,7 +104,7 @@ export default function SiteEditor() {
         setReload((n) => n + 1)
       }
       setConfirm(null)
-      toast.success(what === 'publish' ? t('Publié : vos clients voient la nouvelle page d’accueil (une minute environ).', 'Published: your customers see the new home page (about a minute).') : what === 'unpublish' ? t('Votre boutique a retrouvé sa page d’accueil classique.', 'Your store is back to its classic home page.') : t('Modifications annulées', 'Changes discarded'))
+      toast.success(what === 'publish' ? t('Publié : vos clients voient le nouveau site (une minute environ).', 'Published: your customers see the new site (about a minute).') : what === 'unpublish' ? t('Votre boutique a retrouvé sa page d’accueil classique.', 'Your store is back to its classic home page.') : t('Modifications annulées', 'Changes discarded'))
     },
     onError: (e) => toast.error(e),
   })
@@ -162,121 +112,170 @@ export default function SiteEditor() {
   const products = useProducts()
   const productList = useMemo(() => (products.data ?? []).filter((p) => p.isActive), [products.data])
   const categories = useMemo(() => [...new Set(productList.map((p) => p.category).filter((c): c is string => !!c))].sort(), [productList])
+  // Pages offered in the link fields of the sections.
+  const links = useMemo(() => {
+    if (!site) return []
+    return [
+      { value: '/', label: t('Accueil', 'Home') },
+      { value: `/${site.system.shop.slug}`, label: site.system.shop.title || SYSTEM_LABEL.shop() },
+      { value: `/${site.system.contact.slug}`, label: site.system.contact.title || SYSTEM_LABEL.contact() },
+      { value: `/${site.system.cart.slug}`, label: site.system.cart.title || SYSTEM_LABEL.cart() },
+      ...site.pages.map((p) => ({ value: `/pages/${p.slug}`, label: p.title })),
+      ...categories.map((c) => ({ value: `/${site.system.collections.slug}/${categorySlug(c)}`, label: t(`Catégorie : ${c}`, `Category: ${c}`) })),
+    ]
+  }, [site, categories])
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   if (!site || !q.data || !store) return <Skeleton className="h-96" />
 
   const data = q.data
-  const sections = site.home.sections
-  const setSections = (next: SiteSection[]) => setSite({ ...site, home: { sections: next } })
-  const update = (id: string, patch: Partial<SiteSection>) => setSections(sections.map((s) => (s.id === id ? ({ ...s, ...patch } as SiteSection) : s)))
   const unpublished = saving === 'idle' && JSON.stringify(data.draft) !== JSON.stringify(data.published)
-  const previewUrl = `${storefrontUrl(store.slug)}/?site_preview=${encodeURIComponent(data.preview.token)}&v=${reload}`
+  const path = pagePath(site, tab === 'pages' ? current : 'home', categories[0] ?? null)
+  const previewUrl = `${storefrontUrl(store.slug)}${path === '/' ? '/' : path}?site_preview=${encodeURIComponent(data.preview.token)}&v=${reload}`
   const status = saving === 'pending' || saving === 'saving' ? t('Enregistrement…', 'Saving…') : saving === 'error' ? t('Non enregistré', 'Not saved') : t('Brouillon enregistré', 'Draft saved')
-
-  const preview = (
-    <iframe key={device} title={t('Aperçu de la page d’accueil', 'Home page preview')} src={previewUrl} className={cx('h-full w-full rounded-xl border border-line bg-white', device === 'mobile' && 'mx-auto max-w-[390px]')} />
-  )
+  const preview = <iframe key={`${device}-${path}`} title={t('Aperçu du site', 'Site preview')} src={previewUrl} className={cx('h-full w-full rounded-xl border border-line bg-white', device === 'mobile' && 'mx-auto block max-w-[390px]')} />
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {t('Site de la boutique', 'Store site')} <Badge tone="amber">{t('Bêta', 'Beta')}</Badge>
-          </span>
-        }
-        description={t('Composez votre page d’accueil avec des sections. Vos changements sont enregistrés en brouillon : vos clients ne les voient qu’une fois publiés.', 'Build your home page from sections. Changes are saved as a draft: customers only see them once published.')}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] text-muted" aria-live="polite">
-              {status}
+    <SiteLinksContext value={links}>
+      <div className="space-y-5">
+        <PageHeader
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {t('Site de la boutique', 'Store site')} <Badge tone="amber">{t('Bêta', 'Beta')}</Badge>
             </span>
-            <a className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline" href={storefrontUrl(store.slug)} target="_blank" rel="noopener noreferrer">
-              {t('Voir la boutique', 'View store')} <ExternalLink className="size-3.5" />
-            </a>
-            <Button variant="primary" onClick={() => action.mutate('publish')} disabled={!unpublished && !!data.published} loading={action.isPending && action.variables === 'publish'}>
-              {data.published ? (unpublished ? t('Publier les changements', 'Publish changes') : t('À jour', 'Up to date')) : t('Publier', 'Publish')}
-            </Button>
+          }
+          description={t('Composez vos pages avec des sections et réglez votre menu. Vos changements sont enregistrés en brouillon : vos clients ne les voient qu’une fois publiés.', 'Build your pages from sections and set your menu. Changes are saved as a draft: customers only see them once published.')}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[13px] text-muted" aria-live="polite">
+                {status}
+              </span>
+              <a className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline" href={storefrontUrl(store.slug)} target="_blank" rel="noopener noreferrer">
+                {t('Voir la boutique', 'View store')} <ExternalLink className="size-3.5" />
+              </a>
+              <Button variant="primary" onClick={() => action.mutate('publish')} disabled={!unpublished && !!data.published} loading={action.isPending && action.variables === 'publish'}>
+                {data.published ? (unpublished ? t('Publier les changements', 'Publish changes') : t('À jour', 'Up to date')) : t('Publier', 'Publish')}
+              </Button>
+            </div>
+          }
+        />
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+          {data.published ? <span>{t(`En ligne depuis le ${dateTime(data.publishedAt!)}`, `Live since ${dateTime(data.publishedAt!)}`)}</span> : <span>{t('Pas encore publié : vos clients voient la page d’accueil classique.', 'Not published yet: customers see the classic home page.')}</span>}
+          {unpublished && data.published && (
+            <button type="button" className="font-medium text-fg underline-offset-2 hover:underline" onClick={() => setConfirm('discard')}>
+              {t('Annuler les changements non publiés', 'Discard unpublished changes')}
+            </button>
+          )}
+          {data.published && (
+            <button type="button" className="font-medium text-fg underline-offset-2 hover:underline" onClick={() => setConfirm('unpublish')}>
+              {t('Revenir à la page classique', 'Back to the classic page')}
+            </button>
+          )}
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-4">
+            <Segmented
+              label={t('Partie du site', 'Site part')}
+              className="w-full"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'pages', label: t('Pages', 'Pages') },
+                { value: 'menu', label: t('Menu', 'Menu') },
+                { value: 'identity', label: t('Logo', 'Logo') },
+              ]}
+            />
+            {tab === 'pages' && <PagesPanel site={site} setSite={setSite} current={current} setCurrent={setCurrent} productList={productList} categories={categories} storeHost={storefrontUrl(store.slug).replace(/^https?:\/\//, '')} />}
+            {tab === 'menu' && <MenuPanel site={site} setSite={setSite} productList={productList} categories={categories} />}
+            {tab === 'identity' && (
+              <Card title={t('Logo', 'Logo')} description={t('Affiché en haut de chaque page. Sans logo, le nom de la boutique apparaît en texte.', 'Shown at the top of every page. Without a logo, the store name appears as text.')}>
+                <div className="space-y-3">
+                  <ImageUpload value={site.logo} onChange={(v) => setSite({ ...site, logo: v })} preset="thumbnail" label={t('Logo (PNG transparent ou WebP)', 'Logo (transparent PNG or WebP)')} />
+                  {site.logo && (
+                    <Segmented
+                      showLabel
+                      label={t('Taille', 'Size')}
+                      value={String(site.logoHeight)}
+                      onChange={(v) => setSite({ ...site, logoHeight: Number(v) })}
+                      options={[
+                        { value: '32', label: t('Petit', 'Small') },
+                        { value: '40', label: t('Moyen', 'Medium') },
+                        { value: '56', label: t('Grand', 'Large') },
+                      ]}
+                    />
+                  )}
+                </div>
+              </Card>
+            )}
           </div>
-        }
-      />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
-        {data.published ? (
-          <span>{t(`En ligne depuis le ${dateTime(data.publishedAt!)}`, `Live since ${dateTime(data.publishedAt!)}`)}</span>
-        ) : (
-          <span>{t('Pas encore publié : vos clients voient la page d’accueil classique.', 'Not published yet: customers see the classic home page.')}</span>
-        )}
-        {unpublished && data.published && (
-          <button type="button" className="font-medium text-fg underline-offset-2 hover:underline" onClick={() => setConfirm('discard')}>
-            {t('Annuler les changements non publiés', 'Discard unpublished changes')}
-          </button>
-        )}
-        {data.published && (
-          <button type="button" className="font-medium text-fg underline-offset-2 hover:underline" onClick={() => setConfirm('unpublish')}>
-            {t('Revenir à la page classique', 'Back to the classic page')}
-          </button>
-        )}
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <Card collapsible defaultOpen={false} title={t('Logo', 'Logo')} summary={site.logo ? t('Logo ajouté', 'Logo added') : t('Nom de la boutique en texte', 'Store name as text')} description={t('Affiché en haut de chaque page. Sans logo, le nom de la boutique apparaît en texte.', 'Shown at the top of every page. Without a logo, the store name appears as text.')}>
-            <div className="space-y-3">
-              <ImageUpload value={site.logo} onChange={(v) => setSite({ ...site, logo: v })} preset="thumbnail" label={t('Logo (PNG transparent ou WebP)', 'Logo (transparent PNG or WebP)')} />
-              {site.logo && (
+          <div className="hidden min-w-0 lg:block">
+            <div className="sticky top-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-[13px] font-medium">
+                  {t('Aperçu du brouillon', 'Draft preview')} <span className="font-normal text-muted">{path}</span>
+                </p>
                 <Segmented
-                  showLabel
-                  label={t('Taille', 'Size')}
-                  value={String(site.logoHeight)}
-                  onChange={(v) => setSite({ ...site, logoHeight: Number(v) })}
+                  label={t('Écran', 'Screen')}
+                  value={device}
+                  onChange={setDevice}
                   options={[
-                    { value: '32', label: t('Petit', 'Small') },
-                    { value: '40', label: t('Moyen', 'Medium') },
-                    { value: '56', label: t('Grand', 'Large') },
+                    { value: 'desktop', label: <Monitor className="size-4" aria-label={t('Ordinateur', 'Computer')} /> },
+                    { value: 'mobile', label: <Smartphone className="size-4" aria-label={t('Téléphone', 'Phone')} /> },
                   ]}
                 />
-              )}
+              </div>
+              <div className="h-[calc(100vh-150px)] min-h-[480px]">{preview}</div>
             </div>
-          </Card>
-
-          <Card title={t('Sections de la page d’accueil', 'Home page sections')} description={t('Glissez pour changer l’ordre. L’œil masque une section sans la supprimer.', 'Drag to reorder. The eye hides a section without deleting it.')}>
-            <SectionList sections={sections} setSections={setSections} open={open} setOpen={setOpen} update={update} productList={productList} categories={categories} />
-            <Button className="mt-3 w-full" onClick={() => setAdding(true)} disabled={sections.length >= 30}>
-              <Plus className="size-4" /> {t('Ajouter une section', 'Add a section')}
-            </Button>
-          </Card>
-        </div>
-
-        <div className="hidden min-w-0 lg:block">
-          <div className="sticky top-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium">{t('Aperçu du brouillon', 'Draft preview')}</p>
-              <Segmented
-                label={t('Écran', 'Screen')}
-                value={device}
-                onChange={setDevice}
-                options={[
-                  { value: 'desktop', label: <Monitor className="size-4" aria-label={t('Ordinateur', 'Computer')} /> },
-                  { value: 'mobile', label: <Smartphone className="size-4" aria-label={t('Téléphone', 'Phone')} /> },
-                ]}
-              />
-            </div>
-            <div className="h-[calc(100vh-150px)] min-h-[480px]">{preview}</div>
           </div>
         </div>
-      </div>
 
-      <div className="fixed inset-x-0 bottom-20 z-30 flex justify-center lg:hidden">
-        <Button variant="primary" className="shadow-lg" onClick={() => setMobilePreview(true)}>
-          <Eye className="size-4" /> {t('Aperçu', 'Preview')}
-        </Button>
-      </div>
-      <Dialog open={mobilePreview} onClose={() => setMobilePreview(false)} title={t('Aperçu du brouillon', 'Draft preview')} size="xl">
-        <div className="h-[70vh]">{mobilePreview && <iframe title={t('Aperçu de la page d’accueil', 'Home page preview')} src={previewUrl} className="h-full w-full rounded-xl border border-line bg-white" />}</div>
-      </Dialog>
+        <div className="fixed inset-x-0 bottom-20 z-30 flex justify-center lg:hidden">
+          <Button variant="primary" className="shadow-lg" onClick={() => setMobilePreview(true)}>
+            <Eye className="size-4" /> {t('Aperçu', 'Preview')}
+          </Button>
+        </div>
+        <Dialog open={mobilePreview} onClose={() => setMobilePreview(false)} title={t('Aperçu du brouillon', 'Draft preview')} size="xl">
+          <div className="h-[70vh]">{mobilePreview && <iframe title={t('Aperçu du site', 'Site preview')} src={previewUrl} className="h-full w-full rounded-xl border border-line bg-white" />}</div>
+        </Dialog>
 
+        <ConfirmDialog
+          open={confirm === 'discard'}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => action.mutate('discard')}
+          loading={action.isPending}
+          title={t('Annuler les changements ?', 'Discard changes?')}
+          message={t('Le brouillon revient à la version en ligne. Les changements non publiés seront perdus.', 'The draft goes back to the live version. Unpublished changes will be lost.')}
+          confirmLabel={t('Annuler les changements', 'Discard changes')}
+          danger
+        />
+        <ConfirmDialog
+          open={confirm === 'unpublish'}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => action.mutate('unpublish')}
+          loading={action.isPending}
+          title={t('Revenir à la page classique ?', 'Back to the classic page?')}
+          message={t('Vos clients reverront la liste de vos produits comme avant, sans les autres pages. Votre travail reste en brouillon, vous pourrez le republier.', 'Customers will see your product list as before, without the other pages. Your work stays as a draft and can be published again.')}
+          confirmLabel={t('Revenir à la page classique', 'Back to the classic page')}
+        />
+      </div>
+    </SiteLinksContext>
+  )
+}
+
+/** Sections of one page, with the "add a section" dialog. */
+function PageSections({ sections, setSections, productList, categories }: { sections: SiteSection[]; setSections: (s: SiteSection[]) => void; productList: ListProps['productList']; categories: string[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const update = (id: string, patch: Partial<SiteSection>) => setSections(sections.map((s) => (s.id === id ? ({ ...s, ...patch } as SiteSection) : s)))
+  return (
+    <>
+      <SectionList sections={sections} setSections={setSections} open={open} setOpen={setOpen} update={update} productList={productList} categories={categories} />
+      <Button className="mt-3 w-full" onClick={() => setAdding(true)} disabled={sections.length >= 30}>
+        <Plus className="size-4" /> {t('Ajouter une section', 'Add a section')}
+      </Button>
       <Dialog open={adding} onClose={() => setAdding(false)} title={t('Ajouter une section', 'Add a section')} size="lg">
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(SECTION_INFO) as SiteSectionType[]).map((type) => {
@@ -304,362 +303,293 @@ export default function SiteEditor() {
           })}
         </div>
       </Dialog>
-
-      <ConfirmDialog
-        open={confirm === 'discard'}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => action.mutate('discard')}
-        loading={action.isPending}
-        title={t('Annuler les changements ?', 'Discard changes?')}
-        message={t('Le brouillon revient à la version en ligne. Les changements non publiés seront perdus.', 'The draft goes back to the live version. Unpublished changes will be lost.')}
-        confirmLabel={t('Annuler les changements', 'Discard changes')}
-        danger
-      />
-      <ConfirmDialog
-        open={confirm === 'unpublish'}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => action.mutate('unpublish')}
-        loading={action.isPending}
-        title={t('Revenir à la page classique ?', 'Back to the classic page?')}
-        message={t('Vos clients reverront la liste de vos produits comme avant. Votre travail reste en brouillon, vous pourrez le republier.', 'Customers will see your product list as before. Your work stays as a draft and can be published again.')}
-        confirmLabel={t('Revenir à la page classique', 'Back to the classic page')}
-      />
-    </div>
-  )
-}
-
-type ListProps = {
-  sections: SiteSection[]
-  setSections: (s: SiteSection[]) => void
-  open: string | null
-  setOpen: (id: string | null) => void
-  update: (id: string, patch: Partial<SiteSection>) => void
-  productList: { id: string; name: string; category?: string | null }[]
-  categories: string[]
-}
-
-function SectionList({ sections, setSections, open, setOpen, update, productList, categories }: ListProps) {
-  const sort = useSortable(sections, setSections)
-  if (!sections.length) return <p className="rounded-xl border border-dashed border-line p-4 text-center text-sm text-muted">{t('Aucune section : ajoutez-en une pour commencer.', 'No section: add one to start.')}</p>
-  return (
-    <ul ref={sort.listRef} className={cx('space-y-2', sort.dragging && 'select-none')}>
-      {sections.map((s, i) => {
-        const info = SECTION_INFO[s.type]
-        const Icon = info.icon
-        const isOpen = open === s.id
-        return (
-          <li key={s.id} {...sort.itemProps(i)} className={cx('rounded-xl border border-line bg-surface', sort.dragIndex === i && draggingClass, !s.visible && 'opacity-60')}>
-            <div className="flex items-center gap-2 p-2">
-              <DragHandle {...sort.handleProps(i, info.label())} />
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen}>
-                <Icon className="size-4 shrink-0 text-accent" />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{info.label()}</span>
-                  <span className="block truncate text-[12px] text-muted">{summaryOf(s) || ' '}</span>
-                </span>
-              </button>
-              <button type="button" className="rounded-lg p-1.5 text-muted hover:bg-line/50 hover:text-fg" onClick={() => update(s.id, { visible: !s.visible })} aria-label={s.visible ? t('Masquer la section', 'Hide section') : t('Afficher la section', 'Show section')}>
-                {s.visible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
-              </button>
-              <button type="button" className="rounded-lg p-1.5 text-muted hover:bg-line/50 hover:text-fg" onClick={() => setOpen(isOpen ? null : s.id)} aria-label={isOpen ? t('Replier', 'Collapse') : t('Modifier', 'Edit')}>
-                <ChevronDown className={cx('size-4 transition', isOpen && 'rotate-180')} />
-              </button>
-            </div>
-            {isOpen && (
-              <div className="space-y-4 border-t border-line bg-page p-3">
-                <SectionEditor s={s} update={(patch) => update(s.id, patch)} productList={productList} categories={categories} />
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                  <Segmented
-                    label={t('Écrans', 'Screens')}
-                    value={s.device}
-                    onChange={(v) => update(s.id, { device: v })}
-                    options={[
-                      { value: 'all', label: t('Partout', 'All') },
-                      { value: 'mobile', label: t('Téléphone', 'Phone') },
-                      { value: 'desktop', label: t('Ordinateur', 'Computer') },
-                    ]}
-                  />
-                  <div className="flex gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => setSections([...sections.slice(0, i + 1), { ...structuredClone(s), id: newId() }, ...sections.slice(i + 1)])} aria-label={t('Dupliquer', 'Duplicate')}>
-                      <Copy className="size-4" />
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setSections(sections.filter((x) => x.id !== s.id))} aria-label={t('Supprimer', 'Delete')}>
-                      <Trash2 className="size-4 text-red-600" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/** Link field with suggestions: home, catalog, categories, products, or any web address. */
-function LinkInput({ value, onChange, productList, categories, label }: { value: string; onChange: (v: string) => void; productList: ListProps['productList']; categories: string[]; label?: string }) {
-  const id = useMemo(() => `links-${newId()}`, [])
-  return (
-    <>
-      <Input
-        label={label ?? t('Lien du bouton', 'Button link')}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        list={id}
-        placeholder="/p/... ou https://..."
-        hint={t('Choisissez dans la liste ou collez une adresse (https://, WhatsApp wa.me, tel:).', 'Pick from the list or paste an address (https://, WhatsApp wa.me, tel:).')}
-      />
-      <datalist id={id}>
-        <option value="/">{t('Accueil', 'Home')}</option>
-        <option value="/#catalogue">{t('Tous les produits', 'All products')}</option>
-        {categories.map((c) => (
-          <option key={c} value={`/?cat=${encodeURIComponent(c)}#catalogue`}>
-            {t(`Catégorie : ${c}`, `Category: ${c}`)}
-          </option>
-        ))}
-        {productList.map((p) => (
-          <option key={p.id} value={`/p/${p.id}`}>
-            {p.name}
-          </option>
-        ))}
-      </datalist>
     </>
   )
 }
 
-function Rich({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <Suspense fallback={<Skeleton className="h-40" />}>
-      <RichText label={label} value={value} onChange={onChange} actions />
-    </Suspense>
-  )
+function SlugField({ label, prefix, value, onChange, host }: { label: string; prefix: string; value: string; onChange: (v: string) => void; host: string }) {
+  return <Input label={label} value={value} onChange={(e) => onChange(slugify(e.target.value))} maxLength={60} hint={`${host}${prefix}${value || '…'}`} />
 }
 
-function Mover({ index, count, onMove, onRemove, removeLabel }: { index: number; count: number; onMove: (to: number) => void; onRemove: () => void; removeLabel: string }) {
+function PagesPanel({ site, setSite, current, setCurrent, productList, categories, storeHost }: { site: StoreSite; setSite: (s: StoreSite) => void; current: PageKey; setCurrent: (k: PageKey) => void; productList: ListProps['productList']; categories: string[]; storeHost: string }) {
+  const [removing, setRemoving] = useState<SitePage | null>(null)
+  const homePage = site.homePageId ? site.pages.find((p) => p.id === site.homePageId) : null
+  const setSystem = <K extends 'shop' | 'contact' | 'cart'>(k: K, patch: Partial<StoreSite['system'][K]>) => setSite({ ...site, system: { ...site.system, [k]: { ...site.system[k], ...patch } } })
+  const setPage = (id: string, patch: Partial<SitePage>) => setSite({ ...site, pages: site.pages.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
+  const addPage = () => {
+    const taken = new Set(site.pages.map((p) => p.slug))
+    let n = site.pages.length + 1
+    while (taken.has(`page-${n}`)) n++
+    const page: SitePage = { id: newId(), slug: `page-${n}`, title: t(`Nouvelle page ${n}`, `New page ${n}`), seoTitle: '', seoDescription: '', sections: [makeSection('richText')] }
+    setSite({ ...site, pages: [...site.pages, page] })
+    setCurrent(`page:${page.id}`)
+  }
+  const rows: { key: PageKey; icon: typeof House; label: string; sub: string }[] = [
+    { key: 'home', icon: House, label: t('Accueil', 'Home'), sub: homePage ? t(`Affiche « ${homePage.title} »`, `Shows "${homePage.title}"`) : '/' },
+    { key: 'shop', icon: ShoppingBag, label: site.system.shop.title || SYSTEM_LABEL.shop(), sub: `/${site.system.shop.slug}` },
+    { key: 'contact', icon: Mail, label: site.system.contact.title || SYSTEM_LABEL.contact(), sub: `/${site.system.contact.slug}` },
+    { key: 'cart', icon: ShoppingCart, label: site.system.cart.title || SYSTEM_LABEL.cart(), sub: `/${site.system.cart.slug}` },
+    { key: 'collections', icon: LayoutGrid, label: t('Catégories', 'Categories'), sub: `/${site.system.collections.slug}/…` },
+    ...site.pages.map((p) => ({ key: `page:${p.id}` as PageKey, icon: FileText, label: p.title, sub: `/pages/${p.slug}` })),
+  ]
+  const page = current.startsWith('page:') ? site.pages.find((p) => `page:${p.id}` === current) : null
+
   return (
-    <div className="flex gap-1">
-      <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={t('Monter', 'Move up')}>
-        <ArrowUp className="size-4" />
-      </Button>
-      <Button size="sm" variant="ghost" disabled={index === count - 1} onClick={() => onMove(index + 1)} aria-label={t('Descendre', 'Move down')}>
-        <ArrowDown className="size-4" />
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onRemove} aria-label={removeLabel}>
-        <Trash2 className="size-4 text-red-600" />
-      </Button>
+    <div className="space-y-4">
+      <Card title={t('Pages', 'Pages')} description={t('Les pages connues de Zuri, puis les vôtres. Choisissez celle à modifier.', 'Pages Zuri knows, then yours. Pick the one to edit.')}>
+        <ul className="space-y-1">
+          {rows.map((r) => {
+            const Icon = r.icon
+            return (
+              <li key={r.key}>
+                <button type="button" onClick={() => setCurrent(r.key)} className={cx('flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition', current === r.key ? 'bg-accent/10 ring-1 ring-accent' : 'hover:bg-surface')} aria-current={current === r.key ? 'true' : undefined}>
+                  <Icon className="size-4 shrink-0 text-accent" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{r.label}</span>
+                    <span className="block truncate text-[12px] text-muted">{r.sub}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <Button className="mt-3 w-full" onClick={addPage} disabled={site.pages.length >= 30}>
+          <Plus className="size-4" /> {t('Nouvelle page', 'New page')}
+        </Button>
+      </Card>
+
+      {current === 'home' && (
+        <Card title={t('Accueil', 'Home')} description={homePage ? undefined : t('Glissez pour changer l’ordre. L’œil masque une section sans la supprimer.', 'Drag to reorder. The eye hides a section without deleting it.')}>
+          {homePage ? (
+            <div className="space-y-3 text-sm">
+              <p>{t(`Votre page « ${homePage.title} » sert de page d’accueil.`, `Your page "${homePage.title}" is used as the home page.`)}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setCurrent(`page:${homePage.id}`)}>
+                  {t('Modifier cette page', 'Edit this page')}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSite({ ...site, homePageId: null })}>
+                  {t('Revenir aux sections d’accueil', 'Back to the home sections')}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <PageSections sections={site.home.sections} setSections={(s) => setSite({ ...site, home: { sections: s } })} productList={productList} categories={categories} />
+          )}
+        </Card>
+      )}
+
+      {(current === 'shop' || current === 'contact') && (
+        <Card title={site.system[current].title || SYSTEM_LABEL[current]()} description={current === 'shop' ? t('Tous vos produits avec les filtres par catégorie. Les sections s’affichent au-dessus.', 'All your products with category filters. Sections show above them.') : t('Vos coordonnées (WhatsApp, téléphone, email de la boutique). Les sections s’affichent en dessous.', 'Your contact details (store WhatsApp, phone, email). Sections show below them.')}>
+          <div className="space-y-3">
+            <Input label={t('Titre de la page', 'Page title')} optional value={site.system[current].title} onChange={(e) => setSystem(current, { title: e.target.value })} maxLength={80} placeholder={SYSTEM_LABEL[current]()} />
+            <SlugField label={t('Adresse', 'Address')} prefix="/" value={site.system[current].slug} onChange={(v) => setSystem(current, { slug: v })} host={storeHost} />
+            <PageSections sections={site.system[current].sections} setSections={(s) => setSystem(current, { sections: s })} productList={productList} categories={categories} />
+          </div>
+        </Card>
+      )}
+
+      {current === 'cart' && (
+        <Card title={site.system.cart.title || SYSTEM_LABEL.cart()} description={t('La liste des produits ajoutés et le bouton pour commander. Elle n’apparaît que si le panier est activé dans Page de vente.', 'The list of added products and the order button. It only shows when the cart is turned on in Sales page.')}>
+          <div className="space-y-3">
+            <Input label={t('Titre de la page', 'Page title')} optional value={site.system.cart.title} onChange={(e) => setSystem('cart', { title: e.target.value })} maxLength={80} placeholder={SYSTEM_LABEL.cart()} />
+            <SlugField label={t('Adresse', 'Address')} prefix="/" value={site.system.cart.slug} onChange={(v) => setSystem('cart', { slug: v })} host={storeHost} />
+          </div>
+        </Card>
+      )}
+
+      {current === 'collections' && (
+        <Card title={t('Pages de catégorie', 'Category pages')} description={t('Une page par catégorie de produits, créée automatiquement. Ajoutez une bannière et un court texte si vous le souhaitez.', 'One page per product category, created automatically. Add a banner and a short text if you like.')}>
+          <div className="space-y-3">
+            <SlugField label={t('Début de l’adresse', 'Address start')} prefix="/" value={site.system.collections.slug} onChange={(v) => setSite({ ...site, system: { ...site.system, collections: { slug: v } } })} host={storeHost} />
+            {!categories.length && <p className="text-[13px] text-muted">{t('Aucune catégorie : ajoutez une catégorie à vos produits pour avoir des pages de catégorie.', 'No category: add a category to your products to get category pages.')}</p>}
+            {categories.map((c) => {
+              const banner = site.collections.find((x) => x.category === c) ?? { category: c, image: null, text: '' }
+              const set = (patch: Partial<typeof banner>) => setSite({ ...site, collections: [...site.collections.filter((x) => x.category !== c), { ...banner, ...patch }] })
+              return (
+                <Group key={c} title={c}>
+                  <p className="text-[12px] text-muted">{`${storeHost}/${site.system.collections.slug}/${categorySlug(c)}`}</p>
+                  <ImageUpload value={banner.image} onChange={(v) => set({ image: v })} preset="cover" aspect="video" label={t('Bannière (facultatif)', 'Banner (optional)')} />
+                  <Textarea label={t('Texte', 'Text')} optional value={banner.text} onChange={(e) => set({ text: e.target.value })} maxLength={500} rows={2} />
+                </Group>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
+      {page && (
+        <Card title={page.title || t('Page', 'Page')}>
+          <div className="space-y-3">
+            <Input label={t('Titre de la page', 'Page title')} value={page.title} onChange={(e) => setPage(page.id, { title: e.target.value })} maxLength={80} />
+            <SlugField label={t('Adresse', 'Address')} prefix="/pages/" value={page.slug} onChange={(v) => setPage(page.id, { slug: v })} host={storeHost} />
+            <Switch label={t('Utiliser comme page d’accueil', 'Use as home page')} description={t('Pratique pour une page de lancement ou une promo. Vous pourrez revenir à l’accueil habituel à tout moment.', 'Handy for a launch or promo page. You can go back to the usual home page anytime.')} checked={site.homePageId === page.id} onChange={(v) => setSite({ ...site, homePageId: v ? page.id : null })} />
+            <details className="rounded-xl border border-line p-3">
+              <summary className="cursor-pointer text-[13px] font-medium">{t('Google (facultatif)', 'Google (optional)')}</summary>
+              <div className="mt-3 space-y-3">
+                <Input label={t('Titre pour Google', 'Title for Google')} optional value={page.seoTitle} onChange={(e) => setPage(page.id, { seoTitle: e.target.value })} maxLength={80} />
+                <Textarea label={t('Description pour Google', 'Description for Google')} optional value={page.seoDescription} onChange={(e) => setPage(page.id, { seoDescription: e.target.value })} maxLength={200} rows={2} />
+              </div>
+            </details>
+            <PageSections sections={page.sections} setSections={(s) => setPage(page.id, { sections: s })} productList={productList} categories={categories} />
+            <div className="border-t border-line pt-3">
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(page)}>
+                <Trash2 className="size-4 text-red-600" /> {t('Supprimer la page', 'Delete page')}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return
+          setSite({ ...site, pages: site.pages.filter((p) => p.id !== removing.id), homePageId: site.homePageId === removing.id ? null : site.homePageId })
+          setCurrent('home')
+          setRemoving(null)
+        }}
+        title={t('Supprimer cette page ?', 'Delete this page?')}
+        message={t('Les liens du menu vers cette page disparaîtront. Rien n’est en ligne avant la publication.', 'Menu links to this page will disappear. Nothing goes live before publishing.')}
+        confirmLabel={t('Supprimer', 'Delete')}
+        danger
+      />
     </div>
   )
 }
 
-const move = <T,>(list: T[], from: number, to: number) => {
-  const next = [...list]
-  const [it] = next.splice(from, 1)
-  next.splice(to, 0, it!)
-  return next
+/** Where a menu entry leads: a page Zuri knows, a category, one of the seller's pages, a product, or a web address. */
+function TargetPicker({ value, onChange, site, productList, categories }: { value: SiteLinkTarget; onChange: (v: SiteLinkTarget) => void; site: StoreSite; productList: ListProps['productList']; categories: string[] }) {
+  const kinds: { value: SiteLinkTarget['kind']; label: string }[] = [
+    { value: 'home', label: t('Accueil', 'Home') },
+    { value: 'shop', label: site.system.shop.title || SYSTEM_LABEL.shop() },
+    { value: 'contact', label: site.system.contact.title || SYSTEM_LABEL.contact() },
+    { value: 'cart', label: site.system.cart.title || SYSTEM_LABEL.cart() },
+    { value: 'collection', label: t('Une catégorie', 'A category') },
+    { value: 'page', label: t('Une de mes pages', 'One of my pages') },
+    { value: 'product', label: t('Un produit', 'A product') },
+    { value: 'url', label: t('Lien externe', 'Outside link') },
+  ]
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Select label={t('Mène vers', 'Leads to')} value={value.kind} onChange={(e) => onChange({ kind: e.target.value as SiteLinkTarget['kind'], ref: '' })} options={kinds} />
+      {value.kind === 'collection' && <Select label={t('Catégorie', 'Category')} value={value.ref} onChange={(e) => onChange({ ...value, ref: e.target.value })} options={categories.map((c) => ({ value: c, label: c }))} placeholder={t('Choisir', 'Choose')} />}
+      {value.kind === 'page' && <Select label={t('Page', 'Page')} value={value.ref} onChange={(e) => onChange({ ...value, ref: e.target.value })} options={site.pages.map((p) => ({ value: p.id, label: p.title }))} placeholder={site.pages.length ? t('Choisir', 'Choose') : t('Aucune page', 'No page')} />}
+      {value.kind === 'product' && <Select label={t('Produit', 'Product')} value={value.ref} onChange={(e) => onChange({ ...value, ref: e.target.value })} options={productList.map((p) => ({ value: p.id, label: p.name }))} placeholder={t('Choisir', 'Choose')} />}
+      {value.kind === 'url' && <Input label={t('Adresse', 'Address')} value={value.ref} onChange={(e) => onChange({ ...value, ref: e.target.value.trim() })} placeholder="https://wa.me/..." />}
+    </div>
+  )
 }
 
-function Group({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+type Leaf = Omit<SiteNavItem, 'children'>
+
+function LinkRow({ item, onChange, site, productList, categories, actions }: { item: Leaf; onChange: (v: Leaf) => void; site: StoreSite; productList: ListProps['productList']; categories: string[]; actions: ReactNode }) {
   return (
-    <div className="space-y-3 rounded-xl border border-line p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold">{title}</p>
+    <div className="space-y-2">
+      <div className="flex items-end gap-2">
+        <Input wrapClass="min-w-0 flex-1" label={t('Texte du lien', 'Link text')} optional value={item.label} onChange={(e) => onChange({ ...item, label: e.target.value })} maxLength={60} placeholder={t('Nom de la page', 'Page name')} />
         {actions}
       </div>
-      {children}
+      <TargetPicker value={item.target} onChange={(target) => onChange({ ...item, target })} site={site} productList={productList} categories={categories} />
     </div>
   )
 }
 
-function SectionEditor({ s, update, productList, categories }: { s: SiteSection; update: (patch: Partial<SiteSection>) => void; productList: ListProps['productList']; categories: string[] }) {
-  const title = <Input label={t('Titre', 'Title')} optional value={'title' in s ? s.title : ''} onChange={(e) => update({ title: e.target.value } as Partial<SiteSection>)} maxLength={120} />
-  switch (s.type) {
-    case 'slideshow':
-      return (
+function MenuPanel({ site, setSite, productList, categories }: { site: StoreSite; setSite: (s: StoreSite) => void; productList: ListProps['productList']; categories: string[] }) {
+  const header = site.nav.header
+  const setHeader = (h: SiteNavItem[]) => setSite({ ...site, nav: { ...site.nav, header: h } })
+  const footer = site.nav.footer
+  const setFooter = (f: StoreSite['nav']['footer']) => setSite({ ...site, nav: { ...site.nav, footer: f } })
+  const sort = useSortable(header, setHeader)
+  const newLeaf = (): Leaf => ({ id: newId(), label: '', target: { kind: 'home', ref: '' } })
+  return (
+    <div className="space-y-4">
+      <Card title={t('Menu du haut', 'Top menu')} description={t('Les liens en haut de chaque page. Glissez pour changer l’ordre. Un texte vide reprend le nom de la page.', 'Links at the top of every page. Drag to reorder. An empty text uses the page name.')}>
+        <ul ref={sort.listRef} className={cx('space-y-2', sort.dragging && 'select-none')}>
+          {header.map((n, i) => (
+            <li key={n.id} {...sort.itemProps(i)} className={cx('space-y-3 rounded-xl border border-line bg-surface p-3', sort.dragIndex === i && draggingClass)}>
+              <div className="flex gap-2">
+                <DragHandle {...sort.handleProps(i, n.label || t('Lien', 'Link'))} className="mt-7" />
+                <div className="min-w-0 flex-1">
+                  <LinkRow
+                    item={n}
+                    onChange={(v) => setHeader(header.map((x) => (x.id === n.id ? { ...x, ...v } : x)))}
+                    site={site}
+                    productList={productList}
+                    categories={categories}
+                    actions={
+                      <Button size="sm" variant="ghost" onClick={() => setHeader(header.filter((x) => x.id !== n.id))} aria-label={t('Retirer le lien', 'Remove link')}>
+                        <Trash2 className="size-4 text-red-600" />
+                      </Button>
+                    }
+                  />
+                </div>
+              </div>
+              {n.children.map((c, k) => (
+                <div key={c.id} className="ml-6 rounded-xl border border-line bg-page p-3">
+                  <LinkRow
+                    item={c}
+                    onChange={(v) => setHeader(header.map((x) => (x.id === n.id ? { ...x, children: x.children.map((y) => (y.id === c.id ? v : y)) } : x)))}
+                    site={site}
+                    productList={productList}
+                    categories={categories}
+                    actions={<Mover index={k} count={n.children.length} onMove={(to) => setHeader(header.map((x) => (x.id === n.id ? { ...x, children: move(x.children, k, to) } : x)))} onRemove={() => setHeader(header.map((x) => (x.id === n.id ? { ...x, children: x.children.filter((y) => y.id !== c.id) } : x)))} removeLabel={t('Retirer le sous-lien', 'Remove sub-link')} />}
+                  />
+                </div>
+              ))}
+              {n.children.length < 10 && (
+                <Button size="sm" variant="ghost" className="ml-6" onClick={() => setHeader(header.map((x) => (x.id === n.id ? { ...x, children: [...x.children, newLeaf()] } : x)))}>
+                  <Plus className="size-4" /> {t('Ajouter un sous-lien', 'Add a sub-link')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <Button className="mt-3 w-full" onClick={() => setHeader([...header, { ...newLeaf(), children: [] }])} disabled={header.length >= 12}>
+          <Plus className="size-4" /> {t('Ajouter un lien', 'Add a link')}
+        </Button>
+      </Card>
+
+      <Card title={t('Pied de page', 'Footer')} description={t('Jusqu’à 3 colonnes de liens et un court texte de présentation, en bas de chaque page.', 'Up to 3 link columns and a short about text, at the bottom of every page.')}>
         <div className="space-y-3">
-          {s.slides.map((sl, i) => {
-            const set = (patch: Partial<typeof sl>) => update({ slides: s.slides.map((x, k) => (k === i ? { ...x, ...patch } : x)) })
-            return (
-              <Group key={i} title={t(`Visuel ${i + 1}`, `Picture ${i + 1}`)} actions={<Mover index={i} count={s.slides.length} onMove={(to) => update({ slides: move(s.slides, i, to) })} onRemove={() => update({ slides: s.slides.filter((_, k) => k !== i) })} removeLabel={t('Retirer ce visuel', 'Remove this picture')} />}>
-                <ImageUpload value={sl.image} onChange={(v) => set({ image: v })} preset="cover" aspect="video" label={t('Image (format paysage)', 'Picture (landscape)')} />
-                <ImageUpload value={sl.imageMobile} onChange={(v) => set({ imageMobile: v })} preset="cover" label={t('Image pour téléphone (facultatif, format portrait ou carré)', 'Phone picture (optional, portrait or square)')} />
-                <Input label={t('Titre', 'Title')} optional value={sl.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} />
-                <Textarea label={t('Texte', 'Text')} optional value={sl.text} onChange={(e) => set({ text: e.target.value })} maxLength={300} rows={2} />
-                <Input label={t('Texte du bouton', 'Button text')} optional value={sl.button.label} onChange={(e) => set({ button: { ...sl.button, label: e.target.value } })} maxLength={60} placeholder={t('Découvrir', 'Discover')} />
-                {sl.button.label && <LinkInput value={sl.button.link} onChange={(v) => set({ button: { ...sl.button, link: v } })} productList={productList} categories={categories} />}
-              </Group>
-            )
-          })}
-          {s.slides.length < 6 && (
-            <Button size="sm" onClick={() => update({ slides: [...s.slides, { image: null, imageMobile: null, title: '', text: '', button: { label: '', link: '' } }] })}>
-              <Plus className="size-4" /> {t('Ajouter un visuel', 'Add a picture')}
-            </Button>
-          )}
-          <Segmented
-            showLabel
-            label={t('Hauteur', 'Height')}
-            value={s.height}
-            onChange={(v) => update({ height: v })}
-            options={[
-              { value: 'small', label: t('Basse', 'Low') },
-              { value: 'medium', label: t('Moyenne', 'Medium') },
-              { value: 'large', label: t('Haute', 'Tall') },
-            ]}
-          />
-          <Switch label={t('Défilement automatique', 'Autoplay')} checked={s.autoplay} onChange={(v) => update({ autoplay: v })} />
-        </div>
-      )
-    case 'video':
-      return (
-        <div className="space-y-3">
-          <Input label={t('Adresse de la vidéo', 'Video address')} value={s.url} onChange={(e) => update({ url: e.target.value })} placeholder="https://www.youtube.com/watch?v=..." hint={t('YouTube, Vimeo, ou un lien direct vers un fichier .mp4.', 'YouTube, Vimeo, or a direct link to an .mp4 file.')} />
-          {title}
-          <Textarea label={t('Texte', 'Text')} optional value={s.text} onChange={(e) => update({ text: e.target.value })} maxLength={500} rows={2} />
-          <ImageUpload value={s.cover} onChange={(v) => update({ cover: v })} preset="cover" aspect="video" label={t('Image de couverture (facultatif)', 'Cover picture (optional)')} hint={t('Pour YouTube, l’image de la vidéo est prise par défaut.', 'For YouTube, the video picture is used by default.')} />
-        </div>
-      )
-    case 'products':
-      return (
-        <div className="space-y-3">
-          {title}
-          <Segmented
-            showLabel
-            label={t('Produits affichés', 'Products shown')}
-            value={s.source}
-            onChange={(v) => update({ source: v })}
-            options={[
-              { value: 'all', label: t('Tous', 'All') },
-              { value: 'category', label: t('Une catégorie', 'A category') },
-              { value: 'pick', label: t('Mon choix', 'My pick') },
-            ]}
-          />
-          {s.source === 'category' &&
-            (categories.length ? (
-              <Select label={t('Catégorie', 'Category')} value={s.category} onChange={(e) => update({ category: e.target.value })} options={categories.map((c) => ({ value: c, label: c }))} placeholder={t('Choisir', 'Choose')} />
-            ) : (
-              <p className="text-[13px] text-muted">{t('Aucune catégorie : ajoutez une catégorie à vos produits pour l’utiliser ici.', 'No category: add a category to your products to use it here.')}</p>
-            ))}
-          {s.source === 'pick' && (
-            <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
-              {productList.map((p) => {
-                const on = s.productIds.includes(p.id)
-                return <Checkbox key={p.id} checked={on} onChange={(v) => update({ productIds: v ? [...s.productIds, p.id] : s.productIds.filter((x) => x !== p.id) })} label={p.name} />
-              })}
-              {!productList.length && <p className="p-2 text-[13px] text-muted">{t('Aucun produit en ligne.', 'No live product.')}</p>}
-            </div>
-          )}
-          <Segmented
-            showLabel
-            label={t('Présentation', 'Layout')}
-            value={s.layout}
-            onChange={(v) => update({ layout: v })}
-            options={[
-              { value: 'grid', label: t('Grille', 'Grid') },
-              { value: 'carousel', label: t('Carrousel', 'Carousel') },
-            ]}
-          />
-          <Input label={t('Nombre maximum', 'Maximum number')} type="number" min={0} max={48} value={String(s.limit)} onChange={(e) => update({ limit: Math.max(0, Math.min(48, Number(e.target.value) || 0)) })} hint={t('0 : tous. « Tous » en grille sans limite affiche aussi les filtres par catégorie.', '0: all. "All" as a grid with no limit also shows the category filters.')} />
-        </div>
-      )
-    case 'categories':
-      return (
-        <div className="space-y-3">
-          {title}
-          {!categories.length && <p className="text-[13px] text-muted">{t('Aucune catégorie : ajoutez une catégorie à vos produits pour utiliser cette section.', 'No category: add a category to your products to use this section.')}</p>}
-          <p className="text-[12.5px] text-muted">{t('Sans sélection, toutes les catégories s’affichent avec l’image d’un de leurs produits.', 'With nothing selected, every category shows with one of its product pictures.')}</p>
-          {categories.map((c) => {
-            const item = s.items.find((i) => i.category === c)
-            return (
-              <Group key={c} title={c} actions={<Checkbox checked={!!item} onChange={(v) => update({ items: v ? [...s.items, { category: c, image: null }] : s.items.filter((i) => i.category !== c) })} label={t('Afficher', 'Show')} />}>
-                {item && <ImageUpload value={item.image} onChange={(v) => update({ items: s.items.map((i) => (i.category === c ? { ...i, image: v } : i)) })} preset="thumbnail" label={t('Image (facultatif)', 'Picture (optional)')} />}
-              </Group>
-            )
-          })}
-        </div>
-      )
-    case 'imageText':
-      return (
-        <div className="space-y-3">
-          {title}
-          <Rich label={t('Texte', 'Text')} value={s.html} onChange={(v) => update({ html: v })} />
-          <ImageUpload value={s.image} onChange={(v) => update({ image: v })} preset="content" label={t('Image', 'Picture')} />
-          {s.image && (
-            <Segmented
-              showLabel
-              label={t('Image sur ordinateur', 'Picture on computers')}
-              value={s.imagePosition}
-              onChange={(v) => update({ imagePosition: v })}
-              options={[
-                { value: 'left', label: t('À gauche', 'Left') },
-                { value: 'right', label: t('À droite', 'Right') },
-              ]}
-            />
-          )}
-          <Input label={t('Texte du bouton', 'Button text')} optional value={s.button.label} onChange={(e) => update({ button: { ...s.button, label: e.target.value } })} maxLength={60} />
-          {s.button.label && <LinkInput value={s.button.link} onChange={(v) => update({ button: { ...s.button, link: v } })} productList={productList} categories={categories} />}
-        </div>
-      )
-    case 'richText':
-      return (
-        <div className="space-y-3">
-          {title}
-          <Rich label={t('Texte', 'Text')} value={s.html} onChange={(v) => update({ html: v })} />
-          <Segmented
-            showLabel
-            label={t('Alignement', 'Alignment')}
-            value={s.align}
-            onChange={(v) => update({ align: v })}
-            options={[
-              { value: 'left', label: t('À gauche', 'Left') },
-              { value: 'center', label: t('Centré', 'Centered') },
-            ]}
-          />
-        </div>
-      )
-    case 'testimonials':
-      return (
-        <div className="space-y-3">
-          {title}
-          <Input label={t('Nombre d’avis', 'Number of reviews')} type="number" min={1} max={12} value={String(s.limit)} onChange={(e) => update({ limit: Math.max(1, Math.min(12, Number(e.target.value) || 1)) })} />
-          <p className="text-[12.5px] text-muted">{t('Les avis 4 et 5 étoiles saisis dans vos produits (partie Avis clients). La section reste cachée tant qu’il n’y en a aucun.', 'The 4 and 5 star reviews entered on your products (Customer reviews part). The section stays hidden while there are none.')}</p>
-        </div>
-      )
-    case 'faq':
-      return (
-        <div className="space-y-3">
-          {title}
-          {s.items.map((it, i) => (
-            <Group key={i} title={t(`Question ${i + 1}`, `Question ${i + 1}`)} actions={<Mover index={i} count={s.items.length} onMove={(to) => update({ items: move(s.items, i, to) })} onRemove={() => update({ items: s.items.filter((_, k) => k !== i) })} removeLabel={t('Retirer la question', 'Remove question')} />}>
-              <Input label={t('Question', 'Question')} value={it.q} onChange={(e) => update({ items: s.items.map((x, k) => (k === i ? { ...x, q: e.target.value } : x)) })} maxLength={200} />
-              <Textarea label={t('Réponse', 'Answer')} value={it.a} onChange={(e) => update({ items: s.items.map((x, k) => (k === i ? { ...x, a: e.target.value } : x)) })} maxLength={2000} rows={3} />
+          <Textarea label={t('Texte de présentation', 'About text')} optional value={footer.text} onChange={(e) => setFooter({ ...footer, text: e.target.value })} maxLength={500} rows={3} />
+          {footer.columns.map((col, ci) => (
+            <Group
+              key={col.id}
+              title={t(`Colonne ${ci + 1}`, `Column ${ci + 1}`)}
+              actions={
+                <Button size="sm" variant="ghost" onClick={() => setFooter({ ...footer, columns: footer.columns.filter((x) => x.id !== col.id) })} aria-label={t('Retirer la colonne', 'Remove column')}>
+                  <Trash2 className="size-4 text-red-600" />
+                </Button>
+              }
+            >
+              <Input label={t('Titre de la colonne', 'Column title')} optional value={col.title} onChange={(e) => setFooter({ ...footer, columns: footer.columns.map((x) => (x.id === col.id ? { ...x, title: e.target.value } : x)) })} maxLength={60} placeholder={t('Informations', 'Information')} />
+              {col.links.map((l, k) => (
+                <div key={l.id} className="rounded-xl border border-line bg-surface p-3">
+                  <LinkRow
+                    item={l}
+                    onChange={(v) => setFooter({ ...footer, columns: footer.columns.map((x) => (x.id === col.id ? { ...x, links: x.links.map((y) => (y.id === l.id ? v : y)) } : x)) })}
+                    site={site}
+                    productList={productList}
+                    categories={categories}
+                    actions={<Mover index={k} count={col.links.length} onMove={(to) => setFooter({ ...footer, columns: footer.columns.map((x) => (x.id === col.id ? { ...x, links: move(x.links, k, to) } : x)) })} onRemove={() => setFooter({ ...footer, columns: footer.columns.map((x) => (x.id === col.id ? { ...x, links: x.links.filter((y) => y.id !== l.id) } : x)) })} removeLabel={t('Retirer le lien', 'Remove link')} />}
+                  />
+                </div>
+              ))}
+              {col.links.length < 10 && (
+                <Button size="sm" variant="ghost" onClick={() => setFooter({ ...footer, columns: footer.columns.map((x) => (x.id === col.id ? { ...x, links: [...x.links, newLeaf()] } : x)) })}>
+                  <Plus className="size-4" /> {t('Ajouter un lien', 'Add a link')}
+                </Button>
+              )}
             </Group>
           ))}
-          {s.items.length < 30 && (
-            <Button size="sm" onClick={() => update({ items: [...s.items, { q: '', a: '' }] })}>
-              <Plus className="size-4" /> {t('Ajouter une question', 'Add a question')}
+          {footer.columns.length < 3 && (
+            <Button size="sm" onClick={() => setFooter({ ...footer, columns: [...footer.columns, { id: newId(), title: '', links: [newLeaf()] }] })}>
+              <Plus className="size-4" /> {t('Ajouter une colonne', 'Add a column')}
             </Button>
           )}
         </div>
-      )
-    case 'features':
-      return (
-        <div className="space-y-3">
-          {title}
-          {s.items.map((it, i) => (
-            <Group key={i} title={t(`Atout ${i + 1}`, `Highlight ${i + 1}`)} actions={<Mover index={i} count={s.items.length} onMove={(to) => update({ items: move(s.items, i, to) })} onRemove={() => update({ items: s.items.filter((_, k) => k !== i) })} removeLabel={t('Retirer l’atout', 'Remove highlight')} />}>
-              <Select label={t('Icône', 'Icon')} value={it.icon} onChange={(e) => update({ items: s.items.map((x, k) => (k === i ? { ...x, icon: e.target.value as typeof it.icon } : x)) })} options={SITE_FEATURE_ICONS.map((ic) => ({ value: ic, label: ICON_LABEL[ic]() }))} />
-              <Input label={t('Titre', 'Title')} value={it.title} onChange={(e) => update({ items: s.items.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)) })} maxLength={80} />
-              <Input label={t('Texte', 'Text')} optional value={it.text} onChange={(e) => update({ items: s.items.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)) })} maxLength={200} />
-            </Group>
-          ))}
-          {s.items.length < 4 && (
-            <Button size="sm" onClick={() => update({ items: [...s.items, { icon: 'star', title: '', text: '' }] })}>
-              <Plus className="size-4" /> {t('Ajouter un atout', 'Add a highlight')}
-            </Button>
-          )}
-        </div>
-      )
-    default:
-      return null
-  }
+      </Card>
+    </div>
+  )
 }
