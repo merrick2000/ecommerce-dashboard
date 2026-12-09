@@ -3,11 +3,12 @@
  * Frame of every page of a store site (beta): header with logo and menu, footer with the seller's links,
  * floating cart, tracking. The page content goes in the default slot.
  */
-import type { SiteNavItem } from '@zuri/shared'
 import Footer from '../Footer.astro'
 import Layout from '../Layout.astro'
 import PausedNotice from '../sales/PausedNotice.astro'
 import CartDrawer from '../../islands/CartDrawer'
+import SiteHeader from './SiteHeader.astro'
+import SiteTheme from './SiteTheme.astro'
 import StoreScripts from './StoreScripts.astro'
 import type { SiteContext } from '../../lib/site-load'
 import { siteHref, targetLabel, targetPath } from '../../lib/site'
@@ -30,103 +31,31 @@ const { d, site: payload, preview, t } = ctx
 const site = payload.site
 const { store, products } = d
 const cart = Boolean(d.cartEnabled)
-const logo = site.logo
+// Footer links: the cart only when it is on, pages that no longer exist are left out.
+const columns = site.nav.footer.columns
+  .map((c) => ({
+    title: c.title,
+    links: c.links
+      .filter((l) => l.target.kind !== 'cart' || cart)
+      .map((l) => {
+        const p = targetPath(site, l.target)
+        const label = p ? targetLabel(site, l.target, l.label, t, products) : ''
+        return p && label ? { label, ...siteHref(Astro.locals, p, preview) } : null
+      })
+      .filter((l): l is { label: string; href: string; external: boolean } => !!l),
+  }))
+  .filter((c) => c.links.length)
 
-type Entry = { label: string; href: string; external: boolean; current: boolean; children: Entry[] }
-const here = Astro.locals.publicPath.replace(/\/$/, '') || '/'
-const entry = (n: Omit<SiteNavItem, 'children'> & { children?: SiteNavItem['children'] }): Entry | null => {
-  // The cart entry only makes sense when the cart is on.
-  if (n.target.kind === 'cart' && !cart) return null
-  const p = targetPath(site, n.target)
-  if (!p) return null
-  const label = targetLabel(site, n.target, n.label, t, products)
-  if (!label) return null
-  const { href, external } = siteHref(Astro.locals, p, preview)
-  const bare = href.split(/[?#]/)[0]!.replace(/\/$/, '') || '/'
-  return { label, href, external, current: !external && bare === here, children: (n.children ?? []).map((c) => entry(c)).filter((c): c is Entry => !!c) }
-}
-const header = site.nav.header.map((n) => entry(n)).filter((e): e is Entry => !!e)
-const columns = site.nav.footer.columns.map((c) => ({ title: c.title, links: c.links.map((l) => entry(l)).filter((e): e is Entry => !!e) })).filter((c) => c.links.length)
-const homeHref = siteHref(Astro.locals, '/', preview).href
-const cartHref = siteHref(Astro.locals, `/${site.system.cart.slug}`, preview).href
 const shopHref = siteHref(Astro.locals, `/${site.system.shop.slug}`, preview).href
 ---
 
 <Layout title={title} description={description ?? store.name} lang={store.locale} canonical={canonicalStoreUrl(Astro.locals, store, path)} ogImage={ogImage ?? products[0]?.thumbnail} primaryColor={d.primaryColor} clarity={store.clarity} noindex={Boolean(preview)}>
-  <slot name="head" slot="head" />
+  <Fragment slot="head">
+    <SiteTheme theme={site.theme} />
+    <slot name="head" />
+  </Fragment>
   {preview && <div class="sx-preview-bar">{t.site.preview}</div>}
-  <header class="sx-top">
-    <div class="wrap wrap-wide sx-top-in">
-      <a class="sx-brand" href={homeHref} aria-label={logo ? store.name : undefined}>
-        {logo ? <img class="top-logo" src={img(logo, 400)} alt={store.name} style={`height:${site.logoHeight}px`} /> : store.name}
-      </a>
-      {
-        header.length > 0 && (
-          <nav class="sx-nav-d" aria-label={t.site.menu}>
-            {header.map((e) => (
-              <div class={`sx-nav-i${e.children.length ? ' has-sub' : ''}`}>
-                <a href={e.href} target={e.external ? '_blank' : undefined} rel={e.external ? 'noopener' : undefined} aria-current={e.current ? 'page' : undefined}>
-                  {e.label}
-                  {e.children.length > 0 && (
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <path d="M6 9l6 6 6-6" />
-                    </svg>
-                  )}
-                </a>
-                {e.children.length > 0 && (
-                  <div class="sx-sub">
-                    {e.children.map((c) => (
-                      <a href={c.href} target={c.external ? '_blank' : undefined} rel={c.external ? 'noopener' : undefined} aria-current={c.current ? 'page' : undefined}>
-                        {c.label}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </nav>
-        )
-      }
-      <div class="sx-top-actions">
-        {
-          cart && !cartPage && (
-            <a class="sx-icon" href={cartHref} aria-label={t.site.cart}>
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="8" cy="21" r="1" />
-                <circle cx="19" cy="21" r="1" />
-                <path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 6H5.1" />
-              </svg>
-            </a>
-          )
-        }
-        {
-          header.length > 0 && (
-            <details class="sx-nav-m">
-              <summary aria-label={t.site.menu}>
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-              </summary>
-              <nav aria-label={t.site.menu}>
-                {header.map((e) => (
-                  <>
-                    <a href={e.href} target={e.external ? '_blank' : undefined} rel={e.external ? 'noopener' : undefined} aria-current={e.current ? 'page' : undefined}>
-                      {e.label}
-                    </a>
-                    {e.children.map((c) => (
-                      <a class="sx-nav-m-sub" href={c.href} target={c.external ? '_blank' : undefined} rel={c.external ? 'noopener' : undefined} aria-current={c.current ? 'page' : undefined}>
-                        {c.label}
-                      </a>
-                    ))}
-                  </>
-                ))}
-              </nav>
-            </details>
-          )
-        }
-      </div>
-    </div>
-  </header>
+  <SiteHeader site={site} storeName={store.name} cart={cart} cartPage={cartPage} preview={preview} t={t} products={products} />
   <main>
     {store.status === 'paused' && <div class="wrap wrap-wide" style="margin:12px 0"><PausedNotice message={store.pauseMessage} locale={store.locale} /></div>}
     <slot />

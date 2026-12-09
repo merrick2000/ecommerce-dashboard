@@ -1,0 +1,116 @@
+---
+/** Header of a store site (beta): logo, menu with sub-links (mobile menu included), cart. Also on product pages. */
+import type { SiteNavItem, StoreSite } from '@zuri/shared'
+import type { Dict } from '../../lib/i18n'
+import { siteHref, targetLabel, targetPath } from '../../lib/site'
+import type { CatalogData } from '../../lib/types'
+import { img } from '../../lib/urls'
+import '../../styles/site.css'
+
+interface Props {
+  site: Pick<StoreSite, 'logo' | 'logoHeight' | 'nav' | 'system' | 'pages'>
+  storeName: string
+  cart: boolean
+  /** The cart page shows the cart itself: no cart icon there. */
+  cartPage?: boolean
+  preview: string | null
+  t: Dict
+  /** Product names, for menu entries leading to a product without their own text. */
+  products?: CatalogData['products']
+}
+const { site, storeName, cart, cartPage = false, preview, t, products = [] } = Astro.props
+
+type Entry = { label: string; href: string; external: boolean; current: boolean; children: Entry[] }
+const here = Astro.locals.publicPath.replace(/\/$/, '') || '/'
+const entry = (n: Omit<SiteNavItem, 'children'> & { children?: SiteNavItem['children'] }): Entry | null => {
+  // The cart entry only makes sense when the cart is on.
+  if (n.target.kind === 'cart' && !cart) return null
+  const p = targetPath(site, n.target)
+  if (!p) return null
+  const label = targetLabel(site, n.target, n.label, t, products)
+  if (!label) return null
+  const { href, external } = siteHref(Astro.locals, p, preview)
+  const bare = href.split(/[?#]/)[0]!.replace(/\/$/, '') || '/'
+  return { label, href, external, current: !external && bare === here, children: (n.children ?? []).map((c) => entry(c)).filter((c): c is Entry => !!c) }
+}
+const header = site.nav.header.map((n) => entry(n)).filter((e): e is Entry => !!e)
+const homeHref = siteHref(Astro.locals, '/', preview).href
+const cartHref = siteHref(Astro.locals, `/${site.system.cart.slug}`, preview).href
+---
+
+<header class="sx-top">
+  <div class="wrap wrap-wide sx-top-in">
+    <a class="sx-brand" href={homeHref} aria-label={site.logo ? storeName : undefined}>
+      {site.logo ? <img class="top-logo" src={img(site.logo, 400)} alt={storeName} style={`height:${site.logoHeight}px`} /> : storeName}
+    </a>
+    {
+      header.length > 0 && (
+        <nav class="sx-nav-d" aria-label={t.site.menu}>
+          {header.map((e) => (
+            <div class={`sx-nav-i${e.children.length ? ' has-sub' : ''}`}>
+              <a href={e.href} target={e.external ? '_blank' : undefined} rel={e.external ? 'noopener' : undefined} aria-current={e.current ? 'page' : undefined}>
+                {e.label}
+                {e.children.length > 0 && (
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                )}
+              </a>
+              {e.children.length > 0 && (
+                <div class="sx-sub">
+                  {e.children.map((c) => (
+                    <a href={c.href} target={c.external ? '_blank' : undefined} rel={c.external ? 'noopener' : undefined} aria-current={c.current ? 'page' : undefined}>
+                      {c.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </nav>
+      )
+    }
+    <div class="sx-top-actions">
+      {
+        cart && !cartPage && (
+          <a class="sx-icon" href={cartHref} aria-label={t.site.cart}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 6H5.1" />
+            </svg>
+          </a>
+        )
+      }
+      {
+        header.length > 0 && (
+          <details class="sx-nav-m">
+            <summary aria-label={t.site.menu}>
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </summary>
+            <nav aria-label={t.site.menu}>
+              {header.map((e) => (
+                <>
+                  <a href={e.href} target={e.external ? '_blank' : undefined} rel={e.external ? 'noopener' : undefined} aria-current={e.current ? 'page' : undefined}>
+                    {e.label}
+                  </a>
+                  {e.children.map((c) => (
+                    <a class="sx-nav-m-sub" href={c.href} target={c.external ? '_blank' : undefined} rel={c.external ? 'noopener' : undefined} aria-current={c.current ? 'page' : undefined}>
+                      {c.label}
+                    </a>
+                  ))}
+                </>
+              ))}
+            </nav>
+          </details>
+        )
+      }
+    </div>
+  </div>
+</header>
+<script>
+  // Mobile menu closes after a tap on one of its links.
+  document.querySelectorAll<HTMLDetailsElement>('.sx-nav-m').forEach((m) => m.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => m.removeAttribute('open'))))
+</script>

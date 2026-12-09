@@ -152,3 +152,22 @@ export async function sitePagePaths(storeId: string, categories: string[]): Prom
   const paths = [`/${sys.shop.slug}`, `/${sys.contact.slug}`, ...published.pages.filter((p) => p.id !== published.homePageId).map((p) => `/pages/${p.slug}`), ...[...new Set(categories)].map((c) => `/${sys.collections.slug}/${categorySlug(c)}`)]
   return { paths, publishedAt }
 }
+
+/**
+ * Header of a published site for product pages: logo, theme, menus and page addresses (no sections).
+ * null: no published site, beta closed, or the seller keeps product pages without the menu.
+ */
+export async function productSiteHeader(storeId: string) {
+  if (!(await storeSiteAllowed(storeId))) return null
+  const { published } = await getSite(storeId)
+  if (!published || !published.theme.productHeader) return null
+  return {
+    logo: published.logo ? publicUrl(published.logo) : null,
+    logoHeight: published.logoHeight,
+    theme: published.theme,
+    nav: published.nav,
+    system: { ...published.system, shop: { ...published.system.shop, sections: [] }, contact: { ...published.system.contact, sections: [] }, cart: { ...published.system.cart, sections: [] } },
+    pages: published.pages.map((p) => ({ ...p, sections: [] })),
+    homePageId: published.homePageId,
+  }
+}

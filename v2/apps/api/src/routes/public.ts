@@ -2,7 +2,7 @@
  * API publique consommée par le storefront (/api/v1). Aucune authentification :
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
-import { publicSite, sitePagePaths } from '../services/store-site'
+import { productSiteHeader, publicSite, sitePagePaths } from '../services/store-site'
 import { COUNTRY_CURRENCY, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
 import { countryOfPhone } from '@zuri/shared/lang'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
@@ -336,6 +336,8 @@ export const publicRoutes = new Hono<AppEnv>()
     c.header('Cache-Control', preview ? 'private, no-store' : 'public, max-age=30, stale-while-revalidate=120')
     return c.json({
       store: await publicStore(store),
+      // Store site (beta): logo, theme and menu shown on top of the product page.
+      site: await productSiteHeader(store.id),
       preview,
       product: {
         id: product.id,

@@ -8,6 +8,8 @@ import OrderBox from '../../../components/sales/OrderBox.astro'
 import PausedNotice from '../../../components/sales/PausedNotice.astro'
 import CustomPage from '../../../components/sales/CustomPage.astro'
 import CartDrawer from '../../../islands/CartDrawer'
+import SiteHeader from '../../../components/site/SiteHeader.astro'
+import SiteTheme from '../../../components/site/SiteTheme.astro'
 import { ApiError, apiGet } from '../../../lib/api'
 import { excerpt, jsonForScript, waLink } from '../../../lib/content'
 import { money } from '../../../lib/format'
@@ -151,6 +153,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
     {price.regular > price.effective && <meta property="product:sale_price:amount" content={String(price.effective)} />}
     {price.regular > price.effective && <meta property="product:sale_price:currency" content={price.currency} />}
     <meta property="og:site_name" content={store.name} />
+    {d.site && <SiteTheme theme={d.site.theme} />}
   </Fragment>
   {
     custom && (
@@ -171,6 +174,10 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
     )
   }
   {
+    // Store site published: its header (logo, menu) on top of product pages too.
+    d.site ? (
+      <SiteHeader site={d.site} storeName={store.name} cart={Boolean(checkout.cart?.enabled)} preview={null} t={T} />
+    ) : (
     // Cart on: the store sells several products, so its pages get a way back to the product list.
     // Cart off: the product page stays an ad landing page, without anything to wander off to.
     checkout.cart?.enabled && (
@@ -183,7 +190,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
           <a class="store-bar-all" href={storeUrl(Astro.locals, '/')}>{T.catalog.allProducts}</a>
         </div>
       </header>
-    )
+    ))
   }
   <div id="sf-promo" class="promo-bar" role="status" hidden></div>
   {!custom && <Urgency d={d} at="top_bar" />}

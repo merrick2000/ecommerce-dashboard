@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Eye, FileText, House, LayoutGrid, Mail, Monitor, Plus, ShoppingBag, ShoppingCart, Smartphone, Trash2 } from 'lucide-react'
-import { categorySlug, type SiteLinkTarget, type SiteNavItem, type SitePage, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
+import { categorySlug, SITE_FONT_FAMILY, SITE_FONTS, type SiteFont, type SiteLinkTarget, type SiteNavItem, type SitePage, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
 import { Badge, Button, Card, cx, ErrorState, Input, PageHeader, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
 import { ConfirmDialog, Dialog } from '@/components/Dialog'
 import { Select } from '@/components/Select'
@@ -174,6 +174,18 @@ export default function SiteEditor() {
           )}
         </div>
 
+        {!data.published && !data.updatedAt && (
+          <div className="rounded-xl border border-accent/40 bg-accent/5 p-4 text-sm">
+            <p className="font-semibold">{t('Bienvenue dans la bêta du site de votre boutique', 'Welcome to the store site beta')}</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+              <li>{t('Ajoutez votre logo et choisissez votre style dans Apparence.', 'Add your logo and pick your style in Look.')}</li>
+              <li>{t('Composez l’accueil avec des sections : diaporama, vidéo, univers de marque…', 'Build the home page from sections: slideshow, video, brand story…')}</li>
+              <li>{t('Créez vos pages et réglez le menu, puis publiez quand tout vous plaît.', 'Create your pages and set the menu, then publish when you like it.')}</li>
+            </ol>
+            <p className="mt-2 text-[12.5px] text-muted">{t('Une idée ou un souci ? Écrivez-nous : vos retours décident de la suite.', 'An idea or an issue? Write to us: your feedback shapes what comes next.')}</p>
+          </div>
+        )}
+
         <div className="grid gap-5 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-4">
             <Segmented
@@ -184,7 +196,7 @@ export default function SiteEditor() {
               options={[
                 { value: 'pages', label: t('Pages', 'Pages') },
                 { value: 'menu', label: t('Menu', 'Menu') },
-                { value: 'identity', label: t('Logo', 'Logo') },
+                { value: 'identity', label: t('Apparence', 'Look') },
               ]}
             />
             {tab === 'pages' && <PagesPanel site={site} setSite={setSite} current={current} setCurrent={setCurrent} productList={productList} categories={categories} storeHost={storefrontUrl(store.slug).replace(/^https?:\/\//, '')} />}
@@ -209,6 +221,7 @@ export default function SiteEditor() {
                 </div>
               </Card>
             )}
+            {tab === 'identity' && <ThemeCard site={site} setSite={setSite} />}
           </div>
 
           <div className="hidden min-w-0 lg:block">
@@ -591,5 +604,74 @@ function MenuPanel({ site, setSite, productList, categories }: { site: StoreSite
         </div>
       </Card>
     </div>
+  )
+}
+
+const FONT_LABEL: Record<SiteFont, () => string> = {
+  system: () => t('Système (la plus rapide)', 'System (fastest)'),
+  poppins: () => t('Poppins (moderne)', 'Poppins (modern)'),
+  montserrat: () => t('Montserrat (affirmée)', 'Montserrat (bold)'),
+  'dm-sans': () => t('DM Sans (douce)', 'DM Sans (soft)'),
+  playfair: () => t('Playfair Display (élégante)', 'Playfair Display (elegant)'),
+  lora: () => t('Lora (classique)', 'Lora (classic)'),
+}
+
+/** Font, buttons and the menu on product pages. The font is shown in itself in the list. */
+function ThemeCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite) => void }) {
+  const theme = site.theme
+  const set = (patch: Partial<StoreSite['theme']>) => setSite({ ...site, theme: { ...theme, ...patch } })
+  // Fonts of the list, loaded in the dashboard so the seller sees each one.
+  useEffect(() => {
+    const families = SITE_FONTS.map((f) => SITE_FONT_FAMILY[f].family).filter(Boolean)
+    const id = 'zuri-site-fonts'
+    if (document.getElementById(id)) return
+    const link = document.createElement('link')
+    link.id = id
+    link.rel = 'stylesheet'
+    link.href = `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join('&')}&display=swap`
+    document.head.appendChild(link)
+  }, [])
+  const radius = theme.buttons === 'pill' ? '999px' : theme.buttons === 'square' ? '4px' : '12px'
+  return (
+    <Card title={t('Style', 'Style')} description={t('La police et les boutons de toutes les pages du site.', 'The font and buttons of every page of the site.')}>
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <p className="text-[13px] font-medium">{t('Police', 'Font')}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SITE_FONTS.map((f) => (
+              <button key={f} type="button" onClick={() => set({ font: f })} className={cx('rounded-xl border p-3 text-left transition', theme.font === f ? 'border-accent bg-accent/5 ring-1 ring-accent' : 'border-line hover:border-fg/30')} aria-pressed={theme.font === f}>
+                <span className="block text-[17px] font-semibold" style={{ fontFamily: SITE_FONT_FAMILY[f].css }}>
+                  {t('Ma belle boutique', 'My lovely store')}
+                </span>
+                <span className="block text-[12px] text-muted">{FONT_LABEL[f]()}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Segmented
+            showLabel
+            label={t('Boutons', 'Buttons')}
+            value={theme.buttons}
+            onChange={(v) => set({ buttons: v })}
+            options={[
+              { value: 'rounded', label: t('Arrondis', 'Rounded') },
+              { value: 'pill', label: t('Pilule', 'Pill') },
+              { value: 'square', label: t('Carrés', 'Square') },
+            ]}
+          />
+          <span className="inline-flex items-center bg-accent px-4 py-2 text-sm font-semibold text-white" style={{ borderRadius: radius }}>
+            {t('Commander', 'Order now')}
+          </span>
+        </div>
+        <Switch
+          label={t('Menu du site sur les pages produit', 'Site menu on product pages')}
+          description={t('Vos clients gardent le logo et le menu en ouvrant un produit. Désactivez-le si vos pages produit servent surtout de pages de publicité.', 'Customers keep the logo and menu when they open a product. Turn it off if your product pages are mostly ad landing pages.')}
+          checked={theme.productHeader}
+          onChange={(v) => set({ productHeader: v })}
+        />
+        <p className="text-[12.5px] text-muted">{t('La couleur principale se règle dans Page de vente, elle s’applique aussi au site.', 'The main color is set in Sales page, it also applies to the site.')}</p>
+      </div>
+    </Card>
   )
 }
