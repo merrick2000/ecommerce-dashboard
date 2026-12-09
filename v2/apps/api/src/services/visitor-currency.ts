@@ -16,7 +16,7 @@
  *
  * Le même calcul sert à l'affichage et à la commande : les montants affichés sont ceux encaissés.
  */
-import { COUNTRY_CURRENCY } from '@zuri/shared'
+import { COUNTRY_CURRENCY, CURRENCIES } from '@zuri/shared'
 import type { products, productVariants } from '../db/schema'
 import { rates, type Rates } from './fx'
 import { roundMoney } from './pricing'
@@ -149,8 +149,8 @@ export function convertPromoRule<R extends { type: string; value: number; minSub
 /** Montant de la boutique (livraison, offre du tunnel, coût du livreur) dans la devise de la commande. */
 export const storeAmount = <N extends number | null | undefined>(n: N, fx: number, cur: string): N => (n == null || fx === 1 ? n : (roundMoney(Number(n) * fx, cur) as N))
 
-/** Currencies offered in the store menu when the store converts automatically (the visitor's own comes first). */
-export const MENU_CURRENCIES = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF', 'MAD', 'NGN', 'GHS'] as const
+/** Currencies shown first in the store menu (the site keeps these unless the seller picked others). */
+export const MENU_CURRENCIES = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF'] as const
 
 export interface CurrencyMenu {
   /** Currencies the visitor can pick (store currency first). One only: no menu. */
@@ -178,7 +178,8 @@ export async function storeCurrencyMenu(
   const r = opts.r ?? (await rates())
   const visitor = isCurrencyCode(opts.visitor) ? opts.visitor : null
   const ok = (c: string) => isCurrencyCode(c) && liveRate(r, store.currency, c) != null
-  const autoList = store.autoCurrency ? [...(visitor ? [visitor] : []), ...MENU_CURRENCIES] : visitor && fixed.includes(visitor) ? [visitor] : []
+  // With automatic conversion every currency with a rate can be picked; the site shows the usual ones or the seller's selection.
+  const autoList = store.autoCurrency ? [...(visitor ? [visitor] : []), ...MENU_CURRENCIES, ...CURRENCIES] : visitor && fixed.includes(visitor) ? [visitor] : []
   const list = [...new Set([store.currency, ...autoList, ...fixed])].filter((c) => c === store.currency || ok(c))
   if (list.length < 2) return single
   const auto = visitor && list.includes(visitor) ? visitor : store.currency

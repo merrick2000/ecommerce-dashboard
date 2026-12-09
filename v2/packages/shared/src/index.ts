@@ -1603,8 +1603,12 @@ export const siteHeaderSchema = z.object({
   transparent: z.boolean().default(false),
   /** Slimmer bar with a soft shadow once the visitor scrolls. */
   shrink: z.boolean().default(true),
-  /** Currency menu on the right of the bar (shown only when the store offers more than one currency). */
+  /** Currency picker (shown only when the store offers more than one currency). */
   currency: z.boolean().default(true),
+  /** Where the currency picker sits: top bar, floating button in a bottom corner, or the footer. */
+  currencyPlace: z.enum(['header', 'floating', 'footer']).default('header'),
+  /** Currencies offered to pick (empty: the usual ones). The store's and the visitor's own are always there. */
+  currencies: z.array(z.string().regex(/^[A-Z]{3}$/)).max(15).default([]),
   announcement: z
     .object({
       text: siteText(160),

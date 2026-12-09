@@ -8,6 +8,8 @@ import Layout from '../Layout.astro'
 import PausedNotice from '../sales/PausedNotice.astro'
 import CartDrawer from '../../islands/CartDrawer'
 import SiteHeader from './SiteHeader.astro'
+import CurrencyMenu from './CurrencyMenu.astro'
+import { defaultSiteHeader } from '@zuri/shared'
 import SiteTheme from './SiteTheme.astro'
 import StoreScripts from './StoreScripts.astro'
 import type { SiteContext } from '../../lib/site-load'
@@ -32,6 +34,10 @@ const { ctx, title, description, path, ogImage, cartPage = false, hero = false }
 const { d, site: payload, preview, t } = ctx
 const site = payload.site
 const { store, products } = d
+// Currency picker outside the top bar (floating corner or footer), when the seller placed it there.
+const hdr = { ...defaultSiteHeader(), ...(site.header ?? {}) }
+const curMenu = d.currencyMenu
+const curPlace = !preview && hdr.currency !== false && curMenu && curMenu.list.length > 1 && hdr.currencyPlace !== 'header' ? hdr.currencyPlace : null
 const cart = Boolean(d.cartEnabled)
 // Footer links: the cart only when it is on, pages that no longer exist are left out.
 const columns = site.nav.footer.columns
@@ -86,6 +92,8 @@ const shopHref = siteHref(Astro.locals, `/${site.system.shop.slug}`, preview).hr
       </div>
     )
   }
+  {curPlace === 'footer' && <CurrencyMenu menu={curMenu!} locale={store.locale} t={t} place="footer" allowed={hdr.currencies} />}
+  {curPlace === 'floating' && <CurrencyMenu menu={curMenu!} locale={store.locale} t={t} place="floating" allowed={hdr.currencies} />}
   {cart && !cartPage && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} currency={visitorCurrency(Astro.request).wanted} shopUrl={shopHref} />}
   <Footer store={store} />
   <StoreScripts storeId={store.id} t={t} preview={Boolean(preview)} />
