@@ -9,6 +9,7 @@ import PausedNotice from '../../../components/sales/PausedNotice.astro'
 import CustomPage from '../../../components/sales/CustomPage.astro'
 import CartDrawer from '../../../islands/CartDrawer'
 import SiteHeader from '../../../components/site/SiteHeader.astro'
+import CurrencyMenu from '../../../components/site/CurrencyMenu.astro'
 import SiteTheme from '../../../components/site/SiteTheme.astro'
 import { ApiError, apiGet } from '../../../lib/api'
 import { excerpt, jsonForScript, waLink } from '../../../lib/content'
@@ -232,6 +233,12 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
   }
 
   {checkout.cart?.enabled && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} currency={d.currency?.current} shopUrl={storeUrl(Astro.locals, '/')} />}
+  {
+    // Currency picker placed outside the top bar by the seller (floating corner or footer).
+    d.site && d.currencyMenu && d.currencyMenu.list.length > 1 && d.site.header?.currency !== false && d.site.header?.currencyPlace && d.site.header.currencyPlace !== 'header' && (
+      <CurrencyMenu menu={d.currencyMenu} locale={store.locale} t={T} place={d.site.header.currencyPlace} allowed={d.site.header.currencies ?? []} />
+    )
+  }
   <Footer store={store} />
   {mktCfg && <script is:inline type="application/json" id="sf-mkt" set:html={jsonForScript(mktCfg)} />}
 
