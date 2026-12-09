@@ -228,11 +228,16 @@ export const adminRoutes = new Hono<AppEnv>()
         } else await changeEmail(target, body.email, true)
       }
     }
-    const [before] = body.disabled === false ? await db.select().from(users).where(eq(users.id, id)).limit(1) : []
+    const [before] = body.disabled === false || body.features?.siteBuilder ? await db.select().from(users).where(eq(users.id, id)).limit(1) : []
     if (Object.keys(patch).length) await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, id))
     if (body.disabled) await db.delete(sessions).where(eq(sessions.userId, id))
     // Dev : réactiver un compte en attente, c'est le valider ; le vendeur est prévenu.
-    if (before?.disabledAt && devGate.manualApproval) await sendApprovedEmail(before)
+    if (body.disabled === false && before?.disabledAt && devGate.manualApproval) await sendApprovedEmail(before)
+    // Store site beta just opened on this account: the seller gets the how-to email, once.
+    if (body.features?.siteBuilder && before && !before.features?.siteBuilder) {
+      const { notifySiteBetaOpened } = await import('../services/site-beta-notice')
+      await notifySiteBetaOpened(id).catch((e) => console.error('[site-beta]', (e as Error)?.message))
+    }
     return c.json({ ok: true })
   })
   /** Offrir ou retirer une formule à un compte. */
