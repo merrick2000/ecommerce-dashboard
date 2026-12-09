@@ -165,6 +165,7 @@ export async function productSiteHeader(storeId: string) {
     logo: published.logo ? publicUrl(published.logo) : null,
     logoHeight: published.logoHeight,
     theme: published.theme,
+    header: published.header,
     nav: published.nav,
     system: { ...published.system, shop: { ...published.system.shop, sections: [] }, contact: { ...published.system.contact, sections: [] }, cart: { ...published.system.cart, sections: [] } },
     pages: published.pages.map((p) => ({ ...p, sections: [] })),

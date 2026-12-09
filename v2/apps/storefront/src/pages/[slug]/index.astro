@@ -54,11 +54,14 @@ const storeLd = storeJsonLd(store, canonicalStoreUrl(Astro.locals, store, '/'), 
 const homePage = site?.site.homePageId ? (site.site.pages.find((p) => p.id === site.site.homePageId) ?? null) : null
 const homeSections = homePage ? homePage.sections : (site?.site.home.sections ?? [])
 const ctx = site ? { d, site, preview: preview ? previewToken : null, t } : null
+// Opens on a slideshow or a video shown on every screen: the header may sit over it.
+const first = homeSections.find((x) => x.visible)
+const hero = Boolean(first && first.device === 'all' && (first.type === 'slideshow' || first.type === 'video'))
 ---
 
 {
   ctx ? (
-    <SiteShell ctx={ctx} title={homePage?.seoTitle || (current ? `${current} | ${store.name}` : store.name)} description={homePage?.seoDescription || `${store.name} | ${t.catalog.products}`} path="/">
+    <SiteShell ctx={ctx} title={homePage?.seoTitle || (current ? `${current} | ${store.name}` : store.name)} description={homePage?.seoDescription || `${store.name} | ${t.catalog.products}`} path="/" hero={hero}>
       <Fragment slot="head">
         <script type="application/ld+json" set:html={jsonForScript(storeLd)} />
         <link rel="alternate" type="application/rss+xml" title={`${store.name} (catalogue)`} href={canonicalStoreUrl(Astro.locals, store, '/feeds/google.xml')} />

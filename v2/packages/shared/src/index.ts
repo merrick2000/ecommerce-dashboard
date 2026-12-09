@@ -1578,6 +1578,44 @@ const defaultHeaderNav = (): SiteNavItem[] => [
   { id: 'contact', label: '', target: { kind: 'contact', ref: '' }, children: [] },
 ]
 
+/** A colour picked by the seller (#rrggbb), or null for the preset. */
+const siteColor = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Couleur invalide')
+  .nullable()
+  .default(null)
+
+export const SITE_HEADER_STICKY = ['always', 'reveal', 'none'] as const
+export const SITE_HEADER_LAYOUTS = ['classic', 'left', 'center'] as const
+export const SITE_HEADER_COLORS = ['light', 'dark', 'brand', 'custom'] as const
+
+/** Header bar settings: how it behaves on scroll, its layout and colours, and the announcement bar above it. */
+export const siteHeaderSchema = z.object({
+  /** always: stays at the top; reveal: hides when scrolling down, comes back when scrolling up; none: scrolls away. */
+  sticky: z.enum(SITE_HEADER_STICKY).default('always'),
+  /** classic: logo left, menu centred; left: logo and menu on the left; center: logo centred, menu below. */
+  layout: z.enum(SITE_HEADER_LAYOUTS).default('classic'),
+  colors: z.enum(SITE_HEADER_COLORS).default('light'),
+  background: siteColor,
+  foreground: siteColor,
+  /** Over a slideshow or video at the top of the home page, the bar is see-through until the visitor scrolls. */
+  transparent: z.boolean().default(false),
+  /** Slimmer bar with a soft shadow once the visitor scrolls. */
+  shrink: z.boolean().default(true),
+  announcement: z
+    .object({
+      text: siteText(160),
+      link: siteLinkTargetSchema.nullable().default(null),
+      colors: z.enum(['dark', 'brand', 'custom']).default('dark'),
+      background: siteColor,
+      foreground: siteColor,
+    })
+    .default({ text: '', link: null, colors: 'dark', background: null, foreground: null }),
+})
+export type SiteHeader = z.infer<typeof siteHeaderSchema>
+export const defaultSiteHeader = (): SiteHeader => siteHeaderSchema.parse({})
+
 const systemPage = (slug: string) => z.object({ slug: siteSlugSchema.default(slug), title: siteText(80), sections: z.array(siteSectionSchema).max(30).default([]) }).default({ slug, title: '', sections: [] })
 
 export const storeSiteSchema = z
@@ -1594,6 +1632,8 @@ export const storeSiteSchema = z
         productHeader: z.boolean().default(true),
       })
       .default({ font: 'system', buttons: 'rounded', productHeader: true }),
+    /** Header bar: scroll behaviour, layout, colours, announcement bar. */
+    header: siteHeaderSchema.default(defaultSiteHeader),
     home: z.object({ sections: z.array(siteSectionSchema).max(30).default([]) }).default({ sections: [] }),
     /** A page of the seller shown at the store address instead of the home sections (a launch page, for example). */
     homePageId: z.string().max(40).nullable().default(null),

@@ -25,8 +25,10 @@ interface Props {
   ogImage?: string | null
   /** The cart page shows the cart itself: no floating cart button there. */
   cartPage?: boolean
+  /** The page opens on a slideshow or a video (the header can sit over it). */
+  hero?: boolean
 }
-const { ctx, title, description, path, ogImage, cartPage = false } = Astro.props
+const { ctx, title, description, path, ogImage, cartPage = false, hero = false } = Astro.props
 const { d, site: payload, preview, t } = ctx
 const site = payload.site
 const { store, products } = d
@@ -55,7 +57,7 @@ const shopHref = siteHref(Astro.locals, `/${site.system.shop.slug}`, preview).hr
     <slot name="head" />
   </Fragment>
   {preview && <div class="sx-preview-bar">{t.site.preview}</div>}
-  <SiteHeader site={site} storeName={store.name} cart={cart} cartPage={cartPage} preview={preview} t={t} products={products} />
+  <SiteHeader site={site} storeName={store.name} cart={cart} cartPage={cartPage} preview={preview} t={t} products={products} hero={hero} />
   <main>
     {store.status === 'paused' && <div class="wrap wrap-wide" style="margin:12px 0"><PausedNotice message={store.pauseMessage} locale={store.locale} /></div>}
     <slot />
