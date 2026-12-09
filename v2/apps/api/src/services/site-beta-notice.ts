@@ -143,7 +143,7 @@ type Recipient = {
 
 async function recipient(userId: number) {
   const [r] = await db.execute<Recipient>(dsql`
-    select u.id, u.email, u.name, u.ui_locale, u.signup_source, st.name as store_name, st.locale as store_locale
+    select u.id::int as id, u.email, u.name, u.ui_locale, u.signup_source, st.name as store_name, st.locale as store_locale
     from users u
     left join lateral (select x.name, x.locale from stores x join store_members m on m.store_id = x.id and m.role = 'owner' where m.user_id = u.id order by x.created_at limit 1) st on true
     where u.id = ${userId} and u.disabled_at is null`)

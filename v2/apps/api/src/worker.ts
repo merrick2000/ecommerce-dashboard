@@ -59,6 +59,12 @@ await boss.work<JobPayloads['campaign.wave']>('campaign.wave', async ([job]) => 
   const r = await runWaveCampaign(job.data.at)
   console.log(`[campagne] Wave Sénégal : ${r.sent} email(s) envoyé(s)${r.skipped ? ` (${r.skipped})` : ''}`)
 })
+await boss.work<JobPayloads['campaign.siteBeta']>('campaign.siteBeta', async ([job]) => {
+  if (!job) return
+  const { runSiteBetaCampaign } = await import('./services/site-beta-campaign')
+  const r = await runSiteBetaCampaign(job.data.at)
+  console.log(`[campagne] bêta site : ${r.sent} email(s) envoyé(s)${r.skipped ? ` (${r.skipped})` : ''}`)
+})
 await boss.work('onboarding.run', async () => {
   const n = await runOnboarding()
   if (n) console.log(`[onboarding] ${n} email(s) envoyé(s)`)

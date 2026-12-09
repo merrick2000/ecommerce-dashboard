@@ -6,6 +6,7 @@ import { ButtonLink, Card, cx, EmptyState, ErrorState, PageHeader, Segmented, Sk
 import { ReviewPrompt } from '@/components/ReviewPrompt'
 import { BlockerPrompt } from '@/components/BlockerPrompt'
 import { PhotoNudge } from '@/components/PhotoNudge'
+import { SiteBetaCampaignCard } from '@/components/SiteBetaCampaignCard'
 import { SiteBetaNudge } from '@/components/SiteBetaNudge'
 import { LaunchChecklist } from '@/components/LaunchChecklist'
 import { useCan, useCurrentStore } from '@/hooks/auth'
@@ -207,6 +208,7 @@ export default function Dashboard() {
         description={t(`Comparé aux ${preset} jours précédents`, `Compared to the previous ${preset} days`)}
         actions={<Segmented label={t('Période', 'Period')} value={preset} onChange={setPreset} options={PRESETS.map((p) => ({ value: p.value, label: t(`${p.value} j`, `${p.value} d`) }))} />}
       />
+      <SiteBetaCampaignCard />
       <LaunchChecklist />
       <BlockerPrompt />
       <SiteBetaNudge />

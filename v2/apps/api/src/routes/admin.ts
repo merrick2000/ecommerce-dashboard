@@ -505,6 +505,21 @@ export const adminRoutes = new Hono<AppEnv>()
     await cancelLastDay()
     return c.json({ ok: true })
   })
+  /** Store site beta opening: 24-hour sign-up window, email and push to everyone. */
+  .get('/campaigns/site-beta', async (c) => c.json(await (await import('../services/site-beta-campaign')).siteBetaCampaignStatus()))
+  .post('/campaigns/site-beta/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await (await import('../services/site-beta-campaign')).sendSiteBetaCampaignTest(c.get('user').id, c.req.valid('json').email)))
+  .post('/campaigns/site-beta/send', v('json', z.object({ at: z.string().datetime({ offset: true }).nullish() })), async (c) => {
+    const at = c.req.valid('json').at
+    return c.json(await (await import('../services/site-beta-campaign')).scheduleSiteBetaCampaign(at ? new Date(at) : null))
+  })
+  .post('/campaigns/site-beta/close', async (c) => {
+    await (await import('../services/site-beta-campaign')).closeSiteBetaNow()
+    return c.json({ ok: true })
+  })
+  .delete('/campaigns/site-beta', async (c) => {
+    await (await import('../services/site-beta-campaign')).cancelSiteBetaCampaign()
+    return c.json({ ok: true })
+  })
   /** Campagne d'information « Wave Sénégal indisponible ». */
   .get('/campaigns/wave', async (c) => c.json(await waveStatus()))
   .post('/campaigns/wave/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await sendWaveTest(c.get('user').id, c.req.valid('json').email)))
