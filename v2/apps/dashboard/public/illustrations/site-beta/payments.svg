@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" fill="none">
+  <rect width="480" height="320" rx="24" fill="#f5efe4"/>
+  <circle cx="410" cy="70" r="66" fill="#fde7b8"/>
+  <circle cx="60" cy="280" r="56" fill="#fde7b8" opacity=".7"/>
+  <!-- back card -->
+  <rect x="70" y="64" width="210" height="132" rx="16" fill="#0f766e" transform="rotate(-8 175 130)"/>
+  <!-- front card -->
+  <rect x="96" y="92" width="210" height="132" rx="16" fill="#1c1917"/>
+  <rect x="116" y="116" width="34" height="26" rx="5" fill="#f59e0b"/>
+  <path d="M116 129h34M133 116v26" stroke="#1c1917" stroke-width="2"/>
+  <path d="M270 118c6 6 6 18 0 24M280 112c10 10 10 26 0 36" stroke="#a8a29e" stroke-width="3" stroke-linecap="round"/>
+  <rect x="116" y="164" width="40" height="8" rx="4" fill="#d6d3d1"/>
+  <rect x="164" y="164" width="40" height="8" rx="4" fill="#d6d3d1"/>
+  <rect x="212" y="164" width="40" height="8" rx="4" fill="#d6d3d1"/>
+  <rect x="116" y="190" width="80" height="7" rx="3.5" fill="#78716c"/>
+  <rect x="248" y="188" width="38" height="20" rx="5" fill="#f59e0b" opacity=".9"/>
+  <!-- phone with payment ok -->
+  <rect x="316" y="104" width="112" height="190" rx="20" fill="#1c1917"/>
+  <rect x="323" y="111" width="98" height="176" rx="15" fill="#fff"/>
+  <rect x="352" y="117" width="40" height="5" rx="2.5" fill="#1c1917"/>
+  <circle cx="372" cy="170" r="24" fill="#16a34a"/>
+  <path d="M361 170l8 8 14-15" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="340" y="206" width="64" height="8" rx="4" fill="#1c1917"/>
+  <rect x="348" y="222" width="48" height="6" rx="3" fill="#a8a29e"/>
+  <rect x="336" y="248" width="72" height="22" rx="11" fill="#f59e0b"/>
+  <!-- coins flowing -->
+  <circle cx="52" cy="110" r="16" fill="#f59e0b" stroke="#fff" stroke-width="3"/>
+  <circle cx="52" cy="110" r="8" stroke="#1c1917" stroke-width="2.5"/>
+  <circle cx="44" cy="164" r="11" fill="#fdba74" stroke="#fff" stroke-width="3"/>
+  <!-- globe for countries -->
+  <circle cx="420" cy="62" r="26" fill="#fff" stroke="#1c1917" stroke-width="3"/>
+  <path d="M394 62h52M420 36c-10 9-10 43 0 52M420 36c10 9 10 43 0 52" stroke="#1c1917" stroke-width="2.5"/>
+</svg>

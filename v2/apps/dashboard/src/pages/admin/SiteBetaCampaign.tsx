@@ -15,9 +15,42 @@ interface Status {
   scheduled: { at: string; runAt: string; closesAt: string; done?: boolean; sentAt?: string } | null
   window: { state: 'none' | 'scheduled' | 'open' | 'closed'; opensAt: string | null; closesAt: string | null }
   joined: { id: number; name: string; email: string; at: string; via: 'email' | 'dashboard' }[]
+  funnel: { sent: number; opened: number; clicked: number; viewed: number; joined: number; joinedByEmail: number; joinedByDashboard: number }
 }
 
 const key = ['admin', 'campaign', 'site-beta']
+const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)} %` : '')
+
+/** Each step counted once per account: email opened, email button clicked, presentation page seen, joined. */
+function Funnel({ f }: { f: Status['funnel'] }) {
+  const top = Math.max(f.sent, f.viewed, 1)
+  const rows: { label: string; n: number; hint?: string; of?: number }[] = [
+    { label: t('Mails ouverts', 'Emails opened'), n: f.opened, of: f.sent, hint: t('Approximatif : certaines messageries bloquent ou chargent toutes les images.', 'Approximate: some mail apps block or load every image.') },
+    { label: t('Clics sur le bouton du mail', 'Clicks on the email button'), n: f.clicked, of: f.sent },
+    { label: t('Vues de la page bêta', 'Beta page views'), n: f.viewed, hint: t('Personnes différentes ayant ouvert la page dans le tableau de bord.', 'Distinct people who opened the page in the dashboard.') },
+    { label: t('Inscrits', 'Joined'), n: f.joined, of: f.sent, hint: t(`${f.joinedByEmail} par le mail, ${f.joinedByDashboard} par le tableau de bord`, `${f.joinedByEmail} by email, ${f.joinedByDashboard} from the dashboard`) },
+  ]
+  return (
+    <div className="mt-4 space-y-2.5 rounded-lg border border-line p-3">
+      <p className="text-[13px] font-semibold">{t('Suivi de la campagne', 'Campaign tracking')}</p>
+      {rows.map((r) => (
+        <div key={r.label}>
+          <div className="flex items-baseline justify-between gap-2 text-[13px]">
+            <span className="min-w-0">{r.label}</span>
+            <span className="shrink-0 tabular">
+              <strong>{r.n}</strong>
+              {r.of !== undefined && r.of > 0 && <span className="ml-1.5 text-muted">{pct(r.n, r.of)}</span>}
+            </span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (r.n / top) * 100)}%` }} />
+          </div>
+          {r.hint && <p className="mt-0.5 text-[11.5px] text-muted">{r.hint}</p>}
+        </div>
+      ))}
+    </div>
+  )
+}
 const hour = (iso: string) => new Date(iso).toLocaleString(t('fr-FR', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
@@ -77,7 +110,7 @@ export function SiteBetaCampaign() {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[12.5px]">
+      <div className="mt-4 grid grid-cols-2 gap-2 text-center text-[12.5px] sm:grid-cols-3">
         <div className="rounded-lg bg-surface-2 px-2 py-2">
           <p className="text-muted">{t('À recevoir', 'To receive')}</p>
           <p className="text-lg font-semibold tabular">{data.pending}</p>
@@ -86,11 +119,13 @@ export function SiteBetaCampaign() {
           <p className="text-muted">{t('Envoyés', 'Sent')}</p>
           <p className="text-lg font-semibold tabular">{data.sent}</p>
         </div>
-        <div className="rounded-lg bg-surface-2 px-2 py-2">
-          <p className="text-muted">{t('Inscrits', 'Joined')}</p>
-          <p className="text-lg font-semibold tabular">{data.joined.length}</p>
+        <div className="col-span-2 rounded-lg bg-accent-soft px-2 py-2 sm:col-span-1">
+          <p className="text-accent-strong">{t('Inscrits', 'Joined')}</p>
+          <p className="text-lg font-semibold tabular">{data.funnel.joined}</p>
         </div>
       </div>
+
+      <Funnel f={data.funnel} />
 
       {w.state !== 'none' && w.closesAt && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px]">

@@ -88,6 +88,11 @@ export default function SiteBeta() {
   const q = useSiteBeta()
   const join = useMutation({ mutationFn: () => api.post<{ joined: boolean; already: boolean }>('/site-beta/join') })
 
+  // Counted once per account on the server (super admins left out).
+  useEffect(() => {
+    void api.post('/site-beta/view').catch(() => undefined)
+  }, [])
+
   // Back from the email confirmation: say it worked, once.
   useEffect(() => {
     if (params.get('joined') !== '1') return
@@ -267,6 +272,34 @@ export default function SiteBeta() {
         />
       </div>
 
+      {/* Coming soon: card and PayPal payments */}
+      <section className="overflow-hidden rounded-3xl bg-[#1c1917] text-white">
+        <div className="grid items-center gap-8 p-5 sm:p-8 md:grid-cols-[1fr_1.05fr] md:p-10">
+          <img src={`${ART}/payments.svg`} alt={t('Paiement par carte réussi sur téléphone', 'Successful card payment on a phone')} className="w-full rounded-2xl" loading="lazy" width={480} height={320} />
+          <div className="min-w-0">
+            <span className="inline-block rounded-full bg-accent px-2.5 py-1 text-[12px] font-extrabold text-[#1c1917]">{t('Bientôt', 'Coming soon')}</span>
+            <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{t('Les paiements par carte et PayPal arrivent', 'Card and PayPal payments are coming')}</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-white/70">{t('En plus du Mobile Money, vos clients pourront bientôt payer par carte bancaire et par PayPal, partout dans le monde.', 'On top of Mobile Money, your customers will soon pay by bank card and PayPal, anywhere in the world.')}</p>
+            <ul className="mt-5 space-y-4">
+              {[
+                [t('Votre argent, directement chez vous', 'Your money, straight to you'), t('Reliez votre propre compte (Stripe, PayPal…) : les paiements arrivent directement sur votre compte, sans commission de Zuri. Seuls les frais habituels de votre prestataire s’appliquent.', 'Connect your own account (Stripe, PayPal…): payments go straight to your account, with no Zuri commission. Only your provider’s usual fees apply.')],
+                [t('Ou on encaisse pour vous', 'Or we collect for you'), t('Vous préférez que Zuri encaisse à votre place ? Ce sera possible. Les frais, les conditions et les règles d’utilisation vous seront communiqués avant l’ouverture.', 'Prefer Zuri to collect for you? That will be possible. Fees, conditions and usage rules will be shared with you before it opens.')],
+                [t('Un tuto pour bien démarrer', 'A tutorial to get started'), t('Vous ne savez pas encore comment recevoir des paiements par carte ? Nous vous enverrons un guide pas à pas pour ouvrir et relier votre compte.', 'Not sure yet how to receive card payments? We will send you a step-by-step guide to open and connect your account.')],
+                [t('Stripe n’est pas disponible dans votre pays ?', 'Stripe not available in your country?'), t('Pas de souci : nous vous indiquerons des solutions fiables qui fonctionnent chez vous.', 'No problem: we will point you to reliable options that work where you are.')],
+              ].map(([title, text]) => (
+                <li key={title} className="flex gap-3">
+                  <span className="mt-2 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
+                  <p className="text-[14.5px] leading-relaxed text-white/75">
+                    <strong className="block text-white">{title}</strong>
+                    {text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
       {/* How it works */}
       <section className="space-y-5">
         <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{t('Comment ça se passe', 'How it works')}</h2>
@@ -300,6 +333,9 @@ export default function SiteBeta() {
           </Faq>
           <Faq q={t('Mes liens de produits et mes publicités vont-ils changer ?', 'Will my product links and ads change?')}>
             {t('Non. Les adresses de vos produits, vos paiements et vos commandes restent les mêmes. Vous pouvez même garder vos pages produit sans le menu du site, pour vos publicités.', 'No. Your product addresses, payments and orders stay the same. You can even keep your product pages without the site menu, for your ads.')}
+          </Faq>
+          <Faq q={t('Quand arrivent les paiements par carte et PayPal ?', 'When do card and PayPal payments arrive?')}>
+            {t('Très bientôt. Nous vous préviendrons par email avec un guide pas à pas. Avec votre propre compte, l’argent arrive directement chez vous sans commission de Zuri ; si vous préférez qu’on encaisse pour vous, les frais et conditions vous seront communiqués avant.', 'Very soon. We will let you know by email with a step-by-step guide. With your own account, the money goes straight to you with no Zuri commission; if you prefer us to collect for you, fees and conditions will be shared beforehand.')}
           </Faq>
           <Faq q={t('Puis-je revenir en arrière ?', 'Can I go back?')}>
             {t('Oui, à tout moment. Un bouton remet votre ancienne page d’accueil, et votre travail reste enregistré en brouillon.', 'Yes, at any time. One button brings back your previous home page, and your work stays saved as a draft.')}
