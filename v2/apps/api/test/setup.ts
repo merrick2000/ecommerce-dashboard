@@ -10,6 +10,11 @@ process.env.GOOGLE_CLIENT_SECRET ??= 'test-secret'
 // Les tests vérifient le mode « outil perso » (inscriptions fermées après le 1er compte) ; le mode ouvert a son propre test.
 process.env.REGISTRATION_OPEN ??= 'false'
 // Jamais de vraies clés de services payants dans les tests (Bun charge le .env local).
+// Never a real email from the tests: no sending service, whatever the local .env holds.
+delete process.env.RESEND_API_KEY
+delete process.env.GENTLEMAIL_API_KEY
+delete process.env.GENTLEMAIL_API_URL
+delete process.env.MAIL_PROVIDER
 delete process.env.FIRECRAWL_API_KEY
 delete process.env.KIE_API_KEY
 

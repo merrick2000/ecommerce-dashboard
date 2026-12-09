@@ -151,15 +151,15 @@ export function SiteBetaCampaign() {
         <div className="mt-3 space-y-2 rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-[13px] text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-semibold">
             {data.scheduled?.paused === 'mail_quota'
-              ? t('Envoi en pause : limite d’emails atteinte chez Resend', 'Sending paused: Resend email limit reached')
+              ? t('Envoi en pause : limite d’emails atteinte', 'Sending paused: email limit reached')
               : data.scheduled?.paused
                 ? t('Envoi en pause : le service d’emails ne répond pas', 'Sending paused: the email service is not answering')
                 : t(`${data.pending} comptes n’ont pas encore reçu la campagne`, `${data.pending} accounts have not received the campaign yet`)}
           </p>
-          <p>{t('Augmente la limite chez Resend si besoin, puis reprends l’envoi : seuls ceux qui n’ont rien reçu sont concernés. « Vérifier avec Resend » remet en attente les comptes marqués envoyés alors que Resend n’a pas accepté leur email.', 'Raise the limit at Resend if needed, then resume: only those who received nothing are concerned. “Check with Resend” puts back accounts marked as sent although Resend did not accept their email.')}</p>
+          <p>{t('Augmente la limite ou passe sur l’autre service d’envoi (page Emails envoyés), puis reprends l’envoi : seuls ceux qui n’ont rien reçu sont concernés. « Vérifier les envois » remet en attente les comptes marqués envoyés alors qu’aucun service n’a accepté leur email.', 'Raise the limit or switch to the other email service (Sent emails page), then resume: only those who received nothing are concerned. “Check deliveries” puts back accounts marked as sent although no service accepted their email.')}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button size="sm" variant="secondary" loading={repair.isPending} onClick={() => repair.mutate(undefined, { onSuccess: (r) => (toast.success(t(`${r.delivered} bien reçus, ${r.requeued} remis à recevoir`, `${r.delivered} delivered, ${r.requeued} put back`)), refresh()), onError: (e) => toast.error(e) })}>
-              {t('Vérifier avec Resend', 'Check with Resend')}
+              {t('Vérifier les envois', 'Check deliveries')}
             </Button>
             <Button size="sm" variant="primary" disabled={!data.pending} loading={resume.isPending} onClick={() => resume.mutate(undefined, { onSuccess: () => (toast.success(t('Envoi repris', 'Sending resumed')), refresh()), onError: (e) => toast.error(e) })}>
               {t(`Reprendre l’envoi (${data.pending})`, `Resume sending (${data.pending})`)}

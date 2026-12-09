@@ -70,6 +70,8 @@ await boss.work('onboarding.run', async () => {
   if (n) console.log(`[onboarding] ${n} email(s) envoyé(s)`)
   const b = await runBillingRecovery()
   if (b) console.log(`[abonnements] ${b} relance(s) de paiement abandonné`)
+  // Email log kept 180 days.
+  await (await import('./services/mail-log')).pruneDeliveries().catch((e) => console.warn('[mail] journal', (e as Error).message))
 })
 
 await boss.work('domains.refresh', async () => {

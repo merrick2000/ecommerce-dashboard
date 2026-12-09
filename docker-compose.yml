@@ -32,6 +32,11 @@ x-api-env: &api-env
   S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
   RESEND_API_KEY: ${RESEND_API_KEY:-}
   MAIL_FROM: ${MAIL_FROM:-Zuri <noreply@zurisell.store>}
+  # Second email service (GentleMail on Cloudflare): main or backup, chosen in Super admin > Sent emails.
+  GENTLEMAIL_URL: ${GENTLEMAIL_URL:-}
+  GENTLEMAIL_API_URL: ${GENTLEMAIL_API_URL:-}
+  GENTLEMAIL_API_KEY: ${GENTLEMAIL_API_KEY:-}
+  MAIL_PROVIDER: ${MAIL_PROVIDER:-}
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
   LEGACY_DATABASE_URL: ${LEGACY_DATABASE_URL:-}
