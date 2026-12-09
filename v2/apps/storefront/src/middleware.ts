@@ -85,7 +85,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     if (hit) {
       const res = new Response(hit.body, hit)
       res.headers.set('x-edge-cache', 'HIT')
-      return withSecurityHeaders(res)
+      return withSecurityHeaders(browserFresh(res))
     }
   } catch {
     /* Cache API indisponible (workers.dev, dev) */
@@ -100,5 +100,14 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     }
     res.headers.set('x-edge-cache', 'MISS')
   }
-  return res
+  return browserFresh(res)
 })
+
+/**
+ * Pages: shared edge copy (s-maxage), but the browser must ask again every time. Otherwise Cloudflare's
+ * browser TTL (4 h) keeps an old page on the phone and a currency change seems ignored until reloads.
+ */
+function browserFresh(res: Response): Response {
+  if ((res.headers.get('content-type') ?? '').includes('text/html')) res.headers.set('cache-control', 'private, no-cache')
+  return res
+}

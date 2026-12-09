@@ -7,6 +7,7 @@
  */
 import type { Dict } from '../../lib/i18n'
 import type { CurrencyMenu } from '../../lib/types'
+import { visitorCurrency } from '../../lib/visitor-currency'
 
 interface Props {
   menu: CurrencyMenu
@@ -17,6 +18,8 @@ interface Props {
   allowed?: string[]
 }
 const { menu, locale, t, place, allowed = [] } = Astro.props
+// What this page was made for (the edge cache keeps one copy per wanted/visitor pair).
+const made = visitorCurrency(Astro.request)
 const USUAL = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF']
 const store = menu.list[0]!
 // Store currency, the visitor's own and the current one are always offered; then the seller's list or the usual ones.
@@ -46,7 +49,7 @@ const short = (c: string) => (c === 'XOF' || c === 'XAF' ? 'FCFA' : c)
 const id = `cur-${place}`
 ---
 
-<div class:list={['sx-cur', `sx-cur-${place}`]} data-auto={menu.auto}>
+<div class:list={['sx-cur', `sx-cur-${place}`]} data-auto={menu.auto} data-want={made.wanted ?? ''} data-vis={made.visitor ?? ''}>
   <button type="button" class="sx-cur-btn" data-cur-open={id} aria-haspopup="dialog" aria-label={`${t.site.currency} : ${name(menu.current)}`}>
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
@@ -105,6 +108,31 @@ const id = `cur-${place}`
 <script>
   // The visitor's choice is read here (cached pages are shared by everyone seeing the same currency).
   const chosen = () => document.cookie.split(';').map((p) => p.trim().split('=')).find(([k]) => k === 'sf_cur')?.[1] ?? null
+
+  /**
+   * A page kept by the browser (back button, old copy) may show another currency than the visitor's choice:
+   * reload it once. The guard avoids a loop if the browser keeps serving the same copy.
+   */
+  const ensureFresh = () => {
+    const box = document.querySelector<HTMLElement>('.sx-cur')
+    if (!box) return
+    const forced = new URL(location.href).searchParams.get('devise')
+    const c = chosen()
+    const expected = forced && /^[A-Z]{3}$/.test(forced) ? forced : c && /^[A-Z]{3}$/.test(c) ? c : box.dataset.vis ?? ''
+    if (expected === (box.dataset.want ?? '')) return
+    const guard = `sf_cur_reload:${location.pathname}:${expected}`
+    try {
+      if (sessionStorage.getItem(guard)) return
+      sessionStorage.setItem(guard, '1')
+    } catch {
+      return
+    }
+    location.reload()
+  }
+  ensureFresh()
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) ensureFresh()
+  })
   for (const box of document.querySelectorAll<HTMLElement>('.sx-cur')) {
     if (box.dataset.ready) continue
     box.dataset.ready = '1'
@@ -129,8 +157,11 @@ const id = `cur-${place}`
         b.classList.add('is-busy')
         // A one-page currency (?devise=…) would override the new choice.
         const u = new URL(location.href)
+        const had = u.searchParams.has('devise')
         u.searchParams.delete('devise')
-        location.replace(u.toString())
+        // Same address: a real reload (asks the server again); otherwise go to the address without ?devise.
+        if (had) location.replace(u.toString())
+        else location.reload()
       }),
     )
   }
