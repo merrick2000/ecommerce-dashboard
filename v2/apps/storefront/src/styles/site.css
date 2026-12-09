@@ -1107,3 +1107,98 @@
   padding: 0;
   background: none;
 }
+
+/* ─── Cart in the top bar (style chosen by the seller) ─── */
+.sx-cart {
+  position: relative;
+  text-decoration: none;
+  color: inherit;
+  flex-shrink: 0;
+}
+.sx-cart-n {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--page);
+}
+.sx-cart-n[hidden] {
+  display: none;
+}
+.sx-cart-pill,
+.sx-cart-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sx-cart-pill {
+  background: currentColor;
+}
+.sx-cart-pill svg {
+  color: var(--page);
+}
+.sx-cart-text {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.sx-cart-text:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.sx-cart-pill .sx-cart-n,
+.sx-cart-text .sx-cart-n {
+  position: static;
+  box-shadow: none;
+}
+.sx-cart.bump {
+  animation: cart-bump 0.45s ease;
+}
+@media (max-width: 380px) {
+  .sx-cart-pill,
+  .sx-cart-text {
+    height: 36px;
+    padding: 0 11px;
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sx-cart.bump {
+    animation: none;
+  }
+}
+/* Small phones: the store name gives way (ellipsis) so the cart and menu buttons always fit. */
+@media (max-width: 640px) {
+  .sx-brand {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sx-top-actions {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 400px) {
+  .sx-cart-text {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .sx-cur-btn {
+    padding: 0 9px;
+  }
+}

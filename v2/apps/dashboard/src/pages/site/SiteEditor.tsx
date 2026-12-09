@@ -522,6 +522,7 @@ function MenuPanel({ site, setSite, productList, categories }: { site: StoreSite
   return (
     <div className="space-y-4">
       <HeaderCard site={site} setSite={setSite} />
+      <CartCard site={site} setSite={setSite} />
       <AnnouncementCard site={site} setSite={setSite} productList={productList} categories={categories} />
       <Card collapsible id="site-menu-links" title={t('Liens du menu', 'Menu links')} summary={t(`${header.length} lien${header.length > 1 ? 's' : ''}`, `${header.length} link${header.length > 1 ? 's' : ''}`)} description={t('Les liens en haut de chaque page. Glissez pour changer l’ordre. Un texte vide reprend le nom de la page.', 'Links at the top of every page. Drag to reorder. An empty text uses the page name.')}>
         <ul ref={sort.listRef} className={cx('space-y-2', sort.dragging && 'select-none')}>
@@ -778,6 +779,113 @@ function HeaderCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite
           }
           checked={hd.transparent}
           onChange={(transparent) => set({ transparent })}
+        />
+      </div>
+    </Card>
+  )
+}
+
+const CART_PLACE_LABEL: Record<SiteHeader['cartPlace'], () => string> = {
+  header: () => t('Barre du haut', 'Top bar'),
+  floating: () => t('Bouton flottant', 'Floating button'),
+}
+const CART_STYLE_LABEL: Record<SiteHeader['cartStyle'], () => string> = {
+  icon: () => t('Chariot', 'Cart'),
+  bag: () => t('Sac', 'Bag'),
+  pill: () => t('Pastille pleine', 'Filled pill'),
+  text: () => t('Mot « Panier »', 'Word “Cart”'),
+}
+
+/** Small drawing of each cart look, as it shows in the top bar. */
+function CartStyleArt({ kind }: { kind: SiteHeader['cartStyle'] }) {
+  const badge = <circle cx={kind === 'pill' || kind === 'text' ? 0 : 47} cy="13" r="6" fill="var(--color-accent, #f59e0b)" />
+  return (
+    <svg viewBox="0 0 80 40" className="h-10 w-20" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="79" height="39" rx="8" fill="none" stroke="currentColor" strokeOpacity=".15" />
+      {kind === 'icon' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" transform="translate(28 9)">
+          <circle cx="7" cy="20" r="1.2" />
+          <circle cx="17" cy="20" r="1.2" />
+          <path d="M1 2h2.5l2.6 12h11l2.4-9H5" />
+        </g>
+      )}
+      {kind === 'bag' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" transform="translate(29 8)">
+          <path d="M3 7h16l1 15H2L3 7Z" />
+          <path d="M7 10V6a4 4 0 0 1 8 0v4" />
+        </g>
+      )}
+      {(kind === 'icon' || kind === 'bag') && badge}
+      {kind === 'pill' && (
+        <g>
+          <rect x="18" y="10" width="44" height="20" rx="10" fill="currentColor" />
+          <circle cx="51" cy="20" r="6" fill="var(--color-accent, #f59e0b)" />
+          <path d="M26 15h2l2 8h7l1.6-5.5H29" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+      {kind === 'text' && (
+        <g>
+          <rect x="10" y="10" width="60" height="20" rx="10" fill="none" stroke="currentColor" strokeOpacity=".35" />
+          <rect x="18" y="18" width="28" height="4" rx="2" fill="currentColor" />
+          <circle cx="58" cy="20" r="6" fill="var(--color-accent, #f59e0b)" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/** The cart button: where it sits, its look, and what a tap opens. */
+function CartCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite) => void }) {
+  const hd = { ...defaultSiteHeader(), ...site.header }
+  const set = (patch: Partial<SiteHeader>) => setSite({ ...site, header: { ...hd, ...patch } })
+  const summary = hd.cartPlace === 'floating' ? CART_PLACE_LABEL.floating() : `${CART_PLACE_LABEL.header()} · ${CART_STYLE_LABEL[hd.cartStyle]()}`
+  return (
+    <Card
+      collapsible
+      defaultOpen={false}
+      id="site-menu-cart"
+      title={t('Bouton du panier', 'Cart button')}
+      summary={`${summary} · ${hd.cartOpen === 'drawer' ? t('Volet', 'Side panel') : t('Page panier', 'Cart page')}`}
+      description={t('Où vos clients trouvent leur panier, son allure, et ce qui s’ouvre quand ils le touchent. Le nombre d’articles s’affiche dessus.', 'Where your customers find their cart, its look, and what opens when they tap it. The number of items shows on it.')}
+    >
+      <div className="space-y-5">
+        <ChoiceCards
+          label={t('Emplacement', 'Placement')}
+          value={hd.cartPlace}
+          onChange={(cartPlace) => set({ cartPlace })}
+          options={[
+            { value: 'header', title: CART_PLACE_LABEL.header(), text: t('À droite dans la barre du menu, comme sur la plupart des boutiques.', 'On the right of the menu bar, like most stores.') },
+            { value: 'floating', title: CART_PLACE_LABEL.floating(), text: t('Rond, en bas à droite de l’écran, sous le pouce. Apparaît dès qu’il y a un article.', 'Round, bottom right of the screen, under the thumb. Shows as soon as there is an item.') },
+          ]}
+        />
+        {hd.cartPlace === 'header' && (
+          <ChoiceCards
+            label={t('Style', 'Style')}
+            value={hd.cartStyle}
+            onChange={(cartStyle) => set({ cartStyle })}
+            options={(['icon', 'bag', 'pill', 'text'] as const).map((k) => ({
+              value: k,
+              title: CART_STYLE_LABEL[k](),
+              text:
+                k === 'icon'
+                  ? t('Discret, l’icône classique.', 'Discreet, the classic icon.')
+                  : k === 'bag'
+                    ? t('Élégant, pour la mode et la beauté.', 'Elegant, for fashion and beauty.')
+                    : k === 'pill'
+                      ? t('Bien visible, on ne le rate pas.', 'Stands out, hard to miss.')
+                      : t('Le plus clair pour tous.', 'The clearest for everyone.'),
+              art: <CartStyleArt kind={k} />,
+            }))}
+          />
+        )}
+        <ChoiceCards
+          label={t('Quand on touche le panier', 'When the cart is tapped')}
+          value={hd.cartOpen}
+          onChange={(cartOpen) => set({ cartOpen })}
+          options={[
+            { value: 'drawer', title: t('Volet sur le côté', 'Side panel'), text: t('Le panier glisse par-dessus la page : le client reste où il était.', 'The cart slides over the page: the customer stays where they were.') },
+            { value: 'page', title: t('Page panier', 'Cart page'), text: t('Ouvre la page Panier du site, en plein écran.', 'Opens the site’s Cart page, full screen.') },
+          ]}
         />
       </div>
     </Card>

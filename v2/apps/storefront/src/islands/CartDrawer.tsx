@@ -9,7 +9,24 @@ import { money, roundMoney } from '../lib/format'
 import type { CartStrings } from '../lib/i18n'
 
 /** shopUrl: the store's product list. Given on product pages (link back); absent on the list itself (just closes). */
-export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted, shopUrl, inline = false }: { storeId: string; slug: string; locale: string; productBase: string; t: CartStrings; currency?: string | null; shopUrl?: string; /** Full cart page (store site): always open, in the page, no floating button. */ inline?: boolean }) {
+export default function CartDrawer({ storeId, slug, locale, productBase, t, currency: wanted, shopUrl, inline = false, mode = 'top', pageHref }: {
+  storeId: string
+  slug: string
+  locale: string
+  productBase: string
+  t: CartStrings
+  currency?: string | null
+  shopUrl?: string
+  /** Full cart page (store site): always open, in the page, no floating button. */
+  inline?: boolean
+  /**
+   * top: pill in the top right corner (stores without a site). header: the site's top bar holds the cart
+   * ([data-cart-open], [data-cart-count]), no button of its own. floating: round button in the bottom right corner.
+   */
+  mode?: 'top' | 'header' | 'floating'
+  /** The seller wants the cart page instead of the panel (floating button). */
+  pageHref?: string
+}) {
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(inline)
   const [bump, setBump] = useState(0)
@@ -37,6 +54,42 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
     window.addEventListener('sf-cart', onChange)
     return () => window.removeEventListener('sf-cart', onChange)
   }, [])
+  // The site's top bar shows the count and opens this panel.
+  useEffect(() => {
+    if (mode !== 'header' || inline) return
+    for (const el of document.querySelectorAll<HTMLElement>('[data-cart-count]')) {
+      el.textContent = String(count)
+      el.hidden = !count
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('.sx-cart')) {
+      el.setAttribute('aria-label', `${t.open} (${count})`)
+      if (bump) {
+        el.classList.remove('bump')
+        void el.offsetWidth
+        el.classList.add('bump')
+      }
+    }
+  }, [count, bump])
+  useEffect(() => {
+    if (mode !== 'header' || inline) return
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('[data-cart-open]')
+      if (!a || e.metaKey || e.ctrlKey) return
+      e.preventDefault()
+      setOpen(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [])
+  // No page scroll behind the open panel.
+  useEffect(() => {
+    if (inline || !open) return
+    const prev = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.documentElement.style.overflow = prev
+    }
+  }, [open])
   useEffect(() => {
     if (open) void load()
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -44,7 +97,7 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
     return () => document.removeEventListener('keydown', esc)
   }, [open])
 
-  if (!inline && !count && !open) return null
+  if (!inline && !open && (mode === 'header' || !count)) return null
   const ok = (lines ?? []).filter((l) => l.available)
   const currency = ok[0]?.currency ?? 'XOF'
   const total = roundMoney(ok.reduce((s, l) => s + (l.total ?? 0), 0), currency)
@@ -87,8 +140,10 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
                         <p class="cart-small cart-warn">{l.outOfStock ? t.soldOut : t.unavailable}</p>
                       )}
                     </div>
-                    <button type="button" class="cart-rm" onClick={() => removeFromCart(storeId, l.productId, l.variantId)}>
-                      {t.remove}
+                    <button type="button" class="cart-rm" onClick={() => removeFromCart(storeId, l.productId, l.variantId)} aria-label={`${t.remove} : ${l.name ?? ''}`} title={t.remove}>
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                      </svg>
                     </button>
                   </li>
                 ))}
@@ -120,7 +175,8 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
 
   return (
     <>
-      <button type="button" key={bump} class={`cart-pill${bump ? ' bump' : ''}`} onClick={() => setOpen(true)} aria-label={`${t.open} (${count})`}>
+      {mode !== 'header' && count > 0 && (
+      <button type="button" key={bump} class={`cart-pill${mode === 'floating' ? ' cart-fab' : ''}${bump ? ' bump' : ''}`} onClick={() => (pageHref ? location.assign(pageHref) : setOpen(true))} aria-label={`${t.open} (${count})`}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="8" cy="21" r="1" />
           <circle cx="19" cy="21" r="1" />
@@ -128,11 +184,15 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
         </svg>
         <span class="cart-count">{count}</span>
       </button>
+      )}
       {open && (
         <div class="cart-back" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
           <div class="cart-drawer" role="dialog" aria-modal="true" aria-label={t.title}>
             <header class="cart-head">
-              <h2>{t.title}</h2>
+              <h2>
+                {t.title}
+                {count > 0 && <span class="cart-head-n">{count}</span>}
+              </h2>
               <button type="button" class="cart-x" onClick={() => setOpen(false)} aria-label={t.close}>
                 ×
               </button>

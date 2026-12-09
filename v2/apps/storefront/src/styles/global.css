@@ -2168,18 +2168,59 @@ textarea.input {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgb(0 0 0 / 0.45);
+  background: rgb(15 15 20 / 0.45);
+  backdrop-filter: blur(2px);
   display: flex;
   justify-content: flex-end;
+  animation: cart-fade 0.2s ease;
 }
 .cart-drawer {
   width: min(420px, 100%);
   height: 100%;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
   color: var(--fg);
   box-shadow: var(--shadow);
+  animation: cart-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (min-width: 481px) {
+  .cart-drawer {
+    border-radius: 18px 0 0 18px;
+  }
+}
+@keyframes cart-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes cart-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Floating cart (chosen by the seller): round button in the bottom right corner, within thumb reach. */
+.cart-pill.cart-fab {
+  top: auto;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  min-height: 56px;
+  padding: 0 18px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.22);
+}
+.cart-head-n {
+  display: inline-block;
+  margin-left: 8px;
+  min-width: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 24px;
+  text-align: center;
+  vertical-align: 2px;
 }
 .cart-head {
   display: flex;
@@ -2193,10 +2234,15 @@ textarea.input {
   font-size: 1.1rem;
 }
 .cart-x {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 1.8rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 1.6rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -2249,8 +2295,8 @@ textarea.input {
   margin-top: 6px;
 }
 .cart-qty button {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
@@ -2263,17 +2309,25 @@ textarea.input {
   white-space: nowrap;
 }
 .cart-rm {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -4px -8px 0 0;
   border: 0;
+  border-radius: 10px;
   background: none;
   color: var(--muted);
-  font: inherit;
-  font-size: 0.85rem;
-  text-decoration: underline;
   cursor: pointer;
 }
+.cart-rm:hover {
+  background: var(--surface);
+  color: var(--danger);
+}
 .cart-foot {
-  padding: 16px 18px;
+  padding: 16px 18px max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
+  background: var(--bg);
 }
 .cart-foot p {
   display: flex;
@@ -2390,7 +2444,9 @@ textarea.input {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cart-pill.bump {
+  .cart-pill.bump,
+  .cart-back,
+  .cart-drawer {
     animation: none;
   }
 }
