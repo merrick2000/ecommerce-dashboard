@@ -115,13 +115,28 @@ const annStyle = ann.colors === 'brand' ? colors('var(--accent)', 'var(--on-acce
     <div class="sx-top-actions">
       {curMenu && <CurrencyMenu menu={curMenu} locale={locale} t={t} place="header" allowed={hd.currencies ?? []} />}
       {
-        cart && !cartPage && (
-          <a class="sx-icon" href={cartHref} aria-label={t.site.cart}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="8" cy="21" r="1" />
-              <circle cx="19" cy="21" r="1" />
-              <path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 6H5.1" />
-            </svg>
+        cart && !cartPage && hd.cartPlace !== 'floating' && (
+          <a
+            class:list={['sx-cart', `sx-cart-${hd.cartStyle}`, hd.cartStyle !== 'pill' && hd.cartStyle !== 'text' && 'sx-icon']}
+            href={cartHref}
+            data-cart-open={hd.cartOpen === 'drawer' ? '' : undefined}
+            aria-label={t.site.cart}
+          >
+            {hd.cartStyle === 'bag' ? (
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 7h12l1 13H5L6 7Z" />
+                <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+              </svg>
+            ) : hd.cartStyle === 'text' ? (
+              <span class="sx-cart-word">{t.site.cart}</span>
+            ) : (
+              <svg viewBox="0 0 24 24" width={hd.cartStyle === 'pill' ? 19 : 22} height={hd.cartStyle === 'pill' ? 19 : 22} fill="none" stroke="currentColor" stroke-width={hd.cartStyle === 'pill' ? 2 : 1.8} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="21" r="1" />
+                <circle cx="19" cy="21" r="1" />
+                <path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 6H5.1" />
+              </svg>
+            )}
+            <span class="sx-cart-n" data-cart-count hidden>0</span>
           </a>
         )
       }

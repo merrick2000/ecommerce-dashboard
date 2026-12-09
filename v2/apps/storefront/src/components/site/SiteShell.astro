@@ -55,6 +55,7 @@ const columns = site.nav.footer.columns
   .filter((c) => c.links.length)
 
 const shopHref = siteHref(Astro.locals, `/${site.system.shop.slug}`, preview).href
+const cartPageHref = hdr.cartOpen === 'page' ? siteHref(Astro.locals, `/${site.system.cart.slug}`, preview).href : undefined
 ---
 
 <Layout title={title} description={description ?? store.name} lang={store.locale} canonical={canonicalStoreUrl(Astro.locals, store, path)} ogImage={ogImage ?? products[0]?.thumbnail} primaryColor={d.primaryColor} clarity={store.clarity} noindex={Boolean(preview)}>
@@ -94,7 +95,7 @@ const shopHref = siteHref(Astro.locals, `/${site.system.shop.slug}`, preview).hr
   }
   {curPlace === 'footer' && <CurrencyMenu menu={curMenu!} locale={store.locale} t={t} place="footer" allowed={hdr.currencies} />}
   {curPlace === 'floating' && <CurrencyMenu menu={curMenu!} locale={store.locale} t={t} place="floating" allowed={hdr.currencies} />}
-  {cart && !cartPage && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} currency={visitorCurrency(Astro.request).wanted} shopUrl={shopHref} />}
+  {cart && !cartPage && <CartDrawer client:load storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} currency={visitorCurrency(Astro.request).wanted} shopUrl={shopHref} mode={hdr.cartPlace === 'floating' ? 'floating' : 'header'} pageHref={cartPageHref} />}
   <Footer store={store} />
   <StoreScripts storeId={store.id} t={t} preview={Boolean(preview)} />
 </Layout>

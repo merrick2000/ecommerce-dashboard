@@ -1609,6 +1609,12 @@ export const siteHeaderSchema = z.object({
   currencyPlace: z.enum(['header', 'floating', 'footer']).default('header'),
   /** Currencies offered to pick (empty: the usual ones). The store's and the visitor's own are always there. */
   currencies: z.array(z.string().regex(/^[A-Z]{3}$/)).max(15).default([]),
+  /** Cart button: in the top bar, or a floating round button in the bottom right corner. */
+  cartPlace: z.enum(['header', 'floating']).default('header'),
+  /** Look of the cart in the top bar: cart icon, bag icon, filled pill, or the word with the count. */
+  cartStyle: z.enum(['icon', 'bag', 'pill', 'text']).default('icon'),
+  /** A tap on the cart opens the side panel, or goes to the cart page. */
+  cartOpen: z.enum(['drawer', 'page']).default('drawer'),
   announcement: z
     .object({
       text: siteText(160),

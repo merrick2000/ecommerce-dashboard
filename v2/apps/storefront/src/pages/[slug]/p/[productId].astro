@@ -8,6 +8,7 @@ import OrderBox from '../../../components/sales/OrderBox.astro'
 import PausedNotice from '../../../components/sales/PausedNotice.astro'
 import CustomPage from '../../../components/sales/CustomPage.astro'
 import CartDrawer from '../../../islands/CartDrawer'
+import { siteHref } from '../../../lib/site'
 import SiteHeader from '../../../components/site/SiteHeader.astro'
 import CurrencyMenu from '../../../components/site/CurrencyMenu.astro'
 import SiteTheme from '../../../components/site/SiteTheme.astro'
@@ -232,7 +233,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
     )
   }
 
-  {checkout.cart?.enabled && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} currency={d.currency?.current} shopUrl={storeUrl(Astro.locals, '/')} />}
+  {checkout.cart?.enabled && <CartDrawer client:load storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={T.cart} currency={d.currency?.current} shopUrl={storeUrl(Astro.locals, '/')} mode={d.site ? (d.site.header?.cartPlace === 'floating' ? 'floating' : 'header') : 'top'} pageHref={d.site?.header?.cartOpen === 'page' ? siteHref(Astro.locals, `/${d.site.system.cart.slug}`, null).href : undefined} />}
   {
     // Currency picker placed outside the top bar by the seller (floating corner or footer).
     d.site && d.currencyMenu && d.currencyMenu.list.length > 1 && d.site.header?.currency !== false && d.site.header?.currencyPlace && d.site.header.currencyPlace !== 'header' && (
