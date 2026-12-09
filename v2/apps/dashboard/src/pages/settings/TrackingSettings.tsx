@@ -55,7 +55,14 @@ function Form({ tracking, canEdit }: { tracking: CheckoutSettingsResponse['track
       <fieldset disabled={!canEdit} className="space-y-4">
         <Card collapsible title="Meta (Facebook / Instagram)">
           <div className="space-y-4">
-            <Input label={t('ID du pixel', 'Pixel ID')} inputMode="numeric" placeholder="123456789012345" value={f.facebookPixelId} onChange={(e) => setF({ ...f, facebookPixelId: e.target.value })} error={errors.facebookPixelId && t('Identifiant numérique (5 à 20 chiffres)', 'Numeric ID (5 to 20 digits)')} />
+            <Input
+              label={t('ID du pixel', 'Pixel ID')}
+              placeholder="123456789012345"
+              value={f.facebookPixelId}
+              onChange={(e) => setF({ ...f, facebookPixelId: pixelIdFrom(e.target.value) })}
+              hint={t('Les chiffres de votre pixel. Vous avez le code de base envoyé par Facebook ? Collez-le ici en entier : nous gardons l’identifiant.', 'Your pixel’s digits. Got the base code Facebook sent? Paste all of it here: we keep the ID.')}
+              error={errors.facebookPixelId && t('Identifiant numérique (5 à 20 chiffres)', 'Numeric ID (5 to 20 digits)')}
+            />
             <Input label={t('Code d’événement test', 'Test event code')} optional placeholder="TEST12345" value={f.facebookTestEventCode} onChange={(e) => setF({ ...f, facebookTestEventCode: e.target.value })} error={errors.facebookTestEventCode} />
             <div>
               <Input
@@ -230,4 +237,13 @@ function CapiPanel({ tracking }: { tracking: CheckoutSettingsResponse['tracking'
       </div>
     </Card>
   )
+}
+
+/**
+ * Pasting Meta's whole base code (<script>… fbq('init', '123…') …</script>) keeps only the pixel ID; a typed or
+ * pasted ID stays as it is.
+ */
+export function pixelIdFrom(v: string): string {
+  if (!/fbq|facebook|<script|<img/i.test(v)) return v.trim()
+  return v.match(/fbq\(\s*['"]init['"]\s*,\s*['"]?(\d{5,20})/)?.[1] ?? v.match(/[?&](?:amp;)?id=(\d{5,20})/)?.[1] ?? v.trim()
 }
