@@ -3,7 +3,7 @@ import { createContext, lazy, Suspense, use, useMemo, useState, type ReactNode }
 import { ArrowDown, ArrowUp, BadgeCheck, BookOpen, ChevronDown, CircleHelp, Copy, Eye, EyeOff, GalleryHorizontal, LayoutGrid, Package, Plus, Star, Trash2, Type, Video, type LucideIcon } from 'lucide-react'
 import { SITE_FEATURE_ICONS, siteSectionSchema, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
 import { Button, Checkbox, cx, Input, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
-import { Select } from '@/components/Select'
+import { Select, type SelectOption } from '@/components/Select'
 import { DragHandle, draggingClass, useSortable } from '@/components/Sortable'
 import { t } from '@/lib/i18n'
 import { ImageUpload } from '@/pages/products/editor/fields'
@@ -157,34 +157,50 @@ export function SectionList({ sections, setSections, open, setOpen, update, prod
   )
 }
 
-/** Link field with suggestions: home, catalog, categories, products, or any web address. */
+/** Where a button leads: a page of the site, a category, a product, or any address (web, WhatsApp, phone). */
 export function LinkInput({ value, onChange, productList, categories, label }: { value: string; onChange: (v: string) => void; productList: ListProps['productList']; categories: string[]; label?: string }) {
-  const id = useMemo(() => `links-${newId()}`, [])
   const pages = use(SiteLinksContext)
   void categories
+  const CUSTOM = '__custom'
+  const options: SelectOption[] = [
+    { value: '', label: t('Aucun lien', 'No link') },
+    ...pages.map((o) => ({ value: o.value, label: o.label, meta: o.label.includes(':') ? undefined : t('Page', 'Page') })),
+    ...productList.map((p) => ({ value: `/p/${p.id}`, label: p.name, meta: t('Produit', 'Product') })),
+    { value: CUSTOM, label: t('Autre adresse (site web, WhatsApp, téléphone)', 'Other address (website, WhatsApp, phone)') },
+  ]
+  const known = options.some((o) => o.value === value && o.value !== CUSTOM)
+  const [custom, setCustom] = useState(!known && !!value)
+  const selected = custom ? CUSTOM : known ? value : ''
   return (
-    <>
-      <Input
+    <div className="space-y-2">
+      <Select
         label={label ?? t('Lien du bouton', 'Button link')}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        list={id}
-        placeholder="/p/... ou https://..."
-        hint={t('Choisissez dans la liste ou collez une adresse (https://, WhatsApp wa.me, tel:).', 'Pick from the list or paste an address (https://, WhatsApp wa.me, tel:).')}
+        value={selected}
+        options={options}
+        searchable={options.length > 8}
+        onChange={(e) => {
+          const v = e.target.value
+          if (v === CUSTOM) {
+            setCustom(true)
+            if (known) onChange('')
+          } else {
+            setCustom(false)
+            onChange(v)
+          }
+        }}
+        hint={custom ? undefined : t('Une page de votre site, une catégorie ou un produit. Pour un lien WhatsApp ou un autre site, choisissez « Autre adresse ».', 'A page of your site, a category or a product. For a WhatsApp link or another site, choose “Other address”.')}
       />
-      <datalist id={id}>
-        {pages.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-        {productList.map((p) => (
-          <option key={p.id} value={`/p/${p.id}`}>
-            {p.name}
-          </option>
-        ))}
-      </datalist>
-    </>
+      {custom && (
+        <Input
+          label={t('Adresse', 'Address')}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="https://... · https://wa.me/229... · tel:+229..."
+          hint={t('Collez l’adresse complète : un site (https://…), WhatsApp (https://wa.me/ suivi du numéro) ou un appel (tel:+ suivi du numéro).', 'Paste the full address: a website (https://…), WhatsApp (https://wa.me/ then the number) or a call (tel:+ then the number).')}
+          autoFocus
+        />
+      )}
+    </div>
   )
 }
 
