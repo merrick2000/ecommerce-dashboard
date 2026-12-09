@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import type {
   CheckoutSettings,
+  StoreSite,
   FulfillmentStatus,
   PaymentMethod,
   PaymentProvider,
@@ -363,6 +364,18 @@ export interface CapiLogEntry {
   error: string | null
   test: boolean
 }
+
+/** Store site (beta): the draft the seller edits and the copy customers see, published on demand. */
+export const storeSites = pgTable('store_sites', {
+  storeId: ref('store_id')
+    .primaryKey()
+    .references(() => stores.id, { onDelete: 'cascade' }),
+  draft: jsonb('draft').$type<StoreSite>().notNull(),
+  /** null: the store shows its classic home page. */
+  published: jsonb('published').$type<StoreSite | null>(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
 
 export const checkoutSettings = pgTable('checkout_settings', {
   storeId: ref('store_id')

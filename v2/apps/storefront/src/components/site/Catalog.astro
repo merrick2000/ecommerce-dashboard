@@ -1,0 +1,65 @@
+---
+/** The full catalog: category filters (links, no JS) and products grouped by category. Same as the classic home page. */
+import type { CatalogData } from '../../lib/types'
+import type { Dict } from '../../lib/i18n'
+import { storeUrl } from '../../lib/urls'
+import ProductCard from './ProductCard.astro'
+
+interface Props {
+  products: CatalogData['products']
+  locale: string
+  cart: boolean
+  buttons: 'cart' | 'buy' | 'both'
+  t: Dict
+  title?: string
+  /** Eager images for the first cards (top of the page). */
+  first?: boolean
+}
+const { products, locale, cart, buttons, t, title, first = true } = Astro.props
+const categories = [...new Set(products.map((p) => p.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, locale))
+const current = Astro.url.searchParams.get('cat')
+const shown = current ? products.filter((p) => p.category === current) : products
+const groups: { title: string | null; items: typeof products }[] =
+  !current && categories.length
+    ? [...categories.map((c) => ({ title: c, items: products.filter((p) => p.category === c) })), { title: null, items: products.filter((p) => !p.category) }].filter((g) => g.items.length)
+    : [{ title: null, items: shown }]
+// Keeps the preview token on filter links, so the seller stays on the draft while browsing it.
+const preview = Astro.url.searchParams.get('site_preview')
+const catUrl = (c: string | null) => {
+  const q = new URLSearchParams()
+  if (c) q.set('cat', c)
+  if (preview) q.set('site_preview', preview)
+  const s = q.toString()
+  return storeUrl(Astro.locals, s ? `/?${s}` : '/')
+}
+---
+
+<div id="catalogue">
+  {title && <h2 class="sx-title">{title}</h2>}
+  {
+    categories.length > 0 && (
+      <nav class="cats" aria-label={t.catalog.products}>
+        <a href={catUrl(null)} aria-current={!current ? 'page' : undefined}>{t.catalog.all}</a>
+        {categories.map((c) => (
+          <a href={catUrl(c)} aria-current={current === c ? 'page' : undefined}>{c}</a>
+        ))}
+      </nav>
+    )
+  }
+  {
+    products.length === 0 ? (
+      <p class="msg muted">{t.catalog.empty}</p>
+    ) : (
+      groups.map((g, gi) => (
+        <section>
+          {g.title && <h2 class="cat-title">{g.title}</h2>}
+          <div class="grid">
+            {g.items.map((p, i) => (
+              <ProductCard p={p} locale={locale} cart={cart} buttons={buttons} t={t} eager={first && gi === 0 && i < 2} />
+            ))}
+          </div>
+        </section>
+      ))
+    )
+  }
+</div>

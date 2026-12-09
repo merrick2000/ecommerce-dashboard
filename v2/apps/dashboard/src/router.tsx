@@ -95,6 +95,7 @@ export const router = createBrowserRouter([
               { path: 'notifications', lazy: page(() => import('@/pages/Notifications')) },
               { path: 'api', lazy: page(() => import('@/pages/Connections')) },
               { path: 'sales-page', lazy: page(() => import('@/pages/settings/SalesPage')) },
+      { path: 'site', lazy: page(() => import('@/pages/site/SiteEditor')) },
               { path: 'expenses', lazy: page(() => import('@/pages/Expenses')) },
               { path: 'billing', lazy: page(() => import('@/pages/billing/Billing')) },
               { path: 'account', lazy: page(() => import('@/pages/Account')) },

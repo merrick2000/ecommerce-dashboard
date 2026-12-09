@@ -16,6 +16,7 @@ interface PlatformSettings {
   billingEnabled: boolean
   urlImport: boolean
   cartEnabled: boolean
+  siteEnabled: boolean
   cartEnv: boolean
   contact: { email: string; whatsapp: string | null; socials: string[]; clarity?: { site: string | null; app: string | null }; livechat?: LiveChatConf | null }
   ai: { configured: boolean }
@@ -116,6 +117,9 @@ export default function AdminSettings() {
           description={data.cartEnv ? t('Ouvert par la variable CART_ENABLED du serveur.', 'Opened by the server CART_ENABLED variable.') : undefined}
           onChange={(v) => put({ cartEnabled: v }, v ? t('Panier ouvert à tous', 'Cart open to all') : t('Panier réservé', 'Cart restricted'))}
         />
+      </Card>
+      <Card collapsible title={t('Site de la boutique (bêta)', 'Store site (beta)')} summary={data.siteEnabled ? t('Ouvert à tous', 'Open to all') : t('Sur invitation', 'By invitation')} description={t('Accueil composé de sections (diaporama, vidéo, univers de marque…) et logo. Fermé : seuls toi et les comptes que tu ouvres dans leur fiche le voient.', 'Home page built from sections (slideshow, video, brand story…) and logo. Closed: only you and the accounts you open on their page see it.')}>
+        <Switch label={t('Site ouvert à tous les vendeurs', 'Site open to all sellers')} checked={data.siteEnabled} onChange={(v) => put({ siteEnabled: v }, v ? t('Site ouvert à tous', 'Site open to all') : t('Site sur invitation', 'Site by invitation'))} />
       </Card>
       <Card title={t('Paiements d’abonnement', 'Subscription payments')} description={t('Chiffres, historique et vendeurs à relancer sont dans la page Abonnements.', 'Figures, history and sellers to remind are on the Subscriptions page.')}>
         <Link to="/admin/subscriptions" className="text-sm font-medium text-accent hover:underline">

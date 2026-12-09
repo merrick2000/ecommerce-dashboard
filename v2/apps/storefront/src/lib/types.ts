@@ -2,7 +2,7 @@
  * Formes des réponses de l'API publique (/api/v1) telles que renvoyées par
  * apps/api/src/routes/public.ts et routes/payments.ts, c'est le code qui fait foi.
  */
-import type { CheckoutSettings, MarketingPopup, OrderForm, Currency, FulfillmentStatus, PaymentMethod, PaymentStatus, ProductContent, ProductType, Promo, QuantityOffer } from '@zuri/shared'
+import type { CheckoutSettings, MarketingPopup, OrderForm, Currency, FulfillmentStatus, PaymentMethod, PaymentStatus, ProductContent, ProductType, Promo, QuantityOffer, StoreSite } from '@zuri/shared'
 
 export interface DisplayPrice {
   currency: string
@@ -120,12 +120,23 @@ export type PublicMarketingPopup = Omit<MarketingPopup, 'scope' | 'productIds' |
   promo: { code: string; type: 'percentage' | 'fixed'; value: number; endsAt: string | null; minSubtotal: number | null } | null
 }
 
+export interface SiteTestimonial {
+  name: string
+  city: string | null
+  rating: number
+  text: string
+  productId: string
+  productName: string
+}
+
 export interface CatalogData {
   store: PublicStore
   primaryColor: string
   cartEnabled?: boolean
   /** Buttons on the product list: add to cart only, buy only, or both. */
   catalogButtons?: 'cart' | 'buy' | 'both'
+  /** Store site (beta): home page in sections. null: classic home page. */
+  site?: { site: StoreSite; testimonials: SiteTestimonial[]; preview: boolean } | null
   products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration' | 'manual'; thumbnail: string | null; price: DisplayPrice }[]
 }
 

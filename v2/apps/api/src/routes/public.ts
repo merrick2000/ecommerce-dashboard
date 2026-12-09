@@ -2,6 +2,7 @@
  * API publique consommée par le storefront (/api/v1). Aucune authentification :
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
+import { publicSite } from '../services/store-site'
 import { COUNTRY_CURRENCY, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
 import { countryOfPhone } from '@zuri/shared/lang'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
@@ -207,9 +208,12 @@ export const publicRoutes = new Hono<AppEnv>()
     // Out of stock (tracked stock at 0, every variant included): no "add to cart" on the catalog.
     const inStock = (p: (typeof rows)[number]) =>
       p.type !== 'physical' || !p.trackInventory || (withVariants.has(p.id) ? activeVariants.some((v) => v.id === p.id && (v.stock == null || v.stock > 0)) : p.stock == null || p.stock > 0)
-    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
+    // Store site (beta): published home sections, or the draft when the seller previews it (never cached then).
+    const site = await publicSite(store.id, c.req.query('site_preview'))
+    c.header('Cache-Control', site?.preview ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300')
     return c.json({
       store: await publicStore(store),
+      site,
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       cartEnabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)),
       catalogButtons: cfg?.settings.cart?.catalogButtons ?? 'cart',

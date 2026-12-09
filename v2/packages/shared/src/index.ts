@@ -1208,7 +1208,7 @@ export interface Me {
   googleLinked: boolean
   createdAt: string
   /** Options du compte (paiements en ligne, abonnement…) : déjà résolues avec les réglages globaux. */
-  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean }
+  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean; siteBuilder: boolean }
   plan: EffectivePlan
   stores: { id: string; name: string; slug: string; role: StoreRole; currency: Currency; permissions: Permission[]; productIds: string[] | null; status: StoreStatus; kind: ProductType }[]
 }
@@ -1458,3 +1458,85 @@ export const funnelAnswerSchema = z.object({
   /** true : dernière étape du tunnel (le vendeur est alors prévenu avec le total final). */
   last: z.boolean().optional(),
 })
+
+/* ------------------------------------------------------------------ */
+/* Store site (beta): a home page built from sections, then pages and  */
+/* menus. Draft and published copies share this shape.                 */
+/* ------------------------------------------------------------------ */
+
+/** Where a button or menu entry leads: a path in the store ("/", "/p/...", "/pages/..."), a web address, WhatsApp, phone or email. */
+export const siteLinkSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v === '' || /^\/(?!\/)/.test(v) || /^https?:\/\/[^\s]+$/i.test(v) || /^(tel|mailto):[^\s]+$/i.test(v), { message: 'Lien invalide : une page de la boutique (/...), une adresse https://, tel: ou mailto:' })
+
+const siteText = (max: number) => z.string().trim().max(max).default('')
+const siteImage = z.string().trim().max(1000).nullable().default(null)
+const siteButton = z.object({ label: siteText(60), link: siteLinkSchema.default('') }).default({ label: '', link: '' })
+
+export const SITE_SECTION_TYPES = ['slideshow', 'video', 'products', 'categories', 'imageText', 'richText', 'testimonials', 'faq', 'features'] as const
+export type SiteSectionType = (typeof SITE_SECTION_TYPES)[number]
+export const SITE_FEATURE_ICONS = ['truck', 'shield', 'refresh', 'chat', 'star', 'gift', 'clock', 'leaf', 'heart', 'phone'] as const
+
+const sectionBase = {
+  id: z.string().trim().min(1).max(40),
+  visible: z.boolean().default(true),
+  /** Shown on every screen, or only on phones, or only on computers. */
+  device: z.enum(['all', 'mobile', 'desktop']).default('all'),
+}
+
+export const siteSectionSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...sectionBase,
+    type: z.literal('slideshow'),
+    slides: z
+      .array(z.object({ image: siteImage, imageMobile: siteImage, title: siteText(120), text: siteText(300), button: siteButton }))
+      .max(6)
+      .default([]),
+    height: z.enum(['small', 'medium', 'large']).default('medium'),
+    autoplay: z.boolean().default(true),
+  }),
+  z.object({ ...sectionBase, type: z.literal('video'), title: siteText(120), text: siteText(500), url: z.string().trim().max(1000).default(''), cover: siteImage }),
+  z.object({
+    ...sectionBase,
+    type: z.literal('products'),
+    title: siteText(120),
+    source: z.enum(['all', 'category', 'pick']).default('all'),
+    category: siteText(60),
+    productIds: z.array(z.string().max(40)).max(48).default([]),
+    layout: z.enum(['grid', 'carousel']).default('grid'),
+    /** 0: every product (the full catalog with its category filters when the source is "all"). */
+    limit: z.number().int().min(0).max(48).default(0),
+  }),
+  z.object({
+    ...sectionBase,
+    type: z.literal('categories'),
+    title: siteText(120),
+    /** Empty: every category, pictured with one of its products. */
+    items: z.array(z.object({ category: siteText(60), image: siteImage })).max(12).default([]),
+  }),
+  z.object({ ...sectionBase, type: z.literal('imageText'), title: siteText(120), html: z.string().max(20_000).default(''), image: siteImage, imagePosition: z.enum(['left', 'right']).default('right'), button: siteButton }),
+  z.object({ ...sectionBase, type: z.literal('richText'), title: siteText(120), html: z.string().max(40_000).default(''), align: z.enum(['left', 'center']).default('left') }),
+  z.object({ ...sectionBase, type: z.literal('testimonials'), title: siteText(120), limit: z.number().int().min(1).max(12).default(6) }),
+  z.object({ ...sectionBase, type: z.literal('faq'), title: siteText(120), items: z.array(z.object({ q: siteText(200), a: siteText(2000) })).max(30).default([]) }),
+  z.object({
+    ...sectionBase,
+    type: z.literal('features'),
+    title: siteText(120),
+    items: z.array(z.object({ icon: z.enum(SITE_FEATURE_ICONS).default('star'), title: siteText(80), text: siteText(200) })).max(4).default([]),
+  }),
+])
+export type SiteSection = z.infer<typeof siteSectionSchema>
+
+export const storeSiteSchema = z.object({
+  version: z.literal(1).default(1),
+  logo: siteImage,
+  /** Logo height in the header, in pixels. */
+  logoHeight: z.number().int().min(24).max(96).default(40),
+  home: z.object({ sections: z.array(siteSectionSchema).max(30).default([]) }).default({ sections: [] }),
+})
+export type StoreSite = z.infer<typeof storeSiteSchema>
+
+/** Starting point of a store that opens the site editor: what its home shows today, the full catalog. */
+export const defaultStoreSite = (): StoreSite => storeSiteSchema.parse({ home: { sections: [{ id: 'catalog', type: 'products' }] } })
