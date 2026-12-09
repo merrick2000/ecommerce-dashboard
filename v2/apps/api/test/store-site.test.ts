@@ -161,6 +161,21 @@ describe('store site (beta): home page in sections', () => {
     expect(lite.store.name).toBe('Site Kofi')
   })
 
+  test('product pages get the published site header (logo, theme, menu, no sections), unless the seller turns it off', async () => {
+    const pp = (await visitor.get(`/api/v1/checkout/site-kofi/${productId}`)).body
+    expect(pp.site).toMatchObject({ logo: 'https://cdn.test/logo.webp', theme: { font: 'system', buttons: 'rounded', productHeader: true } })
+    expect(pp.site.nav.header.length).toBeGreaterThan(0)
+    expect(pp.site.home).toBeUndefined()
+    expect(pp.site.pages.every((p: any) => p.sections.length === 0)).toBe(true)
+
+    const d = (await owner.get(base())).body.draft
+    expect((await owner.put(base(), { ...d, theme: { font: 'playfair', buttons: 'pill', productHeader: false } })).status).toBe(200)
+    expect((await owner.put(base(), { ...d, theme: { font: 'comic-sans' } })).status).toBe(422)
+    await owner.post(`${base()}/publish`)
+    expect((await visitor.get(`/api/v1/checkout/site-kofi/${productId}`)).body.site).toBeNull()
+    expect((await home()).body.site.site.theme).toEqual({ font: 'playfair', buttons: 'pill', productHeader: false })
+  })
+
   test('back to the classic page; closing the beta for the account also hides the site', async () => {
     await owner.post(`${base()}/publish`)
     expect((await owner.post(`${base()}/unpublish`)).body.published).toBeNull()

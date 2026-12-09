@@ -6,6 +6,7 @@ import { ButtonLink, Card, cx, EmptyState, ErrorState, PageHeader, Segmented, Sk
 import { ReviewPrompt } from '@/components/ReviewPrompt'
 import { BlockerPrompt } from '@/components/BlockerPrompt'
 import { PhotoNudge } from '@/components/PhotoNudge'
+import { SiteBetaNudge } from '@/components/SiteBetaNudge'
 import { LaunchChecklist } from '@/components/LaunchChecklist'
 import { useCan, useCurrentStore } from '@/hooks/auth'
 import { usePaymentAccounts, useProducts, useStats, useZones } from '@/hooks/resources'
@@ -208,6 +209,7 @@ export default function Dashboard() {
       />
       <LaunchChecklist />
       <BlockerPrompt />
+      <SiteBetaNudge />
       <PhotoNudge />
       <ReviewPrompt />
     </>

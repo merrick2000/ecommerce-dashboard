@@ -1529,6 +1529,18 @@ export const siteSectionSchema = z.discriminatedUnion('type', [
 ])
 export type SiteSection = z.infer<typeof siteSectionSchema>
 
+/** Fonts offered for a store site (Google Fonts, loaded only when chosen). */
+export const SITE_FONTS = ['system', 'poppins', 'montserrat', 'dm-sans', 'playfair', 'lora'] as const
+export type SiteFont = (typeof SITE_FONTS)[number]
+export const SITE_FONT_FAMILY: Record<SiteFont, { family: string | null; css: string }> = {
+  system: { family: null, css: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" },
+  poppins: { family: 'Poppins:wght@400;500;600;700;800', css: "'Poppins', system-ui, sans-serif" },
+  montserrat: { family: 'Montserrat:wght@400;500;600;700;800', css: "'Montserrat', system-ui, sans-serif" },
+  'dm-sans': { family: 'DM+Sans:wght@400;500;600;700;800', css: "'DM Sans', system-ui, sans-serif" },
+  playfair: { family: 'Playfair+Display:wght@400;600;700;800', css: "'Playfair Display', Georgia, serif" },
+  lora: { family: 'Lora:wght@400;500;600;700', css: "'Lora', Georgia, serif" },
+}
+
 /** Address of a page: lowercase letters, digits and dashes. */
 export const siteSlugSchema = z
   .string()
@@ -1574,6 +1586,14 @@ export const storeSiteSchema = z
     logo: siteImage,
     /** Logo height in the header, in pixels. */
     logoHeight: z.number().int().min(24).max(96).default(40),
+    /** Look of the whole site: font, buttons, and whether product pages show the site menu. */
+    theme: z
+      .object({
+        font: z.enum(SITE_FONTS).default('system'),
+        buttons: z.enum(['rounded', 'pill', 'square']).default('rounded'),
+        productHeader: z.boolean().default(true),
+      })
+      .default({ font: 'system', buttons: 'rounded', productHeader: true }),
     home: z.object({ sections: z.array(siteSectionSchema).max(30).default([]) }).default({ sections: [] }),
     /** A page of the seller shown at the store address instead of the home sections (a launch page, for example). */
     homePageId: z.string().max(40).nullable().default(null),
