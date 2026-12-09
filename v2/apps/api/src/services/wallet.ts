@@ -145,17 +145,19 @@ export async function reviewWithdrawal(id: number, action: 'approve' | 'paid', u
   return row!
 }
 
-/** Historique d'une boutique : derniers mouvements (avec le numéro de commande) et derniers retraits. */
-export async function walletHistory(storeId: string) {
+/** Historique d'une boutique : mouvements une page à la fois (avec le numéro de commande) et derniers retraits. */
+export async function walletHistory(storeId: string, page = 1, pageSize = 30) {
   const entries = await db
     .select({ id: walletEntries.id, type: walletEntries.type, amount: walletEntries.amount, currency: walletEntries.currency, note: walletEntries.note, availableAt: walletEntries.availableAt, createdAt: walletEntries.createdAt, orderId: walletEntries.orderId, orderNumber: orders.orderNumber })
     .from(walletEntries)
     .leftJoin(orders, eq(orders.id, walletEntries.orderId))
     .where(eq(walletEntries.storeId, storeId))
     .orderBy(desc(walletEntries.createdAt), desc(walletEntries.id))
-    .limit(100)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize)
+  const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(walletEntries).where(eq(walletEntries.storeId, storeId))
   const list = await db.select().from(withdrawals).where(eq(withdrawals.storeId, storeId)).orderBy(desc(withdrawals.createdAt)).limit(30)
-  return { entries, withdrawals: list }
+  return { entries, entriesTotal: total, page, pageSize, withdrawals: list }
 }
 
 /** Email au propriétaire de la boutique quand son retrait est versé, refusé ou échoué. */

@@ -332,18 +332,22 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(await walletConfig())
   })
   /** Retraits de toutes les boutiques, avec le solde de chacune (pour vérifier avant de verser). */
-  .get('/withdrawals', v('query', z.object({ status: z.enum(['open', 'pending', 'approved', 'paid', 'rejected', 'failed', 'cancelled', 'all']).default('open') })), async (c) => {
-    const { status } = c.req.valid('query')
+  .get('/withdrawals', v('query', page.extend({ status: z.enum(['open', 'pending', 'approved', 'paid', 'rejected', 'failed', 'cancelled', 'all']).default('open'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
+    const { status, page: pg, pageSize } = c.req.valid('query')
     const where = status === 'all' ? undefined : status === 'open' ? dsql`${withdrawals.status} in ('pending', 'approved', 'processing')` : eq(withdrawals.status, status)
     const rows = await db
       .select({ w: withdrawals, storeName: stores.name, storeSlug: stores.slug, owner: dsql<string>`(select u.email from ${storeMembers} m join ${users} u on u.id = m.user_id where m.store_id = ${withdrawals.storeId} and m.role = 'owner' limit 1)` })
       .from(withdrawals)
       .innerJoin(stores, eq(stores.id, withdrawals.storeId))
       .where(where)
-      .orderBy(desc(withdrawals.createdAt))
-      .limit(200)
-    const out = await Promise.all(rows.map(async (r) => ({ ...r.w, storeName: r.storeName, storeSlug: r.storeSlug, owner: r.owner, balance: await walletBalances(r.w.storeId) })))
-    return c.json(out)
+      .orderBy(desc(withdrawals.createdAt), desc(withdrawals.id))
+      .limit(pageSize)
+      .offset((pg - 1) * pageSize)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(withdrawals).where(where)
+    // Balances only for the stores of this page.
+    const balances = new Map(await Promise.all([...new Set(rows.map((r) => r.w.storeId))].map(async (id) => [id, await walletBalances(id)] as const)))
+    const out = rows.map((r) => ({ ...r.w, storeName: r.storeName, storeSlug: r.storeSlug, owner: r.owner, balance: balances.get(r.w.storeId) }))
+    return c.json({ data: out, total, page: pg, pageSize })
   })
   .post('/withdrawals/:wid/:action', v('param', z.object({ wid: z.coerce.number().int().positive(), action: z.enum(['approve', 'paid', 'reject', 'failed']) })), v('json', z.object({ reference: z.string().max(120).optional(), reason: z.string().max(255).optional() })), async (c) => {
     const { wid, action } = c.req.valid('param')
@@ -385,16 +389,18 @@ export const adminRoutes = new Hono<AppEnv>()
         count(*) filter (where status = 'paid')::int as paid_count,
         (select count(*)::int from subscriptions where source = 'paid' and current_period_end > now()) as active
       from billing_payments`)
-    const payments = await db.select({ p: billingPayments, email: users.email, name: users.name }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).orderBy(desc(billingPayments.createdAt)).limit(200)
     return c.json({
       stats: { total: Number(stats?.total ?? 0), last30: Number(stats?.last30 ?? 0), paidCount: stats?.paid_count ?? 0, active: stats?.active ?? 0, toRelaunch: relaunch.length },
       relaunch: [...relaunch].sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).map((r) => ({ userId: r.user_id, name: r.name, email: r.email, phone: r.phone, attemptId: r.attempt_id, plan: r.plan, months: r.months, amount: r.amount, status: r.status, error: r.error, createdAt: r.created_at, attempts: r.attempts, autoSent: r.auto_sent, manualCount: r.manual_count, manualAt: r.manual_at, optOut: r.opt_out })),
-      payments: payments.map((r) => ({ ...r.p, email: r.email, name: r.name })),
     })
   })
-  .get('/billing-payments', async (c) => {
-    const rows = await db.select({ p: billingPayments, email: users.email }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).orderBy(desc(billingPayments.createdAt)).limit(200)
-    return c.json(rows.map((r) => ({ ...r.p, email: r.email })))
+  /** Subscription payments history, one page at a time (all, or paid only). */
+  .get('/billing-payments', v('query', page.extend({ status: z.enum(['all', 'paid']).default('all'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
+    const { status, page: pg, pageSize, q } = c.req.valid('query')
+    const where = and(status === 'paid' ? eq(billingPayments.status, 'paid') : undefined, q ? or(ilike(users.email, like(q)), ilike(users.name, like(q))) : undefined)
+    const rows = await db.select({ p: billingPayments, email: users.email, name: users.name }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).where(where).orderBy(desc(billingPayments.createdAt), desc(billingPayments.id)).limit(pageSize).offset((pg - 1) * pageSize)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).where(where)
+    return c.json({ data: rows.map((r) => ({ ...r.p, email: r.email, name: r.name })), total, page: pg, pageSize })
   })
   .get('/settings', async (c) => {
     const me = c.get('user')
@@ -532,15 +538,18 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   /** Avis des vendeurs : notes, témoignages à valider avant publication sur le site. */
-  .get('/reviews', v('query', z.object({ status: z.enum(['pending', 'approved', 'rejected', 'private', 'all']).default('all') })), async (c) => {
-    const { status } = c.req.valid('query')
+  .get('/reviews', v('query', page.extend({ status: z.enum(['pending', 'approved', 'rejected', 'private', 'all']).default('all'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
+    const { status, page: pg, pageSize } = c.req.valid('query')
+    const reviewWhere = status === 'all' ? dsql`${sellerReviews.status} <> 'dismissed'` : eq(sellerReviews.status, status)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(sellerReviews).where(reviewWhere)
     const rows = await db
       .select({ review: sellerReviews, name: users.name, email: users.email })
       .from(sellerReviews)
       .innerJoin(users, eq(users.id, sellerReviews.userId))
-      .where(status === 'all' ? dsql`${sellerReviews.status} <> 'dismissed'` : eq(sellerReviews.status, status))
-      .orderBy(desc(sellerReviews.updatedAt))
-      .limit(200)
+      .where(reviewWhere)
+      .orderBy(desc(sellerReviews.updatedAt), desc(sellerReviews.id))
+      .limit(pageSize)
+      .offset((pg - 1) * pageSize)
     const [stats] = await db
       .select({
         answers: dsql<number>`count(*) filter (where ${sellerReviews.score} is not null)::int`,
@@ -555,6 +564,9 @@ export const adminRoutes = new Hono<AppEnv>()
       nps: answers ? Math.round(((stats!.promoters - stats!.detractors) / answers) * 100) : null,
       answers,
       pending: stats?.pending ?? 0,
+      total,
+      page: pg,
+      pageSize,
       data: rows.map((r) => ({ ...r.review, name: r.name, email: r.email })),
     })
   })

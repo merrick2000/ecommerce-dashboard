@@ -2,10 +2,11 @@
  * Dépenses : pub, emballage, achats de stock, salaires… Déduites du chiffre encaissé pour le bénéfice réel.
  * Une dépense peut être rattachée à un produit (ex. la pub Facebook d'un produit) : bénéfice par produit.
  */
+import { Pager } from '@/components/Pager'
 import { EXPENSE_CATEGORIES, expenseInputSchema, type ExpenseCategory } from '@zuri/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Receipt, Trash2 } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ConfirmDialog, useDialogState } from '@/components/Dialog'
 import { useToast } from '@/components/Toast'
 import { Button, Card, EmptyState, ErrorState, Input, ListSkeleton, PageHeader, Segmented, Select } from '@/components/ui'
@@ -42,6 +43,9 @@ interface ExpenseRow {
 interface ExpenseList {
   currency: string
   total: number
+  count: number
+  page: number
+  pageSize: number
   byCategory: { category: string; label: string; amount: number }[]
   data: ExpenseRow[]
 }
@@ -72,8 +76,11 @@ export default function Expenses() {
   const products = useProducts()
   const [period, setPeriod] = useState<Period>('month')
   const range = useMemo(() => rangeOf(period), [period])
-  const key = ['store', storeId, 'expenses', range] as const
-  const list = useQuery({ queryKey: key, queryFn: () => api.get<ExpenseList>(`/stores/${storeId}/expenses`, range) })
+  const [page, setPage] = useState(1)
+  // Another period starts again at the first page.
+  useEffect(() => setPage(1), [period])
+  const key = ['store', storeId, 'expenses', range, page] as const
+  const list = useQuery({ queryKey: key, queryFn: () => api.get<ExpenseList>(`/stores/${storeId}/expenses`, { ...range, page }), placeholderData: keepPreviousData })
   const [form, setForm] = useState({ spentOn: isoDay(new Date()), category: 'ads' as ExpenseCategory, amount: null as number | null, label: '', productId: '' })
   const [errors, setErrors] = useState<Errors>({})
   const del = useDialogState<ExpenseRow>()
@@ -209,6 +216,7 @@ export default function Expenses() {
               ))}
             </ul>
           )}
+          {list.data && <Pager page={page} pageSize={list.data.pageSize} total={list.data.count} onPage={setPage} unit={t('dépenses', 'expenses')} />}
         </Card>
       </div>
 

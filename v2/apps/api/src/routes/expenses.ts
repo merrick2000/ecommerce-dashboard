@@ -34,9 +34,9 @@ async function assertProduct(storeId: string, access: StoreAccess, productId: st
 
 export const expenseRoutes = new Hono<AppEnv>()
   .use(requirePermission('stats.revenue'))
-  .get('/', v('query', z.object({ from: ymd.optional(), to: ymd.optional(), category: z.string().max(20).optional() })), async (c) => {
+  .get('/', v('query', z.object({ from: ymd.optional(), to: ymd.optional(), category: z.string().max(20).optional(), page: z.coerce.number().int().min(1).max(10_000).default(1), pageSize: z.coerce.number().int().min(1).max(200).default(50) })), async (c) => {
     const store = c.get('store')
-    const { from, to, category } = c.req.valid('query')
+    const { from, to, category, page, pageSize } = c.req.valid('query')
     const where = and(
       eq(storeExpenses.storeId, store.id),
       from ? gte(storeExpenses.spentOn, from) : undefined,
@@ -51,13 +51,21 @@ export const expenseRoutes = new Hono<AppEnv>()
       .leftJoin(users, eq(users.id, storeExpenses.createdBy))
       .where(where)
       .orderBy(desc(storeExpenses.spentOn), desc(storeExpenses.id))
-      .limit(1000)
-    const byCategory = new Map<string, number>()
-    for (const r of rows) byCategory.set(r.e.category, (byCategory.get(r.e.category) ?? 0) + Number(r.e.amount))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize)
+    // Totals over the whole period, computed by the database (not only the rows of this page).
+    const sums = await db
+      .select({ category: storeExpenses.category, amount: dsql<number>`coalesce(sum(${storeExpenses.amount}), 0)::float`, n: dsql<number>`count(*)::int` })
+      .from(storeExpenses)
+      .where(where)
+      .groupBy(storeExpenses.category)
     return c.json({
       currency: store.currency,
-      total: rows.reduce((a, r) => a + Number(r.e.amount), 0),
-      byCategory: [...byCategory].map(([category, amount]) => ({ category, label: EXPENSE_LABELS[category as keyof typeof EXPENSE_LABELS] ?? category, amount })).sort((a, b) => b.amount - a.amount),
+      total: sums.reduce((a, r) => a + Number(r.amount), 0),
+      count: sums.reduce((a, r) => a + r.n, 0),
+      page,
+      pageSize,
+      byCategory: sums.map((r) => ({ category: r.category, label: EXPENSE_LABELS[r.category as keyof typeof EXPENSE_LABELS] ?? r.category, amount: Number(r.amount) })).sort((a, b) => b.amount - a.amount),
       data: rows.map((r) => ({ ...r.e, amount: Number(r.e.amount), productName: r.productName, author: r.author })),
     })
   })

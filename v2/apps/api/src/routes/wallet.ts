@@ -30,14 +30,14 @@ const withdrawalSchema = z.object({
 
 export const walletRoutes = new Hono<AppEnv>()
   .use(requirePermission('payments.manage'))
-  .get('/', async (c) => {
+  .get('/', v('query', z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) })), async (c) => {
     const store = c.get('store')
     const cfg = await walletConfig()
     if (!store.walletEnabled) {
       const [req] = await db.select({ at: contactMessages.createdAt }).from(contactMessages).where(eq(contactMessages.page, `wallet:${store.id}`)).orderBy(desc(contactMessages.createdAt)).limit(1)
       return c.json({ enabled: false, currency: store.currency, requestedAt: req?.at ?? null })
     }
-    const [balances, history, commission] = await Promise.all([walletBalances(store.id), walletHistory(store.id), commissionFor(store)])
+    const [balances, history, commission] = await Promise.all([walletBalances(store.id), walletHistory(store.id, c.req.valid('query').page), commissionFor(store)])
     return c.json({
       enabled: true,
       currency: store.currency,

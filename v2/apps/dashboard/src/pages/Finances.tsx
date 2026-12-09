@@ -2,6 +2,7 @@
  * Finances (boutiques de produits digitaux) : portefeuille alimenté par les ventes encaissées par Zuri,
  * demandes de retrait vers Mobile Money, suivi des retraits et historique des mouvements.
  */
+import { Pager } from '@/components/Pager'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownToLine, Check, Clock, Info, Wallet, X } from 'lucide-react'
 import { useState } from 'react'
@@ -31,6 +32,9 @@ type WalletData =
       minWithdrawal: number
       payoutTo: { phone: string; network: string; country: string; name?: string } | null
       entries: Entry[]
+      entriesTotal: number
+      page: number
+      pageSize: number
       withdrawals: Withdrawal[]
     }
 
@@ -70,7 +74,8 @@ const COUNTRY_NAME: Record<string, string> = lmap({ BJ: ['Bénin', 'Benin'], CI:
 export default function Finances() {
   const { storeId, store } = useCurrentStore()
   const canManage = useCan('payments.manage')
-  const q = useQuery({ queryKey: ['store', storeId, 'wallet'], queryFn: () => api.get<WalletData>(`/stores/${storeId}/wallet`), enabled: canManage })
+  const [page, setPage] = useState(1)
+  const q = useQuery({ queryKey: ['store', storeId, 'wallet', page], queryFn: () => api.get<WalletData>(`/stores/${storeId}/wallet`, { page }), enabled: canManage, placeholderData: (prev) => prev })
   const [asking, setAsking] = useState(false)
   const d = q.data
   const cur = d?.currency ?? store?.currency ?? 'XOF'
@@ -127,7 +132,7 @@ export default function Finances() {
           </p>
 
           <WithdrawalsCard list={d.withdrawals} storeId={storeId} />
-          <Card collapsible title={t('Mouvements', 'Transactions')} summary={`${d.entries.length} ${d.entries.length > 1 ? t('mouvements', 'transactions') : t('mouvement', 'transaction')}`} description={t('Ventes, commissions, remboursements et retraits.', 'Sales, commissions, refunds and withdrawals.')}>
+          <Card collapsible title={t('Mouvements', 'Transactions')} summary={`${d.entriesTotal} ${d.entriesTotal > 1 ? t('mouvements', 'transactions') : t('mouvement', 'transaction')}`} description={t('Ventes, commissions, remboursements et retraits.', 'Sales, commissions, refunds and withdrawals.')}>
             {d.entries.length ? (
               <ul className="-my-2 divide-y divide-line">
                 {d.entries.map((e) => {
@@ -160,6 +165,7 @@ export default function Finances() {
             ) : (
               <p className="text-sm text-muted">{t('Pas encore de vente encaissée. Elles apparaîtront ici dès le premier paiement en ligne.', 'No sales collected yet. They will show up here after the first online payment.')}</p>
             )}
+            <Pager page={d.page} pageSize={d.pageSize} total={d.entriesTotal} onPage={setPage} />
           </Card>
         </div>
       )}
