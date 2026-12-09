@@ -7,7 +7,7 @@ import { db } from '../db/client'
 import { users } from '../db/schema'
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
-import { betaWindow, checkJoinToken, closingLabel, joinSiteBeta } from './site-beta-campaign'
+import { betaWindow, checkJoinToken, closingLabel, joinSiteBeta, trackBetaEvent } from './site-beta-campaign'
 
 const INK = '#1c1917'
 const PAPER = '#fffcf7'
@@ -64,6 +64,7 @@ export async function betaJoinPage(userId: number, token: string) {
   if (!checkJoinToken(userId, token)) return invalid()
   const u = await seller(userId)
   if (!u) return invalid()
+  await trackBetaEvent(userId, 'sb_click')
   const en = u.lang === 'en'
   if (u.access) return shell(u.lang, en ? 'Beta open' : 'Bêta ouverte', `${top(u.lang, en ? 'You already have access to the beta.' : 'Vous avez déjà accès à la bêta.', en ? 'Open Site (beta) in your dashboard to build your store website.' : 'Ouvrez Site (bêta) dans votre tableau de bord pour créer le site de votre boutique.')}<div class="body"><a class="btn" href="${appUrl()}/beta">${en ? 'Open my dashboard' : 'Ouvrir mon tableau de bord'}</a></div>`)
   const w = await betaWindow()
