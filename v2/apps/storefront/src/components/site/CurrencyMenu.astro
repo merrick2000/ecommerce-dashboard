@@ -1,7 +1,9 @@
 ---
 /**
- * Currency menu of the store site header: « automatic » (the visitor's country) or a currency picked by the
- * visitor, kept for a year (cookie sf_cur). Pages are cached per currency, so a choice never leaks to others.
+ * Currency picker of a store site: a small button (top bar, floating corner or footer, chosen by the seller)
+ * opening a window: « automatic » (the visitor's country) or a currency picked by the visitor, kept a year
+ * (cookie sf_cur). The window is a native dialog: above everything, Escape closes it, a bottom sheet on phones.
+ * Pages are cached per currency, so a choice never leaks to other visitors.
  */
 import type { Dict } from '../../lib/i18n'
 import type { CurrencyMenu } from '../../lib/types'
@@ -10,10 +12,17 @@ interface Props {
   menu: CurrencyMenu
   locale: string
   t: Dict
-  /** Inside the mobile menu: full-width list instead of a dropdown. */
-  inline?: boolean
+  place: 'header' | 'floating' | 'footer'
+  /** Currencies the seller chose to offer (empty: the usual ones). */
+  allowed?: string[]
 }
-const { menu, locale, t, inline = false } = Astro.props
+const { menu, locale, t, place, allowed = [] } = Astro.props
+const USUAL = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF']
+const store = menu.list[0]!
+// Store currency, the visitor's own and the current one are always offered; then the seller's list or the usual ones.
+const wanted = allowed.length ? allowed : USUAL
+const list = [...new Set([store, menu.auto, menu.current, ...wanted])].filter((c) => menu.list.includes(c))
+
 const lang = locale === 'en' ? 'en' : 'fr'
 const name = (c: string) => {
   try {
@@ -23,60 +32,106 @@ const name = (c: string) => {
     return c
   }
 }
-const symbol = (c: string) => {
+/** Short sign shown in the round badge: €, $, £, FCFA… or the code when there is no sign. */
+const sign = (c: string) => {
+  if (c === 'XOF' || c === 'XAF') return 'FCFA'
   try {
-    const s = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'fr-FR', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')?.value ?? c
-    return c === 'XOF' || c === 'XAF' ? 'FCFA' : s === c ? '' : s
+    const s = new Intl.NumberFormat('en-US', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')?.value ?? c
+    return s.length > 3 ? c : s
   } catch {
-    return ''
+    return c
   }
 }
-const label = (c: string) => [symbol(c), c].filter(Boolean).join(' ')
+const short = (c: string) => (c === 'XOF' || c === 'XAF' ? 'FCFA' : c)
+const id = `cur-${place}`
 ---
 
-<details class:list={['sx-cur', inline && 'sx-cur-inline']} data-current={menu.current} data-auto={menu.auto}>
-  <summary aria-label={`${t.site.currency} : ${menu.current}`}>
-    <span>{label(menu.current)}</span>
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-  </summary>
-  <div class="sx-cur-list" role="listbox" aria-label={t.site.currency}>
-    <p class="sx-cur-h">{t.site.currency}</p>
-    <button type="button" role="option" data-cur="auto">
-      <span>{t.site.currencyAuto}</span>
-      <small>{label(menu.auto)}</small>
-    </button>
-    {
-      menu.list.map((c) => (
-        <button type="button" role="option" data-cur={c}>
-          <span>{name(c)}</span>
-          <small>{label(c)}</small>
+<div class:list={['sx-cur', `sx-cur-${place}`]} data-auto={menu.auto}>
+  <button type="button" class="sx-cur-btn" data-cur-open={id} aria-haspopup="dialog" aria-label={`${t.site.currency} : ${name(menu.current)}`}>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+    </svg>
+    {place === 'footer' && <span class="sx-cur-lbl">{t.site.currencyShort}</span>}
+    <span>{short(menu.current)}</span>
+  </button>
+  <dialog class="sx-cur-dlg" id={id} aria-labelledby={`${id}-t`}>
+    <div class="sx-cur-card">
+      <div class="sx-cur-grab" aria-hidden="true"></div>
+      <div class="sx-cur-head">
+        <p class="sx-cur-title" id={`${id}-t`}>{t.site.currency}</p>
+        <button type="button" class="sx-cur-x" data-cur-close aria-label={t.site.close}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
-      ))
-    }
-    <p class="sx-cur-note">{t.site.currencyNote}</p>
-  </div>
-</details>
+      </div>
+      <div class="sx-cur-body">
+        <button type="button" class="sx-cur-opt sx-cur-auto" data-cur="auto">
+          <span class="sx-cur-sym" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+          </span>
+          <span class="sx-cur-txt">
+            <strong>{t.site.currencyAuto}</strong>
+            <small>{t.site.currencyAutoIs.replace('{c}', short(menu.auto) === menu.auto ? name(menu.auto) : `${short(menu.auto)} (${menu.auto})`)}</small>
+          </span>
+          <span class="sx-cur-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+        </button>
+        <p class="sx-cur-sep">{t.site.currencyOr}</p>
+        <div class="sx-cur-list">
+          {
+            list.map((c) => (
+              <button type="button" class="sx-cur-opt" data-cur={c}>
+                <span class:list={['sx-cur-sym', sign(c).length > 2 && 'is-long']} aria-hidden="true">
+                  {sign(c)}
+                </span>
+                <span class="sx-cur-txt">
+                  <strong>{name(c)}</strong>
+                  <small>{c}</small>
+                </span>
+                <span class="sx-cur-check" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
+              </button>
+            ))
+          }
+        </div>
+        <p class="sx-cur-note">{t.site.currencyNote}</p>
+      </div>
+    </div>
+  </dialog>
+</div>
 
 <script>
-  // Marks the visitor's current choice (cookie read here: cached pages are shared by everyone in the same currency).
-  const cookie = () => document.cookie.split(';').map((p) => p.trim().split('=')).find(([k]) => k === 'sf_cur')?.[1] ?? null
-  for (const box of document.querySelectorAll<HTMLDetailsElement>('.sx-cur')) {
-    const chosen = cookie()
-    const pick = chosen && /^[A-Z]{3}$/.test(chosen) && box.querySelector(`[data-cur="${chosen}"]`) ? chosen : 'auto'
-    box.querySelector(`[data-cur="${pick}"]`)?.setAttribute('aria-selected', 'true')
-    box.querySelectorAll<HTMLButtonElement>('[data-cur]').forEach((b) =>
+  // The visitor's choice is read here (cached pages are shared by everyone seeing the same currency).
+  const chosen = () => document.cookie.split(';').map((p) => p.trim().split('=')).find(([k]) => k === 'sf_cur')?.[1] ?? null
+  for (const box of document.querySelectorAll<HTMLElement>('.sx-cur')) {
+    if (box.dataset.ready) continue
+    box.dataset.ready = '1'
+    const dlg = box.querySelector<HTMLDialogElement>('dialog')!
+    const c = chosen()
+    const pick = c && /^[A-Z]{3}$/.test(c) && dlg.querySelector(`[data-cur="${c}"]`) ? c : 'auto'
+    dlg.querySelector(`[data-cur="${pick}"]`)?.classList.add('is-on')
+    dlg.querySelector(`[data-cur="${pick}"]`)?.setAttribute('aria-current', 'true')
+    box.querySelector('[data-cur-open]')?.addEventListener('click', () => {
+      dlg.showModal()
+      dlg.querySelector<HTMLElement>('.is-on')?.focus({ preventScroll: true })
+    })
+    dlg.querySelector('[data-cur-close]')?.addEventListener('click', () => dlg.close())
+    // A tap on the dimmed backdrop closes the window.
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close()
+    })
+    dlg.querySelectorAll<HTMLButtonElement>('[data-cur]').forEach((b) =>
       b.addEventListener('click', () => {
-        const c = b.dataset.cur!
-        document.cookie = c === 'auto' ? 'sf_cur=; path=/; max-age=0; samesite=lax' : `sf_cur=${c}; path=/; max-age=31536000; samesite=lax`
+        const cur = b.dataset.cur!
+        document.cookie = cur === 'auto' ? 'sf_cur=; path=/; max-age=0; samesite=lax' : `sf_cur=${cur}; path=/; max-age=31536000; samesite=lax`
+        b.classList.add('is-busy')
         // A one-page currency (?devise=…) would override the new choice.
         const u = new URL(location.href)
         u.searchParams.delete('devise')
         location.replace(u.toString())
       }),
     )
-    // Closes when clicking elsewhere.
-    document.addEventListener('click', (e) => {
-      if (box.open && !box.contains(e.target as Node)) box.removeAttribute('open')
-    })
   }
 </script>

@@ -722,12 +722,29 @@ function HeaderCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite
           checked={hd.shrink}
           onChange={(shrink) => set({ shrink })}
         />
-        <Switch
-          label={t('Choix de la devise', 'Currency picker')}
-          description={t('En haut à droite, vos clients choisissent la devise des prix (euro, dollar, franc CFA…). Par défaut, celle de leur pays. Il apparaît quand vos produits se vendent dans plusieurs devises : prix fixés dans Produits, ou conversion automatique dans Paramètres.', 'At the top right, your customers pick the currency of the prices (euro, dollar, CFA franc…). By default, their country’s. It shows when your products sell in several currencies: prices set in Products, or automatic conversion in Settings.')}
-          checked={hd.currency !== false}
-          onChange={(currency) => set({ currency })}
-        />
+        <div className="space-y-3 rounded-xl border border-line p-4">
+          <Switch
+            label={t('Choix de la devise', 'Currency picker')}
+            description={t('Vos clients choisissent la devise des prix (euro, dollar, franc CFA…). Par défaut, celle de leur pays. Il apparaît quand vos produits se vendent dans plusieurs devises : prix fixés dans Produits, ou conversion automatique dans Paramètres.', 'Your customers pick the currency of the prices (euro, dollar, CFA franc…). By default, their country’s. It shows when your products sell in several currencies: prices set in Products, or automatic conversion in Settings.')}
+            checked={hd.currency !== false}
+            onChange={(currency) => set({ currency })}
+          />
+          {hd.currency !== false && (
+            <>
+              <ChoiceCards
+                label={t('Emplacement', 'Placement')}
+                value={hd.currencyPlace ?? 'header'}
+                onChange={(currencyPlace) => set({ currencyPlace })}
+                options={[
+                  { value: 'header', title: t('Barre du haut', 'Top bar'), text: t('À droite, à côté du panier. Toujours visible.', 'On the right, next to the cart. Always in sight.') },
+                  { value: 'floating', title: t('Bouton flottant', 'Floating button'), text: t('En bas à gauche de l’écran, sur toutes les pages.', 'Bottom left of the screen, on every page.') },
+                  { value: 'footer', title: t('Bas de page', 'Footer'), text: t('Discret, tout en bas de chaque page.', 'Discreet, at the very bottom of each page.') },
+                ]}
+              />
+              <CurrencyChoice value={hd.currencies ?? []} onChange={(currencies) => set({ currencies })} />
+            </>
+          )}
+        </div>
         <ChoiceCards
           label={t('Disposition', 'Layout')}
           value={hd.layout}
@@ -922,5 +939,39 @@ function FeedbackButton({ storeId, page }: { storeId: string; page: string }) {
         </form>
       </Dialog>
     </>
+  )
+}
+
+const PICKABLE = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF', 'MAD', 'NGN', 'GHS', 'GNF', 'CDF', 'KES', 'AED', 'SAR']
+const USUAL_CURRENCIES = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF']
+
+/** Currencies offered in the picker: the usual ones by default, or the seller's own selection. */
+function CurrencyChoice({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const custom = value.length > 0
+  const shown = custom ? value : USUAL_CURRENCIES
+  const toggle = (c: string) => {
+    const next = shown.includes(c) ? shown.filter((x) => x !== c) : [...shown, c]
+    onChange(next.length ? next : [])
+  }
+  return (
+    <div>
+      <p className="text-sm font-medium">{t('Devises proposées', 'Currencies offered')}</p>
+      <p className="mt-0.5 text-[13px] text-muted">{t('Touchez une devise pour l’ajouter ou la retirer. La devise de votre boutique et celle du pays du client sont toujours proposées.', 'Tap a currency to add or remove it. Your store currency and the customer’s country currency are always offered.')}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {PICKABLE.map((c) => {
+          const on = shown.includes(c)
+          return (
+            <button key={c} type="button" aria-pressed={on} onClick={() => toggle(c)} className={cx('h-9 rounded-full border px-3 text-[13px] font-semibold transition-colors', on ? 'border-accent bg-accent-soft text-fg' : 'border-line text-muted hover:border-line-strong hover:text-fg')}>
+              {c === 'XOF' ? 'FCFA (XOF)' : c === 'XAF' ? 'FCFA (XAF)' : c}
+            </button>
+          )
+        })}
+      </div>
+      {custom && (
+        <button type="button" className="mt-2 text-[13px] font-medium text-accent hover:underline" onClick={() => onChange([])}>
+          {t('Revenir aux devises habituelles', 'Back to the usual currencies')}
+        </button>
+      )}
+    </div>
   )
 }

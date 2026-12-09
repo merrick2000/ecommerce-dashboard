@@ -45,7 +45,7 @@ const entry = (n: Omit<SiteNavItem, 'children'> & { children?: SiteNavItem['chil
   return { label, href, external, current: !external && bare === here, children: (n.children ?? []).map((c) => entry(c)).filter((c): c is Entry => !!c) }
 }
 // Never in the seller's draft preview: a choice there would set a cookie on the editor's own browsing.
-const curMenu = !preview && hd.currency !== false && currencies && currencies.list.length > 1 ? currencies : null
+const curMenu = !preview && hd.currency !== false && (hd.currencyPlace ?? 'header') === 'header' && currencies && currencies.list.length > 1 ? currencies : null
 const header = site.nav.header.map((n) => entry(n)).filter((e): e is Entry => !!e)
 const homeHref = siteHref(Astro.locals, '/', preview).href
 const cartHref = siteHref(Astro.locals, `/${site.system.cart.slug}`, preview).href
@@ -113,7 +113,7 @@ const annStyle = ann.colors === 'brand' ? colors('var(--accent)', 'var(--on-acce
       )
     }
     <div class="sx-top-actions">
-      {curMenu && <CurrencyMenu menu={curMenu} locale={locale} t={t} />}
+      {curMenu && <CurrencyMenu menu={curMenu} locale={locale} t={t} place="header" allowed={hd.currencies ?? []} />}
       {
         cart && !cartPage && (
           <a class="sx-icon" href={cartHref} aria-label={t.site.cart}>
