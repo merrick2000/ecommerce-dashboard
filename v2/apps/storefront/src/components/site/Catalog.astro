@@ -3,6 +3,7 @@
 import type { CatalogData } from '../../lib/types'
 import type { Dict } from '../../lib/i18n'
 import { storeUrl } from '../../lib/urls'
+import Pagination from './Pagination.astro'
 import ProductCard from './ProductCard.astro'
 
 interface Props {
@@ -14,28 +15,40 @@ interface Props {
   title?: string
   /** Eager images for the first cards (top of the page). */
   first?: boolean
+  /** Page the category filters stay on (the home page, or the shop page of a site). */
+  basePath?: string
+  /** Heading level of the title: h1 on the shop page. */
+  titleTag?: 'h1' | 'h2'
 }
-const { products, locale, cart, buttons, t, title, first = true } = Astro.props
+const { products, locale, cart, buttons, t, title, first = true, basePath = '/', titleTag = 'h2' } = Astro.props
+const TitleTag = titleTag
 const categories = [...new Set(products.map((p) => p.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, locale))
 const current = Astro.url.searchParams.get('cat')
 const shown = current ? products.filter((p) => p.category === current) : products
-const groups: { title: string | null; items: typeof products }[] =
-  !current && categories.length
+// Long lists come one page at a time (24 products); grouping by category only for short lists.
+const PAGE_SIZE = 24
+const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
+const page = Math.min(pages, Math.max(1, Number(Astro.url.searchParams.get('page')) || 1))
+const paged = pages > 1
+const groups: { title: string | null; items: typeof products }[] = paged
+  ? [{ title: null, items: shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) }]
+  : !current && categories.length
     ? [...categories.map((c) => ({ title: c, items: products.filter((p) => p.category === c) })), { title: null, items: products.filter((p) => !p.category) }].filter((g) => g.items.length)
     : [{ title: null, items: shown }]
 // Keeps the preview token on filter links, so the seller stays on the draft while browsing it.
 const preview = Astro.url.searchParams.get('site_preview')
-const catUrl = (c: string | null) => {
+const catUrl = (c: string | null, n = 1) => {
   const q = new URLSearchParams()
   if (c) q.set('cat', c)
+  if (n > 1) q.set('page', String(n))
   if (preview) q.set('site_preview', preview)
   const s = q.toString()
-  return storeUrl(Astro.locals, s ? `/?${s}` : '/')
+  return storeUrl(Astro.locals, s ? `${basePath === '/' ? '/' : basePath}?${s}` : basePath)
 }
 ---
 
 <div id="catalogue">
-  {title && <h2 class="sx-title">{title}</h2>}
+  {title && <TitleTag class="sx-title">{title}</TitleTag>}
   {
     categories.length > 0 && (
       <nav class="cats" aria-label={t.catalog.products}>
@@ -62,4 +75,5 @@ const catUrl = (c: string | null) => {
       ))
     )
   }
+  <Pagination page={page} pages={pages} href={(n) => `${catUrl(current, n)}#catalogue`} t={t} />
 </div>

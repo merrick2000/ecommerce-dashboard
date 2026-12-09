@@ -1,26 +1,31 @@
 ---
-/** Catalogue de la boutique : filtres par catégorie (liens, sans JS), ajout au panier si le vendeur l'a activé. */
+/**
+ * Home page of a store. Classic: the catalog with category filters (links, no JS) and add to cart when the
+ * seller turned it on. With a published store site (beta): its sections, or the seller's page chosen as home.
+ */
 import Footer from '../../components/Footer.astro'
 import Layout from '../../components/Layout.astro'
 import PausedNotice from '../../components/sales/PausedNotice.astro'
-import CartDrawer from '../../islands/CartDrawer'
 import Catalog from '../../components/site/Catalog.astro'
 import Sections from '../../components/site/Sections.astro'
+import SiteShell from '../../components/site/SiteShell.astro'
+import StoreScripts from '../../components/site/StoreScripts.astro'
+import CartDrawer from '../../islands/CartDrawer'
 import { ApiError, apiGet } from '../../lib/api'
 import { jsonForScript } from '../../lib/content'
 import { dict } from '../../lib/i18n'
 import type { CatalogData } from '../../lib/types'
-import { canonicalRedirect, canonicalStoreUrl, img, storeUrl } from '../../lib/urls'
+import { canonicalRedirect, canonicalStoreUrl, storeUrl } from '../../lib/urls'
 import { storeJsonLd } from '../../lib/structured'
 import { currencyQuery, visitorCurrency } from '../../lib/visitor-currency'
 
 export const prerender = false
 
 const { slug = '' } = Astro.params
+// The seller's draft preview (store site editor): the token is checked by the API, nothing is cached then.
+const previewToken = Astro.url.searchParams.get('site_preview')
 let d: CatalogData
 try {
-  // The seller's draft preview (store site editor): the token is checked by the API, nothing is cached then.
-  const previewToken = Astro.url.searchParams.get('site_preview')
   const q = currencyQuery(Astro.request)
   const pq = previewToken ? `${q ? `${q}&` : '?'}site_preview=${encodeURIComponent(previewToken)}` : q
   d = await apiGet<CatalogData>(`/stores/${encodeURIComponent(slug)}${pq}`)
@@ -38,74 +43,52 @@ const preview = Boolean(site?.preview)
 const cache = preview ? 'no-store' : 'public, s-maxage=30, stale-while-revalidate=300'
 Astro.response.headers.set('Cache-Control', cache)
 Astro.response.headers.set('Cloudflare-CDN-Cache-Control', cache)
-const trackCfg = { storeId: store.id, productId: null, fb: null, tt: null }
 
 const current = Astro.url.searchParams.get('cat')
-const logo = site?.site.logo ?? null
 const cart = Boolean(d.cartEnabled)
 const buttons = d.catalogButtons ?? 'cart'
 // La boutique et ses produits en données structurées (moteurs, IA, comparateurs).
 const storeLd = storeJsonLd(store, canonicalStoreUrl(Astro.locals, store, '/'), products.map((p) => ({ name: p.name, url: canonicalStoreUrl(Astro.locals, store, `/p/${p.id}`), image: p.thumbnail, price: p.price.effective, currency: p.price.currency })))
+
+// Store site: the seller's page chosen as home, otherwise the home sections.
+const homePage = site?.site.homePageId ? (site.site.pages.find((p) => p.id === site.site.homePageId) ?? null) : null
+const homeSections = homePage ? homePage.sections : (site?.site.home.sections ?? [])
+const ctx = site ? { d, site, preview: preview ? previewToken : null, t } : null
 ---
 
-<Layout title={current ? `${current} | ${store.name}` : store.name} noindex={preview} description={`${store.name} | ${t.catalog.products}`} lang={store.locale} canonical={canonicalStoreUrl(Astro.locals, store, '/')} ogImage={products[0]?.thumbnail} primaryColor={d.primaryColor} clarity={store.clarity}>
-  <Fragment slot="head">
-    <script type="application/ld+json" set:html={jsonForScript(storeLd)} />
-    <link rel="alternate" type="application/rss+xml" title={`${store.name} (catalogue)`} href={canonicalStoreUrl(Astro.locals, store, '/feeds/google.xml')} />
-  </Fragment>
-  {preview && <div class="sx-preview-bar">{t.site.preview}</div>}
-  <header class="top">
-    <div class="wrap wrap-wide">
-      <a href={storeUrl(Astro.locals, '/')} aria-label={logo ? store.name : undefined}>
-        {logo ? <img class="top-logo" src={img(logo, 400)} alt={store.name} style={`height:${site!.site.logoHeight}px`} /> : store.name}
-      </a>
-    </div>
-  </header>
-  <main class={site ? undefined : 'wrap wrap-wide'}>
-    {store.status === 'paused' && <div class={site ? 'wrap wrap-wide' : undefined} style="margin:12px 0"><PausedNotice message={store.pauseMessage} locale={store.locale} /></div>}
-    {
-      site ? (
-        <>
-          {!site.site.home.sections.some((x) => x.visible && x.type === 'slideshow') && <h1 class="sr-only">{store.name}</h1>}
-          <Sections sections={site.site.home.sections} products={products} testimonials={site.testimonials} locale={store.locale} cart={cart} buttons={buttons} t={t} />
-        </>
-      ) : (
-        <>
-          <h1 class="sr-only">{store.name}</h1>
-          <Catalog products={products} locale={store.locale} cart={cart} buttons={buttons} t={t} />
-        </>
-      )
-    }
-  </main>
-  {cart && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} currency={visitorCurrency(Astro.request).wanted} />}
-  <Footer store={store} />
-  {/* The seller previewing a draft is not a visitor: no stats, no pixel. */}
-  {!preview && <script is:inline type="application/json" id="sf-track" set:html={jsonForScript(trackCfg)} />}
-  {
-    preview && (
-      <script is:inline>
-        {`try{var k='sx-scroll:'+location.pathname;var y=sessionStorage.getItem(k);if(y)addEventListener('load',function(){scrollTo(0,+y)});addEventListener('pagehide',function(){sessionStorage.setItem(k,String(scrollY))})}catch(e){}`}
-      </script>
-    )
-  }
-  <script is:inline type="application/json" id="sf-cart-cfg" set:html={jsonForScript({ storeId: store.id, added: t.cart.added, add: t.cart.add })} />
-  <script>
-    import { startTracking } from '../../client/track'
-    import { addToCart } from '../../client/cart'
-    startTracking()
-    const cfg = JSON.parse(document.getElementById('sf-cart-cfg')?.textContent || '{}') as { storeId: string; added: string; add: string }
-    document.querySelectorAll<HTMLButtonElement>('[data-cart-add]').forEach((b) => {
-      b.addEventListener('click', () => {
-        // Stays on the list: the cart button counts the item, the customer keeps shopping.
-        addToCart(cfg.storeId, { productId: b.dataset.cartAdd!, variantId: null, quantity: 1 })
-        window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: cfg.storeId } }))
-        b.textContent = cfg.added
-        b.classList.add('is-added')
-        setTimeout(() => {
-          b.textContent = cfg.add
-          b.classList.remove('is-added')
-        }, 1500)
-      })
-    })
-  </script>
-</Layout>
+{
+  ctx ? (
+    <SiteShell ctx={ctx} title={homePage?.seoTitle || (current ? `${current} | ${store.name}` : store.name)} description={homePage?.seoDescription || `${store.name} | ${t.catalog.products}`} path="/">
+      <Fragment slot="head">
+        <script type="application/ld+json" set:html={jsonForScript(storeLd)} />
+        <link rel="alternate" type="application/rss+xml" title={`${store.name} (catalogue)`} href={canonicalStoreUrl(Astro.locals, store, '/feeds/google.xml')} />
+      </Fragment>
+      {!homeSections.some((x) => x.visible && x.type === 'slideshow') && <h1 class="sr-only">{store.name}</h1>}
+      <Sections sections={homeSections} products={products} testimonials={ctx.site.testimonials} locale={store.locale} cart={cart} buttons={buttons} t={t} site={ctx.site.site} />
+    </SiteShell>
+  ) : (
+    <Layout title={current ? `${current} | ${store.name}` : store.name} description={`${store.name} | ${t.catalog.products}`} lang={store.locale} canonical={canonicalStoreUrl(Astro.locals, store, '/')} ogImage={products[0]?.thumbnail} primaryColor={d.primaryColor} clarity={store.clarity}>
+      <Fragment slot="head">
+        <script type="application/ld+json" set:html={jsonForScript(storeLd)} />
+        <link rel="alternate" type="application/rss+xml" title={`${store.name} (catalogue)`} href={canonicalStoreUrl(Astro.locals, store, '/feeds/google.xml')} />
+      </Fragment>
+      <header class="top">
+        <div class="wrap wrap-wide">
+          <a href={storeUrl(Astro.locals, '/')}>{store.name}</a>
+        </div>
+      </header>
+      <main class="wrap wrap-wide">
+        {store.status === 'paused' && (
+          <div style="margin:12px 0">
+            <PausedNotice message={store.pauseMessage} locale={store.locale} />
+          </div>
+        )}
+        <h1 class="sr-only">{store.name}</h1>
+        <Catalog products={products} locale={store.locale} cart={cart} buttons={buttons} t={t} />
+      </main>
+      {cart && <CartDrawer client:idle storeId={store.id} slug={store.slug} locale={store.locale} productBase={storeUrl(Astro.locals, '/p/')} t={t.cart} currency={visitorCurrency(Astro.request).wanted} />}
+      <Footer store={store} />
+      <StoreScripts storeId={store.id} t={t} />
+    </Layout>
+  )
+}

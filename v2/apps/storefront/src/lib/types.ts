@@ -129,6 +129,16 @@ export interface SiteTestimonial {
   productName: string
 }
 
+/** One page of a store's products (shop and category pages of a store site). */
+export interface ProductPage {
+  items: CatalogData['products']
+  total: number
+  page: number
+  pageSize: number
+  pages: number
+  categories: string[]
+}
+
 export interface CatalogData {
   store: PublicStore
   primaryColor: string
@@ -223,4 +233,6 @@ export interface CatalogItem {
 export interface StoreCatalog {
   store: PublicStore
   items: CatalogItem[]
+  /** Pages of a published store site (beta). */
+  site?: { paths: string[]; publishedAt: string | null }
 }

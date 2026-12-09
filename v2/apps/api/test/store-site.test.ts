@@ -105,6 +105,62 @@ describe('store site (beta): home page in sections', () => {
     expect(d.body.draft.home.sections).toHaveLength(5)
   })
 
+  test('pages: own pages under /pages, system addresses renamable, reserved or duplicate addresses refused', async () => {
+    const page = { id: 'about', slug: 'a-propos', title: 'À propos', sections: [{ id: 'r', type: 'testimonials' }, { id: 't', type: 'richText', html: '<p>Bonjour</p><script>x()</script>' }] }
+    const ok = await owner.put(base(), {
+      ...draft([{ id: 'catalog', type: 'products' }]),
+      homePageId: 'about',
+      system: { shop: { slug: 'boutique' }, cart: { slug: 'panier' }, contact: { slug: 'contact' }, collections: { slug: 'collections' } },
+      pages: [page],
+      nav: { header: [{ id: 'a', label: 'Notre histoire', target: { kind: 'page', ref: 'about' }, children: [{ id: 'b', label: 'Robes', target: { kind: 'collection', ref: 'Robes' } }] }], footer: { columns: [{ id: 'c', title: 'Infos', links: [{ id: 'd', label: 'Contact', target: { kind: 'contact' } }] }], text: 'Fait main à Niamey' } },
+    })
+    expect(ok.status).toBe(200)
+    expect(ok.body.draft.system.shop.slug).toBe('boutique')
+    expect(ok.body.draft.pages[0].sections[1].html).not.toContain('script')
+    expect(ok.body.draft.nav.header[0].children[0].target).toEqual({ kind: 'collection', ref: 'Robes' })
+
+    const reserved = await owner.put(base(), { ...ok.body.draft, system: { ...ok.body.draft.system, shop: { slug: 'order' } } })
+    expect(reserved.status).toBe(422)
+    const twice = await owner.put(base(), { ...ok.body.draft, system: { ...ok.body.draft.system, cart: { slug: 'boutique' } } })
+    expect(twice.status).toBe(422)
+    const samePage = await owner.put(base(), { ...ok.body.draft, pages: [page, { ...page, id: 'other' }] })
+    expect(samePage.status).toBe(422)
+    const lostHome = await owner.put(base(), { ...ok.body.draft, homePageId: 'gone' })
+    expect(lostHome.status).toBe(422)
+
+    // Reviews are gathered when a page (not only the home) shows them.
+    const token = (await owner.get(base())).body.preview.token
+    const pv = (await visitor.get(`/api/v1/stores/site-kofi?site_preview=${encodeURIComponent(token)}`)).body.site
+    expect(pv.site.homePageId).toBe('about')
+    expect(pv.testimonials).toHaveLength(1)
+  })
+
+  test('a site saved before pages existed still loads, with the default menu', async () => {
+    const r = await owner.put(base(), draft([{ id: 'catalog', type: 'products' }]))
+    expect(r.body.draft.nav.header.map((n: any) => n.target.kind)).toEqual(['home', 'shop', 'contact'])
+    expect(r.body.draft.system).toMatchObject({ shop: { slug: 'shop' }, cart: { slug: 'cart' }, contact: { slug: 'contact' }, collections: { slug: 'collections' } })
+    expect(r.body.draft.pages).toEqual([])
+    await owner.post(`${base()}/discard`)
+  })
+
+  test('products one page at a time, by category; lite store data without the product list', async () => {
+    for (const [name, category] of [['Robe A', 'Robes'], ['Robe B', 'Robes'], ['Sac C', 'Sacs']]) {
+      const r = await owner.post(`/api/stores/${storeId}/products`, { type: 'digital', name, category, isActive: true, price: 5000, delivery: { type: 'external_url', url: 'https://x.test/f' } })
+      expect(r.status).toBe(201)
+    }
+    const p1 = (await visitor.get('/api/v1/stores/site-kofi/products?pageSize=2&page=1')).body
+    expect(p1).toMatchObject({ total: 4, page: 1, pageSize: 2, pages: 2, categories: ['Robes', 'Sacs'] })
+    expect(p1.items.map((i: any) => i.name)).toEqual(['Sac C', 'Robe B'])
+    const p2 = (await visitor.get('/api/v1/stores/site-kofi/products?pageSize=2&page=2')).body
+    expect(p2.items.map((i: any) => i.name)).toEqual(['Robe A', 'Ebook Excel'])
+    const robes = (await visitor.get('/api/v1/stores/site-kofi/products?category=Robes')).body
+    expect(robes).toMatchObject({ total: 2, pages: 1 })
+    expect((await visitor.get('/api/v1/stores/site-kofi/products?pageSize=500')).status).toBe(422)
+    const lite = (await visitor.get('/api/v1/stores/site-kofi?lite=1')).body
+    expect(lite.products).toEqual([])
+    expect(lite.store.name).toBe('Site Kofi')
+  })
+
   test('back to the classic page; closing the beta for the account also hides the site', async () => {
     await owner.post(`${base()}/publish`)
     expect((await owner.post(`${base()}/unpublish`)).body.published).toBeNull()

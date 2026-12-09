@@ -1,0 +1,33 @@
+---
+/** A page created by the seller on a store site (beta), at /pages/<address>. */
+import Sections from '../../../components/site/Sections.astro'
+import SiteShell from '../../../components/site/SiteShell.astro'
+import { loadSite } from '../../../lib/site-load'
+
+export const prerender = false
+
+const { slug = '', page = '' } = Astro.params
+const res = await loadSite(Astro, slug, `/pages/${page}`)
+if (res instanceof Response) return res
+const ctx = res
+const { d, t } = ctx
+const site = ctx.site.site
+const found = site.pages.find((p) => p.slug === page)
+if (!found) return Astro.rewrite('/404')
+const startsWithSlideshow = found.sections.find((s) => s.visible)?.type === 'slideshow'
+---
+
+<SiteShell ctx={ctx} title={found.seoTitle || `${found.title} | ${d.store.name}`} description={found.seoDescription || undefined} path={`/pages/${found.slug}`}>
+  {
+    startsWithSlideshow ? (
+      <h1 class="sr-only">{found.title}</h1>
+    ) : (
+      <div class="wrap wrap-wide">
+        <div class="sx-page-head">
+          <h1>{found.title}</h1>
+        </div>
+      </div>
+    )
+  }
+  <Sections sections={found.sections} products={d.products} testimonials={ctx.site.testimonials} locale={d.store.locale} cart={Boolean(d.cartEnabled)} buttons={d.catalogButtons ?? 'cart'} t={t} site={site} basePath={`/pages/${found.slug}`} />
+</SiteShell>

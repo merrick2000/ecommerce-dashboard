@@ -1529,14 +1529,102 @@ export const siteSectionSchema = z.discriminatedUnion('type', [
 ])
 export type SiteSection = z.infer<typeof siteSectionSchema>
 
-export const storeSiteSchema = z.object({
-  version: z.literal(1).default(1),
-  logo: siteImage,
-  /** Logo height in the header, in pixels. */
-  logoHeight: z.number().int().min(24).max(96).default(40),
-  home: z.object({ sections: z.array(siteSectionSchema).max(30).default([]) }).default({ sections: [] }),
+/** Address of a page: lowercase letters, digits and dashes. */
+export const siteSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Adresse obligatoire')
+  .max(60)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Adresse : lettres minuscules, chiffres et tirets seulement')
+
+/** Store paths Zuri already uses: a renamed system page cannot take them. */
+export const SITE_RESERVED_SLUGS = ['p', 'order', 'pages', 'success', 'feeds', 'sitemaps', 'sitemap', 'api', 'cdn-cgi', 'preview', 'apercu', 'checkout', 'products', 'admin', 'assets', '_astro'] as const
+
+/** What a menu entry or button leads to. Pages are referenced by kind, so renaming an address never breaks a menu. */
+export const SITE_LINK_KINDS = ['home', 'shop', 'cart', 'contact', 'collection', 'page', 'product', 'url'] as const
+export const siteLinkTargetSchema = z.object({ kind: z.enum(SITE_LINK_KINDS).default('home'), ref: z.string().trim().max(500).default('') })
+export type SiteLinkTarget = z.infer<typeof siteLinkTargetSchema>
+const navLeaf = z.object({ id: z.string().trim().min(1).max(40), label: siteText(60), target: siteLinkTargetSchema.default({ kind: 'home', ref: '' }) })
+export const siteNavItemSchema = navLeaf.extend({ children: z.array(navLeaf).max(10).default([]) })
+export type SiteNavItem = z.infer<typeof siteNavItemSchema>
+
+export const sitePageSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  slug: siteSlugSchema,
+  title: z.string().trim().min(1, 'Titre obligatoire').max(80),
+  seoTitle: siteText(80),
+  seoDescription: siteText(200),
+  sections: z.array(siteSectionSchema).max(30).default([]),
 })
+export type SitePage = z.infer<typeof sitePageSchema>
+
+/** Menu of a new site: home, shop, contact (labels left empty are shown in the store language). */
+const defaultHeaderNav = (): SiteNavItem[] => [
+  { id: 'home', label: '', target: { kind: 'home', ref: '' }, children: [] },
+  { id: 'shop', label: '', target: { kind: 'shop', ref: '' }, children: [] },
+  { id: 'contact', label: '', target: { kind: 'contact', ref: '' }, children: [] },
+]
+
+const systemPage = (slug: string) => z.object({ slug: siteSlugSchema.default(slug), title: siteText(80), sections: z.array(siteSectionSchema).max(30).default([]) }).default({ slug, title: '', sections: [] })
+
+export const storeSiteSchema = z
+  .object({
+    version: z.literal(1).default(1),
+    logo: siteImage,
+    /** Logo height in the header, in pixels. */
+    logoHeight: z.number().int().min(24).max(96).default(40),
+    home: z.object({ sections: z.array(siteSectionSchema).max(30).default([]) }).default({ sections: [] }),
+    /** A page of the seller shown at the store address instead of the home sections (a launch page, for example). */
+    homePageId: z.string().max(40).nullable().default(null),
+    /** Pages Zuri knows. Their address is in English by default and can be renamed. */
+    system: z
+      .object({
+        shop: systemPage('shop'),
+        cart: systemPage('cart'),
+        contact: systemPage('contact'),
+        collections: z.object({ slug: siteSlugSchema.default('collections') }).default({ slug: 'collections' }),
+      })
+      .default({ shop: { slug: 'shop', title: '', sections: [] }, cart: { slug: 'cart', title: '', sections: [] }, contact: { slug: 'contact', title: '', sections: [] }, collections: { slug: 'collections' } }),
+    /** Banner of a category page: picture and short text. */
+    collections: z.array(z.object({ category: siteText(60), image: siteImage, text: siteText(500) })).max(60).default([]),
+    /** The seller's own pages, served under /pages/<address>. */
+    pages: z.array(sitePageSchema).max(30).default([]),
+    nav: z
+      .object({
+        header: z.array(siteNavItemSchema).max(12).default(defaultHeaderNav),
+        footer: z
+          .object({
+            columns: z.array(z.object({ id: z.string().trim().min(1).max(40), title: siteText(60), links: z.array(navLeaf).max(10).default([]) })).max(3).default([]),
+            text: siteText(500),
+          })
+          .default({ columns: [], text: '' }),
+      })
+      .default(() => ({ header: defaultHeaderNav(), footer: { columns: [], text: '' } })),
+  })
+  .superRefine((site, ctx) => {
+    const sys = site.system
+    const slugs = [sys.shop.slug, sys.cart.slug, sys.contact.slug, sys.collections.slug]
+    slugs.forEach((slug, i) => {
+      if ((SITE_RESERVED_SLUGS as readonly string[]).includes(slug)) ctx.addIssue({ code: 'custom', path: ['system'], message: `L’adresse « ${slug} » est réservée par Zuri` })
+      if (slugs.indexOf(slug) !== i) ctx.addIssue({ code: 'custom', path: ['system'], message: `Deux pages ont la même adresse « ${slug} »` })
+    })
+    const pageSlugs = site.pages.map((p) => p.slug)
+    pageSlugs.forEach((slug, i) => {
+      if (pageSlugs.indexOf(slug) !== i) ctx.addIssue({ code: 'custom', path: ['pages', i, 'slug'], message: `Deux pages ont la même adresse « ${slug} »` })
+    })
+    if (site.homePageId && !site.pages.some((p) => p.id === site.homePageId)) ctx.addIssue({ code: 'custom', path: ['homePageId'], message: 'La page d’accueil choisie n’existe plus' })
+  })
 export type StoreSite = z.infer<typeof storeSiteSchema>
 
 /** Starting point of a store that opens the site editor: what its home shows today, the full catalog. */
 export const defaultStoreSite = (): StoreSite => storeSiteSchema.parse({ home: { sections: [{ id: 'catalog', type: 'products' }] } })
+
+/** Category name to address part of its page: "Robes d’été" -> "robes-d-ete". */
+export const categorySlug = (c: string) =>
+  c
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'categorie'

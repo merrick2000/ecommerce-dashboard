@@ -3,10 +3,11 @@
  * Home page of a store built from sections (store site, beta). Server-rendered; only the slideshow,
  * the video player and the cart buttons use a little JavaScript.
  */
-import type { SiteSection } from '@zuri/shared'
+import type { SiteSection, StoreSite } from '@zuri/shared'
 import type { CatalogData, SiteTestimonial } from '../../lib/types'
 import type { Dict } from '../../lib/i18n'
-import { img, imgSrcset, storeUrl } from '../../lib/urls'
+import { siteHref, targetPath } from '../../lib/site'
+import { img, imgSrcset } from '../../lib/urls'
 import Catalog from './Catalog.astro'
 import ProductCard from './ProductCard.astro'
 import '../../styles/site.css'
@@ -19,16 +20,18 @@ interface Props {
   cart: boolean
   buttons: 'cart' | 'buy' | 'both'
   t: Dict
+  /** The whole site, for links to its pages (categories). */
+  site: StoreSite
+  /** Path of the page showing these sections (category filters stay on it). */
+  basePath?: string
 }
-const { sections, products, testimonials, locale, cart, buttons, t } = Astro.props
+const { sections, products, testimonials, locale, cart, buttons, t, site, basePath = '/' } = Astro.props
+const preview = Astro.url.searchParams.get('site_preview')
 const shown = sections.filter((s) => s.visible)
 
 /** A link typed by the seller: store paths follow the store address, the rest opens in a new tab. */
-const link = (href: string) => {
-  if (!href) return null
-  if (href.startsWith('/')) return { href: storeUrl(Astro.locals, href), external: false }
-  return { href, external: /^https?:/i.test(href) }
-}
+const link = (href: string) => (href ? siteHref(Astro.locals, href, preview) : null)
+const collectionHref = (category: string) => siteHref(Astro.locals, targetPath(site, { kind: 'collection', ref: category }) ?? '/', preview).href
 const deviceClass = (s: SiteSection) => (s.device === 'mobile' ? 'sx-only-mobile' : s.device === 'desktop' ? 'sx-only-desktop' : '')
 
 /** YouTube or Vimeo address to an embeddable player; a direct video file is played as is. */
@@ -157,7 +160,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
           return (
             <section class={`sx sx-catalog ${dc}`}>
               <div class="wrap wrap-wide">
-                <Catalog products={products} locale={locale} cart={cart} buttons={buttons} t={t} title={s.title || undefined} first={si === 0} />
+                <Catalog products={products} locale={locale} cart={cart} buttons={buttons} t={t} title={s.title || undefined} first={si === 0} basePath={basePath} />
               </div>
             </section>
           )
@@ -185,7 +188,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
               {s.title && <h2 class="sx-title">{s.title}</h2>}
               <div class="sx-tiles">
                 {items.map((c) => (
-                  <a class="sx-tile" href={storeUrl(Astro.locals, `/?cat=${encodeURIComponent(c.category)}#catalogue`)}>
+                  <a class="sx-tile" href={collectionHref(c.category)}>
                     {c.image ? <img src={img(c.image, 500)} alt="" loading="lazy" decoding="async" /> : <span class="sx-tile-ph" />}
                     <span class="sx-tile-name">{c.category}</span>
                   </a>
@@ -251,7 +254,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
                     <figcaption>
                       <strong>{r.name}</strong>
                       {r.city && <span> · {r.city}</span>}
-                      <a href={storeUrl(Astro.locals, `/p/${r.productId}`)}>{r.productName}</a>
+                      <a href={siteHref(Astro.locals, `/p/${r.productId}`, preview).href}>{r.productName}</a>
                     </figcaption>
                   </figure>
                 ))}

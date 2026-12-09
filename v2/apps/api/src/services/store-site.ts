@@ -4,7 +4,7 @@
  * site, or whose owner lost access to the beta, keeps its classic home page.
  */
 import { and, eq } from 'drizzle-orm'
-import { defaultStoreSite, storeSiteSchema, type SiteSection, type StoreSite } from '@zuri/shared'
+import { categorySlug, defaultStoreSite, storeSiteSchema, type SiteSection, type StoreSite } from '@zuri/shared'
 import { db } from '../db/client'
 import { products, storeSites } from '../db/schema'
 import { sanitizeHtml } from '../lib/sanitize'
@@ -20,29 +20,52 @@ export const checkSitePreview = (storeId: string, token: string | null | undefin
 /** Only images served over https (our storage or a public address) are kept. */
 const cleanImage = (url: string | null) => (url && /^https:\/\/[^\s"'<>]+$/i.test(url) ? url : null)
 
+/** Safe HTML and images in one section. */
+function cleanSection(s: SiteSection, id: string): SiteSection {
+  switch (s.type) {
+    case 'slideshow':
+      return { ...s, id, slides: s.slides.map((sl) => ({ ...sl, image: cleanImage(sl.image), imageMobile: cleanImage(sl.imageMobile) })) }
+    case 'video':
+      return { ...s, id, cover: cleanImage(s.cover), url: /^https:\/\//i.test(s.url) ? s.url : '' }
+    case 'categories':
+      return { ...s, id, items: s.items.map((it) => ({ ...it, image: cleanImage(it.image) })) }
+    case 'imageText':
+      return { ...s, id, image: cleanImage(s.image), html: sanitizeHtml(s.html) }
+    case 'richText':
+      return { ...s, id, html: sanitizeHtml(s.html) }
+    default:
+      return { ...s, id }
+  }
+}
+
+/** Unique ids inside one page, then cleanup of every section. */
+function cleanSections(list: SiteSection[]): SiteSection[] {
+  const seen = new Set<string>()
+  return list.map((s, i) => {
+    const id = seen.has(s.id) ? `${s.id}-${i}` : s.id
+    seen.add(id)
+    return cleanSection(s, id)
+  })
+}
+
+/** Every section of a site, wherever it sits (home, system pages, the seller's pages). */
+export const allSections = (site: StoreSite): SiteSection[] => [...site.home.sections, ...site.system.shop.sections, ...site.system.contact.sections, ...site.pages.flatMap((p) => p.sections)]
+
 /** Server-side cleanup of what the editor sends: safe HTML, safe images, unique section ids. */
 export function cleanSite(input: unknown): StoreSite {
   const site = storeSiteSchema.parse(input)
-  const seen = new Set<string>()
-  const sections = site.home.sections.map((s, i): SiteSection => {
-    const id = seen.has(s.id) ? `${s.id}-${i}` : s.id
-    seen.add(id)
-    switch (s.type) {
-      case 'slideshow':
-        return { ...s, id, slides: s.slides.map((sl) => ({ ...sl, image: cleanImage(sl.image), imageMobile: cleanImage(sl.imageMobile) })) }
-      case 'video':
-        return { ...s, id, cover: cleanImage(s.cover), url: /^https:\/\//i.test(s.url) ? s.url : '' }
-      case 'categories':
-        return { ...s, id, items: s.items.map((it) => ({ ...it, image: cleanImage(it.image) })) }
-      case 'imageText':
-        return { ...s, id, image: cleanImage(s.image), html: sanitizeHtml(s.html) }
-      case 'richText':
-        return { ...s, id, html: sanitizeHtml(s.html) }
-      default:
-        return { ...s, id }
-    }
-  })
-  return { ...site, logo: cleanImage(site.logo), home: { sections } }
+  return {
+    ...site,
+    logo: cleanImage(site.logo),
+    home: { sections: cleanSections(site.home.sections) },
+    system: {
+      ...site.system,
+      shop: { ...site.system.shop, sections: cleanSections(site.system.shop.sections) },
+      contact: { ...site.system.contact, sections: cleanSections(site.system.contact.sections) },
+    },
+    collections: site.collections.map((c) => ({ ...c, image: cleanImage(c.image) })),
+    pages: site.pages.map((p) => ({ ...p, sections: cleanSections(p.sections) })),
+  }
 }
 
 export async function getSite(storeId: string) {
@@ -108,7 +131,7 @@ export async function publicSite(storeId: string, previewTokenValue?: string | n
   const { draft, published } = await getSite(storeId)
   const site = preview ? draft : published
   if (!site) return null
-  const wantsReviews = site.home.sections.some((s) => s.type === 'testimonials' && s.visible)
+  const wantsReviews = allSections(site).some((s) => s.type === 'testimonials' && s.visible)
   let testimonials: PublicTestimonial[] = []
   if (wantsReviews) {
     const rows = await db.select({ id: products.id, name: products.name, content: products.content }).from(products).where(and(eq(products.storeId, storeId), eq(products.isActive, true)))
@@ -118,4 +141,14 @@ export async function publicSite(storeId: string, previewTokenValue?: string | n
       .slice(0, 12)
   }
   return { site: { ...site, logo: site.logo ? publicUrl(site.logo) : null }, testimonials, preview }
+}
+
+/** Public pages of a published site, for the store sitemap (the cart page is left out: nothing to index). */
+export async function sitePagePaths(storeId: string, categories: string[]): Promise<{ paths: string[]; publishedAt: string | null }> {
+  if (!(await storeSiteAllowed(storeId))) return { paths: [], publishedAt: null }
+  const { published, publishedAt } = await getSite(storeId)
+  if (!published) return { paths: [], publishedAt: null }
+  const sys = published.system
+  const paths = [`/${sys.shop.slug}`, `/${sys.contact.slug}`, ...published.pages.filter((p) => p.id !== published.homePageId).map((p) => `/pages/${p.slug}`), ...[...new Set(categories)].map((c) => `/${sys.collections.slug}/${categorySlug(c)}`)]
+  return { paths, publishedAt }
 }
