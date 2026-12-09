@@ -34,19 +34,19 @@ describe('store site beta campaign: mail quota reached', () => {
     const { runAt } = await scheduleSiteBetaCampaign(null)
     const at = `${Date.now()}`
     expect(runAt).toBeTruthy()
-    const camp = (await (await import('../src/services/platform')).getSetting<{ at: string }>('campaign.siteBeta', null))!
+    const camp = (await (await import('../src/services/platform')).getSetting<{ at: string } | null>('campaign.siteBeta', null))!
     const r = await runSiteBetaCampaign(camp.at)
     expect(r.sent).toBe(1)
     expect(r.skipped).toContain('mail_quota')
     expect((await sentRows()).length).toBe(1)
-    const after = (await (await import('../src/services/platform')).getSetting<{ paused?: string; done?: boolean }>('campaign.siteBeta', null))!
+    const after = (await (await import('../src/services/platform')).getSetting<{ paused?: string; done?: boolean } | null>('campaign.siteBeta', null))!
     expect(after.paused).toBe('mail_quota')
     expect(after.done).toBe(false)
     void at
   })
 
   test('repair with Resend: an account marked sent but never accepted goes back to « to receive »', async () => {
-    const camp = (await (await import('../src/services/platform')).getSetting<{ closesAt: string }>('campaign.siteBeta', null))!
+    const camp = (await (await import('../src/services/platform')).getSetting<{ closesAt: string } | null>('campaign.siteBeta', null))!
     const subject = siteBetaCampaignEmail({ lang: 'fr', name: 'x', closesAt: camp.closesAt, joinUrl: '', pageUrl: '', assets: '', unsubscribe: '' }).subject
     // Simulate the old behaviour: a second account marked as sent although its email failed.
     await db.insert(onboardingEmails).values({ userId: ids[1]!, kind: 'site_beta_camp', step: 1 })
