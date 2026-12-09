@@ -251,9 +251,7 @@ export async function handleWhopBillingWebhook(token: string, raw: string, heade
       const id = whopPaymentIdOf(payload)
       if (id) await applyWhopPayment(await getWhopPayment(cfg.mode, cfg.apiKey, id))
     } else if (type === 'payment.failed') {
-      const d = payload?.data ?? {}
-      const origin = d?.id ? await originOf(d as WhopPayment) : null
-      if (origin && origin.status === 'pending') await db.update(billingPayments).set({ status: 'failed', error: `Carte refusée${d.failure_message ? ` : ${String(d.failure_message)}` : ''}`.slice(0, 300) }).where(and(eq(billingPayments.id, origin.id), eq(billingPayments.status, 'pending')))
+      await onWhopPaymentFailed(cfg, payload?.data ?? {})
     } else if (type === 'membership.deactivated') {
       const mem = payload?.data?.id
       if (mem) await db.update(subscriptions).set({ renewalProvider: null, renewalRef: null, renewalCanceled: false, updatedAt: new Date() }).where(eq(subscriptions.renewalRef, String(mem)))
@@ -269,4 +267,35 @@ export async function handleWhopBillingWebhook(token: string, raw: string, heade
     return 500
   }
   return 200
+}
+
+/**
+ * A refused card: the checkout is marked failed and the seller is told why (first payment), or the monthly
+ * renewal of the running membership failed (renewal). Read again from the API when possible.
+ */
+async function onWhopPaymentFailed(cfg: PlatformWhop, data: Partial<WhopPayment>) {
+  if (!data?.id) return
+  let p = data as WhopPayment
+  try {
+    p = { ...p, ...(await getWhopPayment(cfg.mode, cfg.apiKey, data.id)) }
+  } catch {
+    /* the signed payload is enough */
+  }
+  const origin = await originOf(p)
+  if (!origin) return
+  const message = p.failure_message ? String(p.failure_message) : null
+  const { notifyCardFailed } = await import('./billing-failed')
+  if (origin.status !== 'paid') {
+    await db
+      .update(billingPayments)
+      .set({ status: 'failed', error: `Carte refusée${message ? ` : ${message}` : ''}`.slice(0, 300) })
+      .where(and(eq(billingPayments.id, origin.id), eq(billingPayments.status, 'pending')))
+    await notifyCardFailed({ userId: origin.userId, attemptId: origin.id, plan: origin.plan, months: origin.months, amount: origin.amount, currency: origin.currency, message, renewal: false })
+    return
+  }
+  // Renewal: only for the membership that is still running for this seller.
+  if (origin.months !== 1 || !p.membership_id) return
+  const [sub] = await db.select({ ref: subscriptions.renewalRef }).from(subscriptions).where(eq(subscriptions.userId, origin.userId)).limit(1)
+  if (sub?.ref !== p.membership_id) return
+  await notifyCardFailed({ userId: origin.userId, attemptId: origin.id, plan: origin.plan, months: 1, amount: origin.amount, currency: origin.currency, message, renewal: true })
 }
