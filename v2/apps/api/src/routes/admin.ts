@@ -551,6 +551,16 @@ export const adminRoutes = new Hono<AppEnv>()
     await cancelWave()
     return c.json({ ok: true })
   })
+  .get('/campaigns/card-billing', async (c) => c.json(await (await import('../services/card-billing-notice')).cardBillingStatus()))
+  .post('/campaigns/card-billing/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await (await import('../services/card-billing-notice')).sendCardBillingTest(c.get('user').id, c.req.valid('json').email)))
+  .post('/campaigns/card-billing/send', v('json', z.object({ at: z.string().datetime({ offset: true }).nullish() })), async (c) => {
+    const at = c.req.valid('json').at
+    return c.json(await (await import('../services/card-billing-notice')).scheduleCardBilling(at ? new Date(at) : null))
+  })
+  .delete('/campaigns/card-billing', async (c) => {
+    await (await import('../services/card-billing-notice')).cancelCardBilling()
+    return c.json({ ok: true })
+  })
   /** Annonces aux vendeurs : bandeau du tableau de bord, notification en option, ciblage. */
   .get('/announcements', async (c) => {
     const rows = await db
