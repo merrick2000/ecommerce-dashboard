@@ -40,6 +40,12 @@ const schema = z.object({
   MAIL_INBOUND_SECRET: z.string().min(16).optional(),
   /** Adresse de l'interface GentleMail (lien « Ouvrir dans la boîte » du super admin). */
   GENTLEMAIL_URL: z.string().url().optional(),
+  /** Clé d'API GentleMail (droit « send » sur les boîtes info@, compte@…) : active GentleMail comme service d'envoi. */
+  GENTLEMAIL_API_KEY: z.string().optional(),
+  /** Adresse de l'API GentleMail si elle diffère de GENTLEMAIL_URL. */
+  GENTLEMAIL_API_URL: z.string().url().optional(),
+  /** Service d'envoi principal par défaut (resend | gentlemail) ; le super admin peut le changer dans Réglages. */
+  MAIL_PROVIDER: z.enum(['resend', 'gentlemail']).optional(),
   /** Firecrawl (rendu JavaScript + proxys anti-blocage) : secours de l'import de produit par lien. */
   FIRECRAWL_API_KEY: z.string().optional(),
   /** Payment Orchestrator (payment.zurisell.store) : compte de la plateforme (boutiques du super admin, webhook global). */

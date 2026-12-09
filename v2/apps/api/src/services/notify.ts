@@ -27,6 +27,8 @@ export interface EmailOptions {
   replyTo?: string | null
   /** Partie avant le @ (ex. « compte ») : remplace celle de MAIL_FROM, même domaine vérifié. */
   localPart?: string
+  /** Only this provider, no takeover (test from the super admin). */
+  only?: MailProvider
 }
 
 /** « Nom <adresse> » : garde l'adresse de MAIL_FROM, remplace le nom si fourni (nettoyé). */
@@ -54,46 +56,173 @@ export function devMark(m: { subject: string; html: string; fromName?: string | 
   return { subject: m.subject.startsWith('[DEV]') ? m.subject : `[DEV] ${m.subject}`, html, fromName: `${m.fromName || 'Zuri'} DEV` }
 }
 
-/** Renvoie false si Resend refuse l'envoi (adresse invalide…), true sinon. */
-export async function sendEmail(to: string, subject0: string, html0: string, opts: EmailOptions = {}): Promise<boolean> {
-  const { subject, html, fromName } = devMark({ subject: subject0, html: html0, fromName: opts.fromName })
-  const from = buildFrom(env.MAIL_FROM, fromName, opts.localPart)
-  if (!env.RESEND_API_KEY) {
-    console.info(`[mail:dev] ${from} → ${to} | ${subject}`)
-    return true
+export type MailProvider = 'resend' | 'gentlemail'
+export const MAIL_PROVIDERS: MailProvider[] = ['resend', 'gentlemail']
+
+/** Super admin choice (Réglages > Emails): main provider and whether the other one takes over when it fails. */
+export type MailRouting = { primary: MailProvider; fallback: boolean }
+
+/** Providers with their keys set on this server. */
+export function configuredProviders(): MailProvider[] {
+  return MAIL_PROVIDERS.filter((p) => (p === 'resend' ? !!env.RESEND_API_KEY : !!(env.GENTLEMAIL_API_KEY && gentleBase())))
+}
+
+const gentleBase = () => (env.GENTLEMAIL_API_URL ?? env.GENTLEMAIL_URL ?? '').replace(/\/+$/, '')
+
+let routingCache: { at: number; value: MailRouting } | null = null
+export const forgetMailRouting = () => void (routingCache = null)
+
+export async function mailRouting(): Promise<MailRouting> {
+  if (routingCache && Date.now() - routingCache.at < 30_000) return routingCache.value
+  const envPrimary = (env.MAIL_PROVIDER === 'gentlemail' ? 'gentlemail' : 'resend') as MailProvider
+  let value: MailRouting = { primary: envPrimary, fallback: true }
+  try {
+    const { getSetting } = await import('./platform')
+    const saved = await getSetting<Partial<MailRouting> | null>('mail.routing', null)
+    if (saved && MAIL_PROVIDERS.includes(saved.primary as MailProvider)) value = { primary: saved.primary as MailProvider, fallback: saved.fallback !== false }
+  } catch {
+    // Database unreachable: the server default still sends.
   }
-  const body = JSON.stringify({ from, to: [to], subject, html, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) })
-  // Coupure réseau passagère du serveur : trois essais rapprochés avant d'abandonner.
-  let res: Response | null = null
-  let lastError: unknown
+  routingCache = { at: Date.now(), value }
+  return value
+}
+
+/** Order in which providers are tried for one email. */
+export async function providerOrder(): Promise<MailProvider[]> {
+  const ready = configuredProviders()
+  const { primary, fallback } = await mailRouting()
+  const first = ready.includes(primary) ? primary : ready[0]
+  if (!first) return []
+  return fallback ? [first, ...ready.filter((p) => p !== first)] : [first]
+}
+
+/** Why a provider did not take an email. `refused`: the email itself is refused (bad address): no other provider will do better. */
+type Failure = { kind: 'quota' | 'rate' | 'unavailable' | 'config' | 'refused'; detail: string; daily?: boolean }
+type Attempt = { ok: true; id: string | null } | { ok: false; failure: Failure }
+
+type Outgoing = { from: string; address: string; name: string; to: string; subject: string; html: string; replyTo?: string | null }
+
+async function postWithRetry(url: string, init: RequestInit): Promise<Response | null> {
+  // Brief network cuts on the server: three close attempts before giving up.
   for (const wait of [0, 1000, 3000]) {
     if (wait) await Bun.sleep(wait)
     try {
-      res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(10_000) })
-      break
-    } catch (e) {
-      lastError = e
+      return await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) })
+    } catch {
+      // try again
     }
   }
-  if (!res) {
-    console.error('[mail] Resend injoignable depuis le serveur', (lastError as Error)?.message)
-    throw new HttpError(503, 'L’email n’a pas pu partir : le service d’envoi est momentanément injoignable. Réessayez dans quelques minutes.', 'mail_unreachable')
+  return null
+}
+
+async function viaResend(m: Outgoing): Promise<Attempt> {
+  const init: RequestInit = {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, html: m.html, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
   }
-  // Trop de requêtes dans la seconde (10/s par compte Resend) : une seconde d'attente puis nouvel essai.
+  let res = await postWithRetry('https://api.resend.com/emails', init)
+  if (!res) return { ok: false, failure: { kind: 'unavailable', detail: 'Resend injoignable' } }
   if (res.status === 429) {
     const why = await res.text()
-    if (/quota/i.test(why)) {
-      console.error(`[mail] quota Resend atteint : ${why}`)
-      throw new HttpError(503, /daily/i.test(why) ? 'Limite d’emails du jour atteinte chez Resend (formule gratuite : 100 par jour). Les envois reprennent à 1 h du matin, heure d’Abidjan, ou passez à une formule payante.' : 'Limite d’emails du mois atteinte chez Resend : passez à une formule supérieure.', 'mail_quota')
-    }
+    if (/quota/i.test(why)) return { ok: false, failure: { kind: 'quota', detail: `Quota Resend : ${why.slice(0, 200)}`, daily: /daily/i.test(why) } }
+    // Too many requests in the second (10/s per Resend account): one second, then again.
     await Bun.sleep(Math.min(5, Number(res.headers.get('retry-after')) || 1) * 1000)
-    res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(10_000) })
-    if (res.status === 429) throw new HttpError(503, 'Trop d’emails envoyés en même temps : réessayez dans un instant.', 'mail_rate_limited')
+    res = await postWithRetry('https://api.resend.com/emails', init)
+    if (!res || res.status === 429) return { ok: false, failure: { kind: 'rate', detail: 'Resend : trop d’envois en même temps' } }
   }
-  // 4xx (adresse invalide…) : inutile de réessayer. 5xx : on laisse pg-boss réessayer.
-  if (res.status >= 500) throw new Error(`Resend ${res.status}`)
-  if (!res.ok) console.warn(`[mail] refusé ${res.status}: ${await res.text()}`)
-  return res.ok
+  if (res.ok) return { ok: true, id: ((await res.json().catch(() => null)) as { id?: string } | null)?.id ?? null }
+  const why = (await res.text()).slice(0, 200)
+  if (res.status >= 500) return { ok: false, failure: { kind: 'unavailable', detail: `Resend ${res.status}` } }
+  // 422 on the recipient: the address itself is refused. Other 4xx (domain, key): a setting on our side.
+  const refused = res.status === 422 && /\bto\b|recipient|email address/i.test(why) && !/from|domain/i.test(why)
+  return { ok: false, failure: { kind: refused ? 'refused' : 'config', detail: `Resend ${res.status} : ${why}` } }
+}
+
+async function viaGentleMail(m: Outgoing): Promise<Attempt> {
+  const res = await postWithRetry(`${gentleBase()}/api/v1/send`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.GENTLEMAIL_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: m.address, from_name: m.name || undefined, to: [m.to], subject: m.subject, html: m.html, ...(m.replyTo ? { reply_to: m.replyTo } : {}), save_copy: false }),
+  })
+  if (!res) return { ok: false, failure: { kind: 'unavailable', detail: 'GentleMail injoignable' } }
+  const body = (await res.json().catch(() => null)) as { id?: string; error?: { code?: string; message?: string } | string; code?: string; message?: string } | null
+  if (res.ok) return { ok: true, id: body?.id ?? null }
+  const err = typeof body?.error === 'object' ? body.error : { code: body?.code ?? (typeof body?.error === 'string' ? body.error : undefined), message: body?.message }
+  const code = String(err?.code ?? '')
+  const detail = `GentleMail ${res.status} : ${code} ${err?.message ?? ''}`.trim().slice(0, 200)
+  if (code === 'E_DAILY_LIMIT_EXCEEDED') return { ok: false, failure: { kind: 'quota', detail, daily: true } }
+  if (code === 'E_RATE_LIMIT_EXCEEDED' || res.status === 429) return { ok: false, failure: { kind: 'rate', detail } }
+  if (res.status >= 500) return { ok: false, failure: { kind: 'unavailable', detail } }
+  if (code === 'invalid_recipient' || code === 'E_RECIPIENT_INVALID' || code === 'E_RECIPIENT_SUPPRESSED') return { ok: false, failure: { kind: 'refused', detail } }
+  return { ok: false, failure: { kind: 'config', detail } }
+}
+
+const LABEL: Record<MailProvider, string> = { resend: 'Resend', gentlemail: 'GentleMail' }
+
+async function logDelivery(row: { to: string; subject: string; sender: string; provider: string; status: 'sent' | 'failed'; providerId?: string | null; error?: string | null; fallbackFrom?: string | null }) {
+  try {
+    const { db } = await import('../db/client')
+    const { emailDeliveries } = await import('../db/schema')
+    await db.insert(emailDeliveries).values({
+      toEmail: row.to.slice(0, 320),
+      subject: row.subject.slice(0, 300),
+      sender: row.sender.slice(0, 320),
+      provider: row.provider,
+      status: row.status,
+      providerId: row.providerId?.slice(0, 200) ?? null,
+      error: row.error?.slice(0, 300) ?? null,
+      fallbackFrom: row.fallbackFrom ?? null,
+    })
+  } catch (e) {
+    console.error('[mail] journal', (e as Error)?.message)
+  }
+}
+
+/**
+ * Sends one email through the main provider, and when it cannot take it (quota, service down, setting), through
+ * the other one. Every attempt ends in the email log. Returns false when the address itself is refused.
+ */
+export async function sendEmail(to: string, subject0: string, html0: string, opts: EmailOptions = {}): Promise<boolean> {
+  const { subject, html, fromName } = devMark({ subject: subject0, html: html0, fromName: opts.fromName })
+  const from = buildFrom(env.MAIL_FROM, fromName, opts.localPart)
+  const address = from.match(/<([^>]+)>/)?.[1] ?? from.trim()
+  const name = from.match(/^"?([^"<]*)"?\s*</)?.[1]?.trim() ?? ''
+  const order = opts.only ? configuredProviders().filter((p) => p === opts.only) : await providerOrder()
+  if (opts.only && !order.length) throw new HttpError(400, `${LABEL[opts.only]} n’est pas configuré sur ce serveur.`, 'mail_config')
+  if (!order.length) {
+    console.info(`[mail:dev] ${from} → ${to} | ${subject}`)
+    if (env.NODE_ENV !== 'test') await logDelivery({ to, subject, sender: address, provider: 'none', status: 'sent' })
+    return true
+  }
+  const m: Outgoing = { from, address, name, to, subject, html, replyTo: opts.replyTo }
+  let firstFailed: MailProvider | null = null
+  let firstWhy: string | null = null
+  let last: Failure | null = null
+  for (const provider of order) {
+    const r = provider === 'resend' ? await viaResend(m) : await viaGentleMail(m)
+    if (r.ok) {
+      await logDelivery({ to, subject, sender: address, provider, status: 'sent', providerId: r.id, fallbackFrom: firstFailed, error: firstWhy })
+      return true
+    }
+    last = r.failure
+    console.error(`[mail] ${LABEL[provider]} : ${r.failure.detail}`)
+    if (r.failure.kind === 'refused') {
+      await logDelivery({ to, subject, sender: address, provider, status: 'failed', error: r.failure.detail, fallbackFrom: firstFailed })
+      return false
+    }
+    if (!firstFailed) {
+      firstFailed = provider
+      firstWhy = r.failure.detail
+    }
+  }
+  await logDelivery({ to, subject, sender: address, provider: order[order.length - 1]!, status: 'failed', error: last?.detail ?? null, fallbackFrom: order.length > 1 ? firstFailed : null })
+  // Same errors as before for the callers (campaigns pause on mail_quota, pg-boss retries on the others).
+  if (last?.kind === 'quota')
+    throw new HttpError(503, last.daily ? 'Limite d’emails du jour atteinte chez le service d’envoi. Les envois reprennent demain, ou augmentez la limite.' : 'Limite d’emails du mois atteinte chez le service d’envoi : passez à une formule supérieure.', 'mail_quota')
+  if (last?.kind === 'rate') throw new HttpError(503, 'Trop d’emails envoyés en même temps : réessayez dans un instant.', 'mail_rate_limited')
+  if (last?.kind === 'config') throw new HttpError(503, `L’email n’a pas pu partir : ${last.detail}`, 'mail_config')
+  throw new HttpError(503, 'L’email n’a pas pu partir : le service d’envoi est momentanément injoignable. Réessayez dans quelques minutes.', 'mail_unreachable')
 }
 
 export interface CapiEvent {
