@@ -53,7 +53,7 @@ describe('pagination of long lists', () => {
   })
 
   test('super admin: subscription payments and reviews one page at a time', async () => {
-    for (let i = 0; i < 3; i++) await db.insert(billingPayments).values({ userId: ownerId, plan: 'pro', months: 1, amount: 9900, currency: 'XOF', provider: 'manual', status: i === 0 ? 'paid' : 'failed' })
+    for (let i = 0; i < 3; i++) await db.insert(billingPayments).values({ userId: ownerId, plan: 'pro', months: 1, amount: 9900, currency: 'XOF', provider: 'orchestrator', status: i === 0 ? 'paid' : 'failed' })
     const pay = (await admin.get('/api/admin/billing-payments?pageSize=2')).body
     expect(pay).toMatchObject({ total: 3, page: 1, pageSize: 2 })
     expect(pay.data).toHaveLength(2)
