@@ -8,7 +8,9 @@ import { Badge, Button, ButtonLink, cx, EmptyState, ErrorState, Input, ListSkele
 import { useCan, useCurrentStore, useMe } from '@/hooks/auth'
 import { ExportCatalog } from './ExportCatalog'
 import { PhotoNudge } from '@/components/PhotoNudge'
-import { useDeleteProduct, useDuplicateProduct, useProducts, useStoreInfo, useToggleProductActive } from '@/hooks/resources'
+import { useDeleteProduct, useDuplicateProduct, useProductsPage, useStoreInfo, useToggleProductActive } from '@/hooks/resources'
+import { useDebounced } from '@/hooks/useDebounced'
+import { Pager } from '@/components/Pager'
 import { publicProductUrl } from '@/lib/storefront'
 import { money, num } from '@/lib/format'
 import { t } from '@/lib/i18n'
@@ -144,19 +146,22 @@ export default function ProductsList() {
   const { data: me } = useMe()
   const navigate = useNavigate()
   const toast = useToast()
-  const { data, error, isPending, refetch } = useProducts()
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
+  const search = useDebounced(q.trim(), 300)
+  useEffect(() => setPage(1), [search])
+  const list = useProductsPage(search, page)
+  const { error, isPending, refetch } = list
+  const data = list.data?.data
+  // Empty catalog (not just an empty search result): the creation prompt.
+  const empty = list.data ? list.data.total === 0 && !search : false
   // Domaine personnalisé et sous-domaine : pour copier l'adresse officielle des produits.
   const info = useStoreInfo()
   const toggle = useToggleProductActive()
   const duplicate = useDuplicateProduct()
   const del = useDeleteProduct()
   const confirmDelete = useDialogState<ProductListItem>()
-  const [q, setQ] = useState('')
-
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return (data ?? []).filter((p) => !s || p.name.toLowerCase().includes(s))
-  }, [data, q])
+  const rows = data ?? []
 
   const onDuplicate = (p: ProductListItem) =>
     duplicate.mutate(p.id, {
@@ -186,8 +191,8 @@ export default function ProductsList() {
         }
       />
 
-      {data && data.length > 0 && <PhotoNudge />}
-      {data && data.length > 0 && (
+      {list.data && !empty && <PhotoNudge />}
+      {list.data && !empty && (
         <div className="mb-3">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-subtle" />
@@ -200,7 +205,7 @@ export default function ProductsList() {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isPending ? (
         <ListSkeleton />
-      ) : !data.length ? (
+      ) : empty ? (
         <EmptyState
           icon={<Package className="size-5" />}
           title={t('Aucun produit', 'No products')}
@@ -271,6 +276,7 @@ export default function ProductsList() {
           </ul>
         </div>
       )}
+      {list.data && <Pager page={page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} unit={t('produits', 'products')} />}
 
       <ConfirmDialog
         open={confirmDelete.open}

@@ -3,9 +3,10 @@
  * (contact@, sena@…), rangés par boîte et par conversation. Réponse et nouvel email envoyés au nom de la boîte ;
  * la réponse du correspondant revient dans la même conversation.
  */
+import { Pager } from '@/components/Pager'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Inbox, Mail, MessageCircle, Paperclip, PenSquare, RotateCcw, Search, Send, Settings2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Dialog } from '@/components/Dialog'
 import { useToast } from '@/components/Toast'
@@ -47,6 +48,8 @@ interface Message {
 }
 interface InboxData {
   total: number
+  page: number
+  pageSize: number
   counts: { new: number; done: number }
   mailboxUrl: string | null
   boxes: string[]
@@ -229,15 +232,18 @@ export default function AdminMessages() {
   const [status, setStatus] = useState<'new' | 'done' | 'all'>('new')
   const [box, setBox] = useState<string>('')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [openReply, setOpenReply] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
   const [settings, setSettings] = useState(false)
   const q = useDebounced(search.trim(), 300)
   const { data, error, isPending, refetch } = useQuery({
-    queryKey: ['admin', 'messages', status, q, box],
-    queryFn: () => api.get<InboxData>('/admin/messages', { status, q: q || undefined, box: box || undefined }),
+    queryKey: ['admin', 'messages', status, q, box, page],
+    queryFn: () => api.get<InboxData>('/admin/messages', { status, q: q || undefined, box: box || undefined, page, pageSize: 30 }),
     placeholderData: keepPreviousData,
   })
+  // Another filter or search starts again at the first page.
+  useEffect(() => setPage(1), [status, q, box])
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['admin', 'messages'] })
     void qc.invalidateQueries({ queryKey: ['admin', 'overview'] })
@@ -352,6 +358,7 @@ export default function AdminMessages() {
           })}
         </ul>
       )}
+      {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={setPage} unit={t('messages', 'messages')} />}
       {data && <Compose key={composing ? 'open' : 'closed'} open={composing} onClose={() => setComposing(false)} boxes={boxes} domain={domain} initialBox={box && boxes.includes(box) ? box : 'contact'} />}
       {data && <BoxSettings key={settings ? 'open' : 'closed'} open={settings} onClose={() => setSettings(false)} boxes={boxes} domain={domain} rootSending={data.rootSending} />}
     </div>

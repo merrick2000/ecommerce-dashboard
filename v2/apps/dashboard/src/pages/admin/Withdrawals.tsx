@@ -2,9 +2,10 @@
  * Super admin : demandes de retrait des boutiques (vérifier, valider, marquer versé, refuser)
  * et réglages du portefeuille (délai avant retrait, minimum, commission par formule).
  */
+import { Pager } from '@/components/Pager'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Send, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, Card, EmptyState, ErrorState, Input, ListSkeleton, Segmented } from '@/components/ui'
 import { api } from '@/lib/api'
@@ -38,7 +39,9 @@ export default function AdminWithdrawals() {
   const [status, setStatus] = useState<'open' | 'paid' | 'rejected' | 'all'>('open')
   const qc = useQueryClient()
   const toast = useToast()
-  const q = useQuery({ queryKey: ['admin', 'withdrawals', status], queryFn: () => api.get<Row[]>('/admin/withdrawals', { status }) })
+  const [page, setPage] = useState(1)
+  useEffect(() => setPage(1), [status])
+  const q = useQuery({ queryKey: ['admin', 'withdrawals', status, page], queryFn: () => api.get<{ data: Row[]; total: number; page: number; pageSize: number }>('/admin/withdrawals', { status, page }), placeholderData: (prev) => prev })
   const act = useMutation({
     mutationFn: (v: { id: number; action: 'approve' | 'paid' | 'reject' | 'failed'; reference?: string; reason?: string }) => api.post(`/admin/withdrawals/${v.id}/${v.action}`, { reference: v.reference, reason: v.reason }),
     onSuccess: (_, v) => {
@@ -73,11 +76,11 @@ export default function AdminWithdrawals() {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : q.isPending ? (
         <ListSkeleton rows={3} />
-      ) : !q.data.length ? (
+      ) : !q.data.data.length ? (
         <EmptyState icon={<Check className="size-5" />} title={status === 'open' ? t('Rien à traiter', 'Nothing to handle') : t('Aucun retrait', 'No withdrawals')} description={status === 'open' ? t('Les nouvelles demandes arrivent ici (et en notification).', 'New requests show up here (and as a notification).') : t('Aucun retrait dans cette liste.', 'No withdrawals in this list.')} />
       ) : (
         <ul className="space-y-3">
-          {q.data.map((w) => (
+          {q.data.data.map((w) => (
             <li key={w.id} className="rounded-xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -139,6 +142,7 @@ export default function AdminWithdrawals() {
           ))}
         </ul>
       )}
+      {q.data && <Pager page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} unit={t('retraits', 'withdrawals')} />}
 
       <ConfigCard />
     </div>

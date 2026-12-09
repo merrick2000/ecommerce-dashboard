@@ -2,6 +2,8 @@
  * Parrainage : le lien personnel du vendeur, comment ça marche, ses filleuls et les mois gagnés.
  * Un mois Pro offert au parrain et au filleul dès la première vente du filleul.
  */
+import { Pager } from '@/components/Pager'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Copy, Gift, MessageCircle, Share2, Store, UserPlus, Wallet } from 'lucide-react'
 import { Link, useParams } from 'react-router'
@@ -19,6 +21,8 @@ interface ReferralData {
   reward: { plan: string; months: number; cap: number }
   stats: { signed: number; sold: number; monthsEarned: number }
   referrals: { name: string; createdAt: string; stage: 'signed' | 'store' | 'sold' }[]
+  page: number
+  pageSize: number
 }
 
 const STAGE_LABEL = lmap({ signed: ['Inscrit', 'Signed up'], store: ['Boutique créée', 'Store created'], sold: ['A vendu : mois gagné', 'Has sold: month earned'] })
@@ -27,7 +31,8 @@ const STAGE_TONE = { signed: 'neutral', store: 'amber', sold: 'green' } as const
 export default function Referrals() {
   const { data: me } = useMe()
   const toast = useToast()
-  const { data, error, isPending, refetch } = useQuery({ queryKey: ['referrals'], queryFn: () => api.get<ReferralData>('/referrals') })
+  const [page, setPage] = useState(1)
+  const { data, error, isPending, refetch } = useQuery({ queryKey: ['referrals', page], queryFn: () => api.get<ReferralData>('/referrals', { page }), placeholderData: (prev) => prev })
   const last = readLocal(LAST_STORE_KEY) ?? me?.stores[0]?.id
   const message = data ? t(`Je vends en ligne avec Zuri : paiement à la livraison, Mobile Money, commandes sur le téléphone, sans commission. Crée ta boutique gratuitement avec mon lien : ${data.link}`, `I sell online with Zuri: cash on delivery, Mobile Money, orders on my phone, no commission. Create your store for free with my link: ${data.link}`) : ''
   const copy = async (text: string, msg: string) => {
@@ -114,7 +119,7 @@ export default function Referrals() {
               ))}
             </div>
 
-            <Card title={`${t('Vos filleuls', 'Your referrals')} (${data.referrals.length})`}>
+            <Card title={`${t('Vos filleuls', 'Your referrals')} (${data.stats.signed})`}>
               {data.referrals.length ? (
                 <ul className="divide-y divide-line text-sm">
                   {data.referrals.map((r, i) => (
@@ -129,6 +134,7 @@ export default function Referrals() {
               ) : (
                 <p className="text-sm text-muted">{t('Personne pour l’instant. Partagez votre lien : chaque vendeur qui fait sa première vente vous rapporte un mois.', 'No one yet. Share your link: each seller who makes their first sale earns you a month.')}</p>
               )}
+              <Pager page={data.page} pageSize={data.pageSize} total={data.stats.signed} onPage={setPage} />
             </Card>
           </>
         )}

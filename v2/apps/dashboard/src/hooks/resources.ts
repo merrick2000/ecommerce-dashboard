@@ -112,6 +112,16 @@ export function useProducts(enabled = true) {
   return useQuery({ queryKey: keys.products(s), queryFn: () => api.get<ProductListItem[]>(`${base(s)}/products`), enabled })
 }
 
+/** Products page of the dashboard: one page at a time, search done by the server (large catalogs). */
+export function useProductsPage(q: string, page: number) {
+  const s = useStoreId()
+  return useQuery({
+    queryKey: [...keys.products(s), 'page', q, page],
+    queryFn: () => api.get<{ data: ProductListItem[]; total: number; page: number; pageSize: number }>(`${base(s)}/products`, { page, pageSize: 30, q: q || undefined }),
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useProduct(id: string | null) {
   const s = useStoreId()
   return useQuery({
@@ -144,11 +154,13 @@ export function useToggleProductActive() {
       await qc.cancelQueries({ queryKey: key, exact: true })
       const prev = qc.getQueryData<ProductListItem[]>(key)
       qc.setQueryData<ProductListItem[]>(key, (list) => list?.map((p) => (p.id === id ? { ...p, isActive } : p)))
+      // Pages of the products screen too.
+      qc.setQueriesData<{ data: ProductListItem[] }>({ queryKey: [...key, 'page'] }, (pg) => (pg ? { ...pg, data: pg.data.map((p) => (p.id === id ? { ...p, isActive } : p)) } : pg))
       return { prev }
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
     onSettled: (_d, _e, { id }) => {
-      void qc.invalidateQueries({ queryKey: key, exact: true })
+      void qc.invalidateQueries({ queryKey: key })
       void qc.invalidateQueries({ queryKey: keys.product(s, id) })
     },
   })
@@ -180,6 +192,7 @@ export function useDeleteProduct() {
     onSuccess: (_d, id) => {
       qc.setQueryData<ProductListItem[]>(keys.products(s), (l) => l?.filter((p) => p.id !== id))
       qc.removeQueries({ queryKey: keys.product(s, id) })
+      void qc.invalidateQueries({ queryKey: [...keys.products(s), 'page'] })
       refreshAfterProductChange(qc, s)
     },
   })

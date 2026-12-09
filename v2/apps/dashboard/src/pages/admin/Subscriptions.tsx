@@ -1,7 +1,8 @@
+import { Pager } from '@/components/Pager'
 import { PLANS, periodLabel } from '@zuri/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, MailCheck, MessageCircle, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageHeader, Segmented } from '@/components/ui'
 import { api } from '@/lib/api'
@@ -46,7 +47,6 @@ interface Payment {
 interface Data {
   stats: { total: number; last30: number; paidCount: number; active: number; toRelaunch: number }
   relaunch: Relaunch[]
-  payments: Payment[]
 }
 
 const planName = (p: string) => PLANS[p as keyof typeof PLANS]?.name ?? p
@@ -114,6 +114,21 @@ function RelaunchList({ rows, onRetry }: { rows: Relaunch[]; onRetry: (r: Relaun
   )
 }
 
+/** Subscription payments, one page at a time (paid only, or every attempt). */
+function PaymentsHistory({ status }: { status: 'paid' | 'all' }) {
+  const [page, setPage] = useState(1)
+  useEffect(() => setPage(1), [status])
+  const { data, error, isPending, refetch } = useQuery({ queryKey: ['admin', 'billing-payments', status, page], queryFn: () => api.get<{ data: Payment[]; total: number; page: number; pageSize: number }>('/admin/billing-payments', { status, page }), placeholderData: (prev) => prev })
+  if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (isPending) return <ListSkeleton />
+  return (
+    <>
+      <PaymentsList rows={data.data} />
+      <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} unit={t('paiements', 'payments')} />
+    </>
+  )
+}
+
 function PaymentsList({ rows }: { rows: Payment[] }) {
   if (!rows.length) return <EmptyState icon={<MailCheck className="size-5" />} title={t('Aucun paiement', 'No payments')} description={t('Les paiements d’abonnement apparaîtront ici.', 'Subscription payments will show here.')} />
   return (
@@ -177,8 +192,7 @@ export default function Subscriptions() {
               <RelaunchList rows={data.relaunch} onRetry={setRetry} />
             </>
           )}
-          {tab === 'paid' && <PaymentsList rows={data.payments.filter((p) => p.status === 'paid')} />}
-          {tab === 'all' && <PaymentsList rows={data.payments} />}
+          {tab !== 'relaunch' && <PaymentsHistory status={tab} />}
         </>
       )}
       {retry && <RetryDialog user={{ id: retry.userId, name: retry.name, email: retry.email }} onClose={() => setRetry(null)} onSent={() => void qc.invalidateQueries({ queryKey: ['admin', 'subscriptions'] })} />}
