@@ -12,7 +12,7 @@ import { t } from '@/lib/i18n'
 interface Status {
   pending: number
   sent: number
-  scheduled: { at: string; runAt: string; closesAt: string; done?: boolean; sentAt?: string } | null
+  scheduled: { at: string; runAt: string; closesAt: string; done?: boolean; sentAt?: string; paused?: string | null; pausedAt?: string } | null
   window: { state: 'none' | 'scheduled' | 'open' | 'closed'; opensAt: string | null; closesAt: string | null }
   joined: { id: number; name: string; email: string; at: string; via: 'email' | 'dashboard' }[]
   funnel: { sent: number; opened: number; clicked: number; viewed: number; joined: number; joinedByEmail: number; joinedByDashboard: number }
@@ -69,6 +69,8 @@ export function SiteBetaCampaign() {
   const send = useMutation({ mutationFn: (at: string | null) => api.post<{ runAt: string; closesAt: string }>('/admin/campaigns/site-beta/send', { at }) })
   const cancel = useMutation({ mutationFn: () => api.del('/admin/campaigns/site-beta') })
   const close = useMutation({ mutationFn: () => api.post('/admin/campaigns/site-beta/close') })
+  const repair = useMutation({ mutationFn: () => api.post<{ delivered: number; requeued: number }>('/admin/campaigns/site-beta/repair') })
+  const resume = useMutation({ mutationFn: () => api.post('/admin/campaigns/site-beta/resume') })
 
   if (!data) return null
   const to = testTo.trim() || me?.email || ''
@@ -142,6 +144,27 @@ export function SiteBetaCampaign() {
               {t('Fermer maintenant', 'Close now')}
             </Button>
           )}
+        </div>
+      )}
+
+      {started && w.state === 'open' && (data.scheduled?.paused || data.pending > 0) && (
+        <div className="mt-3 space-y-2 rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-[13px] text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+          <p className="font-semibold">
+            {data.scheduled?.paused === 'mail_quota'
+              ? t('Envoi en pause : limite d’emails atteinte chez Resend', 'Sending paused: Resend email limit reached')
+              : data.scheduled?.paused
+                ? t('Envoi en pause : le service d’emails ne répond pas', 'Sending paused: the email service is not answering')
+                : t(`${data.pending} comptes n’ont pas encore reçu la campagne`, `${data.pending} accounts have not received the campaign yet`)}
+          </p>
+          <p>{t('Augmente la limite chez Resend si besoin, puis reprends l’envoi : seuls ceux qui n’ont rien reçu sont concernés. « Vérifier avec Resend » remet en attente les comptes marqués envoyés alors que Resend n’a pas accepté leur email.', 'Raise the limit at Resend if needed, then resume: only those who received nothing are concerned. “Check with Resend” puts back accounts marked as sent although Resend did not accept their email.')}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button size="sm" variant="secondary" loading={repair.isPending} onClick={() => repair.mutate(undefined, { onSuccess: (r) => (toast.success(t(`${r.delivered} bien reçus, ${r.requeued} remis à recevoir`, `${r.delivered} delivered, ${r.requeued} put back`)), refresh()), onError: (e) => toast.error(e) })}>
+              {t('Vérifier avec Resend', 'Check with Resend')}
+            </Button>
+            <Button size="sm" variant="primary" disabled={!data.pending} loading={resume.isPending} onClick={() => resume.mutate(undefined, { onSuccess: () => (toast.success(t('Envoi repris', 'Sending resumed')), refresh()), onError: (e) => toast.error(e) })}>
+              {t(`Reprendre l’envoi (${data.pending})`, `Resume sending (${data.pending})`)}
+            </Button>
+          </div>
         </div>
       )}
 
