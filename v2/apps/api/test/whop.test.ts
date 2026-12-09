@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
-import { billingPayments, orders, paymentAccounts, products, stores, subscriptions, users } from '../src/db/schema'
+import { billingPayments, onboardingEmails, orders, paymentAccounts, products, stores, subscriptions, users } from '../src/db/schema'
 import { decryptJson } from '../src/lib/crypto'
 import { verifyWhopSignature, WHOP_EVENTS, WHOP_PLATFORM_EVENTS } from '../src/payments/providers/whop'
 import { cardPrice, platformWhop } from '../src/services/billing-whop'
@@ -259,6 +259,19 @@ describe('subscriptions by card (Zuri Whop account)', () => {
     expect(rows[0]).toMatchObject({ status: 'paid', months: 1, plan: 'pro', currency: 'USD' })
   })
 
+  test('a refused renewal: the seller is told once this month, the plan is not touched', async () => {
+    const before = (await subOf())!.currentPeriodEnd.getTime()
+    const p = pay(lastCheckout(), { membership_id: 'mem_1', billing_reason: 'subscription_cycle' })
+    fake.payments.delete(p.id)
+    const failed = { type: 'payment.failed', data: { ...p, status: 'open', substatus: 'failed', failure_message: 'Your card has insufficient funds.' } }
+    expect((await billingHook(failed)).status).toBe(200)
+    expect((await billingHook({ ...failed, data: { ...failed.data, id: `${p.id}_retry` } })).status).toBe(200)
+    const told = await db.select().from(onboardingEmails).where(and(eq(onboardingEmails.userId, sellerId), eq(onboardingEmails.kind, `renewfail_${monthlyId}`)))
+    expect(told).toHaveLength(1)
+    expect((await subOf())!.currentPeriodEnd.getTime()).toBe(before)
+    expect((await billingRow(monthlyId)).status).toBe('paid')
+  })
+
   test('the seller stops the renewal (end of period), then resumes it', async () => {
     expect((await seller.post('/api/billing/renewal', { canceled: true })).status).toBe(200)
     expect(fake.cancels.at(-1)).toEqual({ id: 'mem_1', atPeriodEnd: true })
@@ -303,6 +316,9 @@ describe('subscriptions by card (Zuri Whop account)', () => {
     const c = lastCheckout()
     expect((await billingHook({ type: 'payment.failed', data: { id: 'pay_x', status: 'open', substatus: 'failed', failure_message: 'Insufficient funds', metadata: c.body.metadata, line_items: [{ variant_id: c.variantId }] } })).status).toBe(200)
     expect(await billingRow(r.body.id)).toMatchObject({ status: 'failed', error: 'Carte refusée : Insufficient funds' })
+    // Told at once; the generic reminder of 1 h is skipped (step 1 taken), the one of 24 h stays.
+    const told = await db.select().from(onboardingEmails).where(and(eq(onboardingEmails.userId, sellerId), eq(onboardingEmails.kind, `billing_${r.body.id}`)))
+    expect(told.map((x) => x.step).sort()).toEqual([0, 1])
     const p = pay(c)
     expect((await billingHook(succeeded(p))).status).toBe(200)
     expect((await billingRow(r.body.id)).status).toBe('paid')
