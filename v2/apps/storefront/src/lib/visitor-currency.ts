@@ -28,8 +28,16 @@ export function visitorCurrency(request: Request): { wanted: string | null; visi
     }
   }
   const visitor = country ? (COUNTRY_CURRENCY[country.toUpperCase()] ?? null) : null
+  // ?devise=XOF: this page only (checkout from a cart held in another currency), then the visitor's choice, then their country's.
+  let forced: string | null = null
+  try {
+    forced = new URL(request.url).searchParams.get('devise')
+  } catch {
+    forced = null
+  }
   const chosen = cookieValue(request.headers.get('cookie'), CURRENCY_COOKIE)
-  return { wanted: chosen && CODE.test(chosen) ? chosen : visitor, visitor }
+  const wanted = forced && CODE.test(forced) ? forced : chosen && CODE.test(chosen) ? chosen : visitor
+  return { wanted, visitor }
 }
 
 /** Paramètres à ajouter à l'appel de l'API (« ?cur=EUR&vcur=EUR »), vide si rien n'est connu. */

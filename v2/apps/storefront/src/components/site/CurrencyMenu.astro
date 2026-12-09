@@ -1,0 +1,82 @@
+---
+/**
+ * Currency menu of the store site header: « automatic » (the visitor's country) or a currency picked by the
+ * visitor, kept for a year (cookie sf_cur). Pages are cached per currency, so a choice never leaks to others.
+ */
+import type { Dict } from '../../lib/i18n'
+import type { CurrencyMenu } from '../../lib/types'
+
+interface Props {
+  menu: CurrencyMenu
+  locale: string
+  t: Dict
+  /** Inside the mobile menu: full-width list instead of a dropdown. */
+  inline?: boolean
+}
+const { menu, locale, t, inline = false } = Astro.props
+const lang = locale === 'en' ? 'en' : 'fr'
+const name = (c: string) => {
+  try {
+    const n = new Intl.DisplayNames([lang], { type: 'currency' }).of(c) ?? c
+    return n.charAt(0).toLocaleUpperCase(lang) + n.slice(1)
+  } catch {
+    return c
+  }
+}
+const symbol = (c: string) => {
+  try {
+    const s = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'fr-FR', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')?.value ?? c
+    return c === 'XOF' || c === 'XAF' ? 'FCFA' : s === c ? '' : s
+  } catch {
+    return ''
+  }
+}
+const label = (c: string) => [symbol(c), c].filter(Boolean).join(' ')
+---
+
+<details class:list={['sx-cur', inline && 'sx-cur-inline']} data-current={menu.current} data-auto={menu.auto}>
+  <summary aria-label={`${t.site.currency} : ${menu.current}`}>
+    <span>{label(menu.current)}</span>
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+  </summary>
+  <div class="sx-cur-list" role="listbox" aria-label={t.site.currency}>
+    <p class="sx-cur-h">{t.site.currency}</p>
+    <button type="button" role="option" data-cur="auto">
+      <span>{t.site.currencyAuto}</span>
+      <small>{label(menu.auto)}</small>
+    </button>
+    {
+      menu.list.map((c) => (
+        <button type="button" role="option" data-cur={c}>
+          <span>{name(c)}</span>
+          <small>{label(c)}</small>
+        </button>
+      ))
+    }
+    <p class="sx-cur-note">{t.site.currencyNote}</p>
+  </div>
+</details>
+
+<script>
+  // Marks the visitor's current choice (cookie read here: cached pages are shared by everyone in the same currency).
+  const cookie = () => document.cookie.split(';').map((p) => p.trim().split('=')).find(([k]) => k === 'sf_cur')?.[1] ?? null
+  for (const box of document.querySelectorAll<HTMLDetailsElement>('.sx-cur')) {
+    const chosen = cookie()
+    const pick = chosen && /^[A-Z]{3}$/.test(chosen) && box.querySelector(`[data-cur="${chosen}"]`) ? chosen : 'auto'
+    box.querySelector(`[data-cur="${pick}"]`)?.setAttribute('aria-selected', 'true')
+    box.querySelectorAll<HTMLButtonElement>('[data-cur]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const c = b.dataset.cur!
+        document.cookie = c === 'auto' ? 'sf_cur=; path=/; max-age=0; samesite=lax' : `sf_cur=${c}; path=/; max-age=31536000; samesite=lax`
+        // A one-page currency (?devise=…) would override the new choice.
+        const u = new URL(location.href)
+        u.searchParams.delete('devise')
+        location.replace(u.toString())
+      }),
+    )
+    // Closes when clicking elsewhere.
+    document.addEventListener('click', (e) => {
+      if (box.open && !box.contains(e.target as Node)) box.removeAttribute('open')
+    })
+  }
+</script>

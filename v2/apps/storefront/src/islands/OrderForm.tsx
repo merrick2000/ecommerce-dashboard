@@ -326,7 +326,10 @@ export default function OrderForm(p: OrderFormProps) {
     if (p.preview) return
     saveBuyer()
     document.cookie = `sf_cur=${c}; path=/; max-age=31536000; samesite=lax`
-    location.reload()
+    // A one-page currency (?devise=…, checkout from a cart) would override the new choice.
+    const u = new URL(location.href)
+    u.searchParams.delete('devise')
+    location.replace(u.toString())
   }
 
   const submit = async (ev: Event) => {

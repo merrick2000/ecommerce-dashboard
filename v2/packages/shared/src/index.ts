@@ -1603,6 +1603,8 @@ export const siteHeaderSchema = z.object({
   transparent: z.boolean().default(false),
   /** Slimmer bar with a soft shadow once the visitor scrolls. */
   shrink: z.boolean().default(true),
+  /** Currency menu on the right of the bar (shown only when the store offers more than one currency). */
+  currency: z.boolean().default(true),
   announcement: z
     .object({
       text: siteText(160),

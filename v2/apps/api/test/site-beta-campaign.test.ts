@@ -119,3 +119,21 @@ describe('store site beta opening campaign (24-hour sign-up window)', () => {
     expect(closingLabel(closesAt, 'fr')).toBe('jeudi 10 décembre à 18 h 00 GMT')
   })
 })
+
+describe('store site beta: feedback from the editor', () => {
+  test('lands in the admin messages, with the store name; needs a signed-in seller', async () => {
+    const { Client } = await import('./helpers')
+    const anon = new Client()
+    expect((await anon.post('/api/site-beta/feedback', { message: 'Bonjour' })).status).toBe(401)
+    const c = new Client()
+    await db.insert(users).values({ email: 'beta-avis@test.dev', name: 'Avis', passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await c.post('/api/auth/login', { email: 'beta-avis@test.dev', password: 'motdepasse-solide' })
+    const storeId = (await c.post('/api/stores', { name: 'Avis Shop', slug: 'avis-shop', currency: 'XOF' })).body.id
+    expect((await c.post('/api/site-beta/feedback', { message: 'Le diaporama est top', storeId, page: 'pages' })).status).toBe(200)
+    const { contactMessages } = await import('../src/db/schema')
+    const [m] = await db.select().from(contactMessages).where(eq(contactMessages.email, 'beta-avis@test.dev'))
+    expect(m?.source).toBe('beta')
+    expect(m?.page).toContain('Avis Shop')
+    expect(m?.message).toBe('Le diaporama est top')
+  })
+})

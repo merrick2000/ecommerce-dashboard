@@ -18,7 +18,10 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
   const load = async () => {
     const items = readCart(storeId)
     if (!items.length) return setLines([])
-    const r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: slug, ...(wanted ? { currency: wanted } : {}), items } })
+    let r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: slug, ...(wanted ? { currency: wanted } : {}), items } })
+    // One currency for the whole cart: when a product cannot be sold in the wanted one, all lines in the store's
+    // currency (never a total adding euros and francs).
+    if (wanted && r.ok && r.data && new Set(r.data.filter((l) => l.available).map((l) => l.currency)).size > 1) r = await api<CartLine[]>('/cart/lines', { body: { storeSlug: slug, items } })
     setLines(r.ok && r.data ? r.data : [])
   }
 
@@ -47,7 +50,8 @@ export default function CartDrawer({ storeId, slug, locale, productBase, t, curr
   const total = roundMoney(ok.reduce((s, l) => s + (l.total ?? 0), 0), currency)
   // Le formulaire s'ouvre sur le premier produit du panier ; les autres y sont ajoutés.
   const first = ok[0]
-  const checkoutUrl = first ? `${productBase}${first.productId}?panier=1#commander` : null
+  // The cart fell back to the store currency: the order page opens in it too, so every line goes in the order.
+  const checkoutUrl = first ? `${productBase}${first.productId}?panier=1${wanted && first.currency && first.currency !== wanted ? `&devise=${first.currency}` : ''}#commander` : null
 
   const body = (
     <>

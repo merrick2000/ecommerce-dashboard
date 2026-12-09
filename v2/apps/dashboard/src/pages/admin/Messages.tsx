@@ -38,7 +38,7 @@ interface Message {
   page: string | null
   lang: string | null
   status: 'new' | 'done'
-  source: 'form' | 'email' | 'sent'
+  source: 'form' | 'email' | 'sent' | 'beta'
   handledAt: string | null
   replies: Reply[]
   attachments: Attachment[]
@@ -316,7 +316,7 @@ export default function AdminMessages() {
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold break-all">{sent ? `${t('À', 'To')} ${m.email}` : m.name}</span>
                       {m.status === 'new' ? <Badge tone="amber">{t('À traiter', 'To handle')}</Badge> : <Badge tone="green">{t('Traité', 'Handled')}</Badge>}
-                      <Badge tone="neutral">{sent ? t('Envoyé', 'Sent') : m.source === 'email' ? (m.mailbox ?? t('Email reçu', 'Email received')) : t('Formulaire', 'Form')}</Badge>
+                      <Badge tone="neutral">{sent ? t('Envoyé', 'Sent') : m.source === 'beta' ? t('Avis bêta du site', 'Site beta feedback') : m.source === 'email' ? (m.mailbox ?? t('Email reçu', 'Email received')) : t('Formulaire', 'Form')}</Badge>
                       {m.lang === 'en' && <Badge tone="neutral">{t('Anglais', 'English')}</Badge>}
                       {m.userId && (
                         <Link to={`/admin/users/${m.userId}`} className="text-[13px] font-medium text-accent hover:underline">
