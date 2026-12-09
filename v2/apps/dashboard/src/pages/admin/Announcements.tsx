@@ -8,6 +8,7 @@ import { useDebounced } from '@/hooks/useDebounced'
 import { api } from '@/lib/api'
 import { lmap, t } from '@/lib/i18n'
 import { fdate } from './shared'
+import { CardBillingCampaign } from './CardBillingCampaign'
 import { SiteBetaCampaign } from './SiteBetaCampaign'
 
 type Stage = 'no_store' | 'no_product' | 'no_order' | 'active'
@@ -142,6 +143,7 @@ export default function AdminAnnouncements() {
           </Button>
         )}
       </div>
+      <CardBillingCampaign />
       <SiteBetaCampaign />
       {creating && (
         <Card title={t('Nouvelle annonce', 'New announcement')}>
