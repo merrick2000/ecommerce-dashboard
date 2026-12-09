@@ -1,0 +1,51 @@
+---
+/** One product on a list (home catalog, products section): picture, name, price, cart or buy button. */
+import { money } from '../../lib/format'
+import type { CatalogData } from '../../lib/types'
+import type { Dict } from '../../lib/i18n'
+import { img, storeUrl } from '../../lib/urls'
+
+interface Props {
+  p: CatalogData['products'][number]
+  locale: string
+  cart: boolean
+  buttons: 'cart' | 'buy' | 'both'
+  t: Dict
+  eager?: boolean
+  class?: string
+}
+const { p, locale, cart, buttons, t, eager = false, class: cls = '' } = Astro.props
+---
+
+<div class={`card ${cls}`}>
+  <a href={storeUrl(Astro.locals, `/p/${p.id}`)} style="display:block;color:inherit;text-decoration:none">
+    {p.thumbnail ? <img src={img(p.thumbnail, 400)} alt={p.name} width="400" height="400" loading={eager ? 'eager' : 'lazy'} decoding="async" /> : <div class="ph" />}
+    <div class="card-b">
+      <p class="card-n">{p.name}</p>
+      <span class="card-p">
+        {money(p.price.effective, p.price.currency, locale)}
+        {p.price.regular > p.price.effective && <s>{money(p.price.regular, p.price.currency, locale)}</s>}
+      </span>
+    </div>
+  </a>
+  {
+    p.inStock === false ? (
+      p.backorder ? (
+        <a class="btn btn-ghost card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}`)}>{t.catalog.reserve}</a>
+      ) : (
+        <span class="btn btn-ghost card-add" style="display:flex;opacity:.6;cursor:default" aria-disabled="true">{t.catalog.soldOut}</span>
+      )
+    ) : cart && buttons === 'buy' ? (
+      <a class="btn card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}#commander`)}>{t.catalog.buy}</a>
+    ) : cart && p.hasVariants ? (
+      <a class="btn btn-ghost card-add" style="display:flex" href={storeUrl(Astro.locals, `/p/${p.id}`)}>{t.catalog.choose}</a>
+    ) : cart && buttons === 'both' ? (
+      <div class="card-acts">
+        <button type="button" class="btn btn-ghost" data-cart-add={p.id}>{t.cart.add}</button>
+        <a class="btn" href={storeUrl(Astro.locals, `/p/${p.id}#commander`)}>{t.catalog.buy}</a>
+      </div>
+    ) : (
+      cart && <button type="button" class="btn card-add" style="display:flex;width:calc(100% - 24px)" data-cart-add={p.id}>{t.cart.add}</button>
+    )
+  }
+</div>

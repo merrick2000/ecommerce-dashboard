@@ -2,7 +2,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
 import { LangSwitch } from '@/components/LangSwitch'
-import { Activity, Bell, Bot, LayoutTemplate, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle, UserRound } from 'lucide-react'
+import { Activity, Bell, Bot, LayoutTemplate, PanelsTopLeft, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle, UserRound } from 'lucide-react'
 import { chatCompact, chatIdentify, chatReady, chatReset, openLiveChat } from '@/lib/livechat'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
@@ -32,6 +32,8 @@ interface NavItem {
   perm?: Permission
   /** Entrée réservée à un type de boutique (ex. Livraison : boutiques physiques). */
   kind?: 'physical' | 'digital'
+  /** Beta entry, shown only when this account option is on. */
+  feature?: 'siteBuilder'
   /** Libellé pour une boutique digitale. */
   digitalLabel?: string
   /** Groupe du menu (titre affiché au-dessus). */
@@ -47,6 +49,7 @@ const navItems = (): NavItem[] => [
   { to: 'customers', label: t('Clients', 'Customers'), icon: Users, perm: 'customers.view', group: 'sales' },
   { to: 'zones', label: t('Livraison', 'Delivery'), icon: Truck, perm: 'delivery.edit', kind: 'physical', group: 'sales' },
   { to: 'products', label: t('Produits', 'Products'), icon: Package, perm: 'products.view', group: 'store' },
+  { to: 'site', label: t('Site (bêta)', 'Site (beta)'), icon: PanelsTopLeft, perm: 'store.settings', group: 'store', feature: 'siteBuilder' },
   { to: 'sales-page', label: t('Page de vente', 'Sales page'), icon: LayoutTemplate, perm: 'store.settings', group: 'store' },
   { to: 'marketing', label: t('Marketing', 'Marketing'), icon: Megaphone, group: 'store' },
   { to: 'traffic', label: t('Statistiques', 'Statistics'), icon: ChartLine, perm: 'stats.view', group: 'numbers' },
@@ -200,7 +203,7 @@ export function AppShell() {
     })
   }
   const permissions = usePermissions()
-  const nav = navItems().filter((i) => (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
+  const nav = navItems().filter((i) => (!i.feature || !!me?.features[i.feature]) && (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
     .map((i) => (store?.kind === 'digital' && i.digitalLabel ? { ...i, label: i.digitalLabel } : i))
   const primaryMobile = [...nav.filter((i) => MOBILE_PRIMARY.includes(i.to)), ...nav.filter((i) => !MOBILE_PRIMARY.includes(i.to))].slice(0, 4)
   const moreMobile = nav.filter((i) => !primaryMobile.includes(i))

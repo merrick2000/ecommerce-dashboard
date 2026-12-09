@@ -31,6 +31,7 @@ import { trafficRoute } from './traffic'
 import { expenseRoutes } from './expenses'
 import { leadRoutes } from './leads'
 import { uploadRoutes } from './uploads'
+import { storeSiteRoutes } from './store-site'
 import { zoneRoutes } from './zones'
 import { rotateIntegrationSecret } from './integrations'
 import { env } from '../lib/env'
@@ -302,6 +303,7 @@ const storeScoped = new Hono<AppEnv>()
   .route('/expenses', expenseRoutes)
   .route('/leads', leadRoutes)
   .route('/uploads', uploadRoutes)
+  .route('/site', storeSiteRoutes)
   .route('/team', teamRoutes)
   .route('/activity', activityRoutes)
   .route('/notifications', storeNotificationRoutes)

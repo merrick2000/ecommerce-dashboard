@@ -229,6 +229,15 @@ const fr = {
     allProducts: 'Tous les produits',
     backHome: 'Retour à l’accueil de la boutique',
   },
+  site: {
+    watch: 'Regarder la vidéo',
+    reviews: 'Ils nous font confiance',
+    prev: 'Précédent',
+    next: 'Suivant',
+    slide: 'Visuel',
+    seeAll: 'Voir tout',
+    preview: 'Aperçu du brouillon : vos clients ne voient pas encore ces changements.',
+  },
   cart: {
     add: 'Ajouter au panier',
     added: 'Ajouté au panier',
@@ -484,6 +493,15 @@ const en: Dict = {
     buy: 'Buy now',
     allProducts: 'All products',
     backHome: 'Back to the store home page',
+  },
+  site: {
+    watch: 'Watch the video',
+    reviews: 'What our customers say',
+    prev: 'Previous',
+    next: 'Next',
+    slide: 'Slide',
+    seeAll: 'See all',
+    preview: 'Draft preview: your customers do not see these changes yet.',
   },
   cart: {
     add: 'Add to cart',
