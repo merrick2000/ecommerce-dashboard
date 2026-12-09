@@ -49,6 +49,16 @@ export const checkJoinToken = (userId: number, token: string) => {
 }
 /** Link of the email: a confirmation page (one click, no login), safe from link scanners that open every link. */
 export const joinUrl = (userId: number) => `${appUrl()}/api/v1/site-beta/join?u=${userId}&t=${sign(userId)}`
+/** Invisible image of the email: counts opens (approximate: some apps block images, others load them all). */
+export const openPixelUrl = (userId: number) => `${appUrl()}/api/v1/site-beta/o.gif?u=${userId}&t=${sign(userId)}`
+
+/** Funnel steps, counted once per account (admins left out). */
+export type BetaEvent = 'sb_open' | 'sb_click' | 'sb_view'
+export async function trackBetaEvent(userId: number, kind: BetaEvent) {
+  const [u] = await db.select({ admin: users.isPlatformAdmin }).from(users).where(eq(users.id, userId)).limit(1)
+  if (!u || u.admin) return
+  await db.insert(onboardingEmails).values({ userId, kind, step: 1 }).onConflictDoNothing()
+}
 
 async function hasAccess(userId: number) {
   const [u] = await db.select({ features: users.features, admin: users.isPlatformAdmin, disabledAt: users.disabledAt }).from(users).where(eq(users.id, userId)).limit(1)
@@ -86,6 +96,8 @@ export interface CampaignContext {
   /** Base of the illustration images (the dashboard host). */
   assets: string
   unsubscribe: string
+  /** Open-tracking image, left out of tests and previews. */
+  pixel?: string
 }
 
 /** Closing time written for people in many time zones: date, hour and GMT. */
@@ -103,8 +115,8 @@ export function siteBetaCampaignEmail(c: CampaignContext) {
   const closes = escapeHtml(closingLabel(c.closesAt, c.lang))
   const subject = L('Bêta privée : créez le site de votre boutique (inscriptions 24 h)', 'Private beta: build your store website (24h sign-up)')
   const preheader = L(
-    `Page d’accueil, pages, menu, style : la bêta du site de boutique ouvre pour 24 heures. Inscriptions jusqu’au ${closingLabel(c.closesAt, 'fr')}.`,
-    `Home page, pages, menu, style: the store website beta opens for 24 hours. Sign up until ${closingLabel(c.closesAt, 'en')}.`,
+    `Page d’accueil, pages, menu, style, et bientôt les paiements par carte : la bêta du site de boutique ouvre pour 24 heures. Inscriptions jusqu’au ${closingLabel(c.closesAt, 'fr')}.`,
+    `Home page, pages, menu, style, and card payments soon: the store website beta opens for 24 hours. Sign up until ${closingLabel(c.closesAt, 'en')}.`,
   )
   const X = 'padding-left:36px;padding-right:36px'
   const p = (html: string, extra = '') => `<p style="margin:14px 0 0;font-size:16px;line-height:1.65;color:#292524${extra}">${html}</p>`
@@ -118,6 +130,8 @@ ${img(image, title)}
 <p style="margin:4px 0 0;font-size:20px;line-height:1.3;font-weight:900;letter-spacing:-.3px;color:${INK}">${title}</p>
 ${p(text, ';margin-top:8px')}
 </td></tr>`
+
+  const soonItem = (title: string, text: string) => `<tr><td valign="top" style="padding:14px 0 0;width:22px"><div style="width:8px;height:8px;margin-top:8px;border-radius:99px;background:${AMBER}"></div></td><td style="padding:14px 0 0"><p style="margin:0;font-size:15px;line-height:1.55;color:#d6d3d1"><strong style="color:#fff">${title}</strong><br>${text}</p></td></tr>`
 
   const step = (n: number, text: string) => `<tr><td valign="top" style="padding:10px 0 0;width:40px"><div style="width:28px;height:28px;border-radius:99px;background:${AMBER};color:${INK};font-size:14px;font-weight:800;line-height:28px;text-align:center">${n}</div></td><td style="padding:12px 0 0"><p style="margin:0;font-size:15px;line-height:1.6;color:#292524">${text}</p></td></tr>`
 
@@ -180,6 +194,21 @@ ${feature('02', 'pages', L('Des pages et un menu, comme un vrai site', 'Pages an
 ${feature('03', 'style', L('Votre style, partout', 'Your style, everywhere'), L('Votre logo, une police parmi six, la forme des boutons, les couleurs de la barre de menu, un bandeau d’annonce tout en haut (« Livraison offerte », une promotion…). Tout s’applique au site et à vos pages produit.', 'Your logo, one of six fonts, the button shape, the menu bar colors, an announcement bar at the very top (“Free delivery”, a promotion…). Everything applies to the site and your product pages.'))}
 ${feature('04', 'publish', L('Vous publiez quand vous êtes prêt', 'You publish when you are ready'), L('Tout est enregistré en brouillon. Tant que vous ne cliquez pas sur Publier, vos clients voient votre boutique exactement comme aujourd’hui. Vos liens de produits, paiements et commandes ne changent pas, et vous pouvez revenir en arrière à tout moment.', 'Everything is saved as a draft. Until you click Publish, your customers see your store exactly as today. Your product links, payments and orders do not change, and you can go back at any time.'))}
 
+<tr><td class="zp" style="${X};padding-top:40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${INK};border-radius:20px"><tr><td style="padding:24px 22px 26px">
+<span style="display:inline-block;padding:4px 10px;border-radius:99px;background:${AMBER};font-size:12px;font-weight:800;color:${INK}">${L('Bientôt', 'Coming soon')}</span>
+<p style="margin:14px 0 0;font-size:22px;line-height:1.25;font-weight:900;letter-spacing:-.4px;color:${PAPER}">${L('Les paiements par carte et PayPal arrivent', 'Card and PayPal payments are coming')}</p>
+<p style="margin:10px 0 0;font-size:15px;line-height:1.6;color:#d6d3d1">${L('En plus du Mobile Money, vos clients pourront bientôt payer par carte bancaire et par PayPal, partout dans le monde.', 'On top of Mobile Money, your customers will soon pay by bank card and PayPal, anywhere in the world.')}</p>
+<div style="margin-top:18px">${img('payments', L('Paiement par carte réussi sur téléphone', 'Successful card payment on a phone'))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">
+${soonItem(L('Votre argent, directement chez vous', 'Your money, straight to you'), L('Reliez votre propre compte (Stripe, PayPal…) : les paiements arrivent directement sur votre compte, <strong style="color:#fff">sans commission de Zuri</strong>. Seuls les frais habituels de votre prestataire s’appliquent.', 'Connect your own account (Stripe, PayPal…): payments go straight to your account, <strong style="color:#fff">with no Zuri commission</strong>. Only your provider’s usual fees apply.'))}
+${soonItem(L('Ou on encaisse pour vous', 'Or we collect for you'), L('Vous préférez que Zuri encaisse à votre place ? Ce sera possible. Les frais, les conditions et les règles d’utilisation vous seront communiqués avant l’ouverture.', 'Prefer Zuri to collect for you? That will be possible. Fees, conditions and usage rules will be shared with you before it opens.'))}
+${soonItem(L('Un tuto pour bien démarrer', 'A tutorial to get started'), L('Vous ne savez pas encore comment recevoir des paiements par carte ? Nous vous enverrons un guide pas à pas pour ouvrir et relier votre compte.', 'Not sure yet how to receive card payments? We will send you a step-by-step guide to open and connect your account.'))}
+${soonItem(L('Stripe n’est pas disponible dans votre pays ?', 'Stripe not available in your country?'), L('Pas de souci : nous vous indiquerons des solutions fiables qui fonctionnent chez vous.', 'No problem: we will point you to reliable options that work where you are.'))}
+</table>
+</td></tr></table>
+</td></tr>
+
 <tr><td class="zp" style="${X};padding-top:36px">
 <p style="margin:0;font-size:13px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#92400e">${L('Comment ça se passe', 'How it works')}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -202,6 +231,7 @@ ${p(L('Une question ? Répondez simplement à cet email, nous vous répondons.',
 
 <tr><td class="zp" style="${X};padding-top:28px;padding-bottom:32px;font-size:12px;line-height:1.6;color:#a8a29e">
 ${L('Vous recevez cet email car vous avez un compte Zuri.', 'You receive this email because you have a Zuri account.')} <a href="${c.unsubscribe}" style="color:#78716c">${L('Se désinscrire', 'Unsubscribe')}</a> · zurisell.store
+${c.pixel ? `<img src="${c.pixel}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">` : ''}
 </td></tr>
 
 </table></td></tr></table></body></html>`
@@ -237,7 +267,7 @@ async function recipients(opts: { pending?: boolean; userId?: number } = {}) {
 async function contextFor(r: Recipient, closesAt: string): Promise<CampaignContext> {
   const { langOf, unsubscribeUrl } = await import('./onboarding')
   const lang = langOf(r.signup_source, r.store_locale, r.ui_locale)
-  return { lang, name: r.name, closesAt, joinUrl: joinUrl(r.id), pageUrl: `${appUrl()}/beta`, assets: `${appUrl()}/illustrations/site-beta`, unsubscribe: unsubscribeUrl(r.id) }
+  return { lang, name: r.name, closesAt, joinUrl: joinUrl(r.id), pageUrl: `${appUrl()}/beta`, assets: `${appUrl()}/illustrations/site-beta`, unsubscribe: unsubscribeUrl(r.id), pixel: openPixelUrl(r.id) }
 }
 
 export async function siteBetaCampaignStatus() {
@@ -245,7 +275,11 @@ export async function siteBetaCampaignStatus() {
   const [{ sent } = { sent: 0 }] = await db.execute<{ sent: number }>(dsql`select count(*)::int as sent from onboarding_emails where kind = ${SENT}`)
   const joiners = await db.execute<{ id: number; name: string; email: string; at: string; via: number }>(dsql`
     select u.id::int as id, u.name, u.email, e.created_at as at, e.step as via from onboarding_emails e join users u on u.id = e.user_id where e.kind = ${JOINED} order by e.created_at desc limit 200`)
-  return { pending, sent, scheduled: await getCamp(), window: await betaWindow(), joined: joiners.map((j) => ({ ...j, via: j.via === 1 ? 'email' : 'dashboard' })) }
+  const counts = await db.execute<{ kind: string; n: number }>(dsql`select kind, count(*)::int as n from onboarding_emails where kind in ('sb_open', 'sb_click', 'sb_view') group by kind`)
+  const n = (k: string) => counts.find((c) => c.kind === k)?.n ?? 0
+  const list = joiners.map((j) => ({ ...j, via: j.via === 1 ? ('email' as const) : ('dashboard' as const) }))
+  const funnel = { sent, opened: n('sb_open'), clicked: n('sb_click'), viewed: n('sb_view'), joined: list.length, joinedByEmail: list.filter((j) => j.via === 'email').length, joinedByDashboard: list.filter((j) => j.via === 'dashboard').length }
+  return { pending, sent, scheduled: await getCamp(), window: await betaWindow(), joined: list, funnel }
 }
 
 export async function sendSiteBetaCampaignTest(userId: number, to: string) {

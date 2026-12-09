@@ -4,7 +4,7 @@ import { app } from '../src/app'
 import { db } from '../src/db/client'
 import { onboardingEmails, users } from '../src/db/schema'
 import { setSetting } from '../src/services/platform'
-import { closingLabel, joinUrl, runSiteBetaCampaign, siteBetaCampaignEmail } from '../src/services/site-beta-campaign'
+import { closingLabel, joinUrl, openPixelUrl, runSiteBetaCampaign, siteBetaCampaignEmail } from '../src/services/site-beta-campaign'
 import { Client } from './helpers'
 
 const admin = new Client()
@@ -78,6 +78,24 @@ describe('store site beta opening campaign (24-hour sign-up window)', () => {
     expect(bad.status).toBe(400)
   })
 
+  test('funnel: opens, clicks and page views counted once per account, admins left out', async () => {
+    const px = new URL(openPixelUrl(mailerId))
+    const img = await app.request(`${px.pathname}${px.search}`)
+    expect(img.headers.get('content-type')).toBe('image/gif')
+    await app.request(`${px.pathname}${px.search}`)
+    await app.request(`/api/v1/site-beta/o.gif?u=${sellerId}&t=forged`)
+    await seller.post('/api/site-beta/view')
+    await seller.post('/api/site-beta/view')
+    await admin.post('/api/site-beta/view')
+    const f = (await admin.get('/api/admin/campaigns/site-beta')).body.funnel
+    expect(f.opened).toBe(1)
+    expect(f.clicked).toBe(1)
+    expect(f.viewed).toBe(1)
+    expect(f.joined).toBe(2)
+    expect(f.joinedByEmail).toBe(1)
+    expect(f.joinedByDashboard).toBe(1)
+  })
+
   test('closed: no more sign-ups, from anywhere', async () => {
     expect((await admin.post('/api/admin/campaigns/site-beta/close')).status).toBe(200)
     expect((await late.get('/api/site-beta')).body).toMatchObject({ state: 'closed', joined: false })
@@ -94,6 +112,8 @@ describe('store site beta opening campaign (24-hour sign-up window)', () => {
       expect(m.html).toContain('site-beta/publish.png')
       expect(m.html).toContain('href="https://app.test/api/v1/site-beta/join?u=1&t=x"')
       expect(m.html).toContain('GMT')
+      expect(m.html).toContain('site-beta/payments.png')
+      expect(m.html).toContain(lang === 'fr' ? 'sans commission de Zuri' : 'no Zuri commission')
       expect(m.html + m.subject).not.toMatch(/[—–]/)
     }
     expect(closingLabel(closesAt, 'fr')).toBe('jeudi 10 décembre à 18 h 00 GMT')

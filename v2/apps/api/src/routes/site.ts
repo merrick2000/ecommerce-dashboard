@@ -188,6 +188,14 @@ export const siteRoutes = new Hono<AppEnv>()
     const { betaJoinPage } = await import('../services/site-beta-pages')
     return c.html(await betaJoinPage(u, t))
   })
+  /** Open-tracking image of the beta campaign email. */
+  .get('/site-beta/o.gif', v('query', z.object({ u: z.coerce.number().int().positive(), t: z.string().max(64) })), async (c) => {
+    const { u, t } = c.req.valid('query')
+    const { checkJoinToken, trackBetaEvent } = await import('../services/site-beta-campaign')
+    if (checkJoinToken(u, t)) await trackBetaEvent(u, 'sb_open').catch(() => undefined)
+    c.header('Cache-Control', 'no-store')
+    return c.body(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'), 200, { 'Content-Type': 'image/gif' })
+  })
   .post('/site-beta/join', v('query', z.object({ u: z.coerce.number().int().positive(), t: z.string().max(64) })), async (c) => {
     const { u, t } = c.req.valid('query')
     const { betaJoinSubmit } = await import('../services/site-beta-pages')
