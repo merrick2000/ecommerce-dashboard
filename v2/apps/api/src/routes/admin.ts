@@ -45,6 +45,7 @@ import { platformPo, po, PoError } from '../services/po'
 import { connectPlatformWhop, disconnectPlatformWhop, platformWhop } from '../services/billing-whop'
 import { adminList as subaccountList, approveSubaccount, rejectSubaccount, saveSubaccountSettings, subaccountSettings, suspendSubaccount } from '../services/whop-subaccounts'
 import { decrypt, decryptJson, encrypt, encryptJson } from '../lib/crypto'
+import { billingIdFromRef, billingRef } from '../lib/billing-ref'
 
 const requirePlatformAdmin = createMiddleware<AppEnv>(async (c, next) => {
   if (!c.get('user').isPlatformAdmin) throw new HttpError(404, 'Route introuvable', 'not_found')
@@ -407,10 +408,11 @@ export const adminRoutes = new Hono<AppEnv>()
   /** Subscription payments history, one page at a time (all, or paid only). */
   .get('/billing-payments', v('query', page.extend({ status: z.enum(['all', 'paid']).default('all'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
     const { status, page: pg, pageSize, q } = c.req.valid('query')
-    const where = and(status === 'paid' ? eq(billingPayments.status, 'paid') : undefined, q ? or(ilike(users.email, like(q)), ilike(users.name, like(q))) : undefined)
+    const refId = q && /^zuri/i.test(q.trim()) ? billingIdFromRef(q) : null
+    const where = and(status === 'paid' ? eq(billingPayments.status, 'paid') : undefined, refId ? eq(billingPayments.id, refId) : q ? or(ilike(users.email, like(q)), ilike(users.name, like(q))) : undefined)
     const rows = await db.select({ p: billingPayments, email: users.email, name: users.name }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).where(where).orderBy(desc(billingPayments.createdAt), desc(billingPayments.id)).limit(pageSize).offset((pg - 1) * pageSize)
     const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).where(where)
-    return c.json({ data: rows.map((r) => ({ ...r.p, email: r.email, name: r.name })), total, page: pg, pageSize })
+    return c.json({ data: rows.map((r) => ({ ...r.p, ref: billingRef(r.p.id), email: r.email, name: r.name })), total, page: pg, pageSize })
   })
   .get('/settings', async (c) => {
     const me = c.get('user')

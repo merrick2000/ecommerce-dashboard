@@ -16,6 +16,7 @@ import { sendEmail, ZURI_FROM } from './notify'
 import { langOf } from './onboarding'
 import { getSetting } from './platform'
 import { putObject, signedUrl } from './storage'
+import { billingRef } from '../lib/billing-ref'
 
 export const MANUAL_PROVIDER = 'manual' as PaymentProvider
 
@@ -203,7 +204,7 @@ export async function sendInvoice(id: number, range?: { start: Date; end: Date }
   const countryName = country ? new Intl.DisplayNames([lang], { type: 'region' }).of(country) ?? country : null
   const mail = invoiceEmail({
     lang,
-    number: `ZURI-${bp.id}`,
+    number: billingRef(bp.id),
     issued: new Date(),
     paidAt: new Date(paidAt),
     customer: { name: u.name, email: u.email, store: store?.name ?? null, country: countryName },

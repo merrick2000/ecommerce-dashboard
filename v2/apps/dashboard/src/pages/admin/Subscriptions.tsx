@@ -31,6 +31,8 @@ interface Relaunch {
   optOut: boolean
 }
 interface Payment {
+  /** Public reference shown to the seller (emails, invoice). */
+  ref?: string
   id: number
   userId: number
   name: string
@@ -141,6 +143,7 @@ function PaymentsList({ rows }: { rows: Payment[] }) {
             </Link>
             <p className="truncate text-[12.5px] text-muted">{p.email}</p>
           </div>
+          {p.ref && <span className="font-mono text-[12px] text-muted select-all">{p.ref}</span>}
           <span className="text-muted">
             {planName(p.plan)} · {periodLabel(p.months, en())}
           </span>
