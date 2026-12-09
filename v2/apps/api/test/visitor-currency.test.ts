@@ -99,3 +99,48 @@ describe('prix dans la devise du visiteur', () => {
     expect(productFactor(prod, 'GHS', { XOF: 600 }, true)).toBeNull()
   })
 })
+
+describe('menu des devises du site et devise choisie par le client', () => {
+  const o = new Client()
+  const guest = new Client()
+  let sid = ''
+  let plain = ''
+  test('mise en place : boutique en FCFA, prix fixé en EUR sur un produit', async () => {
+    await db.insert(users).values({ email: 'menu-devise@test.dev', name: 'Menu', passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await o.post('/api/auth/login', { email: 'menu-devise@test.dev', password: 'motdepasse-solide' })
+    sid = (await o.post('/api/stores', { name: 'Menu Devise', slug: 'menu-devise', currency: 'XOF' })).body.id
+    await o.post(`/api/stores/${sid}/products`, { type: 'physical', name: 'Brume', isActive: true, price: 8900, currencyPrices: [{ currency: 'EUR', price: 13.8 }] })
+    plain = (await o.post(`/api/stores/${sid}/products`, { type: 'physical', name: 'Savon', isActive: true, price: 6500 })).body.id
+  })
+
+  test('sans conversion automatique : le menu propose la boutique et les devises fixées', async () => {
+    const r = await guest.get('/api/v1/stores/menu-devise?cur=XOF&vcur=XOF')
+    expect(r.body.currencyMenu).toEqual({ list: ['XOF', 'EUR'], current: 'XOF', auto: 'XOF' })
+    // Un visiteur en France : l'euro par défaut.
+    expect((await guest.get('/api/v1/stores/menu-devise?cur=EUR&vcur=EUR')).body.currencyMenu).toMatchObject({ current: 'EUR', auto: 'EUR' })
+  })
+
+  test('avec conversion automatique : une devise choisie hors de son pays est appliquée partout', async () => {
+    await o.patch(`/api/stores/${sid}`, { autoCurrency: true })
+    // Visiteur au Bénin (FCFA) qui choisit l'euro dans le menu.
+    const cat = await guest.get('/api/v1/stores/menu-devise?cur=EUR&vcur=XOF')
+    expect(cat.body.currencyMenu.current).toBe('EUR')
+    expect(cat.body.currencyMenu.auto).toBe('XOF')
+    expect(cat.body.currencyMenu.list).toContain('EUR')
+    expect(cat.body.currencyMenu.list[0]).toBe('XOF')
+    for (const p of cat.body.products as { price: { currency: string } }[]) expect(p.price.currency).toBe('EUR')
+    const page = await guest.get(`/api/v1/checkout/menu-devise/${plain}?cur=EUR&vcur=XOF`)
+    expect(page.body.currency.current).toBe('EUR')
+    expect(page.body.currencyMenu.current).toBe('EUR')
+    // Le panier suit la même devise.
+    const cart = await guest.post('/api/v1/cart/lines', { storeSlug: 'menu-devise', currency: 'EUR', items: [{ productId: plain, quantity: 1 }] })
+    expect(cart.body[0].currency).toBe('EUR')
+  })
+
+  test('une devise inconnue ou fantaisiste retombe sur la devise du pays', async () => {
+    const r = await guest.get('/api/v1/stores/menu-devise?cur=ZZZ&vcur=EUR')
+    expect(r.body.currencyMenu.current).toBe('EUR')
+    const p = await guest.get(`/api/v1/checkout/menu-devise/${plain}?cur=ZZZ&vcur=EUR`)
+    expect(p.body.currency.current).toBe('XOF')
+  })
+})

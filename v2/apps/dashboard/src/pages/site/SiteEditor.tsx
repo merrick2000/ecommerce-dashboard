@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router'
-import { ExternalLink, Eye, FileText, House, LayoutGrid, Mail, Monitor, Plus, ShoppingBag, ShoppingCart, Smartphone, Trash2 } from 'lucide-react'
+import { ExternalLink, Eye, FileText, House, LayoutGrid, Mail, MessageSquareHeart, Monitor, Plus, ShoppingBag, ShoppingCart, Smartphone, Trash2 } from 'lucide-react'
 import { categorySlug, defaultSiteHeader, SITE_FONT_FAMILY, SITE_FONTS, type SiteFont, type SiteHeader, type SiteLinkTarget, type SiteNavItem, type SitePage, type SiteSection, type SiteSectionType, type StoreSite } from '@zuri/shared'
 import { Badge, Button, Card, cx, ErrorState, Input, PageHeader, Segmented, Skeleton, Switch, Textarea } from '@/components/ui'
 import { ConfirmDialog, Dialog } from '@/components/Dialog'
@@ -153,6 +153,7 @@ export default function SiteEditor() {
               <span className="text-[13px] text-muted" aria-live="polite">
                 {status}
               </span>
+              <FeedbackButton storeId={store.id} page={tab} />
               <a className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline" href={storefrontUrl(store.slug)} target="_blank" rel="noopener noreferrer">
                 {t('Voir la boutique', 'View store')} <ExternalLink className="size-3.5" />
               </a>
@@ -721,6 +722,12 @@ function HeaderCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite
           checked={hd.shrink}
           onChange={(shrink) => set({ shrink })}
         />
+        <Switch
+          label={t('Choix de la devise', 'Currency picker')}
+          description={t('En haut à droite, vos clients choisissent la devise des prix (euro, dollar, franc CFA…). Par défaut, celle de leur pays. Il apparaît quand vos produits se vendent dans plusieurs devises : prix fixés dans Produits, ou conversion automatique dans Paramètres.', 'At the top right, your customers pick the currency of the prices (euro, dollar, CFA franc…). By default, their country’s. It shows when your products sell in several currencies: prices set in Products, or automatic conversion in Settings.')}
+          checked={hd.currency !== false}
+          onChange={(currency) => set({ currency })}
+        />
         <ChoiceCards
           label={t('Disposition', 'Layout')}
           value={hd.layout}
@@ -872,5 +879,48 @@ function ThemeCard({ site, setSite }: { site: StoreSite; setSite: (s: StoreSite)
         <p className="text-[12.5px] text-muted">{t('La couleur principale se règle dans Page de vente, elle s’applique aussi au site.', 'The main color is set in Sales page, it also applies to the site.')}</p>
       </div>
     </Card>
+  )
+}
+
+/** « Donner mon avis » : the seller writes what works or not without leaving the editor (Super admin > Messages). */
+function FeedbackButton({ storeId, page }: { storeId: string; page: string }) {
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const send = useMutation({
+    mutationFn: () => api.post('/site-beta/feedback', { message: text.trim(), storeId, page }),
+    onSuccess: () => {
+      toast.success(t('Merci ! Votre avis est bien arrivé, nous vous répondons par email.', 'Thank you! Your feedback reached us, we will answer by email.'))
+      setText('')
+      setOpen(false)
+    },
+    onError: (e) => toast.error(e),
+  })
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        <MessageSquareHeart className="size-4" /> {t('Donner mon avis', 'Give feedback')}
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('Votre avis sur la bêta', 'Your feedback on the beta')}>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (text.trim().length >= 3) send.mutate()
+          }}
+        >
+          <p className="text-sm text-muted">{t('Ce qui vous plaît, ce qui bloque, ce qui manque : tout nous aide à finir le site avec vous. Nous lisons chaque message et répondons par email.', 'What you like, what blocks you, what is missing: everything helps us finish the site with you. We read every message and answer by email.')}</p>
+          <Textarea label={t('Votre message', 'Your message')} rows={6} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Ex. : j’aimerais pouvoir changer la couleur du bouton du diaporama…', 'E.g. I would like to change the colour of the slideshow button…')} autoFocus />
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              {t('Annuler', 'Cancel')}
+            </Button>
+            <Button type="submit" variant="primary" disabled={text.trim().length < 3} loading={send.isPending}>
+              {t('Envoyer', 'Send')}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
   )
 }

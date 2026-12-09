@@ -6,7 +6,8 @@
 import { defaultSiteHeader, type SiteNavItem, type StoreSite } from '@zuri/shared'
 import type { Dict } from '../../lib/i18n'
 import { siteHref, targetLabel, targetPath } from '../../lib/site'
-import type { CatalogData } from '../../lib/types'
+import type { CatalogData, CurrencyMenu as Menu } from '../../lib/types'
+import CurrencyMenu from './CurrencyMenu.astro'
 import { img } from '../../lib/urls'
 import '../../styles/site.css'
 
@@ -22,8 +23,11 @@ interface Props {
   products?: CatalogData['products']
   /** The page opens on a slideshow or a video: the bar may sit over it, see-through. */
   hero?: boolean
+  /** Currencies the visitor can pick (shown when more than one and the seller keeps the menu on). */
+  currencies?: Menu | null
+  locale?: string
 }
-const { site, storeName, cart, cartPage = false, preview, t, products = [], hero = false } = Astro.props
+const { site, storeName, cart, cartPage = false, preview, t, products = [], hero = false, currencies = null, locale = 'fr' } = Astro.props
 // Sites saved before the header settings existed get the defaults.
 const hd = { ...defaultSiteHeader(), ...(site.header ?? {}) }
 
@@ -40,6 +44,8 @@ const entry = (n: Omit<SiteNavItem, 'children'> & { children?: SiteNavItem['chil
   const bare = href.split(/[?#]/)[0]!.replace(/\/$/, '') || '/'
   return { label, href, external, current: !external && bare === here, children: (n.children ?? []).map((c) => entry(c)).filter((c): c is Entry => !!c) }
 }
+// Never in the seller's draft preview: a choice there would set a cookie on the editor's own browsing.
+const curMenu = !preview && hd.currency !== false && currencies && currencies.list.length > 1 ? currencies : null
 const header = site.nav.header.map((n) => entry(n)).filter((e): e is Entry => !!e)
 const homeHref = siteHref(Astro.locals, '/', preview).href
 const cartHref = siteHref(Astro.locals, `/${site.system.cart.slug}`, preview).href
@@ -107,6 +113,7 @@ const annStyle = ann.colors === 'brand' ? colors('var(--accent)', 'var(--on-acce
       )
     }
     <div class="sx-top-actions">
+      {curMenu && <CurrencyMenu menu={curMenu} locale={locale} t={t} />}
       {
         cart && !cartPage && (
           <a class="sx-icon" href={cartHref} aria-label={t.site.cart}>

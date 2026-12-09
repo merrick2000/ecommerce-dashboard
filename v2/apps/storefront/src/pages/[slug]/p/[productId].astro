@@ -176,7 +176,7 @@ const trackCfg = { storeId: store.id, productId: product.id, fb: isPreview ? nul
   {
     // Store site published: its header (logo, menu) on top of product pages too.
     d.site ? (
-      <SiteHeader site={d.site} storeName={store.name} cart={Boolean(checkout.cart?.enabled)} preview={null} t={T} />
+      <SiteHeader site={d.site} storeName={store.name} cart={Boolean(checkout.cart?.enabled)} preview={null} t={T} currencies={d.currencyMenu} locale={store.locale} />
     ) : (
     // Cart on: the store sells several products, so its pages get a way back to the product list.
     // Cart off: the product page stays an ad landing page, without anything to wander off to.

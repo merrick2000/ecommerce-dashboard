@@ -26,7 +26,7 @@ import { planForStore, storeCartAllowed, storeOwner } from '../services/platform
 import { hasOnlinePayment } from '../payments/service'
 import { referralCodeFor } from '../services/referrals'
 import { displayPrice, evaluatePromoCode, roundMoney } from '../services/pricing'
-import { chooseCurrency, convertProduct, convertPromoRule, convertVariant, liveRate, orderCurrency } from '../services/visitor-currency'
+import { chooseCurrency, storeCurrencyMenu, convertProduct, convertPromoRule, convertVariant, liveRate, orderCurrency } from '../services/visitor-currency'
 import { publicUrl, signedUrl } from '../services/storage'
 import { storeCatalog } from '../services/catalog-feed'
 import { checkPreviewToken } from '../services/preview'
@@ -186,6 +186,13 @@ async function productCards(store: Parameters<typeof publicStore>[0], rows: Prod
   )
 }
 
+/** Store-wide currency menu of the site header (all active products, light query). */
+async function currencyMenuFor(store: Parameters<typeof publicStore>[0], wanted?: string, visitor?: string) {
+  const items = await db.select({ payment: products.payment, currencyPrices: products.currencyPrices }).from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true)))
+  const hasOrchestrator = items.some((p) => p.payment.method === 'native') ? Boolean(await poAccount(store.id)) : false
+  return storeCurrencyMenu(store, items, { wanted, visitor, hasOrchestrator })
+}
+
 export const publicRoutes = new Hono<AppEnv>()
   /** Résolution sous-domaine / domaine perso → slug (appelé par le Worker/middleware). */
   // Taux du jour depuis une devise vers celles des pays servis : prix indicatif dans la devise du visiteur
@@ -237,6 +244,7 @@ export const publicRoutes = new Hono<AppEnv>()
       cartEnabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)),
       catalogButtons: cfg?.settings.cart?.catalogButtons ?? 'cart',
       products: await productCards(store, rows, { wanted: c.req.query('cur'), visitor: c.req.query('vcur') }),
+      currencyMenu: await currencyMenuFor(store, c.req.query('cur'), c.req.query('vcur')),
     })
   })
   /** Products of a store, one page at a time (shop and category pages of a store site), newest first. */
@@ -338,6 +346,7 @@ export const publicRoutes = new Hono<AppEnv>()
       store: await publicStore(store),
       // Store site (beta): logo, theme and menu shown on top of the product page.
       site: await productSiteHeader(store.id),
+      currencyMenu: await currencyMenuFor(store, c.req.query('cur'), c.req.query('vcur')),
       preview,
       product: {
         id: product.id,

@@ -107,10 +107,12 @@ export async function chooseCurrency(
   if (!currencyEligible(product, opts.hasOrchestrator)) return base
   const fixed = product.currencyPrices.map((p) => p.currency).filter((c) => c !== store.currency)
   const visitor = isCurrencyCode(opts.visitor) && opts.visitor !== store.currency ? opts.visitor : null
-  if (!fixed.length && !(store.autoCurrency && visitor)) return base
+  // A currency the visitor picked in the menu, beyond their country's: possible when the store converts automatically.
+  const picked = store.autoCurrency && isCurrencyCode(opts.wanted) && opts.wanted !== store.currency ? opts.wanted : null
+  if (!fixed.length && !(store.autoCurrency && (visitor || picked))) return base
   const r = opts.r ?? (await rates())
   const available = (c: string) => productFactor(product, c, r, store.autoCurrency) != null && liveRate(r, store.currency, c) != null
-  const options = [store.currency, ...new Set([...(visitor && available(visitor) ? [visitor] : []), ...fixed.filter(available)])]
+  const options = [store.currency, ...new Set([...(visitor && available(visitor) ? [visitor] : []), ...(picked && available(picked) ? [picked] : []), ...fixed.filter(available)])]
   const wanted = isCurrencyCode(opts.wanted) && options.includes(opts.wanted) ? opts.wanted : store.currency
   if (wanted === store.currency) return { ...base, options }
   return {
@@ -146,3 +148,40 @@ export function convertPromoRule<R extends { type: string; value: number; minSub
 
 /** Montant de la boutique (livraison, offre du tunnel, coût du livreur) dans la devise de la commande. */
 export const storeAmount = <N extends number | null | undefined>(n: N, fx: number, cur: string): N => (n == null || fx === 1 ? n : (roundMoney(Number(n) * fx, cur) as N))
+
+/** Currencies offered in the store menu when the store converts automatically (the visitor's own comes first). */
+export const MENU_CURRENCIES = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'XOF', 'XAF', 'MAD', 'NGN', 'GHS'] as const
+
+export interface CurrencyMenu {
+  /** Currencies the visitor can pick (store currency first). One only: no menu. */
+  list: string[]
+  /** Currency prices are shown in for this visitor (products that cannot be sold in it keep the store currency). */
+  current: string
+  /** What « automatic » means for this visitor: their country's currency when offered, otherwise the store's. */
+  auto: string
+}
+
+/**
+ * Store-wide currency menu (site header): store currency, the visitor's, the ones the seller fixed prices in,
+ * and when the store converts automatically, the usual ones. Only currencies with a known rate.
+ */
+export async function storeCurrencyMenu(
+  store: { currency: string; autoCurrency: boolean },
+  items: Pick<ProductRow, 'payment' | 'currencyPrices'>[],
+  opts: { wanted?: string | null; visitor?: string | null; hasOrchestrator: boolean; r?: Rates },
+): Promise<CurrencyMenu> {
+  const single: CurrencyMenu = { list: [store.currency], current: store.currency, auto: store.currency }
+  const eligible = items.filter((p) => currencyEligible(p, opts.hasOrchestrator))
+  if (!eligible.length) return single
+  const fixed = [...new Set(eligible.flatMap((p) => p.currencyPrices.filter((x) => x.price > 0).map((x) => x.currency)))]
+  if (!fixed.some((c) => c !== store.currency) && !store.autoCurrency) return single
+  const r = opts.r ?? (await rates())
+  const visitor = isCurrencyCode(opts.visitor) ? opts.visitor : null
+  const ok = (c: string) => isCurrencyCode(c) && liveRate(r, store.currency, c) != null
+  const autoList = store.autoCurrency ? [...(visitor ? [visitor] : []), ...MENU_CURRENCIES] : visitor && fixed.includes(visitor) ? [visitor] : []
+  const list = [...new Set([store.currency, ...autoList, ...fixed])].filter((c) => c === store.currency || ok(c))
+  if (list.length < 2) return single
+  const auto = visitor && list.includes(visitor) ? visitor : store.currency
+  const current = isCurrencyCode(opts.wanted) && list.includes(opts.wanted) ? opts.wanted : auto
+  return { list, current, auto }
+}
