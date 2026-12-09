@@ -512,6 +512,20 @@ export const adminRoutes = new Hono<AppEnv>()
     const at = c.req.valid('json').at
     return c.json(await (await import('../services/site-beta-campaign')).scheduleSiteBetaCampaign(at ? new Date(at) : null))
   })
+  .get('/emails', async (c) => c.json(await (await import('../services/mail-log')).mailOverview()))
+  .get('/emails/log', async (c) => {
+    const { listDeliveries } = await import('../services/mail-log')
+    return c.json(await listDeliveries({ search: c.req.query('q'), provider: c.req.query('provider'), status: c.req.query('status'), page: Number(c.req.query('page')) || 1 }))
+  })
+  .put('/emails/routing', async (c) => {
+    const body = z.object({ primary: z.enum(['resend', 'gentlemail']), fallback: z.boolean() }).parse(await c.req.json())
+    return c.json(await (await import('../services/mail-log')).saveMailRouting(body))
+  })
+  .post('/emails/test', async (c) => {
+    const { provider } = z.object({ provider: z.enum(['resend', 'gentlemail']) }).parse(await c.req.json())
+    const me = c.get('user')
+    return c.json(await (await import('../services/mail-log')).sendMailTest(provider, me.email))
+  })
   .post('/campaigns/site-beta/repair', async (c) => c.json(await (await import('../services/site-beta-campaign')).repairSiteBetaFromResend()))
   .post('/campaigns/site-beta/resume', async (c) => c.json(await (await import('../services/site-beta-campaign')).resumeSiteBetaCampaign()))
   .post('/campaigns/site-beta/close', async (c) => {

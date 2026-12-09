@@ -1233,3 +1233,30 @@ export const withdrawals = pgTable(
   (t) => [index('withdrawals_store_idx').on(t.storeId, t.createdAt), index('withdrawals_status_idx').on(t.status, t.createdAt)],
 )
 export type Withdrawal = typeof withdrawals.$inferSelect
+
+/**
+ * One row per email Zuri tried to send: which provider carried it (Resend, GentleMail), whether it
+ * went out, and when the first provider failed, which one took over. Read in Super admin > Emails.
+ */
+export const emailDeliveries = pgTable(
+  'email_deliveries',
+  {
+    id: id(),
+    toEmail: varchar('to_email', { length: 320 }).notNull(),
+    subject: varchar('subject', { length: 300 }).notNull(),
+    /** Sender address (info@, compte@…). */
+    sender: varchar('sender', { length: 320 }).notNull(),
+    /** resend | gentlemail | none (no provider configured: development) */
+    provider: varchar('provider', { length: 20 }).notNull(),
+    /** sent | failed */
+    status: varchar('status', { length: 10 }).notNull(),
+    /** Message id given by the provider. */
+    providerId: varchar('provider_id', { length: 200 }),
+    /** Why it failed (last provider tried), or why the first provider was skipped when another one took over. */
+    error: varchar('error', { length: 300 }),
+    /** Provider that failed first, when this one took over. */
+    fallbackFrom: varchar('fallback_from', { length: 20 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('email_deliveries_created_idx').on(t.createdAt), index('email_deliveries_to_idx').on(t.toEmail)],
+)

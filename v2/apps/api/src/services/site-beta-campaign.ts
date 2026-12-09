@@ -335,7 +335,7 @@ export async function resumeSiteBetaCampaign() {
 export async function repairSiteBetaFromResend(): Promise<{ checked: number; delivered: number; requeued: number }> {
   const camp = await getCamp()
   if (!camp) throw new HttpError(404, 'Aucune campagne', 'not_found')
-  if (!env.RESEND_API_KEY) throw new HttpError(400, 'Resend n’est pas configuré sur ce serveur.', 'no_resend')
+
   const subjects = new Set(['fr', 'en'].flatMap((l) => {
     const s = siteBetaCampaignEmail({ lang: l as 'fr' | 'en', name: 'x', closesAt: camp.closesAt, joinUrl: '', pageUrl: '', assets: '', unsubscribe: '' }).subject
     return [s, `[DEV] ${s}`]
@@ -344,7 +344,7 @@ export async function repairSiteBetaFromResend(): Promise<{ checked: number; del
   const delivered = new Set<string>()
   let after: string | undefined
   let checked = 0
-  for (let page = 0; page < 200; page++) {
+  for (let page = 0; env.RESEND_API_KEY && page < 200; page++) {
     const url = `https://api.resend.com/emails?limit=100${after ? `&after=${after}` : ''}`
     const res = await fetch(url, { headers: { Authorization: `Bearer ${env.RESEND_API_KEY}` }, signal: AbortSignal.timeout(15_000) })
     if (!res.ok) throw new HttpError(502, `Resend ne donne pas la liste des emails (${res.status}). Vérifie dans le tableau de bord Resend.`, 'resend_list')
@@ -363,7 +363,10 @@ export async function repairSiteBetaFromResend(): Promise<{ checked: number; del
     if (!body.has_more || older || !rows.length) break
     after = rows[rows.length - 1]!.id
   }
-  // Accounts claimed for this campaign whose address is not in Resend's list did not get it.
+  // Emails carried by any provider (GentleMail included), from Zuri's own log.
+  const logged = await db.execute<{ email: string }>(dsql`select distinct lower(to_email) as email from email_deliveries where status = 'sent' and created_at >= ${new Date(since).toISOString()}::timestamptz and subject in (${dsql.join([...subjects].map((x) => dsql`${x}`), dsql`, `)})`)
+  for (const r of logged) delivered.add(r.email)
+  // Accounts claimed for this campaign whose address is in neither list did not get it.
   const claimed = await db.execute<{ id: number; email: string }>(dsql`select u.id::int as id, lower(u.email) as email from onboarding_emails e join users u on u.id = e.user_id where e.kind = ${SENT}`)
   const missing = claimed.filter((c) => !delivered.has(c.email)).map((c) => c.id)
   if (missing.length) await db.execute(dsql`delete from onboarding_emails where kind = ${SENT} and user_id in (${dsql.join(missing.map((id) => dsql`${id}`), dsql`, `)})`)
