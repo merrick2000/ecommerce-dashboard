@@ -14,6 +14,8 @@ export interface JobPayloads {
   'order.customer-status': { orderId: string; status: 'confirmed' | 'shipped' }
   'leads.remind': Record<string, never>
   'payments.reconcile': Record<string, never>
+  /** Payment provider webhook stored in the inbox, to process (payments/webhooks.ts). */
+  'payments.webhook': { eventId: number }
   'account.notify': AccountNotice
   'notify.dispatch': { storeId: string; event: NotificationEvent; data: NotifyData }
   /** Emails d'accompagnement des nouveaux vendeurs (toutes les heures). */
@@ -36,9 +38,11 @@ export interface JobPayloads {
   /** Campagne « dernier jour du Black Friday » (programmée ou immédiate). at : identifiant de la programmation. */
   'campaign.lastday': { at: string }
   'campaign.wave': { at: string }
+  /** Store site beta opening: email and push to everyone, sign-ups open for 24 hours. */
+  'campaign.siteBeta': { at: string }
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'order.capi-lead', 'lead.capi', 'domains.refresh']
+export const JOB_NAMES: JobName[] = ['order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'payments.webhook', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'campaign.siteBeta', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null

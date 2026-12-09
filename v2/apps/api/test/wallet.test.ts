@@ -104,7 +104,9 @@ describe('portefeuille', () => {
   test('super admin : refus (montant rendu), validation puis versement avec référence', async () => {
     const dest = { phone: '+22961000000', network: 'Moov', country: 'BJ' }
     const a = (await owner.post(`/api/stores/${storeId}/wallet/withdrawals`, { ...dest, amount: 8000 })).body
-    const list = (await admin.get('/api/admin/withdrawals')).body
+    const res = (await admin.get('/api/admin/withdrawals')).body
+    expect(res).toMatchObject({ total: 1, page: 1, pageSize: 30 })
+    const list = res.data
     expect(list[0]).toMatchObject({ id: a.id, storeName: 'Wallet Shop', status: 'pending' })
     expect(list[0].balance.available).toBe(11000)
     expect((await admin.post(`/api/admin/withdrawals/${a.id}/reject`, { reason: 'Numéro incorrect' })).body.status).toBe('rejected')

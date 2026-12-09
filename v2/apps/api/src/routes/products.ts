@@ -1,6 +1,6 @@
 import { fxFactor, rates } from '../services/fx'
 import { productIdSchema, productInputSchema, type ProductInput } from '@zuri/shared'
-import { and, asc, desc, eq, inArray, notInArray, sql as dsql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, notInArray, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { assertWithinLimit, planForStore } from '../services/platform'
 import { z } from 'zod'
@@ -53,11 +53,15 @@ export const productRoutes = new Hono<AppEnv>()
     c.header('Content-Disposition', `attachment; filename="produits-${store.slug}-${format}.csv"`)
     return c.body(format === 'woocommerce' ? toWooCommerceCsv(items, { activeIds }) : toShopifyCsv(items, { activeIds }))
   })
-  .get('/', requirePermission('products.view'), async (c) => {
+  .get('/', requirePermission('products.view'), v('query', z.object({ page: z.coerce.number().int().min(1).max(10_000).optional(), pageSize: z.coerce.number().int().min(1).max(100).default(30), q: z.string().trim().max(100).optional() })), async (c) => {
     const store = c.get('store')
     const access = c.get('access')
     const showRevenue = can(access, 'stats.revenue')
-    const rows = await db
+    // With a page: one page (sales figures computed for those rows only) and the total. Without: the full list (pickers).
+    const { page, pageSize, q } = c.req.valid('query')
+    const where = and(eq(products.storeId, store.id), productScope(access), q ? ilike(products.name, `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`) : undefined)
+    const total = page ? ((await db.select({ n: dsql<number>`count(*)::int` }).from(products).where(where))[0]?.n ?? 0) : 0
+    const base = db
       .select({
         product: products,
         sales: dsql<number>`coalesce(sum(${orderItems.quantity}) filter (where ${orders.paymentStatus} = 'paid' or ${orders.fulfillmentStatus} = 'delivered'), 0)::int`,
@@ -69,11 +73,11 @@ export const productRoutes = new Hono<AppEnv>()
       .from(products)
       .leftJoin(orderItems, eq(orderItems.productId, products.id))
       .leftJoin(orders, eq(orders.id, orderItems.orderId))
-      .where(and(eq(products.storeId, store.id), productScope(access)))
+      .where(where)
       .groupBy(products.id)
-      .orderBy(desc(products.createdAt))
-    return c.json(
-      rows.map(({ product, ...stats }) => ({
+      .orderBy(desc(products.createdAt), desc(products.id))
+    const rows = page ? await base.limit(pageSize).offset((page - 1) * pageSize) : await base
+    const items = rows.map(({ product, ...stats }) => ({
         id: product.id,
         type: product.type,
         paymentMethod: product.payment.method,
@@ -87,8 +91,8 @@ export const productRoutes = new Hono<AppEnv>()
         createdAt: product.createdAt,
         ...stats,
         revenue: showRevenue ? stats.revenue : null,
-      })),
-    )
+      }))
+    return c.json(page ? { data: items, total, page, pageSize } : items)
   })
   /** Lien d'aperçu (jeton signé) : la page de vente telle que la verront les clients, produit actif ou non. */
   .get('/:id/preview', requirePermission('products.view'), v('param', idParam), async (c) => {

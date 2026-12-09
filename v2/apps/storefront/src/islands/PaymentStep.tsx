@@ -1,4 +1,7 @@
-/** Paiement Mobile Money natif : pays + réseau → /pay → redirection, OTP ou attente (polling). */
+/**
+ * Native payment. Mobile Money: country + network, then /pay, then redirect, OTP or waiting (polling).
+ * Bank card and PayPal: /pay sends the customer to the store's Stripe, Whop or PayPal page, then back to the order page.
+ */
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PayStrings } from '../lib/i18n'
 import type { PaymentResponse } from '../lib/types'
@@ -28,6 +31,37 @@ export interface PaymentStepProps {
 }
 
 type Stage = 'form' | 'sending' | 'otp' | 'processing' | 'stalled' | 'paid'
+type Networks = { country: string; networks: string[] }[]
+type Method = 'mobile' | 'card' | 'paypal'
+type Options = { networks: Networks; card: { provider: string; test: boolean; currencies?: string[] } | null; paypal?: { provider: string; test: boolean; currencies: string[] } | null }
+
+/** FCFA to euro, fixed parity (what the server charges PayPal). */
+const XOF_PER_EUR = 655.957
+
+function CardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 10h19M6.5 15h4" />
+    </svg>
+  )
+}
+function PaypalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M7 20l2.2-14h6.3c2.6 0 4.1 1.5 3.6 3.9-.5 2.6-2.6 4.1-5.3 4.1h-2.6L10.3 20z" />
+      <path d="M5 17l2.2-14" />
+    </svg>
+  )
+}
+function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M11 18h2" />
+    </svg>
+  )
+}
 
 function countryName(cc: string, locale: string): string {
   try {
@@ -38,7 +72,10 @@ function countryName(cc: string, locale: string): string {
 }
 
 export default function PaymentStep(p: PaymentStepProps) {
-  const [networks, setNetworks] = useState<{ country: string; networks: string[] }[] | null>(null)
+  const [networks, setNetworks] = useState<Networks | null>(null)
+  const [card, setCard] = useState<Options['card']>(null)
+  const [paypal, setPaypal] = useState<Options['paypal']>(null)
+  const [method, setMethod] = useState<Method>('mobile')
   const [country, setCountry] = useState(p.storeCountry)
   const [network, setNetwork] = useState('')
   const [phone, setPhone] = useState(p.phone ?? '')
@@ -51,18 +88,31 @@ export default function PaymentStep(p: PaymentStepProps) {
 
   const load = async () => {
     setError(null)
-    const r = await api<{ country: string; networks: string[] }[]>(`/stores/${encodeURIComponent(p.slug)}/payment-networks`)
+    let r = await api<Options>(`/stores/${encodeURIComponent(p.slug)}/payment-options`)
+    // API not updated yet: Mobile Money only, as before.
+    if (!r.ok && !r.network) {
+      const old = await api<Networks>(`/stores/${encodeURIComponent(p.slug)}/payment-networks`)
+      r = { ...old, data: old.data ? { networks: old.data, card: null, paypal: null } : null } as typeof r
+    }
     if (!r.ok || !r.data) {
       setNetworks([])
       setError(r.network ? null : p.t.noNetwork)
       return
     }
-    setNetworks(r.data)
-    const c = r.data.find((x) => x.country === p.storeCountry) ?? r.data[0]
-    if (c) {
-      setCountry(c.country)
-      setNetwork(c.networks[0] ?? '')
+    const { networks: list, card: c, paypal: pp = null } = r.data
+    setNetworks(list)
+    setCard(c)
+    setPaypal(pp)
+    const here = list.find((x) => x.country === p.storeCountry) ?? list[0]
+    if (here) {
+      setCountry(here.country)
+      setNetwork(here.networks[0] ?? '')
     }
+    // Card (else PayPal) first when there is no Mobile Money, or when the customer's number is from a country without it (diaspora).
+    const intl = p.phone?.trim().startsWith('+') ? p.phone.replace(/\D/g, '') : ''
+    const mmPhone = !intl || list.some((x) => intl.startsWith(dialFor(x.country)))
+    const abroad: Method | null = c ? 'card' : pp ? 'paypal' : null
+    setMethod(abroad && (!list.length || !mmPhone) ? abroad : list.length ? 'mobile' : (abroad ?? 'mobile'))
   }
 
   useEffect(() => {
@@ -134,6 +184,21 @@ export default function PaymentStep(p: PaymentStepProps) {
     handle(r.data)
   }
 
+  const payHosted = async (e: Event) => {
+    e.preventDefault()
+    const target = method === 'paypal' ? paypal : card
+    if (stage === 'sending' || !target) return
+    setError(null)
+    setStage('sending')
+    const r = await api<PaymentResponse>(`/orders/${p.token}/pay`, { body: { method: method === 'paypal' ? 'wallet' : 'card', provider: target.provider }, timeoutMs: 45_000 })
+    if (!r.ok || !r.data) {
+      setStage('form')
+      setError(errorOf(r))
+      return
+    }
+    handle(r.data)
+  }
+
   const sendOtp = async (e: Event) => {
     e.preventDefault()
     if (otp.trim().length < 3) return
@@ -193,60 +258,102 @@ export default function PaymentStep(p: PaymentStepProps) {
     )
   }
 
+  const hasMobile = (networks?.length ?? 0) > 0
+  const methods: Method[] = [...(hasMobile ? (['mobile'] as const) : []), ...(card ? (['card'] as const) : []), ...(paypal ? (['paypal'] as const) : [])]
+  const active: Method = methods.includes(method) ? method : (methods[0] ?? 'mobile')
+  const hosted = active !== 'mobile'
+  // Three choices side by side: the short card label fits down to 320px.
+  const LABEL: Record<Method, string> = { mobile: p.t.methodMobile, card: methods.length > 2 ? p.t.methodCardShort : p.t.methodCard, paypal: p.t.methodPaypal }
+  const ICON: Record<Method, () => preact.JSX.Element> = { mobile: PhoneIcon, card: CardIcon, paypal: PaypalIcon }
+  const title = methods.length > 1 ? p.t.titleAny : active === 'card' ? p.t.cardTitle : active === 'paypal' ? p.t.paypalTitle : p.t.title
+  // What PayPal charges when it does not take the order currency.
+  const paypalNote = paypal && !paypal.currencies.includes(p.currency.toUpperCase()) ? (['XOF', 'XAF'].includes(p.currency.toUpperCase()) ? fmt(p.t.paypalEuro, money(Math.round((p.total / XOF_PER_EUR) * 100) / 100, 'EUR', p.locale)) : p.t.paypalConvert) : null
+  // Card through a provider that does not take the order currency (Whop and FCFA): charged in euros.
+  const cardNote = card?.currencies?.length && !card.currencies.includes(p.currency.toUpperCase()) ? (['XOF', 'XAF'].includes(p.currency.toUpperCase()) ? fmt(p.t.cardEuro, money(Math.round((p.total / XOF_PER_EUR) * 100) / 100, 'EUR', p.locale)) : p.t.cardConvert) : null
+
   return (
-    <form class="pay" onSubmit={pay} noValidate>
-      <h3 class="pay-title">{p.t.title}</h3>
+    <form class="pay" onSubmit={hosted ? payHosted : pay} noValidate>
+      <h3 class="pay-title">{title}</h3>
       {networks === null ? (
         <p class="muted">{p.t.loading}</p>
-      ) : networks.length === 0 ? (
+      ) : !methods.length ? (
         <p class="notice warn">{error ?? p.t.noNetwork}</p>
       ) : (
         <>
-          {networks.length > 1 && (
-            <label class="field">
-              <span>{p.t.country}</span>
-              <select
-                class="input"
-                value={country}
-                onChange={(e) => {
-                  const c = e.currentTarget.value
-                  setCountry(c)
-                  setNetwork(networks.find((n) => n.country === c)?.networks[0] ?? '')
-                }}
-              >
-                {networks.map((n) => (
-                  <option value={n.country} key={n.country}>
-                    {flag(n.country)} {countryName(n.country, p.locale)}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {methods.length > 1 && (
+            <div class="chips pay-methods" style={{ gridTemplateColumns: `repeat(${methods.length}, 1fr)` }} role="radiogroup" aria-label={p.t.titleAny}>
+              {methods.map((m) => {
+                const Icon = ICON[m]
+                return (
+                  <label class={`chip${active === m ? ' on' : ''}`} key={m}>
+                    <input type="radio" name="pay-method" value={m} checked={active === m} onChange={() => (setMethod(m), setError(null))} />
+                    <Icon /> {LABEL[m]}
+                  </label>
+                )
+              })}
+            </div>
           )}
-          <fieldset class="field">
-            <legend>{p.t.network}</legend>
-            <div class="chips">
-              {current?.networks.map((n) => (
-                <label class={`chip${network === n ? ' on' : ''}`} key={n}>
-                  <input type="radio" name="network" value={n} checked={network === n} onChange={() => setNetwork(n)} />
-                  {NETWORK[n] ?? n.toUpperCase()}
+          {active === 'paypal' ? (
+            <>
+              <p class="muted">{p.t.paypalHint}</p>
+              {paypalNote && <p class="notice">{paypalNote}</p>}
+              {paypal!.test && <p class="notice">{p.t.paypalTest}</p>}
+            </>
+          ) : active === 'card' ? (
+            <>
+              <p class="muted">{card!.provider.startsWith('whop') ? p.t.cardHintWhop : p.t.cardHint}</p>
+              {cardNote && <p class="notice">{cardNote}</p>}
+              {card!.test && <p class="notice">{p.t.cardTest}</p>}
+            </>
+          ) : (
+            <>
+              {networks.length > 1 && (
+                <label class="field">
+                  <span>{p.t.country}</span>
+                  <select
+                    class="input"
+                    value={country}
+                    onChange={(e) => {
+                      const c = e.currentTarget.value
+                      setCountry(c)
+                      setNetwork(networks.find((n) => n.country === c)?.networks[0] ?? '')
+                    }}
+                  >
+                    {networks.map((n) => (
+                      <option value={n.country} key={n.country}>
+                        {flag(n.country)} {countryName(n.country, p.locale)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              ))}
-            </div>
-          </fieldset>
-          <label class="field">
-            <span>{p.t.phone}</span>
-            <div class="tel">
-              <span class="dial">+{dialFor(country)}</span>
-              <input class="input" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onInput={(e) => setPhone(e.currentTarget.value)} />
-            </div>
-          </label>
+              )}
+              <fieldset class="field">
+                <legend>{p.t.network}</legend>
+                <div class="chips">
+                  {current?.networks.map((n) => (
+                    <label class={`chip${network === n ? ' on' : ''}`} key={n}>
+                      <input type="radio" name="network" value={n} checked={network === n} onChange={() => setNetwork(n)} />
+                      {NETWORK[n] ?? n.toUpperCase()}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label class="field">
+                <span>{p.t.phone}</span>
+                <div class="tel">
+                  <span class="dial">+{dialFor(country)}</span>
+                  <input class="input" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onInput={(e) => setPhone(e.currentTarget.value)} />
+                </div>
+              </label>
+            </>
+          )}
           {error && (
             <p class="err" role="alert">
               {error}
             </p>
           )}
           <button class="btn btn-block" disabled={stage === 'sending'}>
-            {stage === 'sending' ? p.t.paying : fmt(p.t.pay, amount)}
+            {stage === 'sending' ? (hosted ? p.t.cardRedirect : p.t.paying) : active === 'paypal' ? p.t.paypalPay : fmt(active === 'card' ? p.t.cardPay : p.t.pay, amount)}
           </button>
         </>
       )}

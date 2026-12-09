@@ -72,7 +72,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   const render = () => (internalPath === url.pathname ? next() : next(internalPath + url.search))
 
-  const useCache = ctx.request.method === 'GET' && CACHEABLE.test(internalPath) && !import.meta.env.DEV && env.EDGE_CACHE !== 'off' && typeof caches !== 'undefined'
+  // A seller's draft preview never reads or fills the shared cache (the cache key ignores the query).
+  const useCache = ctx.request.method === 'GET' && !url.searchParams.has('site_preview') && CACHEABLE.test(internalPath) && !import.meta.env.DEV && env.EDGE_CACHE !== 'off' && typeof caches !== 'undefined'
   if (!useCache) return withSecurityHeaders(await render())
 
   // Une copie par devise du visiteur (son choix ou celle de son pays) : les prix diffèrent d'une devise à l'autre.

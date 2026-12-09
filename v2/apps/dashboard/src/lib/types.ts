@@ -250,12 +250,15 @@ export interface PaymentTransaction {
   id: number
   provider: string
   providerRef: string | null
-  status: 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed'
+  status: 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed' | 'refunded' | 'disputed'
   network: string | null
   country?: string | null
   phone?: string | null
   amount: number
   currency?: string
+  /** Amount actually charged by the provider, when it differs from the order currency. */
+  chargeAmount?: number | null
+  chargeCurrency?: string | null
   errorMessage: string | null
   createdAt: Iso
 }
@@ -358,6 +361,22 @@ export interface PaymentAccount {
   webhookUrl: string | null
   /** Payment Orchestrator : réglages du widget (null pour les autres moyens). */
   settings?: PoSettings | null
+  /** Stripe and PayPal: account connected with each key (checked by Zuri when the key is saved). */
+  connection?: Partial<Record<'sandbox' | 'live', ProviderConnection>>
+  /** Stripe and PayPal: plan: the store's plan does not include card and PayPal. */
+  locked?: 'plan' | null
+}
+
+/** Stripe fills the account fields; PayPal only says the credentials work and the notifications are set up. */
+export interface ProviderConnection {
+  accountId?: string
+  name?: string | null
+  country?: string | null
+  currency?: string | null
+  chargesEnabled?: boolean
+  /** Notifications set up by Zuri in the seller's Stripe account. */
+  webhook: boolean
+  connectedAt: string
 }
 
 export interface KpiBlock {

@@ -1,0 +1,24 @@
+---
+/** Look of a store site (beta): chosen Google font (loaded only then) and button corners. */
+import { SITE_FONT_FAMILY, type StoreSite } from '@zuri/shared'
+
+interface Props {
+  theme: StoreSite['theme']
+}
+const { theme } = Astro.props
+const font = SITE_FONT_FAMILY[theme.font] ?? SITE_FONT_FAMILY.system
+const radius = theme.buttons === 'pill' ? '999px' : theme.buttons === 'square' ? '4px' : '12px'
+// html body: wins over the base stylesheet (loaded after) and over the template variables set on body.
+const css = `html body{--radius-btn:${radius}${font.family ? `;font-family:${font.css}` : ''}}`
+---
+
+{
+  font.family && (
+    <>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+      <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=${font.family}&display=swap`} />
+    </>
+  )
+}
+<style is:inline set:html={css}></style>

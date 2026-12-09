@@ -274,9 +274,30 @@ export const PAYMENT_METHODS = ['mobile_money', 'cod', 'external', 'manual'] as 
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS)
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>
 
-export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou'] as const
+export const PAYMENT_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'chariow', 'maketou', 'stripe', 'paypal', 'whop', 'whop_platform'] as const
 export const paymentProviderSchema = z.enum(PAYMENT_PROVIDERS)
 export type PaymentProvider = z.infer<typeof paymentProviderSchema>
+
+/**
+ * Payment families: how the customer pays. Every provider belongs to exactly one family, which decides
+ * what the checkout asks for (a phone and a network for Mobile Money, nothing for a hosted card page...).
+ */
+export const PAYMENT_FAMILIES = ['mobile_money', 'card', 'wallet', 'manual', 'platform'] as const
+export type PaymentFamily = (typeof PAYMENT_FAMILIES)[number]
+export const PROVIDER_FAMILY: Record<PaymentProvider, PaymentFamily> = {
+  orchestrator: 'mobile_money',
+  feexpay: 'mobile_money',
+  fedapay: 'mobile_money',
+  paydunya: 'mobile_money',
+  pawapay: 'mobile_money',
+  chariow: 'platform',
+  maketou: 'platform',
+  stripe: 'card',
+  paypal: 'wallet',
+  whop: 'card',
+  /** Card through a Whop subaccount of Zuri (approved sellers, digital products only, platform fee). */
+  whop_platform: 'card',
+}
 
 export const TEMPLATES = ['classic', 'dark_premium', 'minimalist_card'] as const
 export const templateSchema = z.enum(TEMPLATES)
@@ -548,7 +569,7 @@ export function manualMethodsFor(methods: ManualPaymentMethod[], country: string
   return [...methods.filter((m) => c && m.countries.includes(c)), ...methods.filter((m) => !m.countries.length)]
 }
 
-export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay'] as const
+export const NATIVE_PROVIDERS = ['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay', 'stripe', 'paypal', 'whop', 'whop_platform'] as const
 
 /**
  * Payment Orchestrator (payment.zurisell.store) : réglages d'affichage du paiement, par boutique.
@@ -1187,7 +1208,7 @@ export interface Me {
   googleLinked: boolean
   createdAt: string
   /** Options du compte (paiements en ligne, abonnement…) : déjà résolues avec les réglages globaux. */
-  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean }
+  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean; siteBuilder: boolean }
   plan: EffectivePlan
   stores: { id: string; name: string; slug: string; role: StoreRole; currency: Currency; permissions: Permission[]; productIds: string[] | null; status: StoreStatus; kind: ProductType }[]
 }
@@ -1311,17 +1332,17 @@ export interface PlanDef {
   intl: { usd: number; eur: number; usdYear: number; eurYear: number }
   /** Limites (null = illimité). */
   limits: { stores: number | null; products: number | null; ordersPerMonth: number | null; members: number | null }
-  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. */
-  features: { onlinePayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
+  /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. cardPayments: bank card (Stripe) and PayPal with the seller's own account. */
+  features: { onlinePayments: boolean; cardPayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
   highlight?: boolean
 }
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
 }
 /** Durées d'abonnement proposées. 1 et 6 mois : prix plein. 1 an : 2 mois offerts. 2 ans : 6 mois offerts (-25 %). */
 export const BILLING_MONTHS = [1, 6, 12, 24] as const
@@ -1425,6 +1446,9 @@ export const billingCheckoutSchema = z.object({
   phone: z.string().trim().min(6).max(30).optional(),
   country: z.string().length(2).optional(),
   network: z.string().min(1).max(30).optional(),
+  /** card: Whop's payment page, in dollars or euros (1 month renews every month, longer durations are paid once). */
+  method: z.enum(['mobile_money', 'card']).optional(),
+  currency: z.enum(['usd', 'eur']).optional(),
 })
 
 /** Réponse du client à une offre du tunnel (upsell / downsell) après la commande. */
@@ -1434,3 +1458,233 @@ export const funnelAnswerSchema = z.object({
   /** true : dernière étape du tunnel (le vendeur est alors prévenu avec le total final). */
   last: z.boolean().optional(),
 })
+
+/* ------------------------------------------------------------------ */
+/* Store site (beta): a home page built from sections, then pages and  */
+/* menus. Draft and published copies share this shape.                 */
+/* ------------------------------------------------------------------ */
+
+/** Where a button or menu entry leads: a path in the store ("/", "/p/...", "/pages/..."), a web address, WhatsApp, phone or email. */
+export const siteLinkSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v === '' || /^\/(?!\/)/.test(v) || /^https?:\/\/[^\s]+$/i.test(v) || /^(tel|mailto):[^\s]+$/i.test(v), { message: 'Lien invalide : une page de la boutique (/...), une adresse https://, tel: ou mailto:' })
+
+const siteText = (max: number) => z.string().trim().max(max).default('')
+const siteImage = z.string().trim().max(1000).nullable().default(null)
+const siteButton = z.object({ label: siteText(60), link: siteLinkSchema.default('') }).default({ label: '', link: '' })
+
+export const SITE_SECTION_TYPES = ['slideshow', 'video', 'products', 'categories', 'imageText', 'richText', 'testimonials', 'faq', 'features'] as const
+export type SiteSectionType = (typeof SITE_SECTION_TYPES)[number]
+export const SITE_FEATURE_ICONS = ['truck', 'shield', 'refresh', 'chat', 'star', 'gift', 'clock', 'leaf', 'heart', 'phone'] as const
+
+const sectionBase = {
+  id: z.string().trim().min(1).max(40),
+  visible: z.boolean().default(true),
+  /** Shown on every screen, or only on phones, or only on computers. */
+  device: z.enum(['all', 'mobile', 'desktop']).default('all'),
+}
+
+export const siteSectionSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...sectionBase,
+    type: z.literal('slideshow'),
+    slides: z
+      .array(z.object({ image: siteImage, imageMobile: siteImage, title: siteText(120), text: siteText(300), button: siteButton }))
+      .max(6)
+      .default([]),
+    height: z.enum(['small', 'medium', 'large']).default('medium'),
+    autoplay: z.boolean().default(true),
+  }),
+  z.object({ ...sectionBase, type: z.literal('video'), title: siteText(120), text: siteText(500), url: z.string().trim().max(1000).default(''), cover: siteImage }),
+  z.object({
+    ...sectionBase,
+    type: z.literal('products'),
+    title: siteText(120),
+    source: z.enum(['all', 'category', 'pick']).default('all'),
+    category: siteText(60),
+    productIds: z.array(z.string().max(40)).max(48).default([]),
+    layout: z.enum(['grid', 'carousel']).default('grid'),
+    /** 0: every product (the full catalog with its category filters when the source is "all"). */
+    limit: z.number().int().min(0).max(48).default(0),
+  }),
+  z.object({
+    ...sectionBase,
+    type: z.literal('categories'),
+    title: siteText(120),
+    /** Empty: every category, pictured with one of its products. */
+    items: z.array(z.object({ category: siteText(60), image: siteImage })).max(12).default([]),
+  }),
+  z.object({ ...sectionBase, type: z.literal('imageText'), title: siteText(120), html: z.string().max(20_000).default(''), image: siteImage, imagePosition: z.enum(['left', 'right']).default('right'), button: siteButton }),
+  z.object({ ...sectionBase, type: z.literal('richText'), title: siteText(120), html: z.string().max(40_000).default(''), align: z.enum(['left', 'center']).default('left') }),
+  z.object({ ...sectionBase, type: z.literal('testimonials'), title: siteText(120), limit: z.number().int().min(1).max(12).default(6) }),
+  z.object({ ...sectionBase, type: z.literal('faq'), title: siteText(120), items: z.array(z.object({ q: siteText(200), a: siteText(2000) })).max(30).default([]) }),
+  z.object({
+    ...sectionBase,
+    type: z.literal('features'),
+    title: siteText(120),
+    items: z.array(z.object({ icon: z.enum(SITE_FEATURE_ICONS).default('star'), title: siteText(80), text: siteText(200) })).max(4).default([]),
+  }),
+])
+export type SiteSection = z.infer<typeof siteSectionSchema>
+
+/** Fonts offered for a store site (Google Fonts, loaded only when chosen). */
+export const SITE_FONTS = ['system', 'poppins', 'montserrat', 'dm-sans', 'playfair', 'lora'] as const
+export type SiteFont = (typeof SITE_FONTS)[number]
+export const SITE_FONT_FAMILY: Record<SiteFont, { family: string | null; css: string }> = {
+  system: { family: null, css: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" },
+  poppins: { family: 'Poppins:wght@400;500;600;700;800', css: "'Poppins', system-ui, sans-serif" },
+  montserrat: { family: 'Montserrat:wght@400;500;600;700;800', css: "'Montserrat', system-ui, sans-serif" },
+  'dm-sans': { family: 'DM+Sans:wght@400;500;600;700;800', css: "'DM Sans', system-ui, sans-serif" },
+  playfair: { family: 'Playfair+Display:wght@400;600;700;800', css: "'Playfair Display', Georgia, serif" },
+  lora: { family: 'Lora:wght@400;500;600;700', css: "'Lora', Georgia, serif" },
+}
+
+/** Address of a page: lowercase letters, digits and dashes. */
+export const siteSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Adresse obligatoire')
+  .max(60)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Adresse : lettres minuscules, chiffres et tirets seulement')
+
+/** Store paths Zuri already uses: a renamed system page cannot take them. */
+export const SITE_RESERVED_SLUGS = ['p', 'order', 'pages', 'success', 'feeds', 'sitemaps', 'sitemap', 'api', 'cdn-cgi', 'preview', 'apercu', 'checkout', 'products', 'admin', 'assets', '_astro'] as const
+
+/** What a menu entry or button leads to. Pages are referenced by kind, so renaming an address never breaks a menu. */
+export const SITE_LINK_KINDS = ['home', 'shop', 'cart', 'contact', 'collection', 'page', 'product', 'url'] as const
+export const siteLinkTargetSchema = z.object({ kind: z.enum(SITE_LINK_KINDS).default('home'), ref: z.string().trim().max(500).default('') })
+export type SiteLinkTarget = z.infer<typeof siteLinkTargetSchema>
+const navLeaf = z.object({ id: z.string().trim().min(1).max(40), label: siteText(60), target: siteLinkTargetSchema.default({ kind: 'home', ref: '' }) })
+export const siteNavItemSchema = navLeaf.extend({ children: z.array(navLeaf).max(10).default([]) })
+export type SiteNavItem = z.infer<typeof siteNavItemSchema>
+
+export const sitePageSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  slug: siteSlugSchema,
+  title: z.string().trim().min(1, 'Titre obligatoire').max(80),
+  seoTitle: siteText(80),
+  seoDescription: siteText(200),
+  sections: z.array(siteSectionSchema).max(30).default([]),
+})
+export type SitePage = z.infer<typeof sitePageSchema>
+
+/** Menu of a new site: home, shop, contact (labels left empty are shown in the store language). */
+const defaultHeaderNav = (): SiteNavItem[] => [
+  { id: 'home', label: '', target: { kind: 'home', ref: '' }, children: [] },
+  { id: 'shop', label: '', target: { kind: 'shop', ref: '' }, children: [] },
+  { id: 'contact', label: '', target: { kind: 'contact', ref: '' }, children: [] },
+]
+
+/** A colour picked by the seller (#rrggbb), or null for the preset. */
+const siteColor = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Couleur invalide')
+  .nullable()
+  .default(null)
+
+export const SITE_HEADER_STICKY = ['always', 'reveal', 'none'] as const
+export const SITE_HEADER_LAYOUTS = ['classic', 'left', 'center'] as const
+export const SITE_HEADER_COLORS = ['light', 'dark', 'brand', 'custom'] as const
+
+/** Header bar settings: how it behaves on scroll, its layout and colours, and the announcement bar above it. */
+export const siteHeaderSchema = z.object({
+  /** always: stays at the top; reveal: hides when scrolling down, comes back when scrolling up; none: scrolls away. */
+  sticky: z.enum(SITE_HEADER_STICKY).default('always'),
+  /** classic: logo left, menu centred; left: logo and menu on the left; center: logo centred, menu below. */
+  layout: z.enum(SITE_HEADER_LAYOUTS).default('classic'),
+  colors: z.enum(SITE_HEADER_COLORS).default('light'),
+  background: siteColor,
+  foreground: siteColor,
+  /** Over a slideshow or video at the top of the home page, the bar is see-through until the visitor scrolls. */
+  transparent: z.boolean().default(false),
+  /** Slimmer bar with a soft shadow once the visitor scrolls. */
+  shrink: z.boolean().default(true),
+  announcement: z
+    .object({
+      text: siteText(160),
+      link: siteLinkTargetSchema.nullable().default(null),
+      colors: z.enum(['dark', 'brand', 'custom']).default('dark'),
+      background: siteColor,
+      foreground: siteColor,
+    })
+    .default({ text: '', link: null, colors: 'dark', background: null, foreground: null }),
+})
+export type SiteHeader = z.infer<typeof siteHeaderSchema>
+export const defaultSiteHeader = (): SiteHeader => siteHeaderSchema.parse({})
+
+const systemPage = (slug: string) => z.object({ slug: siteSlugSchema.default(slug), title: siteText(80), sections: z.array(siteSectionSchema).max(30).default([]) }).default({ slug, title: '', sections: [] })
+
+export const storeSiteSchema = z
+  .object({
+    version: z.literal(1).default(1),
+    logo: siteImage,
+    /** Logo height in the header, in pixels. */
+    logoHeight: z.number().int().min(24).max(96).default(40),
+    /** Look of the whole site: font, buttons, and whether product pages show the site menu. */
+    theme: z
+      .object({
+        font: z.enum(SITE_FONTS).default('system'),
+        buttons: z.enum(['rounded', 'pill', 'square']).default('rounded'),
+        productHeader: z.boolean().default(true),
+      })
+      .default({ font: 'system', buttons: 'rounded', productHeader: true }),
+    /** Header bar: scroll behaviour, layout, colours, announcement bar. */
+    header: siteHeaderSchema.default(defaultSiteHeader),
+    home: z.object({ sections: z.array(siteSectionSchema).max(30).default([]) }).default({ sections: [] }),
+    /** A page of the seller shown at the store address instead of the home sections (a launch page, for example). */
+    homePageId: z.string().max(40).nullable().default(null),
+    /** Pages Zuri knows. Their address is in English by default and can be renamed. */
+    system: z
+      .object({
+        shop: systemPage('shop'),
+        cart: systemPage('cart'),
+        contact: systemPage('contact'),
+        collections: z.object({ slug: siteSlugSchema.default('collections') }).default({ slug: 'collections' }),
+      })
+      .default({ shop: { slug: 'shop', title: '', sections: [] }, cart: { slug: 'cart', title: '', sections: [] }, contact: { slug: 'contact', title: '', sections: [] }, collections: { slug: 'collections' } }),
+    /** Banner of a category page: picture and short text. */
+    collections: z.array(z.object({ category: siteText(60), image: siteImage, text: siteText(500) })).max(60).default([]),
+    /** The seller's own pages, served under /pages/<address>. */
+    pages: z.array(sitePageSchema).max(30).default([]),
+    nav: z
+      .object({
+        header: z.array(siteNavItemSchema).max(12).default(defaultHeaderNav),
+        footer: z
+          .object({
+            columns: z.array(z.object({ id: z.string().trim().min(1).max(40), title: siteText(60), links: z.array(navLeaf).max(10).default([]) })).max(3).default([]),
+            text: siteText(500),
+          })
+          .default({ columns: [], text: '' }),
+      })
+      .default(() => ({ header: defaultHeaderNav(), footer: { columns: [], text: '' } })),
+  })
+  .superRefine((site, ctx) => {
+    const sys = site.system
+    const slugs = [sys.shop.slug, sys.cart.slug, sys.contact.slug, sys.collections.slug]
+    slugs.forEach((slug, i) => {
+      if ((SITE_RESERVED_SLUGS as readonly string[]).includes(slug)) ctx.addIssue({ code: 'custom', path: ['system'], message: `L’adresse « ${slug} » est réservée par Zuri` })
+      if (slugs.indexOf(slug) !== i) ctx.addIssue({ code: 'custom', path: ['system'], message: `Deux pages ont la même adresse « ${slug} »` })
+    })
+    const pageSlugs = site.pages.map((p) => p.slug)
+    pageSlugs.forEach((slug, i) => {
+      if (pageSlugs.indexOf(slug) !== i) ctx.addIssue({ code: 'custom', path: ['pages', i, 'slug'], message: `Deux pages ont la même adresse « ${slug} »` })
+    })
+    if (site.homePageId && !site.pages.some((p) => p.id === site.homePageId)) ctx.addIssue({ code: 'custom', path: ['homePageId'], message: 'La page d’accueil choisie n’existe plus' })
+  })
+export type StoreSite = z.infer<typeof storeSiteSchema>
+
+/** Starting point of a store that opens the site editor: what its home shows today, the full catalog. */
+export const defaultStoreSite = (): StoreSite => storeSiteSchema.parse({ home: { sections: [{ id: 'catalog', type: 'products' }] } })
+
+/** Category name to address part of its page: "Robes d’été" -> "robes-d-ete". */
+export const categorySlug = (c: string) =>
+  c
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'categorie'

@@ -1,0 +1,43 @@
+---
+/** Visit tracking and "add to cart" buttons of store list pages (classic home and site pages). */
+import { jsonForScript } from '../../lib/content'
+import type { Dict } from '../../lib/i18n'
+
+interface Props {
+  storeId: string
+  t: Dict
+  /** The seller previewing a draft is not a visitor: no stats, no pixel, scroll kept between reloads. */
+  preview?: boolean
+}
+const { storeId, t, preview = false } = Astro.props
+const trackCfg = { storeId, productId: null, fb: null, tt: null }
+---
+
+{!preview && <script is:inline type="application/json" id="sf-track" set:html={jsonForScript(trackCfg)} />}
+{
+  preview && (
+    <script is:inline>
+      {`try{var k='sx-scroll:'+location.pathname;var y=sessionStorage.getItem(k);if(y)addEventListener('load',function(){scrollTo(0,+y)});addEventListener('pagehide',function(){sessionStorage.setItem(k,String(scrollY))})}catch(e){}`}
+    </script>
+  )
+}
+<script is:inline type="application/json" id="sf-cart-cfg" set:html={jsonForScript({ storeId, added: t.cart.added, add: t.cart.add })} />
+<script>
+  import { startTracking } from '../../client/track'
+  import { addToCart } from '../../client/cart'
+  startTracking()
+  const cfg = JSON.parse(document.getElementById('sf-cart-cfg')?.textContent || '{}') as { storeId: string; added: string; add: string }
+  document.querySelectorAll<HTMLButtonElement>('[data-cart-add]').forEach((b) => {
+    b.addEventListener('click', () => {
+      // Stays on the list: the cart button counts the item, the customer keeps shopping.
+      addToCart(cfg.storeId, { productId: b.dataset.cartAdd!, variantId: null, quantity: 1 })
+      window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: cfg.storeId } }))
+      b.textContent = cfg.added
+      b.classList.add('is-added')
+      setTimeout(() => {
+        b.textContent = cfg.add
+        b.classList.remove('is-added')
+      }, 1500)
+    })
+  })
+</script>

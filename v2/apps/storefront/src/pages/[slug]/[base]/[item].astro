@@ -1,0 +1,42 @@
+---
+/** Category page of a store site (beta): /collections/<category>, with the seller's banner when there is one. */
+import ShopGrid from '../../../components/site/ShopGrid.astro'
+import SiteShell from '../../../components/site/SiteShell.astro'
+import { categorySlug } from '../../../lib/site'
+import { loadProductPage, loadSite } from '../../../lib/site-load'
+import { img } from '../../../lib/urls'
+
+export const prerender = false
+
+const { slug = '', base = '', item = '' } = Astro.params
+const res = await loadSite(Astro, slug, `/${base}/${item}`, { lite: true })
+if (res instanceof Response) return res
+const ctx = res
+const { d, t } = ctx
+const site = ctx.site.site
+if (base !== site.system.collections.slug) return Astro.rewrite('/404')
+// The category list comes with the first page; the address part maps back to the category name.
+const first = await loadProductPage(Astro, slug, null)
+const category = first.categories.find((c) => categorySlug(c) === item)
+if (!category) return Astro.rewrite('/404')
+const data = await loadProductPage(Astro, slug, category)
+if (data.page > data.pages) return Astro.rewrite('/404')
+const banner = site.collections.find((c) => c.category === category)
+---
+
+<SiteShell ctx={ctx} title={`${category} | ${d.store.name}`} description={banner?.text || undefined} path={`/${base}/${item}`} ogImage={banner?.image ?? data.items[0]?.thumbnail}>
+  {
+    banner?.image && (
+      <div class="sx-banner">
+        <img src={img(banner.image, 1600)} alt="" fetchpriority="high" />
+      </div>
+    )
+  }
+  <div class="wrap wrap-wide">
+    <div class="sx-page-head">
+      <h1>{category}</h1>
+      {banner?.text && <p>{banner.text}</p>}
+    </div>
+    <ShopGrid data={data} site={site} category={category} basePath={`/${base}/${item}`} locale={d.store.locale} cart={Boolean(d.cartEnabled)} buttons={d.catalogButtons ?? 'cart'} t={t} />
+  </div>
+</SiteShell>

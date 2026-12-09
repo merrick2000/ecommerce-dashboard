@@ -1,7 +1,8 @@
 /** Super admin : avis des vendeurs (note sur 10), témoignages à valider avant publication sur zurisell.store. */
+import { Pager } from '@/components/Pager'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, MessageSquareQuote, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, Segmented, Textarea } from '@/components/ui'
@@ -37,7 +38,9 @@ export default function AdminReviews() {
   const toast = useToast()
   const [status, setStatus] = useState<'all' | 'pending' | 'approved'>('all')
   const [writing, setWriting] = useState<{ id: number; text: string } | null>(null)
-  const { data, error, isPending, refetch } = useQuery({ queryKey: ['admin', 'reviews', status], queryFn: () => api.get<{ nps: number | null; answers: number; pending: number; data: Review[] }>('/admin/reviews', { status }) })
+  const [page, setPage] = useState(1)
+  useEffect(() => setPage(1), [status])
+  const { data, error, isPending, refetch } = useQuery({ queryKey: ['admin', 'reviews', status, page], queryFn: () => api.get<{ nps: number | null; answers: number; pending: number; total: number; page: number; pageSize: number; data: Review[] }>('/admin/reviews', { status, page }), placeholderData: (prev) => prev })
   const mark = useMutation({
     mutationFn: (v: { id: number; status: 'approved' | 'rejected'; comment?: string }) => api.patch(`/admin/reviews/${v.id}`, { status: v.status, comment: v.comment }),
     onSuccess: (_r, v) => {
@@ -144,6 +147,7 @@ export default function AdminReviews() {
           ))}
         </ul>
       )}
+      {data && <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} unit={t('avis', 'reviews')} />}
     </div>
   )
 }

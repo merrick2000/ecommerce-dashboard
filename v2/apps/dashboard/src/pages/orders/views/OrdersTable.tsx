@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router'
 import { Badge, Checkbox, cx } from '@/components/ui'
 import { dateTime, money, prettyPhone } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { PAYMENT_METHOD_LABEL } from '@/lib/labels'
+import { paymentMethodLabel } from '@/lib/labels'
 import type { OrderListItem } from '@/lib/types'
 import { BackorderBadge, PaymentBadge, StatusBadge } from '../shared'
 import { AssigneeBadge, CustomerFlags, itemsText } from './common'
@@ -73,7 +73,7 @@ export function OrdersTable({
       case 'payment':
         return (
           <div className="flex flex-col items-start gap-1">
-            <span className="text-[13px] whitespace-nowrap">{o.paymentMethod === 'cod' ? t('À la livraison', 'On delivery') : PAYMENT_METHOD_LABEL[o.paymentMethod]}</span>
+            <span className="text-[13px] whitespace-nowrap">{o.paymentMethod === 'cod' ? t('À la livraison', 'On delivery') : paymentMethodLabel(o)}</span>
             {o.paymentMethod !== 'cod' && <PaymentBadge status={o.paymentStatus} />}
           </div>
         )

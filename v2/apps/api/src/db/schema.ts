@@ -5,6 +5,7 @@ import {
   bigserial,
   boolean,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -21,6 +22,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import type {
   CheckoutSettings,
+  StoreSite,
   FulfillmentStatus,
   PaymentMethod,
   PaymentProvider,
@@ -363,6 +365,18 @@ export interface CapiLogEntry {
   test: boolean
 }
 
+/** Store site (beta): the draft the seller edits and the copy customers see, published on demand. */
+export const storeSites = pgTable('store_sites', {
+  storeId: ref('store_id')
+    .primaryKey()
+    .references(() => stores.id, { onDelete: 'cascade' }),
+  draft: jsonb('draft').$type<StoreSite>().notNull(),
+  /** null: the store shows its classic home page. */
+  published: jsonb('published').$type<StoreSite | null>(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const checkoutSettings = pgTable('checkout_settings', {
   storeId: ref('store_id')
     .primaryKey()
@@ -383,6 +397,39 @@ export const checkoutSettings = pgTable('checkout_settings', {
   capiLog: jsonb('capi_log').$type<CapiLogEntry[]>().notNull().default([]),
   /** Chiffré (AES-256-GCM, voir lib/crypto.ts). */
   facebookAccessTokenEnc: text('facebook_access_token_enc'),
+  updatedAt: updatedAt(),
+})
+
+/**
+ * Card payments through a Whop subaccount of Zuri (sellers without their own processor). Never automatic: the seller
+ * applies (digital products only, terms accepted), a super admin approves, then Zuri creates the subaccount.
+ * The fee accepted with the terms stays the seller's fee (feeSnapshot), whatever the current setting.
+ */
+export const whopSubaccounts = pgTable('whop_subaccounts', {
+  id: id(),
+  storeId: ref('store_id')
+    .notNull()
+    .unique()
+    .references(() => stores.id, { onDelete: 'cascade' }),
+  /** pending | approved | rejected | suspended */
+  status: varchar('status', { length: 12 }).notNull().default('pending'),
+  productUrl: varchar('product_url', { length: 500 }).notNull(),
+  socialUrl: varchar('social_url', { length: 500 }).notNull(),
+  note: varchar('note', { length: 1000 }),
+  termsAcceptedAt: ts('terms_accepted_at').notNull(),
+  termsAcceptedIp: varchar('terms_accepted_ip', { length: 64 }),
+  feeSnapshot: jsonb('fee_snapshot').$type<{ percent: number; fixedCents: number; minPriceCents: number }>().notNull(),
+  rejectionReason: varchar('rejection_reason', { length: 500 }),
+  /** Whop subaccount (biz_...) and the mode of Zuri's Whop account it belongs to. */
+  accountId: varchar('account_id', { length: 64 }),
+  mode: varchar('mode', { length: 10 }).$type<'sandbox' | 'live'>(),
+  /** not_started | pending | approved | rejected (Whop identity verification) */
+  kycStatus: varchar('kyc_status', { length: 16 }).notNull().default('not_started'),
+  payoutsActive: boolean('payouts_active').notNull().default(false),
+  kycCheckedAt: ts('kyc_checked_at'),
+  reviewedBy: fk('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: ts('reviewed_at'),
+  createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
 
@@ -747,9 +794,15 @@ export const paymentTransactions = pgTable(
     country: varchar('country', { length: 2 }),
     network: varchar('network', { length: 30 }),
     phone: varchar('phone', { length: 30 }),
-    status: varchar('status', { length: 15 }).$type<'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed'>().notNull(),
+    status: varchar('status', { length: 15 }).$type<PaymentTxStatus>().notNull(),
+    /** Order total and currency when the payment started. */
     amount: money('amount').notNull(),
     currency: varchar('currency', { length: 5 }).notNull(),
+    /** What the provider was asked to charge, when it differs from the order (provider without the order currency). */
+    chargeAmount: money('charge_amount'),
+    chargeCurrency: varchar('charge_currency', { length: 5 }),
+    /** Multiplier from the order currency to the charge currency, frozen when the payment started. */
+    fxRate: numeric('fx_rate', { precision: 20, scale: 10, mode: 'number' }),
     providerResponse: jsonb('provider_response'),
     webhookPayload: jsonb('webhook_payload'),
     errorMessage: varchar('error_message', { length: 500 }),
@@ -758,6 +811,40 @@ export const paymentTransactions = pgTable(
   },
   (t) => [index('payment_tx_order_idx').on(t.orderId), uniqueIndex('payment_tx_provider_ref_uq').on(t.provider, t.providerRef)],
 )
+
+export type PaymentTxStatus = 'processing' | 'otp_required' | 'redirect' | 'paid' | 'failed' | 'refunded' | 'disputed'
+
+/**
+ * Inbox of payment provider webhooks. The webhook route only stores the event and answers at once; a worker
+ * job processes it. A provider that sends the same event twice (same body) is processed once, unless the first
+ * processing ended still pending (then it is checked again).
+ */
+export const paymentWebhookEvents = pgTable(
+  'payment_webhook_events',
+  {
+    id: id(),
+    accountId: fk('account_id')
+      .notNull()
+      .references(() => paymentAccounts.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 20 }).notNull(),
+    /** sha256 of the raw body: identical deliveries share it. */
+    dedupeKey: varchar('dedupe_key', { length: 64 }).notNull(),
+    raw: text('raw').notNull(),
+    headers: jsonb('headers').$type<Record<string, string>>().notNull(),
+    status: varchar('status', { length: 12 }).$type<WebhookEventStatus>().notNull().default('received'),
+    /** What the event is about, once read: payment, refund or dispute. */
+    kind: varchar('kind', { length: 10 }).$type<'payment' | 'refund' | 'dispute'>(),
+    attempts: integer('attempts').notNull().default(0),
+    /** What the processing found (order paid, no matching payment, bad signature...). */
+    outcome: varchar('outcome', { length: 255 }),
+    receivedAt: ts('received_at').notNull().defaultNow(),
+    /** Last processing attempt. */
+    processedAt: ts('processed_at'),
+  },
+  (t) => [uniqueIndex('payment_webhook_events_dedupe_uq').on(t.accountId, t.dedupeKey), index('payment_webhook_events_status_idx').on(t.status, t.receivedAt)],
+)
+/** received: to process; processing: claimed by a worker; pending: payment not final yet, checked again later. */
+export type WebhookEventStatus = 'received' | 'processing' | 'pending' | 'processed' | 'ignored' | 'failed'
 
 export const downloads = pgTable(
   'downloads',
@@ -877,6 +964,11 @@ export const subscriptions = pgTable('subscriptions', {
   /** offered (offert par la plateforme) | paid */
   source: varchar('source', { length: 10 }).notNull().default('paid'),
   note: varchar('note', { length: 300 }),
+  /** Monthly card renewal: provider (whop) and its membership id (mem_...). null: nothing is charged automatically. */
+  renewalProvider: varchar('renewal_provider', { length: 20 }),
+  renewalRef: varchar('renewal_ref', { length: 64 }),
+  /** The seller stopped the renewal: the plan runs until currentPeriodEnd, then stops. */
+  renewalCanceled: boolean('renewal_canceled').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -891,9 +983,11 @@ export const billingPayments = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     plan: varchar('plan', { length: 20 }).$type<PlanId>().notNull(),
     months: smallint('months').notNull(),
-    amount: integer('amount').notNull(),
+    /** Major units in the payment currency (FCFA, or 16.99 for a card payment in USD). */
+    amount: doublePrecision('amount').notNull(),
     currency: varchar('currency', { length: 5 }).notNull(),
-    provider: varchar('provider', { length: 20 }).$type<PaymentProvider>().notNull(),
+    /** whop: subscription paid by card through Whop (platform account). */
+    provider: varchar('provider', { length: 20 }).$type<PaymentProvider | 'whop'>().notNull(),
     providerRef: varchar('provider_ref', { length: 255 }),
     /** pending | paid | failed */
     status: varchar('status', { length: 10 }).notNull().default('pending'),
@@ -908,7 +1002,7 @@ export const billingPayments = pgTable(
     /** Capture du paiement (bucket privé). */
     proofKey: varchar('proof_key', { length: 255 }),
     /** Prix normal avant remise (facture). */
-    listAmount: integer('list_amount'),
+    listAmount: doublePrecision('list_amount'),
     /** Super admin qui a enregistré le paiement manuel. */
     recordedBy: fk('recorded_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),

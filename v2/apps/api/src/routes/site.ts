@@ -182,6 +182,18 @@ export const siteRoutes = new Hono<AppEnv>()
     if (detail) await recordBlocker(u, a as never, 'email', detail)
     return c.html(page('Merci', 'Votre message est bien arrivé. On vous répond très vite.'))
   })
+  /** Store site beta: confirmation page of the email link (a form, so link scanners never join for the seller). */
+  .get('/site-beta/join', v('query', z.object({ u: z.coerce.number().int().positive(), t: z.string().max(64) })), async (c) => {
+    const { u, t } = c.req.valid('query')
+    const { betaJoinPage } = await import('../services/site-beta-pages')
+    return c.html(await betaJoinPage(u, t))
+  })
+  .post('/site-beta/join', v('query', z.object({ u: z.coerce.number().int().positive(), t: z.string().max(64) })), async (c) => {
+    const { u, t } = c.req.valid('query')
+    const { betaJoinSubmit } = await import('../services/site-beta-pages')
+    const r = await betaJoinSubmit(u, t)
+    return r.redirect ? c.redirect(r.redirect, 303) : c.html(r.html!, r.status as 400)
+  })
   .get('/unsubscribe', v('query', z.object({ u: z.coerce.number().int().positive(), t: z.string().max(64) })), async (c) => {
     const { u, t } = c.req.valid('query')
     if (!checkUnsubscribe(u, t)) return c.html(page('Lien invalide', 'Ce lien de désinscription n’est pas valide.'), 400)

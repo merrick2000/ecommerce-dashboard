@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, BarChart3, Crown, Mail, Megaphone, MessageSquareQuote, Rocket, Settings, Shield, Store, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, BarChart3, CreditCard, Crown, Mail, Megaphone, MessageSquareQuote, Rocket, Settings, Shield, Store, Users, Wallet } from 'lucide-react'
 import { Navigate, NavLink, Outlet } from 'react-router'
 import { Logo } from '@/components/layout/Guards'
 import { cx } from '@/components/ui'
@@ -14,6 +14,7 @@ const nav = () => [
   { to: '/admin/stores', label: t('Boutiques', 'Stores'), icon: Store },
   { to: '/admin/subscriptions', label: t('Abonnements', 'Subscriptions'), icon: Crown },
   { to: '/admin/withdrawals', label: t('Retraits', 'Withdrawals'), icon: Wallet },
+  { to: '/admin/card-accounts', label: t('Cartes via Zuri', 'Cards via Zuri'), icon: CreditCard },
   { to: '/admin/messages', label: t('Messages', 'Messages'), icon: Mail },
   { to: '/admin/reviews', label: t('Avis', 'Reviews'), icon: MessageSquareQuote },
   { to: '/admin/activation', label: t('Démarrage', 'Activation'), icon: Rocket },

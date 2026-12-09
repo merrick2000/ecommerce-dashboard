@@ -1,0 +1,51 @@
+---
+/** Product list of the shop and category pages of a store site, paged by the API (24 per page). */
+import type { StoreSite } from '@zuri/shared'
+import type { Dict } from '../../lib/i18n'
+import { siteHref, targetPath } from '../../lib/site'
+import type { ProductPage } from '../../lib/types'
+import Pagination from './Pagination.astro'
+import ProductCard from './ProductCard.astro'
+
+interface Props {
+  data: ProductPage
+  site: StoreSite
+  /** null on the shop page, the category on a category page. */
+  category: string | null
+  /** Path of this page, for the page links. */
+  basePath: string
+  locale: string
+  cart: boolean
+  buttons: 'cart' | 'buy' | 'both'
+  t: Dict
+  first?: boolean
+}
+const { data, site, category, basePath, locale, cart, buttons, t, first = true } = Astro.props
+const preview = Astro.url.searchParams.get('site_preview')
+const shop = siteHref(Astro.locals, targetPath(site, { kind: 'shop', ref: '' })!, preview).href
+const catHref = (c: string) => siteHref(Astro.locals, targetPath(site, { kind: 'collection', ref: c })!, preview).href
+const pageHref = (n: number) => siteHref(Astro.locals, n > 1 ? `${basePath}?page=${n}` : basePath, preview).href
+---
+
+{
+  data.categories.length > 0 && (
+    <nav class="cats" aria-label={t.catalog.products}>
+      <a href={shop} aria-current={!category ? 'page' : undefined}>{t.catalog.all}</a>
+      {data.categories.map((c) => (
+        <a href={catHref(c)} aria-current={category === c ? 'page' : undefined}>{c}</a>
+      ))}
+    </nav>
+  )
+}
+{
+  data.items.length ? (
+    <div class="grid">
+      {data.items.map((p, i) => (
+        <ProductCard p={p} locale={locale} cart={cart} buttons={buttons} t={t} eager={first && data.page === 1 && i < 2} />
+      ))}
+    </div>
+  ) : (
+    <p class="msg muted">{category ? t.site.collectionEmpty : t.catalog.empty}</p>
+  )
+}
+<Pagination page={data.page} pages={data.pages} href={pageHref} t={t} />

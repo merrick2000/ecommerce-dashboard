@@ -161,7 +161,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         .where(and(eq(paymentAccounts.storeId, store.id), eq(paymentAccounts.enabled, true), inArray(paymentAccounts.provider, [...NATIVE_PROVIDERS])))
         .limit(1)
       // Compte Payment Orchestrator de la plateforme (boutiques du super admin) : pas de ligne en base.
-      const online = account ? await (await import('./platform')).storeOnlinePayments(store.id) : false
+      const online = account ? await (await import('../payments/service')).hasOnlinePayment(store.id) : false
       if (!online && !(await (await import('./po')).poAccount(store.id))) throw badRequest('Le paiement en ligne n’est pas activé pour cette boutique', 'payments_disabled')
     }
     // Manual: the customer pays with the store's instructions (Nita, Wave, transfer...), the seller marks it paid.
@@ -587,6 +587,21 @@ async function restock(tx: Tx, orderId: string, sign: 1 | -1 = 1) {
         .where(and(eq(products.id, p.id), dsql`${products.stock} is not null`))
     }
   }
+}
+
+/**
+ * Paid order refunded at the provider (refund or lost chargeback), as confirmed by the provider's API.
+ * Same effect as a refund marked by the seller, without a user. Once only.
+ */
+export async function markOrderRefunded(orderId: string, info: { provider: string; ref: string; note: string }) {
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update').limit(1)
+    if (!order || order.paymentStatus !== 'paid') return false
+    await tx.update(orders).set({ paymentStatus: 'refunded' }).where(eq(orders.id, orderId))
+    await tx.insert(orderEvents).values({ orderId, type: 'payment_refunded', message: info.note, data: { provider: info.provider, ref: info.ref } })
+    if (order.walletCollected) await (await import('./wallet')).debitRefund(tx, order)
+    return true
+  })
 }
 
 export async function setPaymentStatus(store: Store, orderId: string, status: PaymentStatus, userId: number, note?: string) {

@@ -1,5 +1,5 @@
 import type { FulfillmentStatus, PaymentMethod, PaymentProvider, PaymentStatus, StoreRole } from '@zuri/shared'
-import { getLang, lmap } from '@/lib/i18n'
+import { getLang, lmap, t } from '@/lib/i18n'
 
 export type Tone = 'neutral' | 'amber' | 'blue' | 'green' | 'red' | 'violet' | 'orange'
 
@@ -55,6 +55,9 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = lmap({
   manual: ['Paiement manuel', 'Manual payment'],
 })
 
+/** How an order is paid, as the seller reads it: an online order paid by card says so (the method is set at ordering). */
+export const paymentMethodLabel = (o: { paymentMethod: PaymentMethod; paymentProvider?: string | null }) => (o.paymentMethod === 'mobile_money' && (o.paymentProvider === 'stripe' || o.paymentProvider === 'whop' || o.paymentProvider === 'whop_platform') ? t('Carte bancaire', 'Bank card') : o.paymentMethod === 'mobile_money' && o.paymentProvider === 'paypal' ? 'PayPal' : PAYMENT_METHOD_LABEL[o.paymentMethod])
+
 export const PROVIDER_LABEL: Record<PaymentProvider, string> = {
   orchestrator: 'Payment Orchestrator',
   feexpay: 'FeexPay',
@@ -63,6 +66,10 @@ export const PROVIDER_LABEL: Record<PaymentProvider, string> = {
   pawapay: 'pawaPay',
   chariow: 'Chariow',
   maketou: 'Maketou',
+  stripe: 'Stripe',
+  paypal: 'PayPal',
+  whop: 'Whop',
+  whop_platform: 'Carte via Zuri (Whop)',
 }
 
 export const FIELD_LABEL: Record<string, string> = lmap({
@@ -74,6 +81,9 @@ export const FIELD_LABEL: Record<string, string> = lmap({
   publicKey: ['Clé publique', 'Public key'],
   privateKey: ['Clé privée', 'Private key'],
   token: ['Token', 'Token'],
+  clientId: ['Client ID', 'Client ID'],
+  clientSecret: ['Secret', 'Secret'],
+  companyId: ['Identifiant entreprise (biz_…)', 'Company ID (biz_…)'],
 })
 
 /** Libellés des rôles (mêmes clés que ROLE_LABELS de @zuri/shared, mais bilingues). */

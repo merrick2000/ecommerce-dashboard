@@ -2,7 +2,13 @@
  * Super admin : vue d'ensemble de la plateforme (comptes, inscriptions, provenance, boutiques, commandes,
  * abonnements) et réglages globaux. Réservé aux comptes isPlatformAdmin.
  */
-import { fxFactor, fxFactorToColumn, rates } from '../services/fx'
+import { fxFactor, fxFactorToColumn, rateBetween, rates } from '../services/fx'
+
+/** Subscription amount in FCFA: card payments are in dollars or euros. */
+async function billingXof(): Promise<SQL> {
+  const r = await rates()
+  return dsql`(amount * case currency when 'EUR' then ${rateBetween(r, 'EUR', 'XOF')}::float when 'USD' then ${rateBetween(r, 'USD', 'XOF')}::float else 1 end)`
+}
 import { effectivePlan, PLAN_IDS, type PlanId } from '@zuri/shared'
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql as dsql, type SQL, isNull } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -34,6 +40,8 @@ import { escapeHtml } from '../lib/sanitize'
 import { sendEmail } from '../services/notify'
 import { resetFirecrawlKeyCache } from '../services/page-fetch'
 import { platformPo, po, PoError } from '../services/po'
+import { connectPlatformWhop, disconnectPlatformWhop, platformWhop } from '../services/billing-whop'
+import { adminList as subaccountList, approveSubaccount, rejectSubaccount, saveSubaccountSettings, subaccountSettings, suspendSubaccount } from '../services/whop-subaccounts'
 import { decrypt, decryptJson, encrypt, encryptJson } from '../lib/crypto'
 
 const requirePlatformAdmin = createMiddleware<AppEnv>(async (c, next) => {
@@ -110,7 +118,8 @@ export const adminRoutes = new Hono<AppEnv>()
       if (l) landings.set(l, (landings.get(l) ?? 0) + 1)
     }
     const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([label, count]) => ({ label, count }))
-    const [b] = await db.select({ paid: dsql`coalesce(sum(amount) filter (where status = 'paid'), 0)`, count: dsql`count(*) filter (where status = 'paid')` }).from(billingPayments)
+    const xof = await billingXof()
+    const [b] = await db.select({ paid: dsql`coalesce(round(sum(${xof}) filter (where status = 'paid')), 0)`, count: dsql`count(*) filter (where status = 'paid')` }).from(billingPayments)
     const subs = await db.select({ plan: subscriptions.plan, n: dsql<number>`count(*)::int` }).from(subscriptions).where(dsql`${subscriptions.currentPeriodEnd} > now()`).groupBy(subscriptions.plan)
     // Parcours des inscrits des 30 derniers jours (hors invitations d'équipe) : où ils s'arrêtent.
     const funnelRows = await db.select({ stage: STAGE, n: dsql<number>`count(*)::int` }).from(users).where(dsql`${users.createdAt} > now() - interval '30 days' and ${users.isPlatformAdmin} = false and coalesce(${users.signupSource}->>'method', '') <> 'invite'`).groupBy(STAGE)
@@ -217,8 +226,14 @@ export const adminRoutes = new Hono<AppEnv>()
         } else await changeEmail(target, body.email, true)
       }
     }
+    const [before] = body.features?.siteBuilder ? await db.select().from(users).where(eq(users.id, id)).limit(1) : []
     if (Object.keys(patch).length) await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, id))
     if (body.disabled) await db.delete(sessions).where(eq(sessions.userId, id))
+    // Store site beta just opened on this account: the seller gets the how-to email, once.
+    if (body.features?.siteBuilder && before && !before.features?.siteBuilder) {
+      const { notifySiteBetaOpened } = await import('../services/site-beta-notice')
+      await notifySiteBetaOpened(id).catch((e) => console.error('[site-beta]', (e as Error)?.message))
+    }
     return c.json({ ok: true })
   })
   /** Offrir ou retirer une formule à un compte. */
@@ -323,18 +338,22 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(await walletConfig())
   })
   /** Retraits de toutes les boutiques, avec le solde de chacune (pour vérifier avant de verser). */
-  .get('/withdrawals', v('query', z.object({ status: z.enum(['open', 'pending', 'approved', 'paid', 'rejected', 'failed', 'cancelled', 'all']).default('open') })), async (c) => {
-    const { status } = c.req.valid('query')
+  .get('/withdrawals', v('query', page.extend({ status: z.enum(['open', 'pending', 'approved', 'paid', 'rejected', 'failed', 'cancelled', 'all']).default('open'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
+    const { status, page: pg, pageSize } = c.req.valid('query')
     const where = status === 'all' ? undefined : status === 'open' ? dsql`${withdrawals.status} in ('pending', 'approved', 'processing')` : eq(withdrawals.status, status)
     const rows = await db
       .select({ w: withdrawals, storeName: stores.name, storeSlug: stores.slug, owner: dsql<string>`(select u.email from ${storeMembers} m join ${users} u on u.id = m.user_id where m.store_id = ${withdrawals.storeId} and m.role = 'owner' limit 1)` })
       .from(withdrawals)
       .innerJoin(stores, eq(stores.id, withdrawals.storeId))
       .where(where)
-      .orderBy(desc(withdrawals.createdAt))
-      .limit(200)
-    const out = await Promise.all(rows.map(async (r) => ({ ...r.w, storeName: r.storeName, storeSlug: r.storeSlug, owner: r.owner, balance: await walletBalances(r.w.storeId) })))
-    return c.json(out)
+      .orderBy(desc(withdrawals.createdAt), desc(withdrawals.id))
+      .limit(pageSize)
+      .offset((pg - 1) * pageSize)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(withdrawals).where(where)
+    // Balances only for the stores of this page.
+    const balances = new Map(await Promise.all([...new Set(rows.map((r) => r.w.storeId))].map(async (id) => [id, await walletBalances(id)] as const)))
+    const out = rows.map((r) => ({ ...r.w, storeName: r.storeName, storeSlug: r.storeSlug, owner: r.owner, balance: balances.get(r.w.storeId) }))
+    return c.json({ data: out, total, page: pg, pageSize })
   })
   .post('/withdrawals/:wid/:action', v('param', z.object({ wid: z.coerce.number().int().positive(), action: z.enum(['approve', 'paid', 'reject', 'failed']) })), v('json', z.object({ reference: z.string().max(120).optional(), reason: z.string().max(255).optional() })), async (c) => {
     const { wid, action } = c.req.valid('param')
@@ -369,22 +388,25 @@ export const adminRoutes = new Hono<AppEnv>()
       where b.status in ('pending', 'failed') and u.is_platform_admin = false and u.disabled_at is null
         and not exists (select 1 from billing_payments p where p.user_id = u.id and p.status = 'paid' and p.created_at >= b.created_at)
       order by u.id, b.created_at desc`)
+    const xof = await billingXof()
     const [stats] = await db.execute<{ total: number; last30: number; paid_count: number; active: number }>(dsql`
-      select coalesce(sum(amount) filter (where status = 'paid'), 0)::bigint as total,
-        coalesce(sum(amount) filter (where status = 'paid' and paid_at >= now() - interval '30 days'), 0)::bigint as last30,
+      select coalesce(sum(${xof}) filter (where status = 'paid'), 0)::bigint as total,
+        coalesce(sum(${xof}) filter (where status = 'paid' and paid_at >= now() - interval '30 days'), 0)::bigint as last30,
         count(*) filter (where status = 'paid')::int as paid_count,
         (select count(*)::int from subscriptions where source = 'paid' and current_period_end > now()) as active
       from billing_payments`)
-    const payments = await db.select({ p: billingPayments, email: users.email, name: users.name }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).orderBy(desc(billingPayments.createdAt)).limit(200)
     return c.json({
       stats: { total: Number(stats?.total ?? 0), last30: Number(stats?.last30 ?? 0), paidCount: stats?.paid_count ?? 0, active: stats?.active ?? 0, toRelaunch: relaunch.length },
       relaunch: [...relaunch].sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).map((r) => ({ userId: r.user_id, name: r.name, email: r.email, phone: r.phone, attemptId: r.attempt_id, plan: r.plan, months: r.months, amount: r.amount, status: r.status, error: r.error, createdAt: r.created_at, attempts: r.attempts, autoSent: r.auto_sent, manualCount: r.manual_count, manualAt: r.manual_at, optOut: r.opt_out })),
-      payments: payments.map((r) => ({ ...r.p, email: r.email, name: r.name })),
     })
   })
-  .get('/billing-payments', async (c) => {
-    const rows = await db.select({ p: billingPayments, email: users.email }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).orderBy(desc(billingPayments.createdAt)).limit(200)
-    return c.json(rows.map((r) => ({ ...r.p, email: r.email })))
+  /** Subscription payments history, one page at a time (all, or paid only). */
+  .get('/billing-payments', v('query', page.extend({ status: z.enum(['all', 'paid']).default('all'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
+    const { status, page: pg, pageSize, q } = c.req.valid('query')
+    const where = and(status === 'paid' ? eq(billingPayments.status, 'paid') : undefined, q ? or(ilike(users.email, like(q)), ilike(users.name, like(q))) : undefined)
+    const rows = await db.select({ p: billingPayments, email: users.email, name: users.name }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).where(where).orderBy(desc(billingPayments.createdAt), desc(billingPayments.id)).limit(pageSize).offset((pg - 1) * pageSize)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(billingPayments).innerJoin(users, eq(users.id, billingPayments.userId)).where(where)
+    return c.json({ data: rows.map((r) => ({ ...r.p, email: r.email, name: r.name })), total, page: pg, pageSize })
   })
   .get('/settings', async (c) => {
     const me = c.get('user')
@@ -395,6 +417,7 @@ export const adminRoutes = new Hono<AppEnv>()
       billingEnabled: await getSetting('billing.enabled', false),
       urlImport: await getSetting('import.url', false),
       cartEnabled: await getSetting('cart.enabled', false),
+      siteEnabled: await getSetting('site.enabled', false),
       cartEnv: env.CART_ENABLED === 'true',
       contact: await contactInfo(),
       po: await (async () => {
@@ -409,6 +432,10 @@ export const adminRoutes = new Hono<AppEnv>()
           webhookUrl: `${env.APP_URL.replace(/\/$/, '')}/api/v1/webhooks/payment-orchestrator`,
         }
       })(),
+      whop: await (async () => {
+        const w = await platformWhop()
+        return w ? { configured: true, mode: w.mode, companyId: w.companyId, name: w.name, hint: `${w.apiKey.slice(0, 6)}…${w.apiKey.slice(-4)}`, connectedAt: w.connectedAt } : { configured: false as const }
+      })(),
       ai: { configured: aiAvailable() },
       billingPromo: await getSetting<BillingPromo>('billing.promo', DEFAULT_PROMO),
       launch: await launchCalendar(),
@@ -421,10 +448,11 @@ export const adminRoutes = new Hono<AppEnv>()
       myStores: myStores.map((s) => ({ ...s, accounts: accounts.filter((a) => a.storeId === s.id && ['fedapay', 'feexpay', 'pawapay'].includes(a.provider)) })),
     })
   })
-  .put('/settings', v('json', z.object({ cardContact: z.object({ channel: z.enum(['whatsapp', 'email']), email: z.string().trim().toLowerCase().email('Email invalide').max(255), whatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide').nullable() }).optional(), launch: z.object({ unlimitedUntil: z.string().datetime({ offset: true, message: 'Date de passage au payant invalide' }), earlyBirdUntil: z.string().datetime({ offset: true, message: 'Date de fin du mois offert invalide' }), freePlanUntil: z.string().datetime({ offset: true, message: 'Date de fin de l’offre gratuite invalide' }) }).nullable().optional(), billingPromo: z.object({ active: z.boolean(), label: z.string().trim().min(2).max(40), percent: z.number().int().min(5, 'Réduction : 5 % minimum').max(90, 'Réduction : 90 % maximum'), endsAt: z.string().datetime({ offset: true, message: 'Date de fin invalide' }) }).optional(), paymentsOnline: z.boolean().optional(), billingEnabled: z.boolean().optional(), urlImport: z.boolean().optional(), cartEnabled: z.boolean().optional(), poSecretKey: z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9_-]{8,200}$/, 'Clé secrète invalide (sk_test_… ou sk_live_…)').nullable().optional(), poWebhookSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9_-]{8,200}$/, 'Secret de webhook invalide (whsec_…)').nullable().optional(), firecrawlKey: z.string().trim().regex(/^fc-[A-Za-z0-9]{16,80}$/, 'Clé Firecrawl invalide (fc-…)').nullable().optional(), contactEmail: z.string().trim().toLowerCase().email('Email invalide').max(255).nullable().optional(), contactWhatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide (ex. +229 01 23 45 67)').nullable().optional(), socialLinks: z.array(z.string().trim().url('Lien invalide (https://…)').max(300)).max(10).optional(), claritySite: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), clarityApp: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), livechat: z.object({ id: z.string().trim().regex(/^[0-9a-f]{24}\/[A-Za-z0-9]{4,30}$/i, 'Identifiant Tawk.to invalide (format propriété/widget)').nullable(), site: z.boolean(), app: z.boolean() }).optional() })), async (c) => {
+  .put('/settings', v('json', z.object({ cardContact: z.object({ channel: z.enum(['whatsapp', 'email']), email: z.string().trim().toLowerCase().email('Email invalide').max(255), whatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide').nullable() }).optional(), launch: z.object({ unlimitedUntil: z.string().datetime({ offset: true, message: 'Date de passage au payant invalide' }), earlyBirdUntil: z.string().datetime({ offset: true, message: 'Date de fin du mois offert invalide' }), freePlanUntil: z.string().datetime({ offset: true, message: 'Date de fin de l’offre gratuite invalide' }) }).nullable().optional(), billingPromo: z.object({ active: z.boolean(), label: z.string().trim().min(2).max(40), percent: z.number().int().min(5, 'Réduction : 5 % minimum').max(90, 'Réduction : 90 % maximum'), endsAt: z.string().datetime({ offset: true, message: 'Date de fin invalide' }) }).optional(), paymentsOnline: z.boolean().optional(), billingEnabled: z.boolean().optional(), urlImport: z.boolean().optional(), cartEnabled: z.boolean().optional(), siteEnabled: z.boolean().optional(), poSecretKey: z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9_-]{8,200}$/, 'Clé secrète invalide (sk_test_… ou sk_live_…)').nullable().optional(), poWebhookSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9_-]{8,200}$/, 'Secret de webhook invalide (whsec_…)').nullable().optional(), firecrawlKey: z.string().trim().regex(/^fc-[A-Za-z0-9]{16,80}$/, 'Clé Firecrawl invalide (fc-…)').nullable().optional(), contactEmail: z.string().trim().toLowerCase().email('Email invalide').max(255).nullable().optional(), contactWhatsapp: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, 'Numéro WhatsApp invalide (ex. +229 01 23 45 67)').nullable().optional(), socialLinks: z.array(z.string().trim().url('Lien invalide (https://…)').max(300)).max(10).optional(), claritySite: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), clarityApp: z.string().trim().toLowerCase().regex(/^[a-z0-9]{6,20}$/, 'Identifiant Clarity invalide').nullable().optional(), livechat: z.object({ id: z.string().trim().regex(/^[0-9a-f]{24}\/[A-Za-z0-9]{4,30}$/i, 'Identifiant Tawk.to invalide (format propriété/widget)').nullable(), site: z.boolean(), app: z.boolean() }).optional() })), async (c) => {
     const body = c.req.valid('json')
     if (body.urlImport !== undefined) await setSetting('import.url', body.urlImport)
     if (body.cartEnabled !== undefined) await setSetting('cart.enabled', body.cartEnabled)
+    if (body.siteEnabled !== undefined) await setSetting('site.enabled', body.siteEnabled)
     if (body.billingPromo !== undefined) await setSetting('billing.promo', body.billingPromo)
     if (body.launch !== undefined) await setSetting('billing.launch', body.launch)
     if (body.cardContact !== undefined) await setSetting('billing.cardContact', { ...body.cardContact, whatsapp: body.cardContact.whatsapp ? `+${body.cardContact.whatsapp.replace(/\D/g, '')}` : null })
@@ -477,6 +505,21 @@ export const adminRoutes = new Hono<AppEnv>()
     await cancelLastDay()
     return c.json({ ok: true })
   })
+  /** Store site beta opening: 24-hour sign-up window, email and push to everyone. */
+  .get('/campaigns/site-beta', async (c) => c.json(await (await import('../services/site-beta-campaign')).siteBetaCampaignStatus()))
+  .post('/campaigns/site-beta/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await (await import('../services/site-beta-campaign')).sendSiteBetaCampaignTest(c.get('user').id, c.req.valid('json').email)))
+  .post('/campaigns/site-beta/send', v('json', z.object({ at: z.string().datetime({ offset: true }).nullish() })), async (c) => {
+    const at = c.req.valid('json').at
+    return c.json(await (await import('../services/site-beta-campaign')).scheduleSiteBetaCampaign(at ? new Date(at) : null))
+  })
+  .post('/campaigns/site-beta/close', async (c) => {
+    await (await import('../services/site-beta-campaign')).closeSiteBetaNow()
+    return c.json({ ok: true })
+  })
+  .delete('/campaigns/site-beta', async (c) => {
+    await (await import('../services/site-beta-campaign')).cancelSiteBetaCampaign()
+    return c.json({ ok: true })
+  })
   /** Campagne d'information « Wave Sénégal indisponible ». */
   .get('/campaigns/wave', async (c) => c.json(await waveStatus()))
   .post('/campaigns/wave/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await sendWaveTest(c.get('user').id, c.req.valid('json').email)))
@@ -516,15 +559,18 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   /** Avis des vendeurs : notes, témoignages à valider avant publication sur le site. */
-  .get('/reviews', v('query', z.object({ status: z.enum(['pending', 'approved', 'rejected', 'private', 'all']).default('all') })), async (c) => {
-    const { status } = c.req.valid('query')
+  .get('/reviews', v('query', page.extend({ status: z.enum(['pending', 'approved', 'rejected', 'private', 'all']).default('all'), pageSize: z.coerce.number().int().min(1).max(100).default(30) })), async (c) => {
+    const { status, page: pg, pageSize } = c.req.valid('query')
+    const reviewWhere = status === 'all' ? dsql`${sellerReviews.status} <> 'dismissed'` : eq(sellerReviews.status, status)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(sellerReviews).where(reviewWhere)
     const rows = await db
       .select({ review: sellerReviews, name: users.name, email: users.email })
       .from(sellerReviews)
       .innerJoin(users, eq(users.id, sellerReviews.userId))
-      .where(status === 'all' ? dsql`${sellerReviews.status} <> 'dismissed'` : eq(sellerReviews.status, status))
-      .orderBy(desc(sellerReviews.updatedAt))
-      .limit(200)
+      .where(reviewWhere)
+      .orderBy(desc(sellerReviews.updatedAt), desc(sellerReviews.id))
+      .limit(pageSize)
+      .offset((pg - 1) * pageSize)
     const [stats] = await db
       .select({
         answers: dsql<number>`count(*) filter (where ${sellerReviews.score} is not null)::int`,
@@ -539,6 +585,9 @@ export const adminRoutes = new Hono<AppEnv>()
       nps: answers ? Math.round(((stats!.promoters - stats!.detractors) / answers) * 100) : null,
       answers,
       pending: stats?.pending ?? 0,
+      total,
+      page: pg,
+      pageSize,
       data: rows.map((r) => ({ ...r.review, name: r.name, email: r.email })),
     })
   })
@@ -641,6 +690,28 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ boxes: await mailBoxes() })
   })
   /** Payment Orchestrator de la plateforme : test de la clé (GET /ping). */
+  /** Zuri's Whop account (subscriptions paid by card): key checked, webhook created by Zuri. */
+  .put('/whop', v('json', z.object({ mode: z.enum(['sandbox', 'live']), apiKey: z.string().trim().min(10, 'Clé API Whop trop courte').max(300), companyId: z.string().trim().regex(/^biz_[A-Za-z0-9]{6,40}$/, 'L’identifiant commence par biz_ (dans l’adresse de ton tableau de bord Whop)') })), async (c) => {
+    const w = await connectPlatformWhop(c.req.valid('json'))
+    return c.json({ ok: true, name: w.name, mode: w.mode })
+  })
+  .delete('/whop', async (c) => {
+    await disconnectPlatformWhop()
+    return c.json({ ok: true })
+  })
+  /** Level 3: Whop subaccounts of Zuri (requests, approval, fee for new requests). */
+  .get('/whop-subaccounts', async (c) => c.json({ settings: await subaccountSettings(), platform: Boolean(await platformWhop()), items: await subaccountList() }))
+  .put('/whop-subaccounts/settings', v('json', z.object({ enabled: z.boolean(), feePercent: z.number().min(0).max(30), feeFixedCents: z.number().int().min(0).max(1000), minPriceCents: z.number().int().min(100, 'Prix minimum : 1 $ au moins').max(100_000) })), async (c) => {
+    await saveSubaccountSettings(c.req.valid('json'))
+    return c.json({ ok: true })
+  })
+  .post('/whop-subaccounts/:id/approve', v('param', z.object({ id: z.coerce.number().int() })), async (c) => c.json(await approveSubaccount(c.req.valid('param').id, c.get('user').id)))
+  .post('/whop-subaccounts/:id/reject', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ reason: z.string().trim().min(5, 'Explique le motif en quelques mots').max(500) })), async (c) => c.json(await rejectSubaccount(c.req.valid('param').id, c.get('user').id, c.req.valid('json').reason)))
+  .post('/whop-subaccounts/:id/suspend', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ suspended: z.boolean(), reason: z.string().trim().max(500).default('') })), async (c) => {
+    const b = c.req.valid('json')
+    if (b.suspended && b.reason.length < 5) throw badRequest('Explique le motif en quelques mots')
+    return c.json(await suspendSubaccount(c.req.valid('param').id, c.get('user').id, b.reason, b.suspended))
+  })
   .post('/po/test', async (c) => {
     const acc = await platformPo()
     if (!acc) return c.json({ ok: false, error: 'Aucune clé enregistrée' })

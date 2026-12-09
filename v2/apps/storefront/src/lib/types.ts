@@ -2,7 +2,7 @@
  * Formes des réponses de l'API publique (/api/v1) telles que renvoyées par
  * apps/api/src/routes/public.ts et routes/payments.ts, c'est le code qui fait foi.
  */
-import type { CheckoutSettings, MarketingPopup, OrderForm, Currency, FulfillmentStatus, PaymentMethod, PaymentStatus, ProductContent, ProductType, Promo, QuantityOffer } from '@zuri/shared'
+import type { CheckoutSettings, MarketingPopup, OrderForm, Currency, FulfillmentStatus, PaymentMethod, PaymentStatus, ProductContent, ProductType, Promo, QuantityOffer, StoreSite } from '@zuri/shared'
 
 export interface DisplayPrice {
   currency: string
@@ -73,6 +73,8 @@ export type PaymentGateway = { kind: 'orchestrator'; widgetMode: 'auto' | 'modal
 
 export interface CheckoutData {
   store: PublicStore
+  /** Store site (beta) published with the menu on product pages: logo, theme, menus (no sections). */
+  site?: (Pick<StoreSite, 'logo' | 'logoHeight' | 'theme' | 'nav' | 'system' | 'pages' | 'homePageId'> & { header?: StoreSite['header'] }) | null
   /** Aperçu depuis le tableau de bord : aucune commande, aucun suivi. */
   preview?: boolean
   product: {
@@ -120,12 +122,33 @@ export type PublicMarketingPopup = Omit<MarketingPopup, 'scope' | 'productIds' |
   promo: { code: string; type: 'percentage' | 'fixed'; value: number; endsAt: string | null; minSubtotal: number | null } | null
 }
 
+export interface SiteTestimonial {
+  name: string
+  city: string | null
+  rating: number
+  text: string
+  productId: string
+  productName: string
+}
+
+/** One page of a store's products (shop and category pages of a store site). */
+export interface ProductPage {
+  items: CatalogData['products']
+  total: number
+  page: number
+  pageSize: number
+  pages: number
+  categories: string[]
+}
+
 export interface CatalogData {
   store: PublicStore
   primaryColor: string
   cartEnabled?: boolean
   /** Buttons on the product list: add to cart only, buy only, or both. */
   catalogButtons?: 'cart' | 'buy' | 'both'
+  /** Store site (beta): home page in sections. null: classic home page. */
+  site?: { site: StoreSite; testimonials: SiteTestimonial[]; preview: boolean } | null
   products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration' | 'manual'; thumbnail: string | null; price: DisplayPrice }[]
 }
 
@@ -212,4 +235,6 @@ export interface CatalogItem {
 export interface StoreCatalog {
   store: PublicStore
   items: CatalogItem[]
+  /** Pages of a published store site (beta). */
+  site?: { paths: string[]; publishedAt: string | null }
 }

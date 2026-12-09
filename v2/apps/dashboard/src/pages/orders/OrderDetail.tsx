@@ -15,9 +15,20 @@ import { useAssignees, useAssignOrder, useClaimOrder, useReleaseOrder } from '@/
 import { strOrNull } from '@/lib/form'
 import { currencyLabel, dateTime, money, prettyPhone } from '@/lib/format'
 import { lmap, t } from '@/lib/i18n'
-import { countryName, FULFILLMENT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/labels'
-import type { OrderDetail as Order, OrderEvent } from '@/lib/types'
+import { countryName, FULFILLMENT_LABEL, paymentMethodLabel, PAYMENT_STATUS_LABEL, PROVIDER_LABEL, type Tone } from '@/lib/labels'
+import type { OrderDetail as Order, OrderEvent, PaymentTransaction } from '@/lib/types'
 import { BackorderBadge, ContactButtons, PaymentBadge, StatusActions, StatusBadge, whatsappUrl } from './shared'
+
+const TX_LABEL: Record<PaymentTransaction['status'], () => string> = {
+  processing: () => t('En cours', 'Processing'),
+  otp_required: () => t('Code attendu', 'Code required'),
+  redirect: () => t('En attente', 'Pending'),
+  paid: () => t('Payé', 'Paid'),
+  failed: () => t('Échoué', 'Failed'),
+  refunded: () => t('Remboursé', 'Refunded'),
+  disputed: () => t('Contesté', 'Disputed'),
+}
+const TX_TONE: Record<PaymentTransaction['status'], Tone> = { processing: 'blue', otp_required: 'blue', redirect: 'neutral', paid: 'green', failed: 'red', refunded: 'violet', disputed: 'orange' }
 
 function eventTitle(e: OrderEvent): string {
   if (e.type === 'status') {
@@ -31,6 +42,9 @@ function eventTitle(e: OrderEvent): string {
   if (e.type === 'access_resent') return t('Accès renvoyé', 'Access resent')
   if (e.type === 'payment_link_sent') return t('Lien de paiement envoyé', 'Payment link sent')
   if (e.type === 'payment_started') return t('Paiement commencé', 'Payment started')
+  if (e.type === 'payment_disputed') return t('Paiement contesté par le client', 'Payment disputed by the customer')
+  if (e.type === 'payment_dispute_won') return t('Contestation gagnée', 'Dispute won')
+  if (e.type === 'payment_amount_mismatch') return t('Montant reçu différent', 'Amount received differs')
   if (e.type.startsWith('payment_')) {
     const s = e.type.slice(8) as PaymentStatus
     return `${t('Paiement :', 'Payment:')} ${PAYMENT_STATUS_LABEL[s] ?? s}`
@@ -269,10 +283,10 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
   return (
     <Card title={t('Paiement', 'Payment')}>
       <dl className="grid grid-cols-2 gap-3">
-        <Stat label={t('Méthode', 'Method')} value={<span className="font-medium">{PAYMENT_METHOD_LABEL[order.paymentMethod]}</span>} />
+        <Stat label={t('Méthode', 'Method')} value={<span className="font-medium">{paymentMethodLabel(order)}</span>} />
         <Stat label={t('Statut', 'Status')} value={<PaymentBadge status={order.paymentStatus} />} />
         {order.paidAt && <Stat label={t('Payée le', 'Paid on')} value={dateTime(order.paidAt)} />}
-        {order.paymentProvider && !order.poSessionId && <Stat label={t('Prestataire', 'Provider')} value={order.paymentProvider} sub={order.paymentRef ?? undefined} />}
+        {order.paymentProvider && !order.poSessionId && <Stat label={t('Prestataire', 'Provider')} value={PROVIDER_LABEL[order.paymentProvider as keyof typeof PROVIDER_LABEL] ?? order.paymentProvider} sub={order.paymentRef ?? undefined} />}
       </dl>
       {order.paymentMethod === 'manual' && order.paymentStatus === 'pending' && order.source !== 'manual' && (
         <p className="mt-3 rounded-md bg-amber-50 px-2.5 py-2 text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -355,7 +369,8 @@ function PaymentCard({ order, canEdit }: { order: Order; canEdit: boolean }) {
                 </div>
                 <div className="text-right">
                   <p className="tabular">{money(tx.amount, tx.currency ?? order.currency)}</p>
-                  <Badge tone={tx.status === 'paid' ? 'green' : tx.status === 'failed' ? 'red' : 'neutral'}>{tx.status}</Badge>
+                  {tx.chargeCurrency && tx.chargeAmount != null && <p className="tabular text-[12px] text-muted">{money(tx.chargeAmount, tx.chargeCurrency)}</p>}
+                  <Badge tone={TX_TONE[tx.status] ?? 'neutral'}>{TX_LABEL[tx.status]?.() ?? tx.status}</Badge>
                 </div>
               </li>
             ))}

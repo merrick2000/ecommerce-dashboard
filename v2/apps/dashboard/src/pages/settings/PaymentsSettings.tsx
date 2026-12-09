@@ -1,5 +1,6 @@
 import { Check, ChevronDown, ChevronRight, Copy, CreditCard, HandCoins, Lock, Smartphone, Store } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useToast } from '@/components/Toast'
 import { Badge, Button, cx, EmptyState, ErrorState, Input, Segmented, Select, Skeleton, Switch } from '@/components/ui'
 import { PayLogo } from '@/components/PayLogo'
@@ -9,6 +10,7 @@ import { api, ApiError, errorMessage } from '@/lib/api'
 import { FIELD_LABEL, PROVIDER_LABEL } from '@/lib/labels'
 import { SaveBar } from '@/components/SaveBar'
 import { ManualPaymentCard, useManualPayment } from './ManualPaymentSettings'
+import { ZuriCardSettings } from './ZuriCardSettings'
 import type { PaymentAccount } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
@@ -44,6 +46,111 @@ const PROVIDER_INFO: Partial<Record<PaymentAccount['provider'], () => string>> =
   pawapay: () => t('Ton compte pawaPay : Mobile Money dans de nombreux pays d’Afrique.', 'Your pawaPay account: Mobile Money in many African countries.'),
   chariow: () => t('Le client paie sur Chariow ; Zuri reçoit la vente et livre l’accès.', 'The customer pays on Chariow; Zuri receives the sale and delivers access.'),
   maketou: () => t('Le client paie sur Maketou ; Zuri reçoit la vente et livre l’accès.', 'The customer pays on Maketou; Zuri receives the sale and delivers access.'),
+  stripe: () => t('Ton propre compte Stripe : l’argent des ventes arrive directement sur ton compte, Zuri n’y touche jamais.', 'Your own Stripe account: sales money goes straight to your account, Zuri never touches it.'),
+  paypal: () => t('Ton propre compte PayPal Business : l’argent arrive directement chez toi. PayPal n’accepte pas le franc CFA : le client paie en euros, au taux fixe (655,957 F pour 1 €).', 'Your own PayPal Business account: the money goes straight to you. PayPal does not accept CFA francs: customers pay in euros, at the fixed rate (655.957 F for €1).'),
+  whop: () => t('Ton propre compte Whop : le client paie par carte et l’argent arrive sur ton solde Whop, Zuri n’y touche jamais. Une commande en franc CFA est payée en euros, au taux fixe (655,957 F pour 1 €).', 'Your own Whop account: customers pay by card and the money goes to your Whop balance, Zuri never touches it. A CFA franc order is paid in euros, at the fixed rate (655.957 F for €1).'),
+}
+
+/** Whop: where to find the API key and the company id. */
+function WhopGuide() {
+  const steps = [
+    t('Ouvre ton compte sur whop.com (ou crée-le, c’est gratuit). Pour essayer sans vrai paiement, utilise sandbox.whop.com.', 'Open your account on whop.com (or create one, it is free). To try without real payments, use sandbox.whop.com.'),
+    t('Copie l’identifiant de ton entreprise : il commence par biz_ et se trouve dans l’adresse de ton tableau de bord (whop.com/dashboard/biz_…).', 'Copy your company ID: it starts with biz_ and is in the address of your dashboard (whop.com/dashboard/biz_…).'),
+    t('Va dans Développeur, puis crée une clé API avec les droits paiements, checkout et webhooks. Copie-la.', 'Go to Developer, then create an API key with payments, checkout and webhooks permissions. Copy it.'),
+    t('Colle les deux ci-dessous (clés de test pour sandbox.whop.com, de production pour whop.com) et enregistre. Zuri installe tout seul les notifications dans ton compte Whop.', 'Paste both below (test keys for sandbox.whop.com, live keys for whop.com) and save. Zuri sets up the notifications in your Whop account by itself.'),
+  ]
+  return (
+    <details className="group rounded-lg border border-line p-3 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+        {t('Comment le connecter', 'How to connect it')}
+        <span className="text-[12px] font-normal text-muted">{t(`${steps.length} étapes`, `${steps.length} steps`)}</span>
+      </summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-[13px]">
+        {steps.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[12.5px] text-muted">{t('Les remboursements et contestations se font dans Whop : Zuri les reporte tout seul sur la commande.', 'Refunds and disputes are handled in Whop: Zuri reports them on the order by itself.')}</p>
+    </details>
+  )
+}
+
+/** PayPal: where to find the client ID and secret. */
+function PaypalGuide() {
+  const steps = [
+    t('Il te faut un compte PayPal Business. Connecte-toi sur developer.paypal.com avec ce compte.', 'You need a PayPal Business account. Log in to developer.paypal.com with it.'),
+    t('Ouvre « Apps & Credentials » et crée une app (type Merchant). L’onglet Sandbox sert à essayer, l’onglet Live à vendre.', 'Open “Apps & Credentials” and create an app (Merchant type). The Sandbox tab is for trying, the Live tab for selling.'),
+    t('Copie le « Client ID » et le « Secret » de l’app, et colle-les ci-dessous dans les clés du même mode (test pour Sandbox, production pour Live).', 'Copy the app “Client ID” and “Secret”, and paste them below in the keys of the same mode (test for Sandbox, live for Live).'),
+    t('Enregistre : Zuri vérifie les identifiants et installe tout seul les notifications dans ton app PayPal.', 'Save: Zuri checks the credentials and sets up the notifications in your PayPal app by itself.'),
+  ]
+  return (
+    <details className="group rounded-lg border border-line p-3 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+        {t('Comment le connecter', 'How to connect it')}
+        <span className="text-[12px] font-normal text-muted">{t(`${steps.length} étapes`, `${steps.length} steps`)}</span>
+      </summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-[13px]">
+        {steps.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[12.5px] text-muted">{t('Les remboursements et litiges se font dans PayPal : Zuri les reporte tout seul sur la commande.', 'Refunds and disputes are handled in PayPal: Zuri reports them on the order by itself.')}</p>
+    </details>
+  )
+}
+
+/** Stripe: where to find the key, and what Zuri does with it. */
+function StripeGuide() {
+  const steps = [
+    t('Ouvre ton compte sur stripe.com (ou crée-le, c’est gratuit).', 'Open your account on stripe.com (or create one, it is free).'),
+    t('Va dans Développeurs, puis Clés API, et copie la « Clé secrète ». Elle commence par sk_test_ pour essayer, sk_live_ pour vendre.', 'Go to Developers, then API keys, and copy the “Secret key”. It starts with sk_test_ to try, sk_live_ to sell.'),
+    t('Colle-la ci-dessous et enregistre. Zuri vérifie la clé et installe tout seul les notifications dans ton compte Stripe : rien d’autre à copier.', 'Paste it below and save. Zuri checks the key and sets up the notifications in your Stripe account by itself: nothing else to copy.'),
+    t('Avant de vendre pour de vrai, termine l’activation de ton compte Stripe (identité, compte bancaire), puis colle ta clé sk_live_.', 'Before selling for real, finish activating your Stripe account (identity, bank account), then paste your sk_live_ key.'),
+  ]
+  return (
+    <details className="group rounded-lg border border-line p-3 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+        {t('Comment le connecter', 'How to connect it')}
+        <span className="text-[12px] font-normal text-muted">{t(`${steps.length} étapes`, `${steps.length} steps`)}</span>
+      </summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-[13px]">
+        {steps.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[12.5px] text-muted">{t('Les remboursements et contestations se font dans Stripe : Zuri les reporte tout seul sur la commande.', 'Refunds and disputes are handled in Stripe: Zuri reports them on the order by itself.')}</p>
+    </details>
+  )
+}
+
+/** Account connected with the keys of the shown mode (Stripe, PayPal), and its notifications. */
+function ConnectionStatus({ account, mode }: { account: PaymentAccount; mode: 'sandbox' | 'live' }) {
+  const c = account.connection?.[mode]
+  const name = PROVIDER_LABEL[account.provider]
+  if (!c) return <p className="text-[12.5px] text-muted">{t('Installées automatiquement quand tu enregistres tes clés.', 'Set up automatically when you save your keys.')}</p>
+  const where = [c.country, c.currency].filter(Boolean).join(', ')
+  return (
+    <div className="space-y-1.5 text-[13px]">
+      <p className="flex items-center gap-2">
+        <StatusDot tone="green" />
+        <span className="min-w-0 break-words">
+          {c.accountId || c.name ? (
+            <>
+              {t('Connecté à', 'Connected to')} <span className="font-semibold">{c.name ?? c.accountId}</span>
+              {where && <span className="text-muted"> ({where})</span>}
+            </>
+          ) : (
+            t(`Identifiants vérifiés par ${name}`, `Credentials checked by ${name}`)
+          )}
+        </span>
+      </p>
+      <p className="flex items-center gap-2">
+        <StatusDot tone={c.webhook ? 'green' : 'amber'} />
+        <span>{c.webhook ? t(`Notifications installées dans ton compte ${name}`, `Notifications set up in your ${name} account`) : t('Notifications non installées : les paiements sont quand même confirmés, en quelques minutes.', 'Notifications not set up: payments are still confirmed, within a few minutes.')}</span>
+      </p>
+      {c.chargesEnabled === false && <p className="text-[12.5px] text-orange-700 dark:text-orange-300">{t('Ton compte Stripe n’accepte pas encore les paiements : termine son activation sur stripe.com.', 'Your Stripe account does not accept payments yet: finish activating it on stripe.com.')}</p>}
+    </div>
+  )
 }
 
 /** Guide pas à pas des plateformes hébergées (où trouver la clé, où coller l'adresse de notification). */
@@ -90,6 +197,11 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
   const [cleared, setCleared] = useState<Record<string, boolean>>({})
   const [credMode, setCredMode] = useState<'sandbox' | 'live'>(account.mode)
   const isPo = account.provider === 'orchestrator'
+  const isStripe = account.provider === 'stripe'
+  const isPaypal = account.provider === 'paypal'
+  const isWhop = account.provider === 'whop'
+  const connects = isStripe || isPaypal || isWhop
+  const locked = account.locked === 'plan'
   const initialSettings = account.settings ?? { widgetMode: 'auto' as const, locale: null, allowedCountries: [], allowedOperators: [], defaultCountry: null }
   const [settings, setSettings] = useState(initialSettings)
   const [testing, setTesting] = useState<string | null>(null)
@@ -177,13 +289,17 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
           </span>
           <ChevronDown className={cx('size-4 shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} aria-hidden />
         </button>
-        <Switch checked={enabled} onChange={setEnabled} ariaLabel={`${t('Activer', 'Turn on')} ${PROVIDER_LABEL[account.provider]}`} />
+        <Switch checked={enabled} onChange={setEnabled} disabled={locked && !enabled} ariaLabel={`${t('Activer', 'Turn on')} ${PROVIDER_LABEL[account.provider]}`} />
       </div>
       <div className={cx('grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
         <div className="min-h-0 overflow-hidden" inert={!open}>
           <form onSubmit={submit} className="space-y-5 border-t border-line bg-surface-2/40 px-3.5 py-4 sm:px-5 sm:py-5">
             {PROVIDER_INFO[account.provider] && <p className="text-[13px] text-muted">{PROVIDER_INFO[account.provider]!()}</p>}
             {hosted && <HostedGuide provider={account.provider as 'chariow' | 'maketou'} webhookUrl={account.webhookUrl ?? null} />}
+            {connects && locked && <PlanLock />}
+            {isStripe && <StripeGuide />}
+            {isPaypal && <PaypalGuide />}
+            {isWhop && <WhopGuide />}
             <Step n={next()} title={t('Mode', 'Mode')}>
               <Segmented
                 label={t('Mode actif', 'Active mode')}
@@ -208,7 +324,7 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
                 </button>
               }
             >
-              {isPo && <p className="mb-2 text-[12.5px] text-muted">{t('Une clé sk_test_ est rangée en test, une clé sk_live_ en production, quel que soit l’onglet.', 'An sk_test_ key goes to test and an sk_live_ key to live, whatever the tab.')}</p>}
+              {(isPo || isStripe) && <p className="mb-2 text-[12.5px] text-muted">{t('Une clé sk_test_ est rangée en test, une clé sk_live_ en production, quel que soit l’onglet.', 'An sk_test_ key goes to test and an sk_live_ key to live, whatever the tab.')}</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 {/* autoComplete new-password: the browser does not fill keys with a saved password. */}
                 {account.fields.map((f) => {
@@ -244,7 +360,12 @@ function ProviderCard({ account, report }: { account: PaymentAccount; report: (p
                 })}
               </div>
             </Step>
-            {account.provider !== 'maketou' && (
+            {connects && (
+              <Step n={next()} title={t('Compte et notifications', 'Account and notifications')}>
+                <ConnectionStatus account={account} mode={credMode} />
+              </Step>
+            )}
+            {account.provider !== 'maketou' && !connects && (
               <Step n={next()} title={t('Adresse de notification (webhook)', 'Notification URL (webhook)')}>
                 {account.webhookUrl ? (
                   <>
@@ -338,6 +459,7 @@ function StatusDot({ tone }: { tone: Tone }) {
 /** Saved state of a provider, at a glance. */
 function providerState(a: PaymentAccount): { tone: Tone; label: string } {
   const filled = (m: 'sandbox' | 'live') => a.fields.every((f) => a[m][f])
+  if (a.locked === 'plan') return { tone: a.enabled ? 'orange' : 'neutral', label: t('Formule Pro requise', 'Pro plan required') }
   if (a.enabled) {
     if (!filled(a.mode)) return { tone: 'orange', label: t('Clés manquantes', 'Keys missing') }
     return a.mode === 'live' ? { tone: 'green', label: t('Actif', 'On') } : { tone: 'amber', label: t('Actif en test', 'On in test mode') }
@@ -373,6 +495,24 @@ const TAGLINE: Partial<Record<PaymentAccount['provider'], () => string>> = {
   pawapay: () => t('nombreux pays d’Afrique', 'many African countries'),
   chariow: () => t('le client paie sur Chariow', 'customers pay on Chariow'),
   maketou: () => t('le client paie sur Maketou', 'customers pay on Maketou'),
+  stripe: () => t('Visa, Mastercard, Apple Pay, Google Pay', 'Visa, Mastercard, Apple Pay, Google Pay'),
+  paypal: () => t('compte PayPal ou carte, payé en euros', 'PayPal account or card, paid in euros'),
+  whop: () => t('Visa, Mastercard, Apple Pay, Google Pay', 'Visa, Mastercard, Apple Pay, Google Pay'),
+}
+
+/** The store's plan does not include the bank card. */
+function PlanLock() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      <span className="flex items-center gap-2">
+        <Lock className="size-4 shrink-0" aria-hidden />
+        {t('La carte bancaire et PayPal sont inclus dans les formules Pro et Business.', 'Bank card and PayPal are included in the Pro and Business plans.')}
+      </span>
+      <Link to="/billing" className="font-semibold underline-offset-2 hover:underline">
+        {t('Voir les formules', 'See plans')}
+      </Link>
+    </div>
+  )
 }
 
 /** Section of the page: icon, title, one sentence, content. */
@@ -429,6 +569,7 @@ function KindTile({ href, icon, title, tone, status }: { href: string; icon: Rea
 
 export function PaymentsSettings() {
   const isOwner = useCan('payments.manage')
+  const storeId = useStoreId()
   const { data, error, isPending, refetch } = usePaymentAccounts(isOwner)
   const manual = useManualPayment()
   const [cards, setCards] = useState<Record<string, CardState>>({})
@@ -464,7 +605,9 @@ export function PaymentsSettings() {
   const row = (a: PaymentAccount) => <ProviderCard key={`${a.provider}-${a.enabled}-${a.mode}-${JSON.stringify(a.sandbox)}-${JSON.stringify(a.live)}`} account={a} report={report} />
   const mobile = byId(['orchestrator', 'feexpay', 'fedapay', 'paydunya', 'pawapay'])
   const platforms = byId(['chariow', 'maketou'])
+  const cardProviders = byId(['stripe', 'whop', 'paypal'])
   const mmOn = mobile.filter(isLive)
+  const cardOn = cardProviders.filter((a) => isLive(a) && a.locked !== 'plan')
   const manualCount = manual.data?.methods.length ?? 0
   return (
     <div className="space-y-8">
@@ -476,7 +619,13 @@ export function PaymentsSettings() {
           tone={mmOn.length ? (mmOn.some((a) => a.mode === 'live') ? 'green' : 'amber') : 'neutral'}
           status={mmOn.length ? mmOn.map((a) => PROVIDER_LABEL[a.provider]).join(', ') : t('Pas encore activé', 'Not turned on yet')}
         />
-        <KindTile href="#pay-kind-card" icon={<CreditCard className="size-[18px]" />} title={t('Carte bancaire', 'Bank card')} tone="amber" status={t('Bientôt disponible', 'Coming soon')} />
+        <KindTile
+          href="#pay-kind-card"
+          icon={<CreditCard className="size-[18px]" />}
+          title={t('Carte et PayPal', 'Card and PayPal')}
+          tone={cardOn.length ? (cardOn.some((a) => a.mode === 'live') ? 'green' : 'amber') : 'neutral'}
+          status={cardOn.length ? cardOn.map((a) => `${PROVIDER_LABEL[a.provider]}${a.mode === 'sandbox' ? ' (test)' : ''}`).join(', ') : cardProviders.some((a) => a.locked === 'plan') ? t('Formule Pro', 'Pro plan') : t('Pas encore activé', 'Not turned on yet')}
+        />
         <KindTile
           href="#pay-kind-manual"
           icon={<HandCoins className="size-[18px]" />}
@@ -499,8 +648,10 @@ export function PaymentsSettings() {
         id="pay-kind-card"
         icon={<CreditCard className="size-[18px]" />}
         title={t('Carte bancaire et PayPal', 'Bank card and PayPal')}
-        hint={t('Visa, Mastercard et PayPal, pour vendre partout dans le monde. En préparation.', 'Visa, Mastercard and PayPal, to sell worldwide. In progress.')}
+        hint={t('Pour vendre partout dans le monde, diaspora comprise. Le client paie sur la page sécurisée de Stripe, Whop ou PayPal et l’argent arrive directement sur ton compte. Un seul suffit.', 'To sell worldwide, diaspora included. Customers pay on Stripe’s, Whop’s or PayPal’s secure page and the money goes straight to your account. One is enough.')}
       >
+        {cardProviders.length > 0 && <RowList>{cardProviders.map(row)}</RowList>}
+        <ZuriCardSettings storeId={storeId} />
         <ComingSoonProviders />
       </PaySection>
 
@@ -536,8 +687,6 @@ export function PaymentsSettings() {
 
 /** Planned providers: shown with their logo, not activable, no date announced. */
 const COMING_SOON: { id: string; name: string; readonly text: string }[] = [
-  { id: 'stripe', name: 'Stripe', get text() { return t('Visa, Mastercard, Apple Pay, Google Pay', 'Visa, Mastercard, Apple Pay, Google Pay') } },
-  { id: 'paypal', name: 'PayPal', get text() { return t('Compte PayPal ou carte', 'PayPal account or card') } },
   { id: 'dodo', name: 'Dodo Payments', get text() { return t('Cartes dans le monde entier', 'Cards worldwide') } },
   { id: 'paystack', name: 'Paystack', get text() { return t('Nigeria, Ghana, Kenya, Afrique du Sud', 'Nigeria, Ghana, Kenya, South Africa') } },
   { id: 'flutterwave', name: 'Flutterwave', get text() { return t('Cartes et Mobile Money en Afrique', 'Cards and Mobile Money in Africa') } },

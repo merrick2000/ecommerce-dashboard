@@ -295,6 +295,34 @@
       "when": 1796633031047,
       "tag": "0041_melodic_secret_warriors",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796658060030,
+      "tag": "0042_payments_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796720561726,
+      "tag": "0043_billing_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796724051550,
+      "tag": "0044_whop_subaccounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796775719872,
+      "tag": "0045_store_sites",
+      "breakpoints": true
     }
   ]
 }

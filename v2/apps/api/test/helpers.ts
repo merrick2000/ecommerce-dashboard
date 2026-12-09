@@ -43,3 +43,19 @@ export class Client {
   put = (p: string, b: unknown) => this.req('PUT', p, b)
   patch = (p: string, b: unknown) => this.req('PATCH', p, b)
 }
+
+/**
+ * Runs the payment webhook jobs queued so far, as the worker would (in tests, the queue only collects jobs).
+ * Returns the final status of each event.
+ */
+export async function runWebhookJobs() {
+  const { enqueued } = await import('../src/jobs/queue')
+  const { processWebhookEvent } = await import('../src/payments/webhooks')
+  const out: (string | null)[] = []
+  for (let i = enqueued.length - 1; i >= 0; i--) {
+    if (enqueued[i]!.name !== 'payments.webhook') continue
+    const [job] = enqueued.splice(i, 1)
+    out.unshift(await processWebhookEvent((job!.data as { eventId: number }).eventId))
+  }
+  return out
+}

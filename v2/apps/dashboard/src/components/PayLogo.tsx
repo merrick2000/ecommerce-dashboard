@@ -10,6 +10,7 @@ const FILES: Record<string, string> = {
   flutterwave: 'png',
   stripe: 'svg',
   paypal: 'svg',
+  whop: 'png',
   dodo: 'svg',
   paystack: 'svg',
 }

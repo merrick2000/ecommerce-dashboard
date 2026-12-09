@@ -2,6 +2,7 @@
  * API publique consommée par le storefront (/api/v1). Aucune authentification :
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
+import { productSiteHeader, publicSite, sitePagePaths } from '../services/store-site'
 import { COUNTRY_CURRENCY, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
 import { countryOfPhone } from '@zuri/shared/lang'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
@@ -21,7 +22,8 @@ import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
 import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
 import { rateBetween, rates } from '../services/fx'
-import { planForStore, storeCartAllowed, storeOnlinePayments, storeOwner } from '../services/platform'
+import { planForStore, storeCartAllowed, storeOwner } from '../services/platform'
+import { hasOnlinePayment } from '../payments/service'
 import { referralCodeFor } from '../services/referrals'
 import { displayPrice, evaluatePromoCode, roundMoney } from '../services/pricing'
 import { chooseCurrency, convertProduct, convertPromoRule, convertVariant, liveRate, orderCurrency } from '../services/visitor-currency'
@@ -162,6 +164,28 @@ async function publicLinks(store: typeof stores.$inferSelect, product: typeof pr
   return { bundle, funnel }
 }
 
+type ProductRow = typeof products.$inferSelect
+
+/** Product cards of a list (catalog, shop, category): stock, variants, price in the visitor's currency. */
+async function productCards(store: Parameters<typeof publicStore>[0], rows: ProductRow[], cur: { wanted?: string; visitor?: string }) {
+  if (!rows.length) return []
+  // Produits à variantes : on passe par leur page pour choisir (taille, couleur…) avant d'ajouter au panier.
+  const activeVariants = await db.select({ id: productVariants.productId, stock: productVariants.stock }).from(productVariants).where(and(inArray(productVariants.productId, rows.map((r) => r.id)), eq(productVariants.isActive, true)))
+  const withVariants = new Set(activeVariants.map((v) => v.id))
+  // Out of stock (tracked stock at 0, every variant included): no "add to cart" on the catalog.
+  const inStock = (p: ProductRow) => p.type !== 'physical' || !p.trackInventory || (withVariants.has(p.id) ? activeVariants.some((v) => v.id === p.id && (v.stock == null || v.stock > 0)) : p.stock == null || p.stock > 0)
+  // Prix dans la devise du visiteur, produit par produit (ceux qui ne s'y vendent pas restent dans la devise de la boutique).
+  const hasOrchestrator = rows.some((p) => p.payment.method === 'native') ? Boolean(await poAccount(store.id)) : false
+  const r = await rates()
+  return Promise.all(
+    rows.map(async (p) => {
+      const m = await chooseCurrency(store, p, { wanted: cur.wanted, visitor: cur.visitor, hasOrchestrator, r })
+      const available = inStock(p)
+      return { id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), inStock: available, backorder: !available && p.allowBackorder, paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(convertProduct(p, m.factor, m.current), m.current) }
+    }),
+  )
+}
+
 export const publicRoutes = new Hono<AppEnv>()
   /** Résolution sous-domaine / domaine perso → slug (appelé par le Worker/middleware). */
   // Taux du jour depuis une devise vers celles des pays servis : prix indicatif dans la devise du visiteur
@@ -192,38 +216,45 @@ export const publicRoutes = new Hono<AppEnv>()
   .get('/stores/:slug/catalog', async (c) => {
     const store = await storeBySlug(c.req.param('slug'))
     c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=900')
-    return c.json({ store: await publicStore(store), items: store.status === 'active' ? await storeCatalog(store) : [] })
+    const items = store.status === 'active' ? await storeCatalog(store) : []
+    // Pages of a published store site (beta), listed in the store sitemap.
+    const categories = store.status === 'active' ? (await db.select({ category: products.category }).from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true)))).map((r) => r.category).filter((x): x is string => !!x) : []
+    return c.json({ store: await publicStore(store), items, site: store.status === 'active' ? await sitePagePaths(store.id, categories) : { paths: [], publishedAt: null } })
   })
   .get('/stores/:slug', async (c) => {
     const store = await storeBySlug(c.req.param('slug'))
-    const rows = await db.select().from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true))).orderBy(desc(products.createdAt))
+    // lite=1: everything but the product list (pages of a store site that page through products on their own).
+    const lite = c.req.query('lite') === '1'
+    const rows = lite ? [] : await db.select().from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true))).orderBy(desc(products.createdAt))
     const [cfg] = await db.select({ settings: checkoutSettings.settings }).from(checkoutSettings).where(eq(checkoutSettings.storeId, store.id)).limit(1)
-    // Produits à variantes : on passe par leur page pour choisir (taille, couleur…) avant d'ajouter au panier.
-    const activeVariants = rows.length
-      ? await db.select({ id: productVariants.productId, stock: productVariants.stock }).from(productVariants).where(and(inArray(productVariants.productId, rows.map((r) => r.id)), eq(productVariants.isActive, true)))
-      : []
-    const withVariants = new Set(activeVariants.map((v) => v.id))
-    // Out of stock (tracked stock at 0, every variant included): no "add to cart" on the catalog.
-    const inStock = (p: (typeof rows)[number]) =>
-      p.type !== 'physical' || !p.trackInventory || (withVariants.has(p.id) ? activeVariants.some((v) => v.id === p.id && (v.stock == null || v.stock > 0)) : p.stock == null || p.stock > 0)
-    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
+    // Store site (beta): published home sections, or the draft when the seller previews it (never cached then).
+    const site = await publicSite(store.id, c.req.query('site_preview'))
+    c.header('Cache-Control', site?.preview ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300')
     return c.json({
       store: await publicStore(store),
+      site,
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       cartEnabled: Boolean(cfg?.settings.cart?.enabled) && (await storeCartAllowed(store.id)),
       catalogButtons: cfg?.settings.cart?.catalogButtons ?? 'cart',
-      // Prix dans la devise du visiteur, produit par produit (ceux qui ne s'y vendent pas restent dans la devise de la boutique).
-      products: await (async () => {
-        const hasOrchestrator = rows.some((p) => p.payment.method === 'native') ? Boolean(await poAccount(store.id)) : false
-        const r = await rates()
-        return Promise.all(
-          rows.map(async (p) => {
-            const m = await chooseCurrency(store, p, { wanted: c.req.query('cur'), visitor: c.req.query('vcur'), hasOrchestrator, r })
-            const available = inStock(p)
-            return { id: p.id, type: p.type, name: p.name, category: p.category, hasVariants: withVariants.has(p.id), inStock: available, backorder: !available && p.allowBackorder, paymentMethod: p.payment.method, thumbnail: publicUrl(p.thumbnail ?? p.coverImage), price: displayPrice(convertProduct(p, m.factor, m.current), m.current) }
-          }),
-        )
-      })(),
+      products: await productCards(store, rows, { wanted: c.req.query('cur'), visitor: c.req.query('vcur') }),
+    })
+  })
+  /** Products of a store, one page at a time (shop and category pages of a store site), newest first. */
+  .get('/stores/:slug/products', v('query', z.object({ category: z.string().trim().max(60).optional(), page: z.coerce.number().int().min(1).max(10_000).default(1), pageSize: z.coerce.number().int().min(1).max(48).default(24), cur: z.string().optional(), vcur: z.string().optional() })), async (c) => {
+    const store = await storeBySlug(c.req.param('slug'))
+    const { category, page, pageSize, cur, vcur } = c.req.valid('query')
+    const where = and(eq(products.storeId, store.id), eq(products.isActive, true), category ? eq(products.category, category) : undefined)
+    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(products).where(where)
+    const rows = await db.select().from(products).where(where).orderBy(desc(products.createdAt), desc(products.id)).limit(pageSize).offset((page - 1) * pageSize)
+    const cats = await db.selectDistinct({ category: products.category }).from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true)))
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
+    return c.json({
+      items: await productCards(store, rows, { wanted: cur, visitor: vcur }),
+      total,
+      page,
+      pageSize,
+      pages: Math.max(1, Math.ceil(total / pageSize)),
+      categories: cats.map((r) => r.category).filter((x): x is string => !!x).sort((a, b) => a.localeCompare(b)),
     })
   })
   /** Panier : lignes recalculées avec les prix et la disponibilité réels (le navigateur ne garde que les identifiants). */
@@ -296,7 +327,7 @@ export const publicRoutes = new Hono<AppEnv>()
     ])
     // Payment Orchestrator (compte de la boutique, ou de la plateforme pour le super admin) : passe avant les autres moyens.
     const poAcc = product.payment.method === 'native' ? await poAccount(store.id) : null
-    const onlinePaymentEnabled = Boolean(poAcc) || (providers.some((p) => (NATIVE_PROVIDERS as readonly string[]).includes(p.provider)) && (await storeOnlinePayments(store.id)))
+    const onlinePaymentEnabled = Boolean(poAcc) || (providers.some((p) => (NATIVE_PROVIDERS as readonly string[]).includes(p.provider)) && (await hasOnlinePayment(store.id)))
     // Devise du visiteur : son choix (cur) ou celle de son pays (vcur), si le produit s'y vend (voir visitor-currency).
     const money = await chooseCurrency(store, product, { wanted: c.req.query('cur'), visitor: c.req.query('vcur'), hasOrchestrator: Boolean(poAcc) })
     const sold = convertProduct(product, money.factor, money.current)
@@ -305,6 +336,8 @@ export const publicRoutes = new Hono<AppEnv>()
     c.header('Cache-Control', preview ? 'private, no-store' : 'public, max-age=30, stale-while-revalidate=120')
     return c.json({
       store: await publicStore(store),
+      // Store site (beta): logo, theme and menu shown on top of the product page.
+      site: await productSiteHeader(store.id),
       preview,
       product: {
         id: product.id,
