@@ -11,6 +11,7 @@ import { publicRoutes } from './routes/public'
 import { siteRoutes } from './routes/site'
 import { reviewRoutes } from './routes/reviews'
 import { referralRoutes } from './routes/referrals'
+import { siteBetaRoutes } from './routes/site-beta'
 import { announcementRoutes } from './routes/announcements'
 import { activationRoutes } from './routes/activation'
 import { storeRoutes } from './routes/stores'
@@ -65,7 +66,7 @@ app.get('/api/health', async (c) => {
   return c.json({ ok: true })
 })
 
-const api = new Hono<AppEnv>().route('/auth', authRoutes).route('/stores', storeRoutes).route('/admin', adminRoutes).route('/reviews', reviewRoutes).route('/referrals', referralRoutes).route('/announcements', announcementRoutes).route('/seller', activationRoutes).route('/billing', billingRoutes).route('/invitations', invitationRoutes).route('/notifications', notificationRoutes).route('/api-keys', apiKeyRoutes).route('/mcp', mcpRoutes).route('/v1', publicRoutes).route('/v1', siteRoutes).route('/v1', paymentRoutes).route('/v1', integrationRoutes).route('/v1', telegramWebhookRoutes)
+const api = new Hono<AppEnv>().route('/auth', authRoutes).route('/stores', storeRoutes).route('/admin', adminRoutes).route('/reviews', reviewRoutes).route('/referrals', referralRoutes).route('/site-beta', siteBetaRoutes).route('/announcements', announcementRoutes).route('/seller', activationRoutes).route('/billing', billingRoutes).route('/invitations', invitationRoutes).route('/notifications', notificationRoutes).route('/api-keys', apiKeyRoutes).route('/mcp', mcpRoutes).route('/v1', publicRoutes).route('/v1', siteRoutes).route('/v1', paymentRoutes).route('/v1', integrationRoutes).route('/v1', telegramWebhookRoutes)
 app.route('/api', api)
 
 app.notFound((c) => c.json({ error: wantsEnglish(c) ? 'Route not found' : 'Route introuvable', code: 'not_found' }, 404))

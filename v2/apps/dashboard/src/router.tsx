@@ -41,6 +41,7 @@ export const router = createBrowserRouter([
           { path: 'billing', element: <InStore sub="billing" />, children: [{ index: true, lazy: page(() => import('@/pages/billing/Billing')) }] },
           { path: 'referrals', element: <InStore sub="referrals" />, children: [{ index: true, lazy: page(() => import('@/pages/Referrals')) }] },
           { path: 'account', element: <InStore sub="account" />, children: [{ index: true, lazy: page(() => import('@/pages/Account')) }] },
+          { path: 'beta', element: <InStore sub="beta" />, children: [{ index: true, lazy: page(() => import('@/pages/SiteBeta')) }] },
           {
             path: 'admin',
             lazy: page(() => import('@/pages/admin/AdminShell')),
@@ -95,7 +96,8 @@ export const router = createBrowserRouter([
               { path: 'notifications', lazy: page(() => import('@/pages/Notifications')) },
               { path: 'api', lazy: page(() => import('@/pages/Connections')) },
               { path: 'sales-page', lazy: page(() => import('@/pages/settings/SalesPage')) },
-      { path: 'site', lazy: page(() => import('@/pages/site/SiteEditor')) },
+              { path: 'site', lazy: page(() => import('@/pages/site/SiteEditor')) },
+              { path: 'beta', lazy: page(() => import('@/pages/SiteBeta')) },
               { path: 'expenses', lazy: page(() => import('@/pages/Expenses')) },
               { path: 'billing', lazy: page(() => import('@/pages/billing/Billing')) },
               { path: 'account', lazy: page(() => import('@/pages/Account')) },

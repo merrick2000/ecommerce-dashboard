@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" fill="none">
+  <rect width="480" height="320" rx="24" fill="#f5efe4"/>
+  <circle cx="420" cy="270" r="70" fill="#fde7b8"/>
+  <!-- fonts -->
+  <rect x="40" y="40" width="190" height="130" rx="14" fill="#fff" stroke="#e7dfd1" stroke-width="2"/>
+  <text x="62" y="112" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="700" fill="#1c1917">Aa</text>
+  <text x="142" y="112" font-family="Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#c2410c">Aa</text>
+  <rect x="62" y="134" width="120" height="6" rx="3" fill="#a8a29e"/>
+  <rect x="62" y="146" width="80" height="6" rx="3" fill="#d6d3d1"/>
+  <!-- buttons -->
+  <rect x="250" y="40" width="190" height="130" rx="14" fill="#fff" stroke="#e7dfd1" stroke-width="2"/>
+  <rect x="270" y="58" width="150" height="26" rx="13" fill="#1c1917"/><rect x="315" y="68" width="60" height="6" rx="3" fill="#fff"/>
+  <rect x="270" y="92" width="150" height="26" rx="7" fill="#f59e0b"/><rect x="315" y="102" width="60" height="6" rx="3" fill="#1c1917"/>
+  <rect x="270" y="126" width="150" height="26" rx="2" fill="#fff" stroke="#1c1917" stroke-width="2"/><rect x="315" y="136" width="60" height="6" rx="3" fill="#1c1917"/>
+  <!-- colors -->
+  <rect x="40" y="190" width="400" height="90" rx="14" fill="#fff" stroke="#e7dfd1" stroke-width="2"/>
+  <circle cx="82" cy="235" r="22" fill="#1c1917"/>
+  <circle cx="140" cy="235" r="22" fill="#f59e0b"/>
+  <circle cx="198" cy="235" r="22" fill="#c2410c"/>
+  <circle cx="256" cy="235" r="22" fill="#0f766e"/>
+  <circle cx="314" cy="235" r="22" fill="#7c3aed" opacity=".8"/>
+  <circle cx="140" cy="235" r="28" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="358" y="215" width="60" height="40" rx="10" fill="#f5efe4"/>
+  <path d="M372 235h32M388 219v32" stroke="#a8a29e" stroke-width="3" stroke-linecap="round"/>
+</svg>
