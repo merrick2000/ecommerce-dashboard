@@ -3,7 +3,7 @@
  * Un bloc de la page de vente. Même arbre pour les 3 modèles : seul le thème (CSS) change,
  * donc chaque modèle supporte chaque bloc, dans l'ordre de checkout.pageLayout.
  */
-import { descriptionWithCtas, lazyImages, parseVideo } from '../../lib/content'
+import { breakableSpaces, descriptionWithCtas, lazyImages, parseVideo } from '../../lib/content'
 import { money } from '../../lib/format'
 import { dict } from '../../lib/i18n'
 import type { CheckoutData } from '../../lib/types'
@@ -172,7 +172,7 @@ const LOGO: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', oran
 
 {
   block === 'description' && product.description && (
-    <div class="block prose" set:html={descriptionWithCtas(product.description, content.descriptionCtas, product.name)} />
+    <div class="block prose" set:html={breakableSpaces(descriptionWithCtas(product.description, content.descriptionCtas, product.name))} />
   )
 }
 
