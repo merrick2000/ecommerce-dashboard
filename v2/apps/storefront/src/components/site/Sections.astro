@@ -8,6 +8,7 @@ import type { CatalogData, SiteTestimonial } from '../../lib/types'
 import type { Dict } from '../../lib/i18n'
 import { siteHref, targetPath } from '../../lib/site'
 import { img, imgSrcset } from '../../lib/urls'
+import { breakableSpaces } from '../../lib/content'
 import Catalog from './Catalog.astro'
 import ProductCard from './ProductCard.astro'
 import '../../styles/site.css'
@@ -210,7 +211,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
               )}
               <div class="sx-split-copy">
                 {s.title && <h2 class="sx-title">{s.title}</h2>}
-                {s.html && <div class="prose" set:html={s.html} />}
+                {s.html && <div class="prose" set:html={breakableSpaces(s.html)} />}
                 {btn && s.button.label && (
                   <p>
                     <a class="btn" href={btn.href} target={btn.external ? '_blank' : undefined} rel={btn.external ? 'noopener' : undefined}>
@@ -229,7 +230,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
           <section class={`sx sx-richtext ${s.align === 'center' ? 'sx-center' : ''} ${dc}`}>
             <div class="wrap sx-narrow">
               {s.title && <h2 class="sx-title">{s.title}</h2>}
-              {s.html && <div class="prose" set:html={s.html} />}
+              {s.html && <div class="prose" set:html={breakableSpaces(s.html)} />}
             </div>
           </section>
         )
