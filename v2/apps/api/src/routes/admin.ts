@@ -10,7 +10,7 @@ async function billingXof(): Promise<SQL> {
   return dsql`(amount * case currency when 'EUR' then ${rateBetween(r, 'EUR', 'XOF')}::float when 'USD' then ${rateBetween(r, 'USD', 'XOF')}::float else 1 end)`
 }
 import { effectivePlan, PLAN_IDS, type PlanId } from '@zuri/shared'
-import { and, desc, eq, ilike, inArray, isNotNull, or, sql as dsql, type SQL, isNull } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNotNull, ne, or, sql as dsql, type SQL, isNull } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
@@ -628,17 +628,18 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   /** Messages reçus par la page contact du site. */
-  .get('/messages', v('query', page.extend({ status: z.enum(['new', 'done', 'all']).default('new'), box: z.string().max(60).optional() })), async (c) => {
+  .get('/messages', v('query', page.extend({ status: z.enum(['new', 'done', 'spam', 'all']).default('new'), box: z.string().max(60).optional() })), async (c) => {
     const q = c.req.valid('query')
     const { MAIL_DOMAIN, mailBoxes, rootSendingOk, withLinks } = await import('../services/mailbox')
     const conds: SQL[] = []
     if (q.status !== 'all') conds.push(eq(contactMessages.status, q.status))
+    else conds.push(ne(contactMessages.status, 'spam'))
     // Boîte : contact@ regroupe aussi le formulaire du site et les anciens messages sans boîte.
     if (q.box) conds.push(q.box === 'contact' ? or(eq(contactMessages.mailbox, `contact@${MAIL_DOMAIN}`), isNull(contactMessages.mailbox))! : eq(contactMessages.mailbox, `${q.box}@${MAIL_DOMAIN}`))
     if (q.q) conds.push(or(ilike(contactMessages.email, like(q.q)), ilike(contactMessages.name, like(q.q)), ilike(contactMessages.message, like(q.q)), ilike(contactMessages.subject, like(q.q)))!)
     const where = conds.length ? and(...conds) : undefined
     const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(contactMessages).where(where)
-    const [counts] = await db.select({ new: dsql<number>`count(*) filter (where status = 'new')::int`, done: dsql<number>`count(*) filter (where status = 'done')::int` }).from(contactMessages)
+    const [counts] = await db.select({ new: dsql<number>`count(*) filter (where status = 'new')::int`, done: dsql<number>`count(*) filter (where status = 'done')::int`, spam: dsql<number>`count(*) filter (where status = 'spam')::int` }).from(contactMessages)
     const data = await db.select().from(contactMessages).where(where).orderBy(desc(contactMessages.lastAt)).limit(q.pageSize).offset((q.page - 1) * q.pageSize)
     // Le compte Zuri lié à l'email, s'il existe (pour ouvrir sa fiche).
     const emails = [...new Set(data.map((m) => m.email))]
@@ -648,7 +649,7 @@ export const adminRoutes = new Hono<AppEnv>()
       total,
       page: q.page,
       pageSize: q.pageSize,
-      counts: counts ?? { new: 0, done: 0 },
+      counts: counts ?? { new: 0, done: 0, spam: 0 },
       mailboxUrl: env.GENTLEMAIL_URL ?? null,
       /** Boîtes de zurisell.store, et envoi depuis le domaine principal accepté par Resend. */
       boxes: await mailBoxes(),
@@ -657,9 +658,9 @@ export const adminRoutes = new Hono<AppEnv>()
       data: data.map(({ ip: _ip, ...m }) => ({ ...m, attachments: withLinks(m.attachments), replies: m.replies.map((r) => ({ ...r, attachments: withLinks(r.attachments) })), userId: byEmail.get(m.email) ?? null })),
     })
   })
-  .patch('/messages/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ status: z.enum(['new', 'done']) })), async (c) => {
+  .patch('/messages/:id', v('param', z.object({ id: z.coerce.number().int() })), v('json', z.object({ status: z.enum(['new', 'done', 'spam']) })), async (c) => {
     const { status } = c.req.valid('json')
-    await db.update(contactMessages).set({ status, handledAt: status === 'done' ? new Date() : null }).where(eq(contactMessages.id, c.req.valid('param').id))
+    await db.update(contactMessages).set({ status, handledAt: status === 'new' ? null : new Date() }).where(eq(contactMessages.id, c.req.valid('param').id))
     return c.json({ ok: true })
   })
   /**

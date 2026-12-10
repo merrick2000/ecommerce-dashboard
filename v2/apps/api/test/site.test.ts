@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
+import { isContactSpam } from '../src/services/contact-spam'
 import { contactMessages, onboardingEmails, products, storeMembers, stores, users } from '../src/db/schema'
 import { dueStep, langOf, onboardingEmail, runOnboarding, unsubscribeUrl } from '../src/services/onboarding'
 import { welcomeEmail } from '../src/services/emails'
@@ -43,13 +44,45 @@ describe('page contact', () => {
     expect(rows.map((m) => m.email)).toEqual(['koffi@test.dev'])
   })
 
+  test('offres de robots rangées dans les indésirables, sans email', async () => {
+    const scam = {
+      name: 'Search Index',
+      email: 'domains@search-zurisell.store',
+      message: 'Register zurisell.store in the Google search index to appear in search results. Submit your site now: https://siteindex.pro/zurisell.store',
+      page: '/contact',
+    }
+    expect(isContactSpam(scam)).toBe(true)
+    expect(isContactSpam({ name: 'SEO', email: 'a@b.com', message: 'We offer SEO services and backlinks to get your website traffic. Reply to unsubscribe. https://seo.example' })).toBe(true)
+    // Real sellers asking about Google, sharing their store, or mentioning payments stay in the inbox.
+    expect(isContactSpam({ name: 'Awa', email: 'awa@gmail.com', message: 'Bonjour, comment référencer ma boutique sur Google ? https://awa.zurisell.store' })).toBe(false)
+    expect(isContactSpam({ name: 'Koffi', email: 'koffi@yahoo.fr', message: 'Je vends des perruques à Lomé, mes clients paient à la livraison. Voici ma page https://facebook.com/koffi' })).toBe(false)
+    expect(isContactSpam({ name: 'Zuri fan', email: 'moi@zurisell.store', message: 'Mon domaine expire bientôt, comment le renouveler ?' })).toBe(false)
+
+    const before = (await db.select().from(contactMessages)).length
+    const r = await visitor.post('/api/v1/contact', scam)
+    expect(r.body).toEqual({ ok: true })
+    const rows = await db.select().from(contactMessages)
+    expect(rows).toHaveLength(before + 1)
+    const junk = rows.find((m) => m.email === 'domains@search-zurisell.store')!
+    expect(junk.status).toBe('spam')
+    // Not counted in "To handle", visible in the Junk box, can be moved back.
+    const list = await admin.get('/api/admin/messages?status=spam')
+    expect(list.body.data.map((m: { id: number }) => m.id)).toEqual([junk.id])
+    expect(list.body.counts.spam).toBe(1)
+    expect((await admin.get('/api/admin/messages?status=all')).body.data.some((m: { id: number }) => m.id === junk.id)).toBe(false)
+    await admin.patch(`/api/admin/messages/${junk.id}`, { status: 'new' })
+    expect((await admin.get('/api/admin/messages')).body.data.some((m: { id: number }) => m.id === junk.id)).toBe(true)
+    await admin.patch(`/api/admin/messages/${junk.id}`, { status: 'spam' })
+    expect((await admin.get('/api/admin/messages')).body.data.some((m: { id: number }) => m.id === junk.id)).toBe(false)
+  })
+
   test('super admin : réglages de contact, liste des messages, traité', async () => {
     expect((await admin.put('/api/admin/settings', { contactEmail: 'hello@zurisell.store', contactWhatsapp: '+229 01 40 18 81 35' })).status).toBe(200)
     expect((await visitor.get('/api/v1/platform/contact')).body).toMatchObject({ email: 'hello@zurisell.store', whatsapp: '+2290140188135', socials: [] })
     expect((await admin.put('/api/admin/settings', { contactWhatsapp: 'abc' })).status).toBe(422)
 
     const list = await admin.get('/api/admin/messages')
-    expect(list.body.counts).toEqual({ new: 1, done: 0 })
+    expect(list.body.counts).toEqual({ new: 1, done: 0, spam: 1 })
     expect(list.body.data[0]).toMatchObject({ name: 'Koffi', status: 'new' })
     expect(list.body.data[0].ip).toBeUndefined()
     await admin.patch(`/api/admin/messages/${list.body.data[0].id}`, { status: 'done' })

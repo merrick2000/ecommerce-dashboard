@@ -9,6 +9,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { db } from '../db/client'
 import { contactMessages, sellerReviews, users } from '../db/schema'
+import { isContactSpam } from '../services/contact-spam'
 import type { AppEnv } from '../lib/context'
 import { env } from '../lib/env'
 import { clientIp, rateLimit } from '../lib/rate-limit'
@@ -84,7 +85,10 @@ export const siteRoutes = new Hono<AppEnv>()
     async (c) => {
       const b = c.req.valid('json')
       if (b.website) return c.json({ ok: true })
-      await db.insert(contactMessages).values({ name: b.name, email: b.email, phone: b.phone || null, message: b.message, page: b.page ?? null, lang: b.lang ?? 'fr', ip: clientIp((n) => c.req.header(n)).slice(0, 64) })
+      // Bot offers (Google listing, SEO, crypto...): kept in the Junk box, no email, same answer for the sender.
+      const spam = isContactSpam(b)
+      await db.insert(contactMessages).values({ name: b.name, email: b.email, phone: b.phone || null, message: b.message, page: b.page ?? null, lang: b.lang ?? 'fr', ip: clientIp((n) => c.req.header(n)).slice(0, 64), ...(spam ? { status: 'spam', handledAt: new Date() } : {}) })
+      if (spam) return c.json({ ok: true })
       const { email } = await contactInfo()
       const admin = `${env.APP_URL.replace(/\/$/, '')}/admin/messages`
       await sendEmail(
