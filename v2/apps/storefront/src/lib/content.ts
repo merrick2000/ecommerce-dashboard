@@ -136,3 +136,15 @@ export function waLink(phone: string, text: string): string {
 
 /** JSON sûr dans un <script type="application/json">. */
 export const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+
+/**
+ * Text pasted from Word or Google Docs often joins every word with non-breaking spaces.
+ * The browser then cannot wrap between words and cuts them in the middle.
+ * Turn them back into normal spaces, except where French typography needs them
+ * (before ; : ! ? » % and after «).
+ */
+export function breakableSpaces(html: string): string {
+  return (html || '').replace(/(«)?(?: |&nbsp;|&#160;|&#xa0;)(?=([;:!?»%])?)/gi, (m, guillemet: string | undefined, punct: string | undefined) =>
+    guillemet ? `${guillemet} ` : punct ? ' ' : ' ',
+  )
+}
