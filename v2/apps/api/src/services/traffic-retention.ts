@@ -80,5 +80,7 @@ export async function dropOldTrafficPartitions() {
 export async function maintainTraffic() {
   const created = await ensureTrafficPartitions()
   const dropped = await dropOldTrafficPartitions()
-  return { created, dropped }
+  // Meta sends journal: 30 days.
+  const capi = await (await import('./capi-log')).purgeCapiLog()
+  return { created, dropped, capi }
 }

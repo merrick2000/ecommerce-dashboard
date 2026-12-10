@@ -145,7 +145,7 @@ const storeScoped = new Hono<AppEnv>()
         codPurchaseOn: row?.codPurchaseOn ?? 'delivered',
         hasFacebookAccessToken: Boolean(row?.facebookAccessTokenEnc),
         /** Derniers envois serveur à Meta (réponse ou erreur, jamais le jeton). */
-        capiLog: row?.capiLog ?? [],
+        capiLog: await (await import('../services/capi-log')).capiLog(c.get('store').id),
       },
     })
   })

@@ -2,6 +2,8 @@
  * Trafic d'une boutique : visiteurs, provenance (canaux, campagnes, sites), appareils, pays,
  * produits, heures de pointe, parcours jusqu'à la commande et visiteurs en direct.
  * Source : page_events (collecte de la boutique) + commandes (conversion, chiffre).
+ * Analytics boundary: every statement reads either the visits or the business tables, never both (results
+ * are merged here), so the visits can move to their own database without rewriting this page.
  * Respecte le périmètre du membre (produits) et la visibilité du chiffre d'affaires.
  */
 import { fxFactor, rates } from '../services/fx'
@@ -107,6 +109,12 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
   type Attr = { channel: Channel; orders: number; revenue: number }
   type AttrCamp = { source: string | null; campaign: string; orders: number; revenue: number }
   const touch = dsql`(t.vid = o.vid or t.session_id = o.session_id) and t.created_at <= o.created_at and t.created_at >= o.created_at - interval '30 days'`
+  // Analytics boundary: no statement reads visits and business tables together (visits may move to their own
+  // database). Orders are read first, then handed to the visits query as a value.
+  const attrOrders = await db.execute<{ id: string; total: number; is_paid: boolean; created_at: string; session_id: string | null; visitor_id: string | null; own_channel: string; own_source: string | null; own_campaign: string | null }>(dsql`
+    select o.id, (o.total * ${fxo})::float as total, (${paid}) as is_paid, o.created_at, o.session_id, o.visitor_id,
+           ${orderChannel} as own_channel, o.utm_source as own_source, o.utm_campaign as own_campaign
+    from orders o where ${ordIn(start, end)}`)
   const attribution = db
     .execute<{
       first_channels: Attr[] | null
@@ -116,10 +124,10 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
       journey: { orders: number; tracked: number; multi_visit: number; switched: number; avg_visits: number | null; avg_hours: number | null }
     }>(dsql`
       with o as materialized (
-        select o.id, o.total * ${fxo} as total, (${paid}) as is_paid, o.created_at, o.session_id,
+        select o.id, o.total, o.is_paid, o.created_at, o.session_id,
                coalesce(o.visitor_id, (select e.visitor_id from page_events e where e.store_id = ${store.id} and e.session_id = o.session_id and e.visitor_id is not null limit 1)) as vid,
-               ${orderChannel} as own_channel, o.utm_source as own_source, o.utm_campaign as own_campaign
-        from orders o where ${ordIn(start, end)}
+               o.own_channel, o.own_source, o.own_campaign
+        from jsonb_to_recordset(${JSON.stringify(attrOrders)}::jsonb) as o(id text, total float8, is_paid boolean, created_at timestamptz, session_id text, visitor_id text, own_channel text, own_source text, own_campaign text)
       ),
       t as materialized (
         select distinct on (e.session_id) e.session_id, e.visitor_id as vid, e.created_at, e.utm_source, e.utm_campaign,
@@ -188,18 +196,21 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
         where ${evIn(start, end)} and e.event_type = 'page_view' and e.visitor_id is not null
           and exists (select 1 from page_events p where p.store_id = ${store.id} and p.visitor_id = e.visitor_id and p.created_at < ${iso(start)})`)
       .then((r) => r[0]!.n),
-    db.execute<{ day: string; visitors: number; views: number; orders: number }>(dsql`
-      select to_char(d.day, 'YYYY-MM-DD') as day,
-             coalesce(ev.visitors, 0)::int as visitors, coalesce(ev.views, 0)::int as views, coalesce(od.orders, 0)::int as orders
-      from generate_series(${startDay}::date, ${endDay}::date, interval '1 day') as d(day)
-      left join (
-        select (e.created_at at time zone ${tz})::date as day, count(distinct ${vid})::int as visitors, count(*)::int as views
-        from page_events e where ${evIn(start, end)} and e.event_type = 'page_view' group by 1
-      ) ev on ev.day = d.day::date
-      left join (
-        select (o.created_at at time zone ${tz})::date as day, count(*)::int as orders from orders o where ${ordIn(start, end)} group by 1
-      ) od on od.day = d.day::date
-      order by d.day`),
+    Promise.all([
+      db.execute<{ day: string; visitors: number; views: number }>(dsql`
+        select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(ev.visitors, 0)::int as visitors, coalesce(ev.views, 0)::int as views
+        from generate_series(${startDay}::date, ${endDay}::date, interval '1 day') as d(day)
+        left join (
+          select (e.created_at at time zone ${tz})::date as day, count(distinct ${vid})::int as visitors, count(*)::int as views
+          from page_events e where ${evIn(start, end)} and e.event_type = 'page_view' group by 1
+        ) ev on ev.day = d.day::date
+        order by d.day`),
+      db.execute<{ day: string; orders: number }>(dsql`
+        select to_char((o.created_at at time zone ${tz})::date, 'YYYY-MM-DD') as day, count(*)::int as orders from orders o where ${ordIn(start, end)} group by 1`),
+    ]).then(([ev, od]) => {
+      const orders = new Map(od.map((r) => [r.day, r.orders]))
+      return ev.map((r) => ({ ...r, orders: orders.get(r.day) ?? 0 }))
+    }),
     db
       .execute<{ visits: number; scrolled: number; clicked: number; started: number }>(dsql`
         select count(distinct e.session_id) filter (where e.event_type = 'page_view')::int as visits,
@@ -234,34 +245,40 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
              select coalesce(nullif(s.country, ''), 'XX') as country, count(distinct s.vid)::int as visitors from s group by 1 order by 2 desc limit 15) x) as countries`)
       .then((r) => r[0]!),
     attribution,
-    db.execute<{ id: string; name: string; visitors: number; views: number; started: number; orders: number; revenue: number }>(dsql`
-      with ev as (
+    Promise.all([
+      db.execute<{ id: string; visitors: number; views: number; started: number }>(dsql`
         select e.product_id as id,
                count(distinct ${vid}) filter (where e.event_type = 'page_view')::int as visitors,
                count(*) filter (where e.event_type = 'page_view')::int as views,
                count(distinct e.session_id) filter (where e.event_type in ('form_focus', 'checkout_initiate'))::int as started
-        from page_events e where ${evIn(start, end)} and e.product_id is not null group by 1
-      ), od as (
+        from page_events e where ${evIn(start, end)} and e.product_id is not null group by 1`),
+      db.execute<{ id: string; orders: number; revenue: number }>(dsql`
         select oi.product_id as id, count(distinct o.id)::int as orders, coalesce(sum(oi.total * ${fxo}) filter (where ${paid}), 0)::float as revenue
         from orders o join order_items oi on oi.order_id = o.id
         where ${ordIn(start, end)} and oi.product_id is not null ${products ? dsql`and oi.product_id in (${list(products)})` : dsql``}
-        group by 1
-      )
-      select p.id, p.name, coalesce(ev.visitors, 0)::int as visitors, coalesce(ev.views, 0)::int as views, coalesce(ev.started, 0)::int as started,
-             coalesce(od.orders, 0)::int as orders, coalesce(od.revenue, 0)::float as revenue
-      from ev full join od on od.id = ev.id join products p on p.id = coalesce(ev.id, od.id)
-      order by 3 desc, 6 desc limit 20`),
-    db.execute<{ hour: number; visitors: number; orders: number }>(dsql`
-      select h.hour::int as hour, coalesce(ev.visitors, 0)::int as visitors, coalesce(od.orders, 0)::int as orders
-      from generate_series(0, 23) as h(hour)
-      left join (
+        group by 1`),
+    ]).then(async ([ev, od]) => {
+      const ids = [...new Set([...ev.map((r) => r.id), ...od.map((r) => r.id)])]
+      const names = new Map(ids.length ? (await db.execute<{ id: string; name: string }>(dsql`select id, name from products where store_id = ${store.id} and id in (${list(ids)})`)).map((r) => [r.id, r.name]) : [])
+      const evBy = new Map(ev.map((r) => [r.id, r]))
+      const odBy = new Map(od.map((r) => [r.id, r]))
+      return ids
+        .filter((id) => names.has(id))
+        .map((id) => ({ id, name: names.get(id)!, visitors: evBy.get(id)?.visitors ?? 0, views: evBy.get(id)?.views ?? 0, started: evBy.get(id)?.started ?? 0, orders: odBy.get(id)?.orders ?? 0, revenue: odBy.get(id)?.revenue ?? 0 }))
+        .sort((a, b) => b.visitors - a.visitors || b.orders - a.orders)
+        .slice(0, 20)
+    }),
+    Promise.all([
+      db.execute<{ hour: number; visitors: number }>(dsql`
         select extract(hour from e.created_at at time zone ${tz})::int as hour, count(distinct e.session_id)::int as visitors
-        from page_events e where ${evIn(start, end)} and e.event_type = 'page_view' group by 1
-      ) ev on ev.hour = h.hour
-      left join (
-        select extract(hour from o.created_at at time zone ${tz})::int as hour, count(*)::int as orders from orders o where ${ordIn(start, end)} group by 1
-      ) od on od.hour = h.hour
-      order by 1`),
+        from page_events e where ${evIn(start, end)} and e.event_type = 'page_view' group by 1`),
+      db.execute<{ hour: number; orders: number }>(dsql`
+        select extract(hour from o.created_at at time zone ${tz})::int as hour, count(*)::int as orders from orders o where ${ordIn(start, end)} group by 1`),
+    ]).then(([ev, od]) => {
+      const v = new Map(ev.map((r) => [r.hour, r.visitors]))
+      const o = new Map(od.map((r) => [r.hour, r.orders]))
+      return Array.from({ length: 24 }, (_, hour) => ({ hour, visitors: v.get(hour) ?? 0, orders: o.get(hour) ?? 0 }))
+    }),
     // En direct : visiteurs actifs ces 5 dernières minutes (indépendant de la période).
     db
       .execute<{ n: number }>(dsql`

@@ -394,7 +394,6 @@ export const checkoutSettings = pgTable('checkout_settings', {
    */
   codPurchaseOn: varchar('cod_purchase_on', { length: 12 }).$type<'created' | 'confirmed' | 'delivered'>().notNull().default('delivered'),
   /** Derniers envois à l'API Conversions de Meta (réponse ou erreur), visibles dans Paramètres, Suivi. */
-  capiLog: jsonb('capi_log').$type<CapiLogEntry[]>().notNull().default([]),
   /** Chiffré (AES-256-GCM, voir lib/crypto.ts). */
   facebookAccessTokenEnc: text('facebook_access_token_enc'),
   updatedAt: updatedAt(),
@@ -996,6 +995,31 @@ export const trafficMonthly = pgTable(
     sessions: integer('sessions').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.storeId, t.month, t.productId] })],
+)
+
+/**
+ * Server sends to Meta's Conversions API, one row per send (response or error, never the token).
+ * Was a 20-entry array inside checkout_settings, rewritten on every send. Kept 30 days (nightly purge).
+ */
+export const capiEvents = pgTable(
+  'capi_events',
+  {
+    id: id(),
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    at: ts('at').notNull().defaultNow(),
+    event: varchar('event', { length: 40 }).notNull(),
+    /** Order number, or « test ». */
+    ref: varchar('ref', { length: 60 }),
+    ok: boolean('ok').notNull(),
+    status: integer('status'),
+    eventsReceived: integer('events_received'),
+    fbtraceId: varchar('fbtrace_id', { length: 100 }),
+    error: text('error'),
+    test: boolean('test').notNull().default(false),
+  },
+  (t) => [index('capi_events_store_at_idx').on(t.storeId, t.at)],
 )
 
 export type User = typeof users.$inferSelect

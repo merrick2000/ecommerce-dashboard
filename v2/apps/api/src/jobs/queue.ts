@@ -1,4 +1,5 @@
 import { PgBoss } from 'pg-boss'
+import type { Tx } from '../db/client'
 import { env } from '../lib/env'
 import type { AccountNotice } from '../services/account'
 import type { NotificationEvent } from '@zuri/shared'
@@ -92,7 +93,16 @@ const INLINE_IN_TESTS: { [N in JobName]?: (d: JobPayloads[N]) => Promise<unknown
   'po.expire': async (d) => (await import('../services/po')).expireOrderSession(d.orderId),
 }
 
-export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], opts: { singletonKey?: string; startAfter?: number; expireInSeconds?: number } = {}) {
+/**
+ * pg-boss writes the job through the caller's transaction: the job exists if and only if the transaction
+ * commits (a crash between "order paid" and "send the product" can no longer lose the delivery).
+ */
+function txExecutor(tx: Tx) {
+  const client = (tx as unknown as { session: { client: { unsafe: (q: string, v?: unknown[]) => Promise<unknown[]> } } }).session.client
+  return { executeSql: async (text: string, values?: unknown[]) => ({ rows: (await client.unsafe(text, (values ?? []) as never[])) as never[] }) }
+}
+
+export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], opts: { singletonKey?: string; startAfter?: number; expireInSeconds?: number; tx?: Tx } = {}) {
   if (env.NODE_ENV === 'test') {
     enqueued.push({ name, data })
     // Sends that used to happen inside the request still run in tests (not awaited, like the worker).
@@ -103,7 +113,7 @@ export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], 
   const b = await getBoss()
   // singletonKey par défaut : une seule tâche « order.paid » par commande, même si on l'empile deux fois.
   const singletonKey = opts.singletonKey ?? ('orderId' in data ? `${name}:${(data as { orderId: string }).orderId}` : undefined)
-  await b.send(name, data, { singletonKey, startAfter: opts.startAfter, ...(opts.expireInSeconds ? { expireInSeconds: opts.expireInSeconds } : {}) })
+  await b.send(name, data, { singletonKey, startAfter: opts.startAfter, ...(opts.expireInSeconds ? { expireInSeconds: opts.expireInSeconds } : {}), ...(opts.tx ? { db: txExecutor(opts.tx) } : {}) })
 }
 
 /** Email sent by the worker, retried with backoff: the request never waits for the mail provider. */

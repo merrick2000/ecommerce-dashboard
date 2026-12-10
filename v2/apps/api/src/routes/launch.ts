@@ -15,17 +15,18 @@ export const launchRoutes = new Hono<AppEnv>().get('/', requirePermission('produ
   const store = c.get('store')
   const user = c.get('user')
   const digital = store.kind === 'digital'
-  const [r] = await db.execute<{ product: string | null; products: number; zones: number; accounts: number; push: number; visits: number; orders: number; digitalReady: number }>(dsql`
+  const [r] = await db.execute<{ product: string | null; products: number; zones: number; accounts: number; push: number; orders: number; digitalReady: number }>(dsql`
     select
       (select id from products where store_id = ${store.id} and is_active order by created_at limit 1) as product,
       (select count(*)::int from products where store_id = ${store.id} and is_active) as products,
       (select count(*)::int from delivery_zones where store_id = ${store.id} and is_active) as zones,
       (select count(*)::int from payment_accounts where store_id = ${store.id} and enabled) as accounts,
       (select count(*)::int from push_subscriptions where user_id = ${user.id}) as push,
-      (select count(*)::int from page_events where store_id = ${store.id} and event_type = 'page_view') as visits,
       (select count(*)::int from orders where store_id = ${store.id} and source <> 'manual') as orders,
       (select count(*)::int from products where store_id = ${store.id} and is_active and type = 'digital' and delivery is not null) as "digitalReady"`)
-  const x = r!
+  // Analytics boundary: visits are read in their own statement (they may move to their own database).
+  const [seen] = await db.execute<{ visited: boolean }>(dsql`select exists (select 1 from page_events where store_id = ${store.id} and event_type = 'page_view') as visited`)
+  const x = { ...r!, visits: seen?.visited ? 1 : 0 }
   const steps: { key: LaunchStep; done: boolean }[] = [
     { key: 'store', done: true },
     { key: 'product', done: digital ? x.digitalReady > 0 : x.products > 0 },

@@ -9,7 +9,7 @@
  * Trade-off: a crash loses at most the last second of visits (statistics only, never orders). On a normal
  * stop (SIGTERM from a deploy) the buffer is written first.
  */
-import { sql as dsql } from 'drizzle-orm'
+import { inArray, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { pageEvents, products, stores } from '../db/schema'
 
@@ -44,17 +44,29 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let flushing: Promise<void> | null = null
 export const trackStats = { written: 0, dropped: 0, failedBatches: 0 }
 
-/** Writes a batch. Unknown stores are skipped, a product of another store is stored as null (as before). */
+/**
+ * Writes a batch. Unknown stores are skipped, a product of another store is stored as null (as before).
+ * Analytics boundary: the store/product check is its own statement on the business tables, the insert only
+ * touches the visits (they may move to their own database).
+ */
 async function write(batch: TrackEvent[]) {
+  const storeIds = [...new Set(batch.map((e) => e.store_id))]
+  const productIds = [...new Set(batch.map((e) => e.product_id).filter((x): x is string => !!x))]
+  const [knownStores, knownProducts] = await Promise.all([
+    db.select({ id: stores.id }).from(stores).where(inArray(stores.id, storeIds)),
+    productIds.length ? db.select({ id: products.id, storeId: products.storeId }).from(products).where(inArray(products.id, productIds)) : Promise.resolve([]),
+  ])
+  const okStore = new Set(knownStores.map((r) => r.id))
+  const productStore = new Map(knownProducts.map((r) => [r.id, r.storeId]))
+  const rows = batch.filter((e) => okStore.has(e.store_id)).map((e) => ({ ...e, product_id: e.product_id && productStore.get(e.product_id) === e.store_id ? e.product_id : null }))
+  if (!rows.length) return
   await db.execute(dsql`
     insert into ${pageEvents} (store_id, product_id, event_type, session_id, visitor_id, ip_hash, referrer, utm_source, utm_medium, utm_campaign, device_type, country, city, region, latitude, longitude, metadata, created_at)
-    select s.id, p.id, e.event_type, e.session_id, e.visitor_id, e.ip_hash, e.referrer, e.utm_source, e.utm_medium, e.utm_campaign, e.device_type, e.country, e.city, e.region, e.latitude, e.longitude, e.metadata, e.created_at
-    from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) as e(
+    select e.store_id, e.product_id, e.event_type, e.session_id, e.visitor_id, e.ip_hash, e.referrer, e.utm_source, e.utm_medium, e.utm_campaign, e.device_type, e.country, e.city, e.region, e.latitude, e.longitude, e.metadata, e.created_at
+    from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as e(
       store_id text, product_id text, event_type text, session_id text, visitor_id text, ip_hash text, referrer text,
       utm_source text, utm_medium text, utm_campaign text, device_type text, country text, city text, region text,
-      latitude real, longitude real, metadata jsonb, created_at timestamptz)
-    join ${stores} s on s.id = e.store_id
-    left join ${products} p on p.id = e.product_id and p.store_id = s.id`)
+      latitude real, longitude real, metadata jsonb, created_at timestamptz)`)
 }
 
 export async function flushTrack(): Promise<void> {

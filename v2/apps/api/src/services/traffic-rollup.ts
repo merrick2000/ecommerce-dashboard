@@ -12,6 +12,7 @@
  */
 import { sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
+import { stores } from '../db/schema'
 import { channelOf, hostOf, paidOf } from '../routes/traffic'
 import { getSetting, setSetting } from './platform'
 
@@ -22,13 +23,24 @@ const BACKFILL_DAYS_PER_RUN = 21
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
 const utcToday = () => new Date().toISOString().slice(0, 10)
 
+/**
+ * Store timezones, read from the business tables in their own statement and handed to the visits queries as
+ * a value (analytics boundary: visits may move to their own database).
+ */
+async function storeZones() {
+  const rows = await db.select({ id: stores.id, timezone: stores.timezone }).from(stores)
+  return JSON.stringify(rows)
+}
+const zones = (json: string) => dsql`jsonb_to_recordset(${json}::jsonb) as s(id text, timezone text)`
+
 /** Events of local day `day` for every store (UTC window widened by a day on each side, then exact local date). */
-const dayEvents = (day: string) => dsql`
-  select e.*, s.timezone as tz from page_events e join stores s on s.id = e.store_id
+const dayEvents = (day: string, tz: string) => dsql`
+  select e.*, s.timezone as tz from page_events e join ${zones(tz)} on s.id = e.store_id
   where e.created_at >= ${addDays(day, -1)}::timestamptz and e.created_at < ${addDays(day, 2)}::timestamptz
     and (e.created_at at time zone s.timezone)::date = ${day}::date`
 
-export async function rollupDay(day: string) {
+export async function rollupDay(day: string, tz?: string) {
+  tz ??= await storeZones()
   const vid = dsql`coalesce(e.visitor_id, e.session_id)`
   await db.transaction(async (tx) => {
     await tx.execute(dsql`set local statement_timeout = '120s'`)
@@ -37,7 +49,7 @@ export async function rollupDay(day: string) {
 
     // Store totals ('' product) and per product, in one pass.
     await tx.execute(dsql`
-      with e as materialized (${dayEvents(day)})
+      with e as materialized (${dayEvents(day, tz)})
       insert into traffic_daily (store_id, day, product_id, visitors, new_visitors, sessions, views, engaged, scrolled, clicked, started, checkouts)
       select e.store_id, ${day}::date, coalesce(e.product_id, ''),
         count(distinct ${vid}) filter (where e.event_type = 'page_view'),
@@ -58,7 +70,7 @@ export async function rollupDay(day: string) {
 
     // Breakdowns from the first page view of each visit (it carries the source), plus visits per local hour.
     await tx.execute(dsql`
-      with e as materialized (${dayEvents(day)}),
+      with e as materialized (${dayEvents(day, tz)}),
       s as materialized (
         select distinct on (e.store_id, e.session_id) e.store_id, e.session_id, ${vid} as vid, e.tz, e.created_at,
           ${channelOf(dsql`e.utm_source`, dsql`e.utm_medium`, dsql`e.referrer`)} as channel, ${paidOf(dsql`e.utm_medium`)} as is_paid,
@@ -77,10 +89,11 @@ export async function rollupDay(day: string) {
       from d group by store_id, dim, key`)
   })
   // Last day of a month: the month is closed, its exact unique visitors are stored.
-  if (addDays(day, 1).slice(8) === '01') await rollupMonth(`${day.slice(0, 7)}-01`)
+  if (addDays(day, 1).slice(8) === '01') await rollupMonth(`${day.slice(0, 7)}-01`, tz)
 }
 
-export async function rollupMonth(month: string) {
+export async function rollupMonth(month: string, tz?: string) {
+  tz ??= await storeZones()
   const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10)
   await db.transaction(async (tx) => {
     await tx.execute(dsql`set local statement_timeout = '300s'`)
@@ -88,7 +101,7 @@ export async function rollupMonth(month: string) {
     await tx.execute(dsql`
       with e as materialized (
         select e.store_id, e.product_id, coalesce(e.visitor_id, e.session_id) as vid, e.session_id
-        from page_events e join stores s on s.id = e.store_id
+        from page_events e join ${zones(tz)} on s.id = e.store_id
         where e.event_type = 'page_view'
           and e.created_at >= ${addDays(month, -1)}::timestamptz and e.created_at < ${addDays(next, 1)}::timestamptz
           and (e.created_at at time zone s.timezone)::date >= ${month}::date and (e.created_at at time zone s.timezone)::date < ${next}::date)
@@ -118,7 +131,8 @@ export async function rollupState(): Promise<RollupState> {
 export async function runTrafficRollup() {
   const today = utcToday()
   const recent = [addDays(today, -1), addDays(today, -2)]
-  for (const d of recent) await rollupDay(d)
+  const tz = await storeZones()
+  for (const d of recent) await rollupDay(d, tz)
 
   const state = await rollupState()
   if (state.complete || !state.firstDay) return { recent, backfilled: 0 }
@@ -126,7 +140,7 @@ export async function runTrafficRollup() {
   let done = 0
   while (done < BACKFILL_DAYS_PER_RUN && cursor > state.firstDay) {
     cursor = addDays(cursor, -1)
-    await rollupDay(cursor)
+    await rollupDay(cursor, tz)
     await setSetting('traffic.rollupBackfill', cursor)
     done++
   }

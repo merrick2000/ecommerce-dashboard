@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
 import { checkoutSettings, users } from '../src/db/schema'
 import { capiPayload, phoneForMeta, sendCapiEvent, splitName } from '../src/services/notify'
+import { capiLog } from '../src/services/capi-log'
 import { Client } from './helpers'
 
 /** API Conversions de Meta : données au bon format, journal visible, nouvelles tentatives. */
@@ -100,13 +101,13 @@ describe('API Conversions de Meta', () => {
     await expect(sendCapiEvent({ ...base, storeId: s })).rejects.toThrow()
     expect(calls).toBe(3)
 
-    const [row] = await db.select({ log: checkoutSettings.capiLog }).from(checkoutSettings).where(eq(checkoutSettings.storeId, s))
-    expect(row!.log.map((l) => [l.ok, l.status])).toEqual([
+    const log = await capiLog(s)
+    expect(log.map((l) => [l.ok, l.status])).toEqual([
       [false, 503],
       [false, 400],
       [true, 200],
     ])
-    expect(row!.log[2]).toMatchObject({ event: 'Purchase', ref: 'ZR-1001', eventsReceived: 1, fbtraceId: 'AbC123' })
+    expect(log[2]).toMatchObject({ event: 'Purchase', ref: 'ZR-1001', eventsReceived: 1, fbtraceId: 'AbC123' })
   }, 20_000)
 
   test('bouton de test et InitiateCheckout côté serveur (même event_id que le navigateur)', async () => {

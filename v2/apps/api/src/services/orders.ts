@@ -379,19 +379,20 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       data: { quantity: q.quantity, offerId: q.offerId, total: q.total, ...(extras.length ? { cartItems: extras.length + 1 } : {}) },
     })
 
+    // Seller notification / Meta lead written in the same transaction as the order: both or neither.
+    if (paymentMethod === 'cod' || paymentMethod === 'manual') {
+      // Une commande COD est une vente (à confirmer) : on notifie tout de suite.
+      // Manual payment too: the seller has to check the customer's payment.
+      // Avec des upsells, on attend la fin du tunnel (total final) ; filet de sécurité à 5 min si le client part.
+      const hasUpsells = Boolean((await tx.select({ funnel: products.funnel }).from(products).where(eq(products.id, input.productId)).limit(1))[0]?.funnel?.upsells.length)
+      await enqueue('order.notify-new', { orderId: order.id }, hasUpsells ? { startAfter: 300, tx } : { tx })
+    } else if (paymentMethod !== 'external') {
+      // Paiement en ligne : si toujours impayé 10 min plus tard, prospect (Lead) pour Meta ; payé avant, seul l'achat part.
+      await enqueue('order.capi-lead', { orderId: order.id }, { startAfter: 600, singletonKey: `order.capi-lead:${order.id}`, tx })
+    }
+
     return { order, promoError: q.promoError, store }
   })
-
-  if (result.order.paymentMethod === 'cod' || result.order.paymentMethod === 'manual') {
-    // Une commande COD est une vente (à confirmer) : on notifie tout de suite.
-    // Manual payment too: the seller has to check the customer's payment.
-    // Avec des upsells, on attend la fin du tunnel (total final) ; filet de sécurité à 5 min si le client part.
-    const hasUpsells = Boolean((await db.select({ funnel: products.funnel }).from(products).where(eq(products.id, input.productId)).limit(1))[0]?.funnel?.upsells.length)
-    await enqueue('order.notify-new', { orderId: result.order.id }, hasUpsells ? { startAfter: 300 } : {})
-  } else if (result.order.paymentMethod !== 'external') {
-    // Paiement en ligne : si toujours impayé 10 min plus tard, prospect (Lead) pour Meta ; payé avant, seul l'achat part.
-    await enqueue('order.capi-lead', { orderId: result.order.id }, { startAfter: 600, singletonKey: `order.capi-lead:${result.order.id}` })
-  }
   return { order: result.order, promoError: result.promoError }
 }
 
@@ -446,13 +447,12 @@ export async function markOrderPaid(orderId: string, info: { provider?: string |
     await convertLeads(tx, order)
     // Paiement encaissé par Zuri (portefeuille) et confirmé par le serveur de paiement : crédit de la boutique.
     if (order.walletCollected && info.userId == null && info.provider === 'orchestrator') await (await import('./wallet')).creditSale(tx, order)
+    // Delivery and referral jobs written in the same transaction as the payment: both or neither.
+    await enqueue('order.paid', { orderId }, { tx })
+    // Parrainage : la première vente d'un filleul récompense le filleul et son parrain.
+    await enqueue('referral.check', { storeId: order.storeId }, { singletonKey: `referral.check:${order.storeId}`, tx })
     return order
   })
-  if (changed) {
-    await enqueue('order.paid', { orderId })
-    // Parrainage : la première vente d'un filleul récompense le filleul et son parrain.
-    await enqueue('referral.check', { storeId: changed.storeId }, { singletonKey: `referral.check:${changed.storeId}` })
-  }
   return changed !== null
 }
 
@@ -544,19 +544,18 @@ export async function transitionFulfillment(
       userId: opts.userId,
     })
     if (becamePaid) await convertLeads(tx, order)
+    // Follow-up jobs written in the same transaction as the status: both or neither.
+    if (becamePaid) await enqueue('order.paid', { orderId }, { tx })
+    if (to === 'delivered') await enqueue('referral.check', { storeId: store.id }, { singletonKey: `referral.check:${store.id}`, tx })
+    // Paiement à la livraison : achat déclaré à Meta à la confirmation ou à la livraison si le vendeur l'a choisi
+    // (la tâche vérifie le réglage, l'envoi n'a lieu qu'une fois).
+    if (to === 'confirmed' || to === 'delivered') await enqueue('order.capi-purchase', { orderId, stage: to }, { singletonKey: `order.capi-purchase:${orderId}:${to}`, tx })
+    // Email de suivi au client : commande confirmée, colis en route.
+    if (to === 'confirmed' || to === 'shipped') await enqueue('order.customer-status', { orderId, status: to }, { singletonKey: `order.customer-status:${orderId}:${to}`, tx })
+    // Commande annulée avant paiement : la session Payment Orchestrator ne doit plus être payable.
+    if (to === 'cancelled') await enqueue('po.expire', { orderId }, { tx })
     return { becamePaid }
   })
-  if (result.becamePaid) await enqueue('order.paid', { orderId })
-  if (to === 'delivered') await enqueue('referral.check', { storeId: store.id }, { singletonKey: `referral.check:${store.id}` })
-  // Paiement à la livraison : achat déclaré à Meta à la confirmation ou à la livraison si le vendeur l'a choisi
-  // (la tâche vérifie le réglage, l'envoi n'a lieu qu'une fois).
-  if (to === 'confirmed' || to === 'delivered') await enqueue('order.capi-purchase', { orderId, stage: to }, { singletonKey: `order.capi-purchase:${orderId}:${to}` })
-  // Email de suivi au client : commande confirmée, colis en route.
-  if (to === 'confirmed' || to === 'shipped') await enqueue('order.customer-status', { orderId, status: to }, { singletonKey: `order.customer-status:${orderId}:${to}` })
-  // Commande annulée avant paiement : la session Payment Orchestrator ne doit plus être payable.
-  if (to === 'cancelled') {
-    await enqueue('po.expire', { orderId })
-  }
 }
 
 async function restock(tx: Tx, orderId: string, sign: 1 | -1 = 1) {

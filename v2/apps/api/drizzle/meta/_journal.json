@@ -337,6 +337,13 @@
       "when": 1796921305249,
       "tag": "0047_traffic_partitions_rollup",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796923902778,
+      "tag": "0048_capi_events",
+      "breakpoints": true
     }
   ]
 }
