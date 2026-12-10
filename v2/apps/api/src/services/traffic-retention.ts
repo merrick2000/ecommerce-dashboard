@@ -18,6 +18,9 @@ export async function trafficRetentionDays() {
 }
 
 export async function purgeOldTraffic(): Promise<number> {
+  // Off until daily summaries keep the history: nothing is deleted unless the super admin set a retention.
+  const set = await getSetting<number | null>('traffic.retentionDays', null)
+  if (!set) return 0
   const days = await trafficRetentionDays()
   let total = 0
   for (let i = 0; i < MAX_BATCHES; i++) {
