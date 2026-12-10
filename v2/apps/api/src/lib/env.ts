@@ -6,6 +6,12 @@ const schema = z.object({
   ZURI_PLAN_NOW: z.string().datetime({ offset: true }).optional(),
   PORT: z.coerce.number().default(8787),
   DATABASE_URL: z.string().url(),
+  /**
+   * Connections per process (API and worker each have their own pool). Sum over every process, plus pg-boss,
+   * must stay under Postgres max_connections (100 by default): API 20 + worker 20 + 2 x pg-boss 6 = 52.
+   */
+  DB_POOL_MAX: z.coerce.number().int().min(2).max(200).default(20),
+  PGBOSS_POOL_MAX: z.coerce.number().int().min(2).max(50).default(6),
   APP_KEY: z.string().refine((k) => Buffer.from(k, 'base64').length === 32, 'APP_KEY doit faire 32 octets en base64'),
   APP_URL: z.string().url().default('http://localhost:5173'),
   STOREFRONT_URL: z.string().url().default('http://localhost:3000'),

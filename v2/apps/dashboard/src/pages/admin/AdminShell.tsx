@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, BarChart3, CreditCard, Crown, Mail, Megaphone, Menu, MessageSquareQuote, PanelLeftClose, PanelLeftOpen, Rocket, Send, Settings, Shield, Store, Users, Wallet, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, BarChart3, CreditCard, Crown, Mail, Megaphone, Menu, MessageSquareQuote, PanelLeftClose, PanelLeftOpen, Rocket, Send, Settings, Shield, Store, Users, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Logo } from '@/components/layout/Guards'
@@ -49,7 +49,10 @@ const groups = (): Group[] => [
   },
   {
     title: t('Plateforme', 'Platform'),
-    items: [{ to: '/admin/settings', label: t('Réglages', 'Settings'), icon: Settings }],
+    items: [
+      { to: '/admin/settings', label: t('Réglages', 'Settings'), icon: Settings },
+      { to: '/admin/system', label: t('Système', 'System'), icon: Activity },
+    ],
   },
 ]
 

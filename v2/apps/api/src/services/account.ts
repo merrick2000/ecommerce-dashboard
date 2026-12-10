@@ -179,7 +179,7 @@ export async function changeEmail(user: User, newEmail: string, byAdmin: boolean
   const [updated] = await db.update(users).set({ email: newEmail, updatedAt: new Date() }).where(eq(users.id, user.id)).returning()
   if (!updated) throw new HttpError(404, 'Compte introuvable', 'not_found')
   const mail = emailChangedEmail({ name: user.name, newEmail, when: formatWhen(new Date(), user.country), forgotUrl: `${env.APP_URL}/forgot-password`, byAdmin, lang: accountLang(user) })
-  void sendEmail(user.email, mail.subject, mail.html, ACCOUNT_MAIL).catch((err) => console.error('[email-changed]', err))
+  await (await import('../jobs/queue')).enqueue('mail.send', { to: user.email, subject: mail.subject, html: mail.html, opts: ACCOUNT_MAIL })
   return updated
 }
 

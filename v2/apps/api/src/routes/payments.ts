@@ -6,7 +6,7 @@ import { db } from '../db/client'
 import { stores } from '../db/schema'
 import type { AppEnv } from '../lib/context'
 import { notFound } from '../lib/errors'
-import { rateLimit } from '../lib/rate-limit'
+import { perToken, rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { availableNetworks, confirmOtp, initiatePayment, paymentOptions, paymentStatus, type PayInput } from '../payments/service'
 import { ingestWebhook } from '../payments/webhooks'
@@ -36,7 +36,7 @@ export const paymentRoutes = new Hono<AppEnv>()
   })
   .post(
     '/orders/:token/pay',
-    rateLimit({ key: 'pay', limit: 10, windowSec: 600 }),
+    rateLimit({ key: 'pay', limit: 10, windowSec: 600, per: perToken, ipLimit: 300 }),
     v('param', tokenParam),
     v('json', payBody),
     async (c) => {
@@ -48,12 +48,12 @@ export const paymentRoutes = new Hono<AppEnv>()
   .post('/orders/:token/otp', rateLimit({ key: 'otp', limit: 10, windowSec: 600 }), v('param', tokenParam), v('json', z.object({ otp: z.string().trim().min(3).max(12) })), async (c) =>
     c.json(await confirmOtp(c.req.valid('param').token, c.req.valid('json').otp)),
   )
-  .get('/orders/:token/payment-status', rateLimit({ key: 'pstatus', limit: 60, windowSec: 300 }), v('param', tokenParam), async (c) => {
+  .get('/orders/:token/payment-status', rateLimit({ key: 'pstatus', limit: 60, windowSec: 300, per: perToken, ipLimit: 3000 }), v('param', tokenParam), async (c) => {
     c.header('Cache-Control', 'no-store')
     return c.json(await paymentStatus(c.req.valid('param').token))
   })
   /** Payment Orchestrator : session de paiement (montant calculé côté serveur), à ouvrir avec le widget ou en redirection. */
-  .post('/orders/:token/po-session', rateLimit({ key: 'po-session', limit: 20, windowSec: 600 }), v('param', tokenParam), async (c) => {
+  .post('/orders/:token/po-session', rateLimit({ key: 'po-session', limit: 20, windowSec: 600, per: perToken, ipLimit: 400 }), v('param', tokenParam), async (c) => {
     c.header('Cache-Control', 'no-store')
     return c.json(await createPoSession(c.req.valid('param').token))
   })

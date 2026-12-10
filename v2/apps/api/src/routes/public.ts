@@ -14,7 +14,8 @@ import type { AppEnv } from '../lib/context'
 import { sha256 } from '../lib/crypto'
 import { env } from '../lib/env'
 import { badRequest, HttpError, notFound } from '../lib/errors'
-import { clientIp, rateLimit } from '../lib/rate-limit'
+import { clientIp, limitOrThrow, perToken, rateLimit } from '../lib/rate-limit'
+import { recordTrack } from '../services/track-buffer'
 import { v } from '../lib/validate'
 import { answerFunnelOffer, createPublicOrder, normalizePhone } from '../services/orders'
 import { arrivalEvent } from '../jobs/handlers'
@@ -268,7 +269,7 @@ export const publicRoutes = new Hono<AppEnv>()
   /** Panier : lignes recalculées avec les prix et la disponibilité réels (le navigateur ne garde que les identifiants). */
   .post(
     '/cart/lines',
-    rateLimit({ key: 'cart', limit: 60, windowSec: 300 }),
+    rateLimit({ key: 'cart', limit: 600, windowSec: 300 }),
     v('json', z.object({ storeSlug: z.string().max(60), currency: z.string().regex(/^[A-Z]{3}$/).optional(), items: z.array(z.object({ productId: productIdSchema, variantId: z.coerce.number().int().positive().nullable().optional(), quantity: z.coerce.number().int().min(1).max(50).default(1) })).max(20) })),
     async (c) => {
       const { storeSlug, items, currency } = c.req.valid('json')
@@ -402,7 +403,7 @@ export const publicRoutes = new Hono<AppEnv>()
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
     })
   })
-  .post('/promo/check', rateLimit({ key: 'promo', limit: 30, windowSec: 300 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, code: z.string().trim().toUpperCase().max(30), subtotal: z.coerce.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/).optional() })), async (c) => {
+  .post('/promo/check', rateLimit({ key: 'promo', limit: 150, windowSec: 300 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, code: z.string().trim().toUpperCase().max(30), subtotal: z.coerce.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/).optional() })), async (c) => {
     const body = c.req.valid('json')
     const store = await storeBySlug(body.storeSlug)
     const [rule] = await db.select().from(promoCodes).where(and(eq(promoCodes.storeId, store.id), eq(promoCodes.code, body.code))).limit(1)
@@ -415,7 +416,9 @@ export const publicRoutes = new Hono<AppEnv>()
     const res = evaluatePromoCode(seen, body.subtotal, [body.productId], cur)
     return c.json(res.ok ? { ...res, code: rule.code, type: rule.type, value: seen.value } : res)
   })
-  .post('/orders', rateLimit({ key: 'order', limit: 15, windowSec: 600 }), v('json', publicOrderCreateSchema), async (c) => {
+  .post('/orders', rateLimit({ key: 'order', limit: 300, windowSec: 600 }), v('json', publicOrderCreateSchema), async (c) => {
+    // Shared mobile IPs: the per-IP limit above is only a safety net, the real one is per phone number.
+    limitOrThrow(c, 'order-phone', c.req.valid('json').customerPhone.replace(/\D/g, ''), 8, 600)
     const { order, promoError } = await createPublicOrder(c.req.valid('json'), {
       ip: clientIp((n) => c.req.header(n)),
       userAgent: c.req.header('user-agent')?.slice(0, 512),
@@ -431,7 +434,7 @@ export const publicRoutes = new Hono<AppEnv>()
     )
   })
   /** Tunnel : réponse du client à un upsell / downsell (ajout à la même commande). */
-  .post('/orders/:token/funnel', rateLimit({ key: 'funnel', limit: 30, windowSec: 600 }), v('param', z.object({ token: z.string().min(20).max(64) })), v('json', funnelAnswerSchema), async (c) => {
+  .post('/orders/:token/funnel', rateLimit({ key: 'funnel', limit: 30, windowSec: 600, per: perToken, ipLimit: 600 }), v('param', z.object({ token: z.string().min(20).max(64) })), v('json', funnelAnswerSchema), async (c) => {
     return c.json(await answerFunnelOffer(c.req.valid('param').token, c.req.valid('json')))
   })
   /** Vue publique d'une commande, par jeton opaque uniquement (plus d'ID séquentiel). */
@@ -532,7 +535,7 @@ export const publicRoutes = new Hono<AppEnv>()
     return c.redirect(url, 302)
   })
   /** Panier abandonné : coordonnées laissées dans le formulaire. */
-  .post('/leads', rateLimit({ key: 'lead', limit: 20, windowSec: 600 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, email: z.string().trim().toLowerCase().email().optional(), phone: z.string().max(30).optional(), name: z.string().max(120).optional(), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })), async (c) => {
+  .post('/leads', rateLimit({ key: 'lead', limit: 300, windowSec: 600 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, email: z.string().trim().toLowerCase().email().optional(), phone: z.string().max(30).optional(), name: z.string().max(120).optional(), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })), async (c) => {
     const body = c.req.valid('json')
     if (!body.email && !body.phone) throw badRequest('Email ou téléphone requis')
     const store = await storeBySlug(body.storeSlug)
@@ -558,7 +561,7 @@ export const publicRoutes = new Hono<AppEnv>()
   })
   .post(
     '/track',
-    rateLimit({ key: 'track', limit: 240, windowSec: 60 }),
+    rateLimit({ key: 'track', limit: 3000, windowSec: 60 }),
     v('json', z.object({ storeId: storeIdSchema, productId: productIdSchema.nullable().optional(), eventType: z.enum(EVENT_TYPES), sessionId: z.string().min(8).max(64), visitorId: z.string().min(8).max(64).optional(), referrer: z.string().max(2048).optional(), utmSource: z.string().max(255).optional(), utmMedium: z.string().max(255).optional(), utmCampaign: z.string().max(255).optional(), metadata: z.record(z.string(), z.unknown()).optional() })),
     async (c) => {
       const b = c.req.valid('json')
@@ -568,12 +571,27 @@ export const publicRoutes = new Hono<AppEnv>()
       const device = /tablet|ipad/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop'
       const metadata = b.metadata && JSON.stringify(b.metadata).length <= 4000 ? b.metadata : undefined
       const geo = geoOf((n) => c.req.header(n))
-      // L'insert ignore silencieusement une boutique/produit inexistant (pas de 500 exploitable).
-      await db.execute(dsql`
-        insert into ${pageEvents} (store_id, product_id, event_type, session_id, visitor_id, ip_hash, referrer, utm_source, utm_medium, utm_campaign, device_type, country, city, region, latitude, longitude, metadata)
-        select ${b.storeId}, p.id, ${b.eventType}, ${b.sessionId}, ${b.visitorId ?? null}, ${sha256(clientIp((n) => c.req.header(n)))}, ${b.referrer ?? null}, ${b.utmSource ?? null}, ${b.utmMedium ?? null}, ${b.utmCampaign ?? null}, ${device}, ${c.req.header('cf-ipcountry')?.slice(0, 2) ?? null}, ${geo.city}, ${geo.region}, ${geo.lat}, ${geo.lon}, ${metadata ? JSON.stringify(metadata) : null}::jsonb
-        from ${stores} s left join ${products} p on p.id = ${b.productId ?? null} and p.store_id = s.id
-        where s.id = ${b.storeId}`)
+      // Written in batches (see track-buffer): an unknown store or product is skipped silently, never a 500.
+      await recordTrack({
+        store_id: b.storeId,
+        product_id: b.productId ?? null,
+        event_type: b.eventType,
+        session_id: b.sessionId,
+        visitor_id: b.visitorId ?? null,
+        ip_hash: sha256(clientIp((n) => c.req.header(n))),
+        referrer: b.referrer ?? null,
+        utm_source: b.utmSource ?? null,
+        utm_medium: b.utmMedium ?? null,
+        utm_campaign: b.utmCampaign ?? null,
+        device_type: device,
+        country: c.req.header('cf-ipcountry')?.slice(0, 2) ?? null,
+        city: geo.city,
+        region: geo.region,
+        latitude: geo.lat,
+        longitude: geo.lon,
+        metadata: metadata ?? null,
+        created_at: new Date().toISOString(),
+      })
       return c.body(null, 204)
     },
   )
@@ -583,35 +601,14 @@ export const publicRoutes = new Hono<AppEnv>()
    */
   .post(
     '/capi/checkout',
-    rateLimit({ key: 'capi-checkout', limit: 30, windowSec: 600 }),
+    rateLimit({ key: 'capi-checkout', limit: 300, windowSec: 600 }),
     v('json', z.object({ storeId: storeIdSchema, productId: productIdSchema, eventId: z.string().regex(/^[\w-]{8,80}$/), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })),
     async (c) => {
       const b = c.req.valid('json')
       const ua = c.req.header('user-agent') ?? ''
       if (!ua || BOT_UA.test(ua)) return c.body(null, 204)
-      const [cfg] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, b.storeId)).limit(1)
-      if (!cfg?.facebookPixelId || !cfg.facebookAccessTokenEnc) return c.body(null, 204)
-      const [row] = await db.select({ p: products, s: stores }).from(products).innerJoin(stores, eq(stores.id, products.storeId)).where(and(eq(products.id, b.productId), eq(products.storeId, b.storeId))).limit(1)
-      if (!row) return c.body(null, 204)
-      const price = displayPrice(row.p, row.s.currency)
-      const { sendCapiEvent } = await import('../services/notify')
-      const { decrypt } = await import('../lib/crypto')
-      void sendCapiEvent({
-        storeId: b.storeId,
-        logMode: 'errors',
-        pixelId: cfg.facebookPixelId,
-        accessToken: decrypt(cfg.facebookAccessTokenEnc),
-        testEventCode: cfg.facebookTestEventCode,
-        eventName: 'InitiateCheckout',
-        eventId: b.eventId,
-        eventTime: new Date(),
-        sourceUrl: b.url,
-        value: price.effective,
-        currency: price.currency,
-        user: { country: row.s.country, ip: clientIp((n) => c.req.header(n)), userAgent: ua.slice(0, 512), fbp: b.fbp, fbc: b.fbc },
-        contentIds: [row.p.id],
-        contentName: row.p.name,
-      }).catch(() => undefined)
+      // Sent by the worker (store settings, product and Meta call there): the visitor never waits for Meta.
+      await enqueue('capi.checkout', { storeId: b.storeId, productId: b.productId, eventId: b.eventId, url: b.url, ip: clientIp((n) => c.req.header(n)), userAgent: ua.slice(0, 512), fbp: b.fbp, fbc: b.fbc, at: new Date().toISOString() }, { singletonKey: `capi.checkout:${b.eventId}` })
       return c.body(null, 204)
     },
   )

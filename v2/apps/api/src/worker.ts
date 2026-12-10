@@ -15,6 +15,26 @@ import { pushAnnouncement } from './services/announcements'
 
 const boss = await getBoss()
 
+// Background sends: retried by pg-boss (5 times, growing delay) when the provider fails.
+await boss.work<JobPayloads['mail.send']>('mail.send', { batchSize: 5 }, async (jobs) => {
+  const { sendEmail } = await import('./services/notify')
+  for (const job of jobs) await sendEmail(job.data.to, job.data.subject, job.data.html, job.data.opts ?? {})
+})
+await boss.work<JobPayloads['auth.password-reset']>('auth.password-reset', async ([job]) => {
+  if (!job) return
+  const { db } = await import('./db/client')
+  const { users } = await import('./db/schema')
+  const { eq } = await import('drizzle-orm')
+  const [user] = await db.select().from(users).where(eq(users.id, job.data.userId)).limit(1)
+  if (user) await (await import('./services/account')).sendPasswordReset(user)
+})
+await boss.work<JobPayloads['capi.checkout']>('capi.checkout', { batchSize: 10 }, async (jobs) => {
+  const { sendCheckoutCapi } = await import('./services/capi-checkout')
+  await Promise.all(jobs.map((j) => sendCheckoutCapi(j.data)))
+})
+await boss.work<JobPayloads['po.expire']>('po.expire', async ([job]) => job && (await import('./services/po')).expireOrderSession(job.data.orderId))
+await boss.work('traffic.purge', async () => (await import('./services/traffic-retention')).purgeOldTraffic())
+
 await boss.work<JobPayloads['order.paid']>('order.paid', async ([job]) => job && handleOrderPaid(job.data))
 await boss.work<JobPayloads['order.digital_email']>('order.digital_email', async ([job]) => job && handleDigitalEmail(job.data))
 await boss.work<JobPayloads['order.notify-new']>('order.notify-new', async ([job]) => job && handleOrderNotifyNew(job.data))
@@ -92,6 +112,8 @@ await boss.schedule('domains.refresh', '*/5 * * * *')
 await boss.schedule('payments.reconcile', '*/5 * * * *')
 // Toutes les heures (envoi seulement en journée, heure d'Afrique), jamais deux fois le même email.
 await boss.schedule('onboarding.run', '10 * * * *')
+// Nightly, quiet hours (UTC): old visits deleted in small batches.
+await boss.schedule('traffic.purge', '20 3 * * *')
 
 console.log('👷 Worker démarré')
 

@@ -10,7 +10,7 @@ import { db } from '../db/client'
 import { platformSettings, storeMembers, stores, subscriptions, users, type User } from '../db/schema'
 import { HttpError } from '../lib/errors'
 
-export type SettingKey = 'whop.platform' | 'whop.subaccounts' | 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'site.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app' | 'livechat' | 'mail.boxes' | 'billing.launch' | 'billing.cardContact' | 'campaign.lastday' | 'campaign.wave' | 'campaign.siteBeta' | 'mail.routing' | 'campaign.cardBilling'
+export type SettingKey = 'whop.platform' | 'whop.subaccounts' | 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'site.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app' | 'livechat' | 'mail.boxes' | 'billing.launch' | 'billing.cardContact' | 'campaign.lastday' | 'campaign.wave' | 'campaign.siteBeta' | 'mail.routing' | 'campaign.cardBilling' | 'traffic.retentionDays'
 
 /**
  * Date de référence du calcul des formules. Toujours l'heure réelle, sauf dans les tests (ZURI_PLAN_NOW

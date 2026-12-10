@@ -1,6 +1,7 @@
 /** Store site beta sign-up, seen from the seller's dashboard: where the window stands, and joining. */
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { enqueueEmail } from '../jobs/queue'
 import { z } from 'zod'
 import { db } from '../db/client'
 import { contactMessages, storeMembers, stores } from '../db/schema'
@@ -10,7 +11,6 @@ import { rateLimit } from '../lib/rate-limit'
 import { escapeHtml } from '../lib/sanitize'
 import { v } from '../lib/validate'
 import { contactInfo } from './site'
-import { sendEmail } from '../services/notify'
 import type { AppEnv } from '../lib/context'
 import { betaStatusFor, joinSiteBeta, trackBetaEvent } from '../services/site-beta-campaign'
 
@@ -39,7 +39,7 @@ export const siteBetaRoutes = new Hono<AppEnv>()
       await db.insert(contactMessages).values({ name: (user.name || user.email).slice(0, 120), email: user.email, message: b.message, page: where, lang: user.uiLocale === 'en' ? 'en' : 'fr', source: 'beta' })
       const { email } = await contactInfo()
       const admin = `${env.APP_URL.replace(/\/$/, '')}/admin/messages`
-      await sendEmail(
+      await enqueueEmail(
         email,
         `Avis sur la bêta du site : ${user.name || user.email}`,
         `<div style="font:15px/1.6 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1c1917;max-width:560px">
@@ -47,7 +47,7 @@ export const siteBetaRoutes = new Hono<AppEnv>()
 <p style="white-space:pre-wrap;background:#f4f4f5;border-radius:8px;padding:12px 16px">${escapeHtml(b.message)}</p>
 <p>Répondez directement à cet email, ou retrouvez l’avis dans le <a href="${escapeHtml(admin)}">super admin</a>.</p></div>`,
         { fromName: 'Zuri bêta', replyTo: user.email },
-      ).catch((e) => console.warn('[beta] avis', (e as Error).message))
+      )
       return c.json({ ok: true })
     },
   )

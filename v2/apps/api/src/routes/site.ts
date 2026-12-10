@@ -16,9 +16,8 @@ import { clientIp, rateLimit } from '../lib/rate-limit'
 import { escapeHtml } from '../lib/sanitize'
 import { v } from '../lib/validate'
 import { layout } from '../services/emails'
-import { sendEmail } from '../services/notify'
 import { checkUnsubscribe, optOut } from '../services/onboarding'
-import { enqueue } from '../jobs/queue'
+import { enqueue, enqueueEmail } from '../jobs/queue'
 import { getSetting, launchCalendar } from '../services/platform'
 
 /** Email transmis par le worker apps/mail (déjà décodé : texte, HTML, pièces jointes en base64). */
@@ -91,7 +90,7 @@ export const siteRoutes = new Hono<AppEnv>()
       if (spam) return c.json({ ok: true })
       const { email } = await contactInfo()
       const admin = `${env.APP_URL.replace(/\/$/, '')}/admin/messages`
-      await sendEmail(
+      await enqueueEmail(
         email,
         `Nouveau message de ${b.name}`,
         layout(
@@ -101,7 +100,7 @@ export const siteRoutes = new Hono<AppEnv>()
 <p>Répondez directement à cet email, ou retrouvez le message dans le <a href="${escapeHtml(admin)}">super admin</a>.</p>`,
         ),
         { fromName: 'Zuri contact', replyTo: b.email },
-      ).catch((e) => console.warn('[contact] email', (e as Error).message))
+      )
       await enqueue('admin.notify', { title: `Nouveau message de ${b.name}`, body: b.message.slice(0, 140), path: '/admin/messages', tag: 'contact' })
       return c.json({ ok: true }, 201)
     },

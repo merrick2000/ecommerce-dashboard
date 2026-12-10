@@ -8,7 +8,7 @@ import * as schema from './schema'
  * (l'utilisateur verrait un bouton « Enregistrer » qui tourne sans fin).
  */
 export const sql = postgres(env.DATABASE_URL, {
-  max: 10,
+  max: env.DB_POOL_MAX,
   idle_timeout: 30,
   connect_timeout: 10,
   // Toutes les connexions occupées : on échoue au bout de 15 s au lieu d'attendre sans fin.

@@ -26,19 +26,24 @@ import { issuesToEnglish, toEnglish, wantsEnglish } from './lib/error-messages'
 import { env, isProd } from './lib/env'
 import { safeEqual } from './lib/crypto'
 import { sql } from './db/client'
+import { recordRequest, SLOW_MS } from './lib/metrics'
 
 export const app = new Hono<AppEnv>()
 
 if (!isProd && process.env.NODE_ENV !== 'test') app.use(logger())
 
-/** Production : journal des écritures, des erreurs et des requêtes lentes (visible dans les logs Dokploy). */
-if (isProd) {
+/**
+ * Metrics per route (super admin System page) and, in production, a log of writes, errors and slow requests
+ * (visible in the Dokploy logs).
+ */
+if (process.env.NODE_ENV !== 'test') {
   app.use('/api/*', async (c, next) => {
     const start = performance.now()
     await next()
     const ms = Math.round(performance.now() - start)
     const status = c.res.status
-    if (status >= 500 || ms > 2000 || (c.req.method !== 'GET' && c.req.method !== 'HEAD')) {
+    recordRequest(`${c.req.method} ${c.req.routePath}`, ms, status)
+    if (isProd && (status >= 500 || ms >= SLOW_MS || (c.req.method !== 'GET' && c.req.method !== 'HEAD'))) {
       console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
     }
   })

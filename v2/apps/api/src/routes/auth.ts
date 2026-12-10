@@ -125,7 +125,8 @@ export const authRoutes = new Hono<AppEnv>()
   .post('/password/forgot', rateLimit({ key: 'forgot', limit: 5, windowSec: 900 }), v('json', forgotPasswordSchema), async (c) => {
     const { email } = c.req.valid('json')
     const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
-    if (user) void sendPasswordReset(user).catch((err) => console.error('[password/forgot]', err))
+    // Sent by the worker (retried if the mail provider fails); the answer time reveals nothing either.
+    if (user) await enqueue('auth.password-reset', { userId: user.id }, { singletonKey: `auth.password-reset:${user.id}` })
     return c.json({ ok: true })
   })
   .post('/password/reset', rateLimit({ key: 'reset', limit: 10, windowSec: 900 }), v('json', resetPasswordSchema), async (c) => {

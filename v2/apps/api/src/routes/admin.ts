@@ -519,6 +519,12 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(await (await import('../services/site-beta-campaign')).scheduleSiteBetaCampaign(at ? new Date(at) : null))
   })
   .get('/emails', async (c) => c.json(await (await import('../services/mail-log')).mailOverview()))
+  /** System health: request speed per route, database connections and size, background queues. */
+  .get('/system', async (c) => c.json(await (await import('../services/system-health')).systemHealth()))
+  .put('/system/retention', v('json', z.object({ days: z.number().int().min(30).max(3650) })), async (c) => {
+    await setSetting('traffic.retentionDays', c.req.valid('json').days)
+    return c.json({ ok: true })
+  })
   .get('/emails/log', async (c) => {
     const { listDeliveries } = await import('../services/mail-log')
     return c.json(await listDeliveries({ search: c.req.query('q'), provider: c.req.query('provider'), status: c.req.query('status'), page: Number(c.req.query('page')) || 1 }))
