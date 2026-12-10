@@ -33,7 +33,8 @@ await boss.work<JobPayloads['capi.checkout']>('capi.checkout', { batchSize: 10 }
   await Promise.all(jobs.map((j) => sendCheckoutCapi(j.data)))
 })
 await boss.work<JobPayloads['po.expire']>('po.expire', async ([job]) => job && (await import('./services/po')).expireOrderSession(job.data.orderId))
-await boss.work('traffic.purge', async () => (await import('./services/traffic-retention')).purgeOldTraffic())
+await boss.work('traffic.rollup', async () => (await import('./services/traffic-rollup')).runTrafficRollup())
+await boss.work('traffic.maintain', async () => (await import('./services/traffic-retention')).maintainTraffic())
 
 await boss.work<JobPayloads['order.paid']>('order.paid', async ([job]) => job && handleOrderPaid(job.data))
 await boss.work<JobPayloads['order.digital_email']>('order.digital_email', async ([job]) => job && handleDigitalEmail(job.data))
@@ -112,8 +113,11 @@ await boss.schedule('domains.refresh', '*/5 * * * *')
 await boss.schedule('payments.reconcile', '*/5 * * * *')
 // Toutes les heures (envoi seulement en journée, heure d'Afrique), jamais deux fois le même email.
 await boss.schedule('onboarding.run', '10 * * * *')
-// Nightly, quiet hours (UTC): old visits deleted in small batches.
-await boss.schedule('traffic.purge', '20 3 * * *')
+// Visits: closed days summarized every hour; partitions created ahead and old months dropped at night (UTC).
+await boss.schedule('traffic.rollup', '25 * * * *')
+await boss.schedule('traffic.maintain', '20 3 * * *')
+// Partitions of the coming months also checked at start (a missed night must not send visits to the default one).
+void import('./services/traffic-retention').then((m) => m.ensureTrafficPartitions()).catch((e) => console.warn('[traffic]', (e as Error).message))
 
 console.log('👷 Worker démarré')
 

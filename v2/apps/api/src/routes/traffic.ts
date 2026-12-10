@@ -26,7 +26,7 @@ export type Channel = (typeof CHANNELS)[number]
 const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
 
 /** Domaine du référent, sans « www. ». */
-const hostOf = (ref: SQL) => dsql`lower(substring(${ref} from '^[A-Za-z]+://(?:www\\.)?([^/:?#]+)'))`
+export const hostOf = (ref: SQL) => dsql`lower(substring(${ref} from '^[A-Za-z]+://(?:www\\.)?([^/:?#]+)'))`
 
 /**
  * Canal d'une visite ou d'une commande, à partir des UTM puis du référent.
@@ -55,7 +55,7 @@ export function channelOf(utmSource: SQL, utmMedium: SQL, referrer: SQL): SQL {
 }
 
 /** Pub payante : medium explicite (cpc, paid…) ou clic publicitaire Facebook/Google identifié. */
-const paidOf = (utmMedium: SQL) => dsql`(lower(coalesce(${utmMedium}, '')) ~ '(cpc|ppc|cpm|paid|^ads?$|sponsor|display|retarget)')`
+export const paidOf = (utmMedium: SQL) => dsql`(lower(coalesce(${utmMedium}, '')) ~ '(cpc|ppc|cpm|paid|^ads?$|sponsor|display|retarget)')`
 
 const rate = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null)
 

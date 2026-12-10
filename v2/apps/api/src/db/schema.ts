@@ -897,10 +897,16 @@ export const leads = pgTable(
   ],
 )
 
+/**
+ * Raw visit events. Partitioned by month on created_at (migration 0047, partitions managed by
+ * services/traffic-partitions.ts): queries on a period only read the months concerned, and an old month
+ * is dropped at once instead of deleted row by row. Hence the primary key (id, created_at).
+ * Closed days are summarized in traffic_daily* (kept forever).
+ */
 export const pageEvents = pgTable(
   'page_events',
   {
-    id: id(),
+    id: bigserial('id', { mode: 'number' }).notNull(),
     storeId: ref('store_id')
       .notNull()
       .references(() => stores.id, { onDelete: 'cascade' }),
@@ -925,12 +931,71 @@ export const pageEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    primaryKey({ name: 'page_events_pkey', columns: [t.id, t.createdAt] }),
     index('page_events_store_created_idx').on(t.storeId, t.createdAt),
     index('page_events_store_type_idx').on(t.storeId, t.eventType, t.createdAt),
     // Parcours d'un acheteur : toutes ses visites (attribution premier / dernier clic).
     index('page_events_store_visitor_idx').on(t.storeId, t.visitorId),
     index('page_events_store_session_idx').on(t.storeId, t.sessionId),
   ],
+)
+
+/**
+ * Visit summary of one closed day (store timezone), exact, kept forever. productId '' = the whole store.
+ * Written by services/traffic-rollup.ts, never by requests.
+ */
+export const trafficDaily = pgTable(
+  'traffic_daily',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    productId: varchar('product_id', { length: 40 }).notNull().default(''),
+    visitors: integer('visitors').notNull().default(0),
+    newVisitors: integer('new_visitors').notNull().default(0),
+    sessions: integer('sessions').notNull().default(0),
+    views: integer('views').notNull().default(0),
+    /** Sessions that scrolled, clicked or started the form (same definitions as the traffic page). */
+    engaged: integer('engaged').notNull().default(0),
+    scrolled: integer('scrolled').notNull().default(0),
+    clicked: integer('clicked').notNull().default(0),
+    started: integer('started').notNull().default(0),
+    checkouts: integer('checkouts').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.day, t.productId] })],
+)
+
+/** Same day, broken down by one dimension (channel, device, country, campaign, referrer, hour) for the whole store. */
+export const trafficDailyDims = pgTable(
+  'traffic_daily_dims',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    dim: varchar('dim', { length: 12 }).notNull(),
+    key: varchar('key', { length: 255 }).notNull(),
+    visitors: integer('visitors').notNull().default(0),
+    sessions: integer('sessions').notNull().default(0),
+    paidVisitors: integer('paid_visitors').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.day, t.dim, t.key] })],
+)
+
+/** Exact unique visitors of a closed month (unique visitors cannot be added up day by day). */
+export const trafficMonthly = pgTable(
+  'traffic_monthly',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    month: date('month', { mode: 'string' }).notNull(),
+    productId: varchar('product_id', { length: 40 }).notNull().default(''),
+    visitors: integer('visitors').notNull().default(0),
+    sessions: integer('sessions').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.month, t.productId] })],
 )
 
 export type User = typeof users.$inferSelect

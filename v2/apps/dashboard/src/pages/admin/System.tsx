@@ -2,10 +2,8 @@
  * Super admin: platform health. API speed per route, database connections and size, background queues,
  * visit tracking buffer and retention. Refreshed every 30 s.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, ErrorState, Input, ListSkeleton } from '@/components/ui'
+import { useQuery } from '@tanstack/react-query'
+import { Badge, Card, ErrorState, ListSkeleton } from '@/components/ui'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { fmt, StatBox } from './shared'
@@ -23,7 +21,7 @@ type Health = {
     slowQueries: { query: string; calls: number; meanMs: number; totalS: number }[] | null
   }
   queues: { name: string; waiting: number; running: number; failed24h: number; done24h: number; oldestWaitingS: number }[]
-  traffic: { buffered: number; written: number; dropped: number; failedBatches: number; retentionDays: number }
+  traffic: { buffered: number; written: number; dropped: number; failedBatches: number; retentionDays: number; partitions: number; inDefault: number; rollup: { backfillCursor: string | null; firstDay: string | null; complete: boolean } }
 }
 
 const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} Go` : b > 1e6 ? `${(b / 1e6).toFixed(1)} Mo` : `${Math.round(b / 1e3)} Ko`)
@@ -63,15 +61,7 @@ function RouteTable({ rows }: { rows: RouteRow[] }) {
 }
 
 export default function System() {
-  const toast = useToast()
-  const qc = useQueryClient()
   const q = useQuery({ queryKey: ['admin', 'system'], queryFn: () => api.get<Health>('/admin/system'), refetchInterval: 30_000 })
-  const [days, setDays] = useState('')
-  const retention = useMutation({
-    mutationFn: (d: number) => api.put('/admin/system/retention', { days: d }),
-    onSuccess: () => (toast.success(t('Durée de conservation enregistrée', 'Retention saved')), setDays(''), qc.invalidateQueries({ queryKey: ['admin', 'system'] })),
-    onError: (e: Error) => toast.error(e.message),
-  })
 
   if (q.isLoading) return <ListSkeleton />
   if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -192,29 +182,19 @@ export default function System() {
         )}
       </Card>
 
-      <Card collapsible id="sys-traffic" title={t('Suivi des visites', 'Visit tracking')} summary={t(`Conservées ${h.traffic.retentionDays} jours`, `Kept ${h.traffic.retentionDays} days`)} description={t('Les visites sont écrites par paquets chaque seconde. Les plus anciennes sont supprimées chaque nuit pour garder la base rapide.', 'Visits are written in batches every second. The oldest are deleted every night to keep the database fast.')}>
+      <Card collapsible id="sys-traffic" title={t('Suivi des visites', 'Visit tracking')} summary={h.traffic.rollup.complete ? t(`Détail conservé ${h.traffic.retentionDays} jours, résumé pour toujours`, `Detail kept ${h.traffic.retentionDays} days, summary forever`) : t('Résumé de l’historique en cours', 'History being summarized')} description={t('Les visites sont écrites par paquets chaque seconde, rangées par mois. Chaque journée terminée est résumée (visites, visiteurs, sources, appareils, pays) et ce résumé est gardé pour toujours. Le détail visite par visite des mois trop anciens est supprimé, jamais avant que tout l’historique soit résumé.', 'Visits are written in batches every second, stored by month. Each closed day is summarized (visits, visitors, sources, devices, countries) and the summary is kept forever. Visit-by-visit detail of old months is dropped, never before the whole history is summarized.')}>
+        <p className="mb-3 text-sm">
+          {h.traffic.rollup.complete
+            ? t(`Historique entièrement résumé${h.traffic.rollup.firstDay ? ` depuis le ${h.traffic.rollup.firstDay}` : ''}. ${h.traffic.partitions} mois rangés.`, `History fully summarized${h.traffic.rollup.firstDay ? ` since ${h.traffic.rollup.firstDay}` : ''}. ${h.traffic.partitions} months stored.`)
+            : t(`Résumé de l’historique en cours : fait jusqu’au ${h.traffic.rollup.backfillCursor ?? '(pas encore commencé)'}, il remonte jusqu’au ${h.traffic.rollup.firstDay}. Aucun détail n’est supprimé tant que ce n’est pas fini.`, `Summarizing history: done back to ${h.traffic.rollup.backfillCursor ?? '(not started)'}, going back to ${h.traffic.rollup.firstDay}. No detail is dropped until it is finished.`)}
+          {h.traffic.inDefault > 0 && <span className="ml-1 text-orange-600">{t(`${fmt(h.traffic.inDefault)} visite(s) hors des mois prévus.`, `${fmt(h.traffic.inDefault)} visit(s) outside planned months.`)}</span>}
+        </p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatBox label={t('En attente d’écriture', 'Waiting to be written')} value={fmt(h.traffic.buffered)} />
           <StatBox label={t('Écrites depuis le démarrage', 'Written since start')} value={fmt(h.traffic.written)} />
           <StatBox label={t('Perdues (base saturée)', 'Lost (database saturated)')} value={fmt(h.traffic.dropped)} />
           <StatBox label={t('Paquets en échec', 'Failed batches')} value={fmt(h.traffic.failedBatches)} />
         </div>
-        <form
-          className="mt-4 flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const n = Number(days)
-            if (n >= 30) retention.mutate(n)
-          }}
-        >
-          <label className="text-sm">
-            <span className="mb-1 block text-muted">{t('Conserver les visites pendant (jours, 30 minimum)', 'Keep visits for (days, 30 minimum)')}</span>
-            <Input type="number" min={30} max={3650} value={days} placeholder={String(h.traffic.retentionDays)} onChange={(e) => setDays(e.target.value)} className="w-40" />
-          </label>
-          <Button type="submit" loading={retention.isPending} disabled={Number(days) < 30}>
-            {t('Enregistrer', 'Save')}
-          </Button>
-        </form>
       </Card>
     </div>
   )

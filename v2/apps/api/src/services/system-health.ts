@@ -8,6 +8,7 @@ import { env } from '../lib/env'
 import { requestMetrics, SLOW_MS, startedAt } from '../lib/metrics'
 import { trackQueueLength, trackStats } from './track-buffer'
 import { trafficRetentionDays } from './traffic-retention'
+import { rollupState } from './traffic-rollup'
 
 type Row = Record<string, unknown>
 const rows = async (q: ReturnType<typeof dsql>) => (await db.execute(q)) as unknown as Row[]
@@ -80,6 +81,13 @@ export async function systemHealth() {
       slowQueries: slowQueries?.map((r) => ({ query: String(r.query), calls: Number(r.calls), meanMs: Number(r.mean_ms), totalS: Number(r.total_s) })) ?? null,
     },
     queues: queues.map((r) => ({ name: String(r.name), waiting: Number(r.waiting), running: Number(r.running), failed24h: Number(r.failed_24h), done24h: Number(r.done_24h), oldestWaitingS: Math.round(Number(r.oldest_waiting_s)) })),
-    traffic: { buffered: trackQueueLength(), ...trackStats, retentionDays: await trafficRetentionDays() },
+    traffic: {
+      buffered: trackQueueLength(),
+      ...trackStats,
+      retentionDays: await trafficRetentionDays(),
+      rollup: await rollupState(),
+      partitions: Number(((await rows(dsql`select count(*)::int as n from pg_inherits where inhparent = 'page_events'::regclass`))[0] ?? {}).n ?? 0),
+      inDefault: Number(((await rows(dsql`select count(*)::int as n from page_events_default`))[0] ?? {}).n ?? 0),
+    },
   }
 }
