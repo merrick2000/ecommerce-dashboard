@@ -5,7 +5,7 @@
  */
 import { Pager } from '@/components/Pager'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Inbox, Mail, MessageCircle, Paperclip, PenSquare, RotateCcw, Search, Send, Settings2 } from 'lucide-react'
+import { Ban, Check, Inbox, Mail, MessageCircle, Paperclip, PenSquare, RotateCcw, Search, Send, Settings2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Dialog } from '@/components/Dialog'
@@ -37,7 +37,7 @@ interface Message {
   mailbox: string | null
   page: string | null
   lang: string | null
-  status: 'new' | 'done'
+  status: 'new' | 'done' | 'spam'
   source: 'form' | 'email' | 'sent' | 'beta'
   handledAt: string | null
   replies: Reply[]
@@ -50,7 +50,7 @@ interface InboxData {
   total: number
   page: number
   pageSize: number
-  counts: { new: number; done: number }
+  counts: { new: number; done: number; spam?: number }
   mailboxUrl: string | null
   boxes: string[]
   domain: string
@@ -229,7 +229,7 @@ function BoxSettings({ open, onClose, boxes, domain, rootSending }: { open: bool
 export default function AdminMessages() {
   const qc = useQueryClient()
   const toast = useToast()
-  const [status, setStatus] = useState<'new' | 'done' | 'all'>('new')
+  const [status, setStatus] = useState<'new' | 'done' | 'spam' | 'all'>('new')
   const [box, setBox] = useState<string>('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -249,9 +249,9 @@ export default function AdminMessages() {
     void qc.invalidateQueries({ queryKey: ['admin', 'overview'] })
   }
   const mark = useMutation({
-    mutationFn: (v: { id: number; status: 'new' | 'done' }) => api.patch(`/admin/messages/${v.id}`, { status: v.status }),
+    mutationFn: (v: { id: number; status: 'new' | 'done' | 'spam' }) => api.patch(`/admin/messages/${v.id}`, { status: v.status }),
     onSuccess: (_r, v) => {
-      toast.success(v.status === 'done' ? t('Conversation marquée traitée', 'Conversation marked as handled') : t('Conversation remise à traiter', 'Conversation moved back to inbox'))
+      toast.success(v.status === 'done' ? t('Conversation marquée traitée', 'Conversation marked as handled') : v.status === 'spam' ? t('Message rangé dans les indésirables', 'Message moved to junk') : t('Conversation remise à traiter', 'Conversation moved back to inbox'))
       refresh()
     },
     onError: (e) => toast.error(e),
@@ -290,6 +290,7 @@ export default function AdminMessages() {
           options={[
             { value: 'new', label: `${t('À traiter', 'To handle')}${counts ? ` (${counts.new})` : ''}` },
             { value: 'done', label: `${t('Traités', 'Handled')}${counts ? ` (${counts.done})` : ''}` },
+            { value: 'spam', label: `${t('Indésirables', 'Junk')}${counts?.spam ? ` (${counts.spam})` : ''}` },
             { value: 'all', label: t('Tous', 'All') },
           ]}
         />
@@ -303,7 +304,7 @@ export default function AdminMessages() {
       ) : isPending ? (
         <ListSkeleton rows={4} />
       ) : !data.data.length ? (
-        <EmptyState icon={<Inbox className="size-5" />} title={status === 'new' ? t('Rien à traiter', 'Nothing to handle') : t('Aucun message', 'No messages')} description={t(`Les emails reçus sur @${domain} et les messages de la page contact apparaissent ici.`, `Emails received at @${domain} and contact page messages appear here.`)} />
+        <EmptyState icon={<Inbox className="size-5" />} title={status === 'new' ? t('Rien à traiter', 'Nothing to handle') : status === 'spam' ? t('Aucun indésirable', 'No junk') : t('Aucun message', 'No messages')} description={status === 'spam' ? t('Les offres envoyées par des robots via la page contact (inscription Google, référencement, crypto…) arrivent ici, sans email ni alerte.', 'Offers sent by bots through the contact page (Google listing, SEO, crypto…) land here, with no email or alert.') : t(`Les emails reçus sur @${domain} et les messages de la page contact apparaissent ici.`, `Emails received at @${domain} and contact page messages appear here.`)} />
       ) : (
         <ul className="space-y-3">
           {data.data.map((m) => {
@@ -315,7 +316,7 @@ export default function AdminMessages() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold break-all">{sent ? `${t('À', 'To')} ${m.email}` : m.name}</span>
-                      {m.status === 'new' ? <Badge tone="amber">{t('À traiter', 'To handle')}</Badge> : <Badge tone="green">{t('Traité', 'Handled')}</Badge>}
+                      {m.status === 'new' ? <Badge tone="amber">{t('À traiter', 'To handle')}</Badge> : m.status === 'spam' ? <Badge tone="neutral">{t('Indésirable', 'Junk')}</Badge> : <Badge tone="green">{t('Traité', 'Handled')}</Badge>}
                       <Badge tone="neutral">{sent ? t('Envoyé', 'Sent') : m.source === 'beta' ? t('Avis bêta du site', 'Site beta feedback') : m.source === 'email' ? (m.mailbox ?? t('Email reçu', 'Email received')) : t('Formulaire', 'Form')}</Badge>
                       {m.lang === 'en' && <Badge tone="neutral">{t('Anglais', 'English')}</Badge>}
                       {m.userId && (
@@ -349,7 +350,12 @@ export default function AdminMessages() {
                     </Button>
                   ) : (
                     <Button size="sm" variant="ghost" onClick={() => mark.mutate({ id: m.id, status: 'new' })}>
-                      <RotateCcw className="size-3.5" /> {t('Remettre à traiter', 'Move back to inbox')}
+                      <RotateCcw className="size-3.5" /> {m.status === 'spam' ? t('Pas un indésirable', 'Not junk') : t('Remettre à traiter', 'Move back to inbox')}
+                    </Button>
+                  )}
+                  {m.status !== 'spam' && !sent && (
+                    <Button size="sm" variant="ghost" onClick={() => mark.mutate({ id: m.id, status: 'spam' })}>
+                      <Ban className="size-3.5" /> {t('Indésirable', 'Junk')}
                     </Button>
                   )}
                 </div>

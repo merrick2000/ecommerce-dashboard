@@ -1033,7 +1033,7 @@ export const contactMessages = pgTable(
     source: varchar('source', { length: 10 }).notNull().default('form'),
     /** Identifiant du message chez GentleMail : un email n'est enregistré qu'une fois. */
     externalId: varchar('external_id', { length: 80 }).unique(),
-    /** new | done */
+    /** new | done | spam (bot offers caught by the contact form check) */
     status: varchar('status', { length: 10 }).notNull().default('new'),
     handledAt: ts('handled_at'),
     /**
