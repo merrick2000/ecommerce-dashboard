@@ -1,5 +1,8 @@
 import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { timingSafeEqual } from 'node:crypto'
+import { IS_DEV_ENV } from './dev-env'
+import { env } from './env'
 import { HttpError } from './errors'
 
 /**
@@ -21,6 +24,14 @@ export function clientIp(header: (name: string) => string | undefined): string {
   return header('cf-connecting-ip') ?? header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'
 }
 
+/** Dev only: a load test carrying the secret key skips the limits (see LOADTEST_KEY). Always false in production. */
+const LOADTEST = IS_DEV_ENV && env.LOADTEST_KEY ? Buffer.from(env.LOADTEST_KEY) : null
+export function isLoadTest(c: Context): boolean {
+  if (!LOADTEST) return false
+  const k = Buffer.from(c.req.header('x-loadtest-key') ?? '')
+  return k.length === LOADTEST.length && timingSafeEqual(k, LOADTEST)
+}
+
 /** Counts one hit; returns the seconds to wait when the limit is exceeded, otherwise null. */
 export function hit(id: string, limit: number, windowSec: number): number | null {
   const now = Date.now()
@@ -40,7 +51,7 @@ function tooMany(c: Context, retryAfter: number): never {
 
 /** Throws a 429 when the identity went over its limit (for limits counted inside a handler, e.g. per phone). */
 export function limitOrThrow(c: Context, key: string, identity: string, limit: number, windowSec: number) {
-  if (process.env.NODE_ENV === 'test') return
+  if (process.env.NODE_ENV === 'test' || isLoadTest(c)) return
   const wait = hit(`${key}:${identity}`, limit, windowSec)
   if (wait != null) tooMany(c, wait)
 }
@@ -55,7 +66,7 @@ export const rateLimit = (opts: {
   ipLimit?: number
 }) =>
   createMiddleware(async (c, next) => {
-    if (process.env.NODE_ENV === 'test') return next()
+    if (process.env.NODE_ENV === 'test' || isLoadTest(c)) return next()
     const ip = clientIp((n) => c.req.header(n))
     const who = opts.per?.(c)
     if (opts.per) {

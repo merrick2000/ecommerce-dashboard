@@ -7,7 +7,8 @@ import { env } from 'cloudflare:workers'
 
 export const prerender = false
 
-const FORWARD = ['content-type', 'accept', 'accept-language', 'user-agent', 'referer', 'cf-ipcountry']
+// x-loadtest-key: only honoured by the dev API (zurisell.dev with LOADTEST_KEY set), ignored in production.
+const FORWARD = ['content-type', 'accept', 'accept-language', 'user-agent', 'referer', 'cf-ipcountry', 'x-loadtest-key']
 const MAX_BODY = 64 * 1024
 
 export const ALL: APIRoute = async ({ request, url, params }) => {

@@ -23,6 +23,8 @@ const page = arg('page')
 const scenario = arg('scenario', 'browse') as 'browse' | 'track' | 'orders'
 const users = Number(arg('users', '50'))
 const duration = Number(arg('duration', '30')) * 1000
+/** Dev load-test key (LOADTEST_KEY of the dev API): skips the anti-flood limits. Read from the environment. */
+const loadtestKey = process.env.LOADTEST_KEY
 if (!base || !storeId || !productId || !storeSlug) throw new Error('--base, --store, --store-slug et --product sont obligatoires')
 if (scenario === 'orders' && !/zurisell\.dev|localhost/.test(base)) throw new Error('Le scénario orders est réservé à zurisell.dev')
 
@@ -35,7 +37,7 @@ async function call(name: string, path: string, init: RequestInit = {}) {
   const t0 = performance.now()
   let status = 0
   try {
-    const r = await fetch(`${base}${path}`, { ...init, headers: { 'user-agent': UA, 'content-type': 'application/json', ...(init.headers ?? {}) } })
+    const r = await fetch(`${base}${path}`, { ...init, headers: { 'user-agent': UA, 'content-type': 'application/json', ...(loadtestKey ? { 'x-loadtest-key': loadtestKey } : {}), ...(init.headers ?? {}) } })
     status = r.status
     await r.arrayBuffer()
   } catch {
