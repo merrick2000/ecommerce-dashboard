@@ -3,7 +3,7 @@
  * DEV ONLY: creates real test orders named "Test Charge" in the given shop. Never point it at production.
  *
  * A launch day: visitors arrive from an ad, look at the product, some open the form, some order.
- * Stages ramp up to find where it starts to slow down. Load generators in several countries.
+ * Stages ramp up to find where it starts to slow down. Load generator in Paris (free plan: one zone).
  */
 import http from 'k6/http'
 import { check, sleep } from 'k6'
@@ -14,19 +14,16 @@ const STORE_SLUG = 'myshop'
 const PRODUCT_ID = 'prd_SgI5ZSNYmZtLLh0U'
 const PAGE = `/p/${PRODUCT_ID}`
 /**
- * Share of visitors who order (a strong ad campaign converts 2 to 5 %). Kept at 3 %: each load generator is
+ * Share of visitors who order (a strong ad campaign converts 2 to 5 %). Kept at 2 %: each load generator is
  * one IP, and the anti-flood net allows 300 orders per IP per 10 minutes.
  */
-const ORDER_RATE = 0.03
+const ORDER_RATE = 0.02
 
 export const options = {
   cloud: {
     name: 'Zuri dev, jour de lancement',
-    distribution: {
-      paris: { loadZone: 'amazon:fr:paris', percent: 50 },
-      frankfurt: { loadZone: 'amazon:de:frankfurt', percent: 25 },
-      capetown: { loadZone: 'amazon:sa:cape town', percent: 25 },
-    },
+    // Free plan: one load zone.
+    distribution: { paris: { loadZone: 'amazon:fr:paris', percent: 100 } },
   },
   stages: [
     { duration: '2m', target: 200 },
