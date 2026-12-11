@@ -26,11 +26,12 @@ export const options = {
     distribution: { paris: { loadZone: 'amazon:fr:paris', percent: 100 } },
   },
   stages: [
-    { duration: '2m', target: 200 },
-    { duration: '3m', target: 200 },
-    { duration: '2m', target: 500 },
-    { duration: '3m', target: 500 },
-    { duration: '2m', target: 0 },
+    // Free plan: 100 virtual users at most.
+    { duration: '1m', target: 50 },
+    { duration: '3m', target: 50 },
+    { duration: '1m', target: 100 },
+    { duration: '4m', target: 100 },
+    { duration: '1m', target: 0 },
   ],
   thresholds: {
     'http_req_failed{kind:order}': ['rate<0.01'],
