@@ -15,7 +15,7 @@ import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
 import { db } from '../db/client'
-import { announcementDismissals, announcements, billingPayments, contactMessages, onboardingEmails, sellerReviews, orders, paymentAccounts, sessions, storeMembers, stores, subscriptions, users, withdrawals } from '../db/schema'
+import { announcementDismissals, announcements, billingPayments, contactMessages, emailDeliveries, onboardingEmails, sellerReviews, orders, paymentAccounts, sessions, storeMembers, stores, subscriptions, users, withdrawals } from '../db/schema'
 import { contactInfo } from './site'
 import { audienceSize } from '../services/announcements'
 import { resetAccount, resetPreview } from '../services/account-reset'
@@ -33,7 +33,7 @@ import { badRequest, HttpError, notFound } from '../lib/errors'
 import { closeWithdrawal, notifyWithdrawal, reviewWithdrawal, saveWalletConfig, walletBalances, walletConfig } from '../services/wallet'
 import { v } from '../lib/validate'
 import { extendSubscription } from '../services/billing'
-import { changeEmail, emailTaken, sendPasswordReset } from '../services/account'
+import { changeEmail, createPasswordResetLink, emailTaken, RESET_TTL_MIN, sendPasswordReset } from '../services/account'
 import { getSetting, launchCalendar, planNow, setSetting } from '../services/platform'
 import { env } from '../lib/env'
 import { escapeHtml } from '../lib/sanitize'
@@ -289,8 +289,29 @@ export const adminRoutes = new Hono<AppEnv>()
   .post('/users/:id/password-link', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
     const [target] = await db.select().from(users).where(eq(users.id, c.req.valid('param').id)).limit(1)
     if (!target) throw new HttpError(404, 'Compte introuvable', 'not_found')
-    await sendPasswordReset(target)
+    // Sent now (not queued) so the super admin sees the real outcome; never silently skipped.
+    if (!(await sendPasswordReset(target, { force: true })))
+      throw new HttpError(502, 'Le service d’envoi refuse cette adresse (email rejeté auparavant). Copie le lien et envoie-le au vendeur par WhatsApp.', 'mail_refused')
     return c.json({ ok: true, email: target.email })
+  })
+  /** Same link, shown to the super admin to send by WhatsApp when the email does not arrive. Single use, short-lived. */
+  .post('/users/:id/password-link/copy', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
+    const [target] = await db.select().from(users).where(eq(users.id, c.req.valid('param').id)).limit(1)
+    if (!target) throw new HttpError(404, 'Compte introuvable', 'not_found')
+    console.info(`[admin] password link created for user ${target.id} by user ${c.get('user').id}`)
+    return c.json({ url: await createPasswordResetLink(target), minutes: RESET_TTL_MIN })
+  })
+  /** Last emails sent to the account's address (to check whether a password email left, or why it failed). */
+  .get('/users/:id/emails', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
+    const [target] = await db.select({ email: users.email }).from(users).where(eq(users.id, c.req.valid('param').id)).limit(1)
+    if (!target) throw new HttpError(404, 'Compte introuvable', 'not_found')
+    const rows = await db
+      .select({ id: emailDeliveries.id, subject: emailDeliveries.subject, status: emailDeliveries.status, error: emailDeliveries.error, createdAt: emailDeliveries.createdAt })
+      .from(emailDeliveries)
+      .where(eq(emailDeliveries.toEmail, target.email))
+      .orderBy(desc(emailDeliveries.createdAt))
+      .limit(8)
+    return c.json({ items: rows })
   })
   .delete('/users/:id/subscription', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
     await db.delete(subscriptions).where(eq(subscriptions.userId, c.req.valid('param').id))

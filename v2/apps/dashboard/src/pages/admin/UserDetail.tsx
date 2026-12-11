@@ -1,6 +1,6 @@
 import { PLAN_IDS, PLANS, type EffectivePlan, type PlanId } from '@zuri/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, KeyRound, Pencil } from 'lucide-react'
+import { ArrowLeft, Copy, KeyRound, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useToast } from '@/components/Toast'
@@ -120,6 +120,8 @@ export default function AdminUserDetail() {
           )}
         </Card>
       </div>
+
+      <AccountAccess userId={u.id} email={u.email} />
 
       <Card
         title={t('Emails d’accompagnement', 'Onboarding emails')}
@@ -247,7 +249,6 @@ function EditUserDialog({ user, onClose, onSaved }: { user: Detail['user']; onCl
   const [notify, setNotify] = useState(true)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const save = useMutation({ mutationFn: (body: unknown) => api.patch(`/admin/users/${user.id}`, body) })
-  const link = useMutation({ mutationFn: () => api.post<{ email: string }>(`/admin/users/${user.id}/password-link`) })
   const emailChanged = form.email.trim().toLowerCase() !== user.email
   const submit = () => {
     const next: Record<string, string> = {}
@@ -291,14 +292,82 @@ function EditUserDialog({ user, onClose, onSaved }: { user: Detail['user']; onCl
           <Input label={t('Téléphone', 'Phone')} optional type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} error={errors.phone} />
           <Select label={t('Pays', 'Country')} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} options={[{ value: '', label: t('Non renseigné', 'Not set') }, ...COUNTRIES.map((c) => ({ value: c.code, label: c.name }))]} />
         </div>
-        <div className="rounded-lg border border-line bg-surface-2 p-3">
-          <p className="text-sm font-medium">{t('Mot de passe', 'Password')}</p>
-          <p className="mt-0.5 text-[13px] text-muted">{t('Tu ne vois jamais le mot de passe. Envoie au vendeur un lien pour en choisir un nouveau (valable 30 minutes).', 'You never see the password. Send the seller a link to choose a new one (valid for 30 minutes).')}</p>
-          <Button size="sm" className="mt-2" loading={link.isPending} onClick={() => link.mutate(undefined, { onSuccess: (r) => toast.success(t(`Lien envoyé à ${r.email}`, `Link sent to ${r.email}`)), onError: (e) => toast.error(e) })}>
-            <KeyRound className="size-4" /> {t('Envoyer un lien de mot de passe', 'Send a password link')}
-          </Button>
-        </div>
       </div>
     </Dialog>
+  )
+}
+
+type Delivery = { id: number; subject: string; status: 'sent' | 'failed'; error: string | null; createdAt: string }
+
+/**
+ * Seller locked out (forgotten password, email not received): send the reset link by email, or copy it to send
+ * by WhatsApp, and see whether the last emails to this address left or why they failed.
+ */
+function AccountAccess({ userId, email }: { userId: number; email: string }) {
+  const toast = useToast()
+  const qc = useQueryClient()
+  const emails = useQuery({ queryKey: ['admin', 'user', String(userId), 'emails'], queryFn: () => api.get<{ items: Delivery[] }>(`/admin/users/${userId}/emails`) })
+  const send = useMutation({ mutationFn: () => api.post<{ email: string }>(`/admin/users/${userId}/password-link`) })
+  const copy = useMutation({ mutationFn: () => api.post<{ url: string; minutes: number }>(`/admin/users/${userId}/password-link/copy`) })
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['admin', 'user', String(userId), 'emails'] })
+  return (
+    <Card
+      title={t('Accès au compte', 'Account access')}
+      description={t(
+        'Vendeur qui n’arrive plus à se connecter : envoie-lui un lien pour choisir un nouveau mot de passe. Tu ne vois jamais son mot de passe. Le lien sert une seule fois, il est valable 30 minutes, et un nouveau lien annule le précédent.',
+        'Seller who cannot sign in: send a link to choose a new password. You never see the password. The link works once, for 30 minutes, and a new link cancels the previous one.',
+      )}
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" loading={send.isPending} onClick={() => send.mutate(undefined, { onSuccess: (r) => (toast.success(t(`Email envoyé à ${r.email}`, `Email sent to ${r.email}`)), refresh()), onError: (e) => (toast.error(e), refresh()) })}>
+          <KeyRound className="size-4" /> {t('Envoyer le lien par email', 'Send the link by email')}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={copy.isPending}
+          onClick={() =>
+            copy.mutate(undefined, {
+              onSuccess: async (r) => {
+                const text = t(
+                  `Bonjour, voici votre lien pour choisir un nouveau mot de passe Zuri (valable ${r.minutes} minutes, une seule fois) : ${r.url}`,
+                  `Hello, here is your link to choose a new Zuri password (valid for ${r.minutes} minutes, once): ${r.url}`,
+                )
+                try {
+                  await navigator.clipboard.writeText(text)
+                  toast.success(t('Message copié : colle-le dans WhatsApp', 'Message copied: paste it in WhatsApp'))
+                } catch {
+                  window.prompt(t('Copie ce message :', 'Copy this message:'), text)
+                }
+              },
+              onError: (e) => toast.error(e),
+            })
+          }
+        >
+          <Copy className="size-4" /> {t('Copier le lien (WhatsApp)', 'Copy the link (WhatsApp)')}
+        </Button>
+      </div>
+      <p className="mt-4 text-sm font-medium">{t(`Derniers emails envoyés à ${email}`, `Last emails sent to ${email}`)}</p>
+      {emails.isPending ? (
+        <Skeleton className="mt-2 h-16 rounded-lg" />
+      ) : !emails.data?.items.length ? (
+        <p className="mt-1 text-[13px] text-muted">{t('Aucun email envoyé à cette adresse.', 'No email sent to this address.')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-line rounded-lg border border-line text-sm">
+          {emails.data.items.map((d) => (
+            <li key={d.id} className="flex items-start justify-between gap-3 px-3 py-2">
+              <div className="min-w-0">
+                <p className="truncate">{d.subject}</p>
+                {d.error && <p className="mt-0.5 text-[12px] text-muted">{d.error}</p>}
+              </div>
+              <div className="shrink-0 text-right">
+                <Badge tone={d.status === 'sent' ? 'green' : 'red'}>{d.status === 'sent' ? t('Parti', 'Sent') : t('Échec', 'Failed')}</Badge>
+                <p className="mt-0.5 text-[12px] text-muted">{ago(d.createdAt)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }

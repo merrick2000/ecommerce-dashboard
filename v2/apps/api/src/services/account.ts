@@ -76,20 +76,32 @@ export async function recordLogin(c: Context, user: User, method: LoginMethod, o
 }
 
 /** Crée un lien de réinitialisation et l'envoie. Le jeton brut ne quitte jamais ce processus (pas de file d'attente). */
-export async function sendPasswordReset(user: User): Promise<void> {
-  // Anti-spam : un seul lien par minute et par compte.
-  const [recent] = await db
-    .select({ id: passwordResets.id })
-    .from(passwordResets)
-    .where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt), gt(passwordResets.createdAt, new Date(Date.now() - 60_000))))
-    .limit(1)
-  if (recent) return
-  // Un seul lien valable à la fois : le dernier demandé.
+/** New single-use reset link (only the latest one is valid: older unused links stop working). */
+export async function createPasswordResetLink(user: User): Promise<string> {
   await db.delete(passwordResets).where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt)))
   const token = randomToken(32)
   await db.insert(passwordResets).values({ id: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_TTL_MIN * 60_000) })
-  const mail = passwordResetEmail({ name: user.name, resetUrl: `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`, minutes: RESET_TTL_MIN })
-  await sendEmail(user.email, mail.subject, mail.html, ACCOUNT_MAIL)
+  return `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`
+}
+
+/**
+ * Emails a reset link. Returns false when the sending service refused the address (bounced or blocked before);
+ * other failures throw. `force` (super admin): skips the one-link-per-minute limit.
+ */
+export async function sendPasswordReset(user: User, opts: { force?: boolean } = {}): Promise<boolean> {
+  if (!opts.force) {
+    // Anti-spam : un seul lien par minute et par compte.
+    const [recent] = await db
+      .select({ id: passwordResets.id })
+      .from(passwordResets)
+      .where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt), gt(passwordResets.createdAt, new Date(Date.now() - 60_000))))
+      .limit(1)
+    if (recent) return true
+  }
+  const mail = passwordResetEmail({ name: user.name, resetUrl: await createPasswordResetLink(user), minutes: RESET_TTL_MIN })
+  const sent = await sendEmail(user.email, mail.subject, mail.html, ACCOUNT_MAIL)
+  if (!sent) console.error(`[password-reset] sending service refused ${user.email}`)
+  return sent
 }
 
 // ─── Changement d'adresse email ─────────────────────────────────────────────

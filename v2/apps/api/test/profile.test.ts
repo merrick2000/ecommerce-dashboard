@@ -97,5 +97,24 @@ describe('profil', () => {
     expect(x).toMatchObject({ name: 'Moussa Traoré', email: 'moussa@test.dev', country: 'ML' })
     expect((await admin.patch(`/api/admin/users/${u.id}`, { email: 'profil-admin@test.dev' })).status).toBe(409)
     expect((await admin.post(`/api/admin/users/${u.id}/password-link`, {})).body).toMatchObject({ ok: true })
-  })
+    // Sent again right away by the super admin: never silently skipped by the one-per-minute limit.
+    expect((await admin.post(`/api/admin/users/${u.id}/password-link`, {})).body).toMatchObject({ ok: true })
+    expect((await admin.get(`/api/admin/users/${u.id}/emails`)).body.items).toBeArray()
+
+    // Link copied for WhatsApp: works once; a newer link cancels it.
+    const first = (await admin.post(`/api/admin/users/${u.id}/password-link/copy`, {})).body
+    expect(first.minutes).toBe(30)
+    const second = (await admin.post(`/api/admin/users/${u.id}/password-link/copy`, {})).body
+    const tokenOf = (url: string) => new URL(url).searchParams.get('token')!
+    expect((await new Client().post('/api/auth/password/reset', { token: tokenOf(first.url), password: 'nouveau-mdp-solide' })).status).toBe(400)
+    const ok = await new Client().post('/api/auth/password/reset', { token: tokenOf(second.url), password: 'nouveau-mdp-solide' })
+    expect(ok.status).toBe(200)
+    expect((await new Client().post('/api/auth/password/reset', { token: tokenOf(second.url), password: 'nouveau-mdp-solide' })).status).toBe(400)
+    expect((await new Client().post('/api/auth/login', { email: 'moussa@test.dev', password: 'nouveau-mdp-solide' })).status).toBe(200)
+
+    // Only the super admin can do this.
+    const seller = new Client()
+    await seller.post('/api/auth/login', { email: 'moussa@test.dev', password: 'nouveau-mdp-solide' })
+    expect((await seller.post(`/api/admin/users/${u.id}/password-link/copy`, {})).status).toBe(404)
+  }, 30_000)
 })
