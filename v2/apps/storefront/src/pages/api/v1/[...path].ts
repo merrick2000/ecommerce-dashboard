@@ -4,6 +4,7 @@
  */
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
+import { fetchOrigin } from '../../../lib/origin-fetch'
 
 export const prerender = false
 
@@ -50,7 +51,8 @@ export const ALL: APIRoute = async ({ request, url, params }) => {
 
   let res: Response
   try {
-    res = await fetch(target, { method: request.method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(25_000) })
+    // API restarting (deploy): retried for a while, the buyer just waits a little longer (visits: shorter wait).
+    res = await fetchOrigin(target, { method: request.method, headers, body, redirect: 'manual', timeoutMs: 25_000 }, { budgetMs: path === 'track' ? 5_000 : 20_000 })
   } catch {
     return Response.json({ error: 'Service temporairement indisponible', code: 'origin_unreachable' }, { status: 502, headers: { 'cache-control': 'no-store' } })
   }

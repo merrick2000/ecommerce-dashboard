@@ -70,6 +70,8 @@ services:
     networks:
       - default
       - dokploy-network
+    # Time to finish the requests in flight before the container is killed (see SIGTERM in src/index.ts).
+    stop_grace_period: 30s
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8787/api/health']
       interval: 15s
