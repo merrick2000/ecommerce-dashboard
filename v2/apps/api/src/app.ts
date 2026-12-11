@@ -36,6 +36,17 @@ if (!isProd && process.env.NODE_ENV !== 'test') app.use(logger())
  * Metrics per route (super admin System page) and, in production, a log of writes, errors and slow requests
  * (visible in the Dokploy logs).
  */
+const QUIET_WRITES = new Set(['/api/v1/track', '/api/v1/capi/checkout'])
+const refusals = new Map<string, number>()
+function countRefusal(route: string) {
+  refusals.set(route, (refusals.get(route) ?? 0) + 1)
+}
+setInterval(() => {
+  if (!refusals.size) return
+  console.log(`[http] refusés par la limite anti-abus (dernière minute) : ${[...refusals].map(([r, n]) => `${r} ${n}`).join(', ')}`)
+  refusals.clear()
+}, 60_000).unref?.()
+
 if (process.env.NODE_ENV !== 'test') {
   app.use('/api/*', async (c, next) => {
     const start = performance.now()
@@ -43,9 +54,13 @@ if (process.env.NODE_ENV !== 'test') {
     const ms = Math.round(performance.now() - start)
     const status = c.res.status
     recordRequest(`${c.req.method} ${c.req.routePath}`, ms, status)
-    if (isProd && (status >= 500 || ms >= SLOW_MS || (c.req.method !== 'GET' && c.req.method !== 'HEAD'))) {
-      console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
-    }
+    if (!isProd) return
+    // Errors and slow requests: always, one line each.
+    if (status >= 500 || ms >= SLOW_MS) return void console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
+    // Refusals by the rate limiter: counted, one summary line per minute (a flood must not drown the logs).
+    if (status === 429) return void countRefusal(`${c.req.method} ${c.req.routePath}`)
+    // Writes are logged, except high-volume beacons (visit tracking, Meta checkout): those are in the System page.
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && !QUIET_WRITES.has(c.req.routePath)) console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
   })
 }
 app.use(secureHeaders())
