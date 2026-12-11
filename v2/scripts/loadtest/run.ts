@@ -60,7 +60,7 @@ async function virtualUser(end: number, n: number) {
     await track(session, visitor, 'page_view')
     await call('ventes récentes', `/api/v1/stores/${storeSlug}/recent-sales`)
     if (scenario === 'orders') {
-      await track(session, visitor, 'checkout_start')
+      await track(session, visitor, 'checkout_initiate')
       const phone = `+2290197${String(n).padStart(3, '0')}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`
       await call('commande', '/api/v1/orders', {
         method: 'POST',
