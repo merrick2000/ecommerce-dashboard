@@ -10,7 +10,7 @@ import {
   type PublicOrderCreate,
 } from '@zuri/shared'
 import { HttpError } from '../lib/errors'
-import { and, eq, inArray, isNull, sql as dsql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
 import {
   checkoutSettings,
@@ -54,7 +54,7 @@ export interface CreatedOrder {
 
 /**
  * Création d'une commande depuis le storefront.
- * Tout se fait dans une transaction : verrou sur le produit (stock), client,
+ * Tout se fait dans une transaction : stock pris atomiquement (reserveLine), client,
  * commande, ligne, utilisation du code promo, historique.
  */
 type ProductRow = typeof products.$inferSelect
@@ -112,20 +112,38 @@ export async function reserveLine(
     return { unitCost: product.costPrice ?? cost, bundle: snapshot, backorder: Boolean(short) }
   }
   if (product.type === 'physical' && product.trackInventory) {
-    const available = variant ? variant.stock : product.stock
-    if (available != null && available < quantity) {
+    // The product row is read without a lock: the stock is taken in ONE conditional statement ("only if enough is
+    // left"), so two buyers can never get the same last unit, and the row is locked only from here to the commit.
+    // Products without stock tracking take no lock at all: their orders run in parallel.
+    const shortage = () => {
       if (!opts.backorder) throw conflict('Stock insuffisant', 'out_of_stock')
       return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null, backorder: true }
     }
-    if (variant && variant.stock != null) await tx.update(productVariants).set({ stock: dsql`${productVariants.stock} - ${quantity}` }).where(eq(productVariants.id, variant.id))
-    else if (product.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${quantity}` }).where(eq(products.id, product.id))
+    if (variant && variant.stock != null) {
+      const [taken] = await tx
+        .update(productVariants)
+        .set({ stock: dsql`${productVariants.stock} - ${quantity}` })
+        .where(and(eq(productVariants.id, variant.id), gte(productVariants.stock, quantity)))
+        .returning({ id: productVariants.id })
+      if (!taken) return shortage()
+    } else if (variant) {
+      // Variant without its own stock: the product's stock goes down (as before, not checked against the variant).
+      if (product.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${quantity}` }).where(eq(products.id, product.id))
+    } else if (product.stock != null) {
+      const [taken] = await tx
+        .update(products)
+        .set({ stock: dsql`${products.stock} - ${quantity}` })
+        .where(and(eq(products.id, product.id), gte(products.stock, quantity)))
+        .returning({ id: products.id })
+      if (!taken) return shortage()
+    }
   }
   return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null, backorder: false }
 }
 
-/** Charge (et verrouille) le produit d'une offre du tunnel. Les produits inactifs sont permis : un produit peut n'exister que comme offre. */
+/** Loads the product of a funnel offer (no lock: reserveLine takes the stock atomically). Inactive products are allowed: a product can exist only as an offer. */
 export async function loadOfferProduct(tx: Tx, storeId: string, offer: { productId: string; variantId: number | null }) {
-  const [p] = await tx.select().from(products).where(and(eq(products.id, offer.productId), eq(products.storeId, storeId))).for('update').limit(1)
+  const [p] = await tx.select().from(products).where(and(eq(products.id, offer.productId), eq(products.storeId, storeId))).limit(1)
   if (!p) throw conflict('Cette offre n’est plus disponible', 'offer_unavailable')
   const v = offer.variantId ? ((await tx.select().from(productVariants).where(and(eq(productVariants.id, offer.variantId), eq(productVariants.productId, p.id))).limit(1))[0] ?? null) : null
   return { product: p, variant: v }
@@ -137,17 +155,17 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     if (!store || store.closedAt) throw notFound('Boutique')
     if (store.status === 'paused') throw new HttpError(409, 'Cette boutique est en pause : les commandes reprendront bientôt.', 'store_paused')
 
-    // FOR UPDATE : deux commandes simultanées ne peuvent pas vendre le même dernier article.
+    // No lock here: holding the product row for the whole order made every order of a product wait in line.
+    // Overselling is prevented by reserveLine (atomic "take only if enough is left").
     const [product] = await tx
       .select()
       .from(products)
       .where(and(eq(products.id, input.productId), eq(products.storeId, store.id)))
-      .for('update')
       .limit(1)
     if (!product || !product.isActive) throw notFound('Produit')
 
     const variant = input.variantId
-      ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, input.variantId), eq(productVariants.productId, product.id))).for('update').limit(1))[0]
+      ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, input.variantId), eq(productVariants.productId, product.id))).limit(1))[0]
       : undefined
     if (input.variantId && (!variant || !variant.isActive)) throw badRequest('Variante indisponible')
 
@@ -204,7 +222,6 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         .select()
         .from(promoCodes)
         .where(and(eq(promoCodes.storeId, store.id), eq(promoCodes.code, input.promoCode)))
-        .for('update')
         .limit(1)
     }
 
@@ -242,11 +259,11 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     if (input.extraItems?.length && !(await (await import('./platform')).storeCartAllowed(store.id))) throw badRequest('Le panier n’est pas disponible pour cette boutique', 'cart_disabled')
     for (const it of input.extraItems ?? []) {
       if (it.productId === product.id && (it.variantId ?? null) === (variant?.id ?? null)) continue
-      const [p2] = await tx.select().from(products).where(and(eq(products.id, it.productId), eq(products.storeId, store.id))).for('update').limit(1)
+      const [p2] = await tx.select().from(products).where(and(eq(products.id, it.productId), eq(products.storeId, store.id))).limit(1)
       if (!p2 || !p2.isActive) throw badRequest('Un produit du panier n’est plus disponible', 'cart_item_unavailable')
       if (p2.type !== product.type) throw badRequest('Produits physiques et digitaux se commandent séparément', 'cart_mixed')
       if (p2.payment.method !== product.payment.method) throw badRequest('Ces produits ne se paient pas de la même façon : commandez-les séparément', 'cart_payment_mismatch')
-      const v2 = it.variantId ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, it.variantId), eq(productVariants.productId, p2.id))).for('update').limit(1))[0] : undefined
+      const v2 = it.variantId ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, it.variantId), eq(productVariants.productId, p2.id))).limit(1))[0] : undefined
       if (it.variantId && (!v2 || !v2.isActive)) throw badRequest('Une variante du panier est indisponible', 'cart_item_unavailable')
       const m2 = await orderCurrency(store, p2, money.current, hasOrchestrator)
       const unit = displayPrice(convertProduct(p2, m2.factor, m2.current), m2.current, convertVariant(v2, m2.factor, m2.current))
@@ -369,7 +386,14 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     }
 
     if (order.promoCodeId) {
-      await tx.update(promoCodes).set({ usedCount: dsql`${promoCodes.usedCount} + 1` }).where(eq(promoCodes.id, order.promoCodeId))
+      // No lock while the order is built (a campaign code would make every order wait in line): the use is counted
+      // atomically here, and a code that ran out in the meantime refuses the order instead of going over its limit.
+      const [counted] = await tx
+        .update(promoCodes)
+        .set({ usedCount: dsql`${promoCodes.usedCount} + 1` })
+        .where(and(eq(promoCodes.id, order.promoCodeId), dsql`(${promoCodes.maxUses} is null or ${promoCodes.usedCount} < ${promoCodes.maxUses})`))
+        .returning({ id: promoCodes.id })
+      if (!counted) throw conflict('Ce code promo vient d’être épuisé. Réessayez sans le code.', 'promo_exhausted')
     }
 
     await tx.insert(orderEvents).values({
