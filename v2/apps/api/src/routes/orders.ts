@@ -125,6 +125,11 @@ function listFilters(storeId: string, q: z.infer<typeof orderListQuerySchema>, a
 }
 
 export const orderRoutes = new Hono<AppEnv>()
+  // Any change made from the dashboard: the store's Google Sheet (if any) follows within seconds.
+  .use(async (c, next) => {
+    await next()
+    if (c.req.method !== 'GET' && c.res.status < 400) void import('../services/sheets/sync').then((m) => m.kickSheet(c.get('store').id))
+  })
   .get('/', requirePermission('orders.view'), v('query', orderListQuerySchema), async (c) => {
     const store = c.get('store')
     const access = c.get('access')

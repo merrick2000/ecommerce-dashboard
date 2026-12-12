@@ -443,6 +443,7 @@ export const publicRoutes = new Hono<AppEnv>()
       userAgent: c.req.header('user-agent')?.slice(0, 512),
     })
     const [cod] = await db.select({ on: checkoutSettings.codPurchaseOn }).from(checkoutSettings).where(eq(checkoutSettings.storeId, order.storeId)).limit(1)
+    void (await import('../services/sheets/sync')).kickSheet(order.storeId)
     return c.json(
       {
         // pixelEvent : Purchase, ou Lead en paiement à la livraison si l'achat n'est déclaré qu'à la confirmation ou à la livraison.

@@ -6,7 +6,8 @@
  *
  * URI de redirection à déclarer chez Google : {APP_URL}/api/auth/google/callback
  */
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
+import type { Context } from 'hono'
 import { readSignupSource } from '../services/platform'
 import { linkReferral } from '../services/referrals'
 import { eq, sql as dsql } from 'drizzle-orm'
@@ -26,6 +27,7 @@ import type { AppEnv } from '../lib/context'
 import { randomToken, safeEqual } from '../lib/crypto'
 import { env, isProd } from '../lib/env'
 import { rateLimit } from '../lib/rate-limit'
+import { SHEETS_SCOPE } from '../services/sheets/google'
 
 const FLOW_COOKIE = 'zuri_oauth'
 const redirectUri = () => `${env.APP_URL.replace(/\/$/, '')}/api/auth/google/callback`
@@ -61,6 +63,38 @@ function decodeIdToken(idToken: string): GoogleClaims | null {
   }
 }
 
+const flowSig = (state: string, storeId: string, userId: number) => createHmac('sha256', Buffer.from(env.APP_KEY, 'base64')).update(`sheets:${state}:${storeId}:${userId}`).digest('base64url')
+
+/**
+ * Google Sheets connection of a store: same Google return address as the login (nothing else to declare at
+ * Google), a signed flow so the store and the user cannot be swapped, offline access for the background sync.
+ */
+export function sheetsConnectUrl(c: Context, storeId: string, userId: number): string {
+  const state = randomToken(24)
+  const verifier = randomToken(48)
+  const challenge = createHash('sha256').update(verifier).digest('base64url')
+  setCookie(c, FLOW_COOKIE, JSON.stringify({ state, verifier, next: '/', kind: 'sheets', storeId, userId, sig: flowSig(state, storeId, userId) }), {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'Lax',
+    path: '/api/auth/google',
+    maxAge: 600,
+  })
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+  url.search = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID!,
+    redirect_uri: redirectUri(),
+    response_type: 'code',
+    scope: `openid email ${SHEETS_SCOPE}`,
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    access_type: 'offline',
+    prompt: 'consent',
+  }).toString()
+  return url.toString()
+}
+
 export const googleRoutes = new Hono<AppEnv>()
   .get('/start', rateLimit({ key: 'google-start', limit: 30, windowSec: 600 }), (c) => {
     if (!googleEnabled()) return c.redirect(back('', 'google_disabled'))
@@ -91,8 +125,19 @@ export const googleRoutes = new Hono<AppEnv>()
   .get('/callback', rateLimit({ key: 'google-cb', limit: 30, windowSec: 600 }), async (c) => {
     const raw = getCookie(c, FLOW_COOKIE)
     deleteCookie(c, FLOW_COOKIE, { path: '/api/auth/google', secure: isProd })
-    if (c.req.query('error')) return c.redirect(back('', 'google_cancelled'))
-    let flow: { state: string; verifier: string; next: string; invite?: string }
+    if (c.req.query('error')) {
+      const sheetsStore = (() => {
+        try {
+          const f = JSON.parse(raw ?? '') as { kind?: string; storeId?: string }
+          return f.kind === 'sheets' && typeof f.storeId === 'string' && /^[\w-]{1,40}$/.test(f.storeId) ? f.storeId : null
+        } catch {
+          return null
+        }
+      })()
+      if (sheetsStore) return c.redirect(back(`/stores/${sheetsStore}/api?tab=integrations&sheets=cancelled`))
+      return c.redirect(back('', 'google_cancelled'))
+    }
+    let flow: { state: string; verifier: string; next: string; invite?: string; kind?: 'sheets'; storeId?: string; userId?: number; sig?: string }
     try {
       flow = JSON.parse(raw ?? '')
     } catch {
@@ -115,6 +160,18 @@ export const googleRoutes = new Hono<AppEnv>()
       }),
       signal: AbortSignal.timeout(10_000),
     })
+    if (flow.kind === 'sheets') {
+      const storeId = flow.storeId ?? ''
+      const page = `/stores/${storeId}/api?tab=integrations`
+      if (!flow.userId || !flow.sig || !safeEqual(flow.sig, flowSig(flow.state, storeId, flow.userId))) return c.redirect(back('', 'google_state'))
+      if (!res.ok) return c.redirect(back(page, 'sheets_token'))
+      const t = (await res.json()) as { refresh_token?: string; scope?: string }
+      if (!t.refresh_token) return c.redirect(back(page, 'sheets_token'))
+      if (!(t.scope ?? '').split(' ').includes(SHEETS_SCOPE)) return c.redirect(back(page, 'sheets_scope'))
+      const { finishSheetsConnect } = await import('../services/sheets/connect')
+      const ok = await finishSheetsConnect(storeId, flow.userId, t.refresh_token)
+      return c.redirect(back(ok ? `${page}&sheets=connected` : page, ok ? undefined : 'sheets_forbidden'))
+    }
     if (!res.ok) return c.redirect(back('', 'google_token'))
     const tokens = (await res.json()) as { id_token?: string }
     // Le jeton vient directement de Google (TLS + secret client) : on valide ses champs essentiels.

@@ -1396,3 +1396,50 @@ export const emailDeliveries = pgTable(
   },
   (t) => [index('email_deliveries_created_idx').on(t.createdAt), index('email_deliveries_to_idx').on(t.toEmail)],
 )
+
+/**
+ * Google Sheets sync of a store's orders (one sheet per store). The Google refresh token is encrypted
+ * (lib/crypto.ts) and only grants access to the files Zuri created or the seller picked (drive.file).
+ */
+export const sheetConnections = pgTable('sheet_connections', {
+  storeId: ref('store_id')
+    .primaryKey()
+    .references(() => stores.id, { onDelete: 'cascade' }),
+  googleEmail: varchar('google_email', { length: 255 }),
+  refreshTokenEnc: text('refresh_token_enc').notNull(),
+  spreadsheetId: varchar('spreadsheet_id', { length: 120 }),
+  spreadsheetName: varchar('spreadsheet_name', { length: 300 }),
+  tab: varchar('tab', { length: 100 }).notNull().default('Commandes Zuri'),
+  settings: jsonb('settings').$type<import('@zuri/shared/sheets').SheetSettings>(),
+  /** active | paused (access lost, the seller is told) */
+  status: varchar('status', { length: 12 }).$type<'active' | 'paused'>().notNull().default('active'),
+  pauseReason: text('pause_reason'),
+  /** Orders changed after this time are written to the sheet at the next sync. */
+  pushedAt: ts('pushed_at'),
+  /** Drive modification time last read: the sheet is read again only when it changed. */
+  sheetModifiedAt: varchar('sheet_modified_at', { length: 40 }),
+  lastSyncAt: ts('last_sync_at'),
+  /** Latest problems (row, message), shown in the dashboard. */
+  lastErrors: jsonb('last_errors').$type<{ row: number | null; order: string | null; message: string; at: string }[]>(),
+  createdBy: fk('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+/** Last values exchanged with the sheet for each order: a cell differing from it was changed in the sheet. */
+export const sheetRows = pgTable(
+  'sheet_rows',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    orderId: ref('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    values: jsonb('values').$type<Record<string, string>>().notNull(),
+    /** Problem shown in the sync column of the row (unknown status, impossible change...). */
+    error: text('error'),
+    syncedAt: ts('synced_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.orderId] })],
+)

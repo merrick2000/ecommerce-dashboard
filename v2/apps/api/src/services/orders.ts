@@ -528,7 +528,7 @@ export async function transitionFulfillment(
   store: Store,
   orderId: string,
   to: FulfillmentStatus,
-  opts: { userId: number; note?: string; courier?: string; trackingNumber?: string },
+  opts: { userId: number | null; note?: string; courier?: string; trackingNumber?: string },
 ) {
   const result = await db.transaction(async (tx) => {
     const [order] = await tx
@@ -595,6 +595,9 @@ export async function transitionFulfillment(
     if (to === 'cancelled') await enqueue('po.expire', { orderId }, { tx })
     return { becamePaid }
   })
+  // Google Sheets of the store (if any) updated within seconds.
+  void import('./sheets/sync').then((m) => m.kickSheet(store.id))
+  return result
 }
 
 async function restock(tx: Tx, orderId: string, sign: 1 | -1 = 1) {

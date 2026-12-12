@@ -38,6 +38,8 @@ const schema = z.object({
   /** Connexion Google (Google Cloud Console → Identifiants → ID client OAuth « Application Web »). */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Google Picker (choose an existing sheet for the orders sync): browser API key of the same Google project. Absent: "create a sheet" only. */
+  GOOGLE_PICKER_API_KEY: z.string().optional(),
   /** Suggestions IA de l'import de produits (kie.ai, API compatible Messages). Absente : fonction masquée. */
   KIE_API_KEY: z.string().optional(),
   KIE_MODEL: z.string().optional(),

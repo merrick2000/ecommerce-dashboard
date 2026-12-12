@@ -34,6 +34,7 @@ import { leadRoutes } from './leads'
 import { uploadRoutes } from './uploads'
 import { storeSiteRoutes } from './store-site'
 import { zoneRoutes } from './zones'
+import { sheetRoutes } from './sheets'
 import { rotateIntegrationSecret } from './integrations'
 import { env } from '../lib/env'
 import { HttpError } from '../lib/errors'
@@ -300,6 +301,7 @@ const storeScoped = new Hono<AppEnv>()
   .route('/zones', zoneRoutes)
   .route('/promo-codes', promoRoutes)
   .route('/tickets', ticketRoutes)
+  .route('/sheets', sheetRoutes)
   .route('/wallet', walletRoutes)
   .route('/payment-accounts', paymentAccountRoutes)
   .route('/stats', statsRoutes)

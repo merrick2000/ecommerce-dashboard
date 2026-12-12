@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/api'
 import { CopyButton } from './PaymentsSettings'
 import { t } from '@/lib/i18n'
 import { fdate } from '../admin/shared'
+import { SheetsSettings } from './SheetsSettings'
 
 /**
  * Selar : chaque vente arrive toute seule dans Zuri (webhook direct de Selar, sans n8n ni Zapier).
@@ -43,8 +44,10 @@ export function IntegrationsSettings() {
 
   return (
     <div className="space-y-4">
+      <SheetsSettings />
       <Card
         collapsible
+        defaultOpen={false}
         title="Selar"
         summary={data.selarUrl ? (last ? t(`Dernière vente reçue le ${fdate(last.at, true)}`, `Last sale received ${fdate(last.at, true)}`) : t('Adresse prête, aucune vente reçue', 'Address ready, no sale received')) : t('Non connecté', 'Not connected')}
         description={t('Chaque vente faite sur Selar arrive toute seule dans vos commandes, payée. Si le client est passé par votre page Zuri, c’est sa commande qui devient payée.', 'Every sale made on Selar lands in your orders, paid. If the customer came through your Zuri page, their order becomes paid.')}

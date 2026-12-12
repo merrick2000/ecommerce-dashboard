@@ -358,6 +358,13 @@
       "when": 1797077772817,
       "tag": "0050_capi_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797087132653,
+      "tag": "0051_sheets_sync",
+      "breakpoints": true
     }
   ]
 }
