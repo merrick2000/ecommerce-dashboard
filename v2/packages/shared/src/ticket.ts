@@ -126,14 +126,24 @@ ${stamp}`
   const wrap = `border-collapse:separate;border-radius:18px;overflow:hidden;background:${body};${frame}${font}page-break-inside:avoid;break-inside:avoid${off ? ';opacity:.6' : ''}`
 
   if (wide) {
-    // Horizontal: details on the left, tear-off stub with the QR on the right. Under 560 px it stacks (class zt-*).
+    // Same ticket as the vertical one, turned sideways: details on the left, tear line (dashed, with the two
+    // round cut-outs at the top and bottom) and the stub with the QR centered on the right.
+    // Under 560 px it folds back into the vertical ticket (classes ztl-*): horizontal tear line with side cut-outs.
+    const tearH = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('0 14px 14px 0')}</td>
+<td style="padding:0;line-height:0;font-size:0"><div style="border-top:2px dashed ${line};height:0"></div></td>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('14px 0 0 14px')}</td>
+</tr></table>`
+    // One row: details | tear column | stub. The tear column draws, in its background, the round cut-out at the top
+    // and at the bottom and the dashed line between them, so it always spans the full height of the ticket.
+    const tear = `background:radial-gradient(circle at 50% 0, ${page} 13px, transparent 14px) center top / 28px 14px no-repeat, radial-gradient(circle at 50% 100%, ${page} 13px, transparent 14px) center bottom / 28px 14px no-repeat, linear-gradient(${line} 55%, transparent 55%) center top / 2px 11px repeat-y`
     return `<style>@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}}</style>
 <table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto 18px;${wrap}"><tr>
 <td class="ztl-col" valign="top" style="padding:0">${imgHtml(150)}${head}${details}${note}</td>
-<td class="ztl-v" width="2" style="width:2px;padding:0;border-left:2px dashed ${line}">&nbsp;</td>
-<td class="ztl-col" width="200" valign="middle" align="center" style="width:200px;padding:0;text-align:center">
-<div class="ztl-h" style="display:none;border-top:2px dashed ${line};margin:0 14px"></div>
-<div style="padding:20px 16px">${stub(opts.qr)}</div>
+<td class="ztl-v" width="28" style="width:28px;min-width:28px;padding:0;font-size:0;line-height:0;${tear}">&nbsp;</td>
+<td class="ztl-col" width="210" valign="middle" align="center" style="width:210px;padding:0;text-align:center;vertical-align:middle">
+<div class="ztl-h" style="display:none">${tearH}</div>
+<div style="padding:22px 18px 22px 8px">${stub(opts.qr)}</div>
 </td></tr></table>`
   }
 

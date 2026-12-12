@@ -85,7 +85,8 @@ export function TicketDesignCard({ form, ev, setEv }: { form: Form; ev: ProductE
   const wide = d.layout === 'landscape'
   return (
     <Card collapsible title={t('Modèle de billet', 'Ticket design')} description={t('Ce que vos clients reçoivent par email, voient sur leur page et impriment.', 'What your buyers get by email, see on their page and print.')}>
-      <div className={wide ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]'}>
+      {/* Preview always on the right and sticky; wider column for the landscape ticket. */}
+      <div className={cx('grid gap-6', wide ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)]' : 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
         <div className="space-y-5">
           <Segmented
             showLabel
@@ -162,7 +163,7 @@ export function TicketDesignCard({ form, ev, setEv }: { form: Form; ev: ProductE
         </div>
         <div>
           <p className="mb-2 text-[12.5px] font-medium text-muted">{t('Aperçu', 'Preview')}</p>
-          <div className={cx('rounded-2xl bg-[#eeedea] p-4', !wide && 'lg:sticky lg:top-4')} dangerouslySetInnerHTML={{ __html: html }} />
+          <div className="rounded-2xl bg-[#eeedea] p-4 lg:sticky lg:top-4" dangerouslySetInnerHTML={{ __html: html }} />
           {wide && <p className="mt-2 text-[12.5px] text-muted">{t('Sur un petit écran de téléphone, le billet horizontal se replie automatiquement en vertical.', 'On a small phone screen, the landscape ticket folds into a vertical one automatically.')}</p>}
         </div>
       </div>
