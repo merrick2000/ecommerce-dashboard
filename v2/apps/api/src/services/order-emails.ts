@@ -502,7 +502,7 @@ export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; ticket
       return renderTicket(
         { code: tk.code, eventName: tk.eventName, typeName: tk.typeName, holderName: tk.holderName, when: ev?.when ?? '', venue: ev?.venue ?? null, city: ev?.city ?? null, price: tk.price != null ? money(tk.price, o.currency, lang) : null, orderNumber: o.orderNumber, index: i + 1, total: o.tickets.length, image: ev?.image ?? null, storeName: o.storeName },
         ev?.design,
-        { accent: c, qr: ticketQrImg(qrBase, tk.code, 150), lang, page: '#ffffff' },
+        { accent: c, qr: ticketQrImg(qrBase, tk.code, 150), lang, page: '#eeedea' },
       )
     })
     .join('')
@@ -527,7 +527,7 @@ export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; ticket
           ? hero(t(o, `${name}, on vous attend demain`, `${name}, see you tomorrow`), t(o, `Présentez ${many ? 'vos billets' : 'votre billet'} à l'entrée : le QR code suffit.`, `Show your ${many ? 'tickets' : 'ticket'} at the entrance: the QR code is enough.`))
           : hero(t(o, `Merci ${name} !`, `Thank you ${name}!`), t(o, `Paiement de <strong>${money(o.total, o.currency, lang)}</strong> confirmé. ${many ? 'Vos billets' : 'Votre billet'} ci-dessous : présentez le QR code à l'entrée.`, `Payment of <strong>${money(o.total, o.currency, lang)}</strong> confirmed. Your ${many ? 'tickets' : 'ticket'} below: show the QR code at the entrance.`))
       }
-${tickets}
+<div style="background:#eeedea;border-radius:16px;padding:16px 10px 1px;margin:0 0 16px">${tickets}</div>
 <div style="margin:4px 0 18px;text-align:center">${btn(o.accessUrl, t(o, 'Ouvrir et télécharger en PDF', 'Open and download as PDF'), o.color)}</div>
 ${info}
 ${box(t(o, `Chaque billet ne sert qu'une fois : ne le partagez pas.<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)} · Commande ${e(o.orderNumber)}</span>`, `Each ticket works only once: do not share it.<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)} · Order ${e(o.orderNumber)}</span>`))}`,
