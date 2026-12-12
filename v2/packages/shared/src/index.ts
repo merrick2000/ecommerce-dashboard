@@ -3,6 +3,8 @@
  * à terme, le storefront. Toute donnée qui traverse le réseau est décrite ici.
  */
 import { z } from 'zod'
+import { ticketDesignSchema } from './ticket'
+export * from './ticket'
 import { CUSTOM_FIELD_TYPES, DEFAULT_FORM_FIELDS, DEFAULT_FORM_TEXTS, DEFAULT_ORDER_FORM, type OrderForm } from './form-runtime'
 
 export * from './form-runtime'
@@ -698,6 +700,8 @@ export const productEventSchema = z.object({
   namedTickets: z.boolean().default(false),
   /** Reminder email to buyers the day before (codes and place). */
   reminder: z.boolean().default(true),
+  /** Ticket design (style, color, details printed); absent = default design. */
+  ticket: ticketDesignSchema.optional(),
 })
 export type ProductEvent = z.infer<typeof productEventSchema>
 

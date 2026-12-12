@@ -92,9 +92,12 @@ export async function digitalAccessEmail(o: Loaded, opts: { reminder?: boolean }
   if (tks.length) {
     const eo = await emailOrder(o)
     const ids = [...new Set(tks.map((x) => x.productId).filter((x): x is string => !!x))]
-    const evs = ids.length ? await db.select({ name: products.name, event: products.event }).from(products).where(inArray(products.id, ids)) : []
-    const events = evs.flatMap((p) => (p.event ? [{ name: p.name, when: formatEventDate(p.event, eo.lang, o.store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info }] : []))
-    return customerTicketsEmail({ ...eo, accessUrl: orderUrl(o.store, o.order.accessToken), tickets: tks.filter((x) => x.status !== 'cancelled'), events, reminder: opts.reminder })
+    const evs = ids.length ? await db.select({ id: products.id, name: products.name, event: products.event, cover: products.coverImage }).from(products).where(inArray(products.id, ids)) : []
+    const events = evs.flatMap((p) => (p.event ? [{ productId: p.id, name: p.name, when: formatEventDate(p.event, eo.lang, o.store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info, image: publicUrl(p.cover), design: p.event.ticket ?? null }] : []))
+    // Price printed on the ticket (if the organizer shows it): the unit price of its order line.
+    const unit = new Map(o.items.map((i) => [i.id, Number(i.unitPrice)]))
+    const list = tks.filter((x) => x.status !== 'cancelled').map((x) => ({ ...x, price: x.orderItemId != null ? (unit.get(x.orderItemId) ?? null) : null }))
+    return customerTicketsEmail({ ...eo, accessUrl: orderUrl(o.store, o.order.accessToken), tickets: list, events, reminder: opts.reminder })
   }
   return customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store, o.order.accessToken), delivery: await digitalItems(o.order, 'email'), accessMinutes: DIGITAL_ACCESS_MINUTES, linkDays: EMAIL_LINK_DAYS })
 }

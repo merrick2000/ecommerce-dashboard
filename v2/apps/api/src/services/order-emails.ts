@@ -5,6 +5,7 @@
  * Langue : celle de la boutique (réglage Paramètres, Langue), en français ou en anglais.
  */
 import { escapeHtml } from '../lib/sanitize'
+import { renderTicket, ticketQrImg, type TicketDesign } from '@zuri/shared/ticket'
 
 export interface EmailItem {
   name: string
@@ -461,8 +462,11 @@ export interface EmailTicket {
   typeName: string | null
   eventName: string
   holderName: string | null
+  productId?: string | null
+  price?: number | null
 }
 export interface EmailEvent {
+  productId?: string
   name: string
   when: string
   venue: string
@@ -470,21 +474,19 @@ export interface EmailEvent {
   address: string | null
   mapUrl: string | null
   info: string | null
+  image?: string | null
+  design?: Partial<TicketDesign> | null
 }
 
-/** Event tickets: one block per ticket with its code, shown at the entrance. */
+/**
+ * Event tickets: a short message, then each ticket as a real ticket (organizer's design, QR, code),
+ * the same one the buyer sees on the order page and prints. One column, readable on a phone.
+ */
 export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; tickets: EmailTicket[]; events: EmailEvent[]; reminder?: boolean }) {
   const name = first(o.customerName)
   const many = o.tickets.length > 1
   const c = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f59e0b'
-  const events = o.events
-    .map((ev) => {
-      const place = [ev.venue, ev.address, ev.city].filter(Boolean).map((x) => e(x!)).join(', ')
-      return box(
-        `<strong style="font-size:16px;color:#111827">${e(ev.name)}</strong><br>${e(ev.when)}<br>${place}${ev.mapUrl ? `<br><a href="${e(ev.mapUrl)}" style="color:${c};font-weight:700">${t(o, 'Voir sur la carte', 'See on the map')}</a>` : ''}${ev.info ? `<br><span style="color:#4b5563">${e(ev.info).replace(/\n/g, '<br>')}</span>` : ''}`,
-      )
-    })
-    .join('')
+  const lang = L(o)
   // QR images served through the store's own domain (relay to the API), like the order page link.
   const qrBase = (() => {
     try {
@@ -493,34 +495,42 @@ export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; ticket
       return ''
     }
   })()
+  const evOf = (tk: EmailTicket) => o.events.find((ev) => ev.productId && ev.productId === tk.productId) ?? o.events.find((ev) => ev.name === tk.eventName) ?? o.events[0]
   const tickets = o.tickets
-    .map(
-      (tk, i) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed ${c};border-radius:14px;margin:0 0 12px"><tr><td style="padding:14px 18px">
-<div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.06em">${t(o, 'Billet', 'Ticket')} ${i + 1}/${o.tickets.length}${tk.typeName ? ` · ${e(tk.typeName)}` : ''}</div>
-<div style="font-size:14px;font-weight:700;color:#111827;margin:2px 0 8px">${e(tk.eventName)}${tk.holderName ? ` · ${e(tk.holderName)}` : ''}</div>
-<div style="font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:28px;font-weight:800;letter-spacing:.08em;color:#111827">${e(tk.code)}</div>
-</td><td width="132" style="padding:10px 12px 10px 0;text-align:right;vertical-align:middle"><img src="${qrBase}/api/v1/qr/${e(tk.code)}.png" width="120" height="120" alt="QR ${e(tk.code)}" style="display:block;border:0;width:120px;height:120px;margin-left:auto"></td></tr></table>`,
-    )
+    .map((tk, i) => {
+      const ev = evOf(tk)
+      return renderTicket(
+        { code: tk.code, eventName: tk.eventName, typeName: tk.typeName, holderName: tk.holderName, when: ev?.when ?? '', venue: ev?.venue ?? null, city: ev?.city ?? null, price: tk.price != null ? money(tk.price, o.currency, lang) : null, orderNumber: o.orderNumber, index: i + 1, total: o.tickets.length, image: ev?.image ?? null, storeName: o.storeName },
+        ev?.design,
+        { accent: c, qr: ticketQrImg(qrBase, tk.code, 150), lang, page: '#ffffff' },
+      )
+    })
     .join('')
+  // Practical info (map link, details) once per event, under the tickets.
+  const info = o.events
+    .filter((ev) => ev.mapUrl || ev.info || ev.address)
+    .map((ev) => {
+      const place = [ev.venue, ev.address, ev.city].filter(Boolean).map((x) => e(x!)).join(', ')
+      return box(`<strong style="color:#111827">${e(ev.name)}</strong><br>${place}${ev.mapUrl ? `<br><a href="${e(ev.mapUrl)}" style="color:${c};font-weight:700">${t(o, 'Voir sur la carte', 'See on the map')}</a>` : ''}${ev.info ? `<br><span style="color:#4b5563">${e(ev.info).replace(/\n/g, '<br>')}</span>` : ''}`)
+    })
+    .join('')
+  const evName = o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber
   return {
-    subject: o.reminder
-      ? `${t(o, 'C’est demain', 'It’s tomorrow')} · ${o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber}`
-      : `${many ? t(o, 'Vos billets', 'Your tickets') : t(o, 'Votre billet', 'Your ticket')} · ${o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber}`,
+    subject: o.reminder ? `${t(o, 'C’est demain', 'It’s tomorrow')} · ${evName}` : `${many ? t(o, 'Vos billets', 'Your tickets') : t(o, 'Votre billet', 'Your ticket')} · ${evName}`,
     html: layout({
-      lang: L(o),
+      lang,
       storeName: o.storeName,
       color: o.color,
-      preheader: t(o, `Paiement confirmé. ${many ? 'Vos billets sont' : 'Votre billet est'} dans cet email.`, `Payment confirmed. Your ${many ? 'tickets are' : 'ticket is'} in this email.`),
-      inner: `${o.reminder ? hero(t(o, `${name}, on vous attend demain`, `${name}, see you tomorrow`), t(o, `Voici ${many ? 'vos billets' : 'votre billet'} et l'adresse. Présentez ${many ? 'ces codes' : 'ce code'} à l'entrée.`, `Here ${many ? 'are your tickets' : 'is your ticket'} and the address. Show ${many ? 'these codes' : 'this code'} at the entrance.`)) : hero(
-        t(o, `Merci ${name} ! ${many ? 'Vos billets sont prêts' : 'Votre billet est prêt'}`, `Thank you ${name}! Your ${many ? 'tickets are' : 'ticket is'} ready`),
-        t(o, `Votre paiement de <strong>${money(o.total, o.currency, L(o))}</strong> est confirmé. Présentez ${many ? 'ces codes' : 'ce code'} à l'entrée.`, `Your payment of <strong>${money(o.total, o.currency, L(o))}</strong> is confirmed. Show ${many ? 'these codes' : 'this code'} at the entrance.`),
-      )}
-${events}
+      preheader: t(o, `${many ? 'Vos billets sont' : 'Votre billet est'} dans cet email. Présentez le QR code à l'entrée.`, `Your ${many ? 'tickets are' : 'ticket is'} in this email. Show the QR code at the entrance.`),
+      inner: `${
+        o.reminder
+          ? hero(t(o, `${name}, on vous attend demain`, `${name}, see you tomorrow`), t(o, `Présentez ${many ? 'vos billets' : 'votre billet'} à l'entrée : le QR code suffit.`, `Show your ${many ? 'tickets' : 'ticket'} at the entrance: the QR code is enough.`))
+          : hero(t(o, `Merci ${name} !`, `Thank you ${name}!`), t(o, `Paiement de <strong>${money(o.total, o.currency, lang)}</strong> confirmé. ${many ? 'Vos billets' : 'Votre billet'} ci-dessous : présentez le QR code à l'entrée.`, `Payment of <strong>${money(o.total, o.currency, lang)}</strong> confirmed. Your ${many ? 'tickets' : 'ticket'} below: show the QR code at the entrance.`))
+      }
 ${tickets}
-<div style="margin:6px 0 20px">${btn(o.accessUrl, many ? t(o, 'Voir mes billets', 'See my tickets') : t(o, 'Voir mon billet', 'See my ticket'), o.color)}</div>
-${itemsTable(o, true)}
-${totals(o, t(o, 'Payé', 'Paid'))}
-${box(t(o, `Gardez cet email. Chaque code ne sert qu'une fois : ne le partagez pas.<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)}</span>`, `Keep this email. Each code works only once: do not share it.<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)}</span>`))}`,
+<div style="margin:4px 0 18px;text-align:center">${btn(o.accessUrl, t(o, 'Ouvrir et télécharger en PDF', 'Open and download as PDF'), o.color)}</div>
+${info}
+${box(t(o, `Chaque billet ne sert qu'une fois : ne le partagez pas.<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)} · Commande ${e(o.orderNumber)}</span>`, `Each ticket works only once: do not share it.<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)} · Order ${e(o.orderNumber)}</span>`))}`,
       footer: supportFooter(o),
     }),
   }

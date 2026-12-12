@@ -1,3 +1,4 @@
+import type { TicketDesign } from '@zuri/shared/ticket'
 /**
  * Formes des réponses de l'API publique (/api/v1) telles que renvoyées par
  * apps/api/src/routes/public.ts et routes/payments.ts, c'est le code qui fait foi.
@@ -182,6 +183,7 @@ export interface PublicEvent {
 
 export interface PublicOrder {
   orderNumber: string
+  primaryColor?: string
   /** Paiement sur une plateforme (Selar, Chariow…) pas encore confirmé : lien pour y retourner. */
   externalPayment?: { platform: string | null; url: string | null } | null
   /** WhatsApp à proposer : boutique, sinon produit. */
@@ -193,8 +195,8 @@ export interface PublicOrder {
   customerName: string
   items: { name: string; variantName: string | null; quantity: number; total: number; productType: ProductType }[]
   /** Event tickets (once paid): one code per ticket, and the events they are for. */
-  tickets?: { code: string; typeName: string | null; eventName: string; holderName: string | null; status: 'valid' | 'used' | 'cancelled' }[]
-  events?: { productId: string; name: string; when: string; venue: string; city: string | null; address: string | null; mapUrl: string | null; info: string | null }[]
+  tickets?: { code: string; typeName: string | null; eventName: string; holderName: string | null; status: 'valid' | 'used' | 'cancelled'; productId?: string | null; price?: number | null }[]
+  events?: { productId: string; name: string; when: string; venue: string; city: string | null; address: string | null; mapUrl: string | null; info: string | null; image?: string | null; design?: Partial<TicketDesign> | null }[]
   subtotal: number
   discount: number
   shippingFee: number

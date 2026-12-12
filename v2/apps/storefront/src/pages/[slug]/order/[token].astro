@@ -9,6 +9,7 @@ import { money } from '../../../lib/format'
 import { dict } from '../../../lib/i18n'
 import type { PublicOrder } from '../../../lib/types'
 import { storeUrl } from '../../../lib/urls'
+import { renderTicket } from '@zuri/shared/ticket'
 
 export const prerender = false
 
@@ -39,10 +40,22 @@ const statusLabel = o ? (isCod && o.paymentStatus === 'pending' ? t.cod : o.paym
 const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
 // Event tickets: shown on this page for good (no access window), with the event's date and place.
 const tickets = o?.tickets ?? []
-// One QR per valid ticket (the ticket code), drawn as inline SVG: scanned at the door, works without images loading.
+// One QR per valid ticket (the ticket code), drawn as inline SVG: scanned at the door, prints sharp, no image to load.
 const QR = tickets.length ? await import('qrcode') : null
-const qrs: Record<string, string> = {}
-for (const tk of tickets) if (QR && tk.status === 'valid') qrs[tk.code] = await QR.toString(tk.code, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#111827', light: '#ffffff' } })
+const ticketHtml: string[] = []
+if (QR && o && store) {
+  for (const [i, tk] of tickets.entries()) {
+    const ev = (o.events ?? []).find((x) => x.productId === tk.productId) ?? (o.events ?? []).find((x) => x.name === tk.eventName) ?? o.events?.[0]
+    const svg = tk.status === 'valid' ? await QR.toString(tk.code, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, width: 150, color: { dark: '#111827', light: '#ffffff' } }) : ''
+    ticketHtml.push(
+      renderTicket(
+        { code: tk.code, eventName: tk.eventName, typeName: tk.typeName, holderName: tk.holderName, when: ev?.when ?? '', venue: ev?.venue ?? null, city: ev?.city ?? null, price: tk.price != null ? m(tk.price) : null, orderNumber: o.orderNumber, index: i + 1, total: tickets.length, image: ev?.image ?? null, storeName: store.name, status: tk.status },
+        ev?.design,
+        { accent: o.primaryColor ?? '#f59e0b', qr: svg ? `<span style="display:block;width:150px;height:150px">${svg}</span>` : '<span style="display:block;width:150px;height:150px"></span>', lang: store.locale === 'en' ? 'en' : 'fr', page: 'var(--tk-page, #ffffff)' },
+      ),
+    )
+  }
+}
 const en = store?.locale === 'en'
 const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelled: 'Cancelled' } : { valid: 'Valable', used: 'Utilisé', cancelled: 'Annulé' }
 ---
@@ -123,24 +136,13 @@ const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelle
                 {ev.info && <span class="muted ev-info">{ev.info}</span>}
               </div>
             ))}
-            <ul class="tk-list">
-              {tickets.map((tk, i) => (
-                <li class={`tk ${tk.status}`}>
-                  <span class="tk-head">
-                    {en ? 'Ticket' : 'Billet'} {i + 1}/{tickets.length}
-                    {tk.typeName && ` · ${tk.typeName}`}
-                    {tk.status !== 'valid' && <em> · {TS[tk.status]}</em>}
-                  </span>
-                  <span class="tk-body">
-                    <span class="tk-text">
-                      <span class="tk-code">{tk.code}</span>
-                      {tk.holderName && <span class="muted">{tk.holderName}</span>}
-                    </span>
-                    {qrs[tk.code] && <span class="tk-qr" role="img" aria-label={`QR ${tk.code}`} set:html={qrs[tk.code]} />}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div class="tk-actions no-print">
+              <button type="button" class="btn" id="tk-pdf">{en ? 'Download as PDF' : 'Télécharger en PDF'}</button>
+              <span class="muted small">{en ? 'Or print them: one ticket per page.' : 'Ou imprimez-les : un billet par page.'}</span>
+            </div>
+            <div class="tk-list" id="tk-print" data-order-number={o.orderNumber}>
+              {ticketHtml.map((h) => <div class="tk-page" set:html={h} />)}
+            </div>
             <p class="muted small" style="margin:10px 0 0">{en ? 'Show the QR code or the code at the entrance. Each ticket works only once: do not share it.' : 'Présentez le QR code ou le code à l’entrée. Chaque billet ne sert qu’une fois : ne le partagez pas.'}</p>
           </section>
         )}
@@ -195,13 +197,49 @@ const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelle
 <style>
   .ev { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
   .ev-info { white-space: pre-line; font-size: 0.92em; }
-  .tk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .tk { border: 2px dashed var(--accent, #f59e0b); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
-  .tk.used, .tk.cancelled { opacity: 0.55; border-style: solid; }
-  .tk-head { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
-  .tk-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .tk-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .tk-qr { flex: none; width: 116px; height: 116px; background: #fff; border-radius: 8px; padding: 4px; }
-  .tk-qr :global(svg) { display: block; width: 100%; height: 100%; }
-  .tk-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em; }
+  .tk-list { display: grid; gap: 4px; margin-top: 14px; --tk-page: var(--page, #ffffff); }
+  .tk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .tk-page :global(svg) { display: block; width: 100%; height: 100%; }
+</style>
+
+<script>
+  // "Download as PDF": the browser's print dialog (Save as PDF), one ticket per page. Nothing is stored on our side;
+  // the file name suggested is the order number.
+  document.getElementById('tk-pdf')?.addEventListener('click', () => {
+    const before = document.title
+    const src = document.getElementById('tk-print')
+    if (!src) return
+    // Print only the tickets: a copy at the top of the page, everything else hidden while printing.
+    const root = document.createElement('div')
+    root.id = 'tk-print-root'
+    root.innerHTML = src.innerHTML
+    document.body.appendChild(root)
+    document.body.classList.add('tk-printing')
+    const num = src.dataset.orderNumber
+    if (num) document.title = `Billets-${num}`
+    const done = () => {
+      document.body.classList.remove('tk-printing')
+      root.remove()
+      document.title = before
+      window.removeEventListener('afterprint', done)
+    }
+    window.addEventListener('afterprint', done)
+    window.print()
+    // Some mobile browsers never fire afterprint.
+    setTimeout(done, 60_000)
+  })
+</script>
+
+<style is:global>
+  #tk-print-root { display: none; }
+  @media print {
+    @page { margin: 10mm; }
+    body.tk-printing { background: #fff !important; }
+    body.tk-printing > *:not(#tk-print-root) { display: none !important; }
+    body.tk-printing #tk-print-root { display: block; --tk-page: #ffffff; }
+    #tk-print-root .tk-page { break-after: page; page-break-after: always; padding-top: 6mm; }
+    #tk-print-root .tk-page:last-child { break-after: auto; page-break-after: auto; }
+    #tk-print-root svg { display: block; width: 100%; height: 100%; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
 </style>

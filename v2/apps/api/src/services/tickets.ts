@@ -267,7 +267,7 @@ export async function listTickets(storeId: string, productId: string, q?: string
 /** Tickets of an order (order page, email, dashboard order detail). */
 export async function orderTickets(orderId: string) {
   return db
-    .select({ id: tickets.id, code: tickets.code, typeName: tickets.typeName, eventName: tickets.eventName, holderName: tickets.holderName, status: tickets.status, usedAt: tickets.usedAt, productId: tickets.productId })
+    .select({ id: tickets.id, code: tickets.code, typeName: tickets.typeName, eventName: tickets.eventName, holderName: tickets.holderName, status: tickets.status, usedAt: tickets.usedAt, productId: tickets.productId, orderItemId: tickets.orderItemId })
     .from(tickets)
     .where(eq(tickets.orderId, orderId))
     .orderBy(asc(tickets.orderItemId), asc(tickets.seq))

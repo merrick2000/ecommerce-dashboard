@@ -479,11 +479,13 @@ export const publicRoutes = new Hono<AppEnv>()
     // Event tickets (issued once paid): codes and event details, always visible on the order page.
     const tks = order.paymentStatus === 'paid' || order.paymentStatus === 'refunded' ? await orderTickets(order.id) : []
     const evIds = [...new Set(tks.map((x) => x.productId).filter((x): x is string => !!x))]
-    const evRows = evIds.length ? await db.select({ id: products.id, name: products.name, event: products.event }).from(products).where(inArray(products.id, evIds)) : []
-    const events = evRows.flatMap((p) => (p.event && store ? [{ productId: p.id, name: p.name, when: formatEventDate(p.event, store.locale, store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info }] : []))
+    const evRows = evIds.length ? await db.select({ id: products.id, name: products.name, event: products.event, cover: products.coverImage }).from(products).where(inArray(products.id, evIds)) : []
+    const events = evRows.flatMap((p) => (p.event && store ? [{ productId: p.id, name: p.name, when: formatEventDate(p.event, store.locale, store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info, image: publicUrl(p.cover), design: p.event.ticket ?? null }] : []))
+    // Unit price of each ticket's order line (printed only if the organizer shows the price).
+    const tkUnit = tks.length ? new Map((await db.select({ id: orderItems.id, unitPrice: orderItems.unitPrice }).from(orderItems).where(eq(orderItems.orderId, order.id))).map((r) => [r.id, Number(r.unitPrice)])) : new Map<number, number>()
     return c.json({
       orderNumber: order.orderNumber,
-      tickets: tks.map((x) => ({ code: x.code, typeName: x.typeName, eventName: x.eventName, holderName: x.holderName, status: x.status })),
+      tickets: tks.map((x) => ({ code: x.code, typeName: x.typeName, eventName: x.eventName, holderName: x.holderName, status: x.status, productId: x.productId, price: x.orderItemId != null ? (tkUnit.get(x.orderItemId) ?? null) : null })),
       events,
       externalPayment,
       manualMethods,

@@ -5,6 +5,7 @@ import { Button, Card, Input, Switch, Textarea } from '@/components/ui'
 import { currencyLabel } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { ImageUpload, NumberField } from './fields'
+import { TicketDesignCard } from './ticket-design'
 import type { Form, SectionProps } from './sections'
 
 /** ISO date (any offset) -> value of a datetime-local field, in the seller's time zone. */
@@ -118,6 +119,8 @@ export function EventSection(p: SectionProps) {
           <NumberField label={t('Billets maximum par personne', 'Max tickets per person')} placeholder="10" value={ev.maxPerOrder} onChange={(n) => setEv({ maxPerOrder: n ?? 10 })} error={errors['event.maxPerOrder']} hint={t('Compté sur le téléphone et l’email de l’acheteur, toutes ses commandes ensemble.', 'Counted on the buyer’s phone and email, all their orders together.')} wrapClass="sm:max-w-xs" />
         </div>
       </Card>
+
+      <TicketDesignCard form={form} ev={ev} setEv={setEv} />
 
       <Card collapsible title={t('Vente et billets', 'Sales and tickets')} description={t('Quand la vente ouvre, ce qu’on demande à l’acheteur, le rappel.', 'When sales open, what the buyer is asked, the reminder.')}>
         <div className="grid gap-4 sm:grid-cols-2">
