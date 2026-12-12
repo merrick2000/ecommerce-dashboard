@@ -13,11 +13,12 @@ import { api } from '@/lib/api'
 import { readLocal, writeLocal } from '@/lib/storage'
 import { t } from '@/lib/i18n'
 
-type Step = 'store' | 'product' | 'delivery' | 'payment' | 'notifications' | 'share' | 'order'
+type Step = 'store' | 'product' | 'delivery' | 'payment' | 'notifications' | 'share' | 'order' | 'checkin'
 interface Launch {
   steps: { key: Step; done: boolean }[]
   done: boolean
   kind: 'physical' | 'digital'
+  ticketing?: boolean
   storeUrl: string
   productUrl: string | null
 }
@@ -42,7 +43,7 @@ export function LaunchChecklist() {
   const pct = Math.round((doneCount / data.steps.length) * 100)
   const next = data.steps.find((s) => !s.done)?.key
 
-  const STEPS: Record<Step, { title: string; text: string; action?: ReactNode }> = {
+  const STEPS: Record<Step, { title: string; text: string; action?: ReactNode }> = data.ticketing ? eventSteps() : {
     store: { title: t('Créer la boutique', 'Create the store'), text: t('C’est fait, votre boutique est en ligne.', 'Done, your store is online.') },
     product: {
       title: data.kind === 'digital' ? t('Ajouter votre produit et son fichier', 'Add your product and its file') : t('Ajouter votre premier produit', 'Add your first product'),
@@ -95,6 +96,37 @@ export function LaunchChecklist() {
       ),
     },
     order: { title: t('Recevoir votre première commande', 'Get your first order'), text: t('Elle apparaîtra ici dès qu’un client commande. Vous serez prévenu sur votre téléphone.', 'It will show up here as soon as a customer orders. You will be alerted on your phone.') },
+    checkin: { title: '', text: '' },
+  }
+
+  /** Events store: the same journey, told for an organizer (event, tickets, entrance). */
+  function eventSteps(): Record<Step, { title: string; text: string; action?: ReactNode }> {
+    const shareAction = (
+      <span className="flex flex-wrap gap-2">
+        <a href={`https://wa.me/?text=${encodeURIComponent(`${t('Réservez votre billet :', 'Get your ticket:')} ${link}`)}`} target="_blank" rel="noopener" className={buttonClass('primary', 'sm')}>
+          <MessageCircle className="size-3.5" /> WhatsApp
+        </a>
+        <button type="button" onClick={() => void copy()} className={buttonClass('secondary', 'sm')}>
+          <Copy className="size-3.5" /> {t('Copier le lien', 'Copy link')}
+        </button>
+      </span>
+    )
+    const go = (to: string, label: string) => (
+      <Link to={`${base}/${to}`} className={buttonClass('primary', 'sm')}>
+        {label}
+      </Link>
+    )
+    const none = { title: '', text: '' }
+    return {
+      product: { title: t('Créer votre événement', 'Create your event'), text: t('Date, lieu, prix et places.', 'Date, place, price and seats.'), action: go('products/new', t('Créer', 'Create')) },
+      payment: { title: t('Brancher le paiement', 'Connect payments'), text: t('Mobile money et carte, l’argent arrive sur votre compte.', 'Mobile money and card, straight to your account.'), action: go('settings?tab=payments', t('Brancher', 'Connect')) },
+      share: { title: t('Partager le lien', 'Share the link'), text: t('WhatsApp, groupes, réseaux.', 'WhatsApp, groups, social media.'), action: shareAction },
+      order: { title: t('Vendre votre premier billet', 'Sell your first ticket'), text: t('Le client reçoit son code par email.', 'The customer gets their code by email.') },
+      store: none,
+      notifications: none,
+      checkin: none,
+      delivery: none,
+    }
   }
 
   return (
@@ -102,10 +134,10 @@ export function LaunchChecklist() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 font-semibold">
-            <Rocket className="size-4 text-accent" /> {t('Lancez votre boutique', 'Launch your store')}
+            <Rocket className="size-4 text-accent" /> {data.ticketing ? t('Lancez votre billetterie', 'Launch your ticketing') : t('Lancez votre boutique', 'Launch your store')}
           </p>
           <p className="mt-0.5 text-[13px] text-muted">
-            {doneCount} {doneCount > 1 ? t('étapes', 'steps') : t('étape', 'step')} {t('sur', 'of')} {data.steps.length} {t(': encore un peu et vous recevez vos premières commandes.', 'done: a little more and you will get your first orders.')}
+            {doneCount} {doneCount > 1 ? t('étapes', 'steps') : t('étape', 'step')} {t('sur', 'of')} {data.steps.length} {data.ticketing ? t('.', 'done.') : t(': encore un peu et vous recevez vos premières commandes.', 'done: a little more and you will get your first orders.')}
           </p>
         </div>
         <button
