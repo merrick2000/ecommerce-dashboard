@@ -41,7 +41,7 @@ function Answer({ s }: { s: Shown }) {
     )
   const title =
     r.reason === 'used'
-      ? t('Déjà utilisé', 'Already used')
+      ? t('Déjà contrôlé', 'Already checked in')
       : r.reason === 'cancelled'
         ? t('Billet annulé', 'Ticket cancelled')
         : r.reason === 'unpaid'
@@ -51,7 +51,7 @@ function Answer({ s }: { s: Shown }) {
             : t('Code inconnu', 'Unknown code')
   const detail =
     r.reason === 'used' && r.ticket?.usedAt
-      ? t(`Entré à ${hour(r.ticket.usedAt)}${r.usedByName ? `, contrôlé par ${r.usedByName}` : ''}.`, `In at ${hour(r.ticket.usedAt)}${r.usedByName ? `, checked by ${r.usedByName}` : ''}.`)
+      ? t(`Ce billet a déjà été contrôlé à ${hour(r.ticket.usedAt)}${r.usedByName ? ` par ${r.usedByName}` : ''}.`, `This ticket was already checked at ${hour(r.ticket.usedAt)}${r.usedByName ? ` by ${r.usedByName}` : ''}.`)
       : r.reason === 'cancelled'
         ? t('La commande a été remboursée.', 'The order was refunded.')
         : r.reason === 'error'
@@ -107,6 +107,13 @@ export default function CheckIn() {
     run(code.trim())
   }
 
+  // Scanned again within a minute: show the answer already given, no new check and no new line.
+  const scanned = (c: string) => {
+    const prev = history.find((h) => h.code === c.toUpperCase() && Date.now() - h.at < 60_000)
+    if (prev) return setShown({ ...prev, at: Date.now() })
+    run(c)
+  }
+
   const run = (c: string) => {
     if (!c || check.isPending) return
     check.mutate(
@@ -116,7 +123,8 @@ export default function CheckIn() {
           const s = { at: Date.now(), code: c.toUpperCase(), result }
           buzz(result.ok)
           setShown(s)
-          setHistory((h) => [s, ...h].slice(0, 20))
+          // One line per ticket: a new answer for the same code replaces its previous line.
+          setHistory((h) => [s, ...h.filter((x) => x.code !== s.code)].slice(0, 20))
           setCode('')
           if (!camera) input.current?.focus()
         },
@@ -161,7 +169,7 @@ export default function CheckIn() {
       </Button>
       {camera && (
         <div className="mt-3">
-          <Scanner onCode={run} paused={check.isPending} />
+          <Scanner onCode={scanned} paused={check.isPending} />
           <div className="mt-3" aria-live="assertive">
             {shown && <Answer key={shown.at} s={shown} />}
           </div>

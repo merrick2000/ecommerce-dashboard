@@ -1,7 +1,7 @@
 /**
  * Door check-in camera: reads the QR code printed on each ticket. Uses the phone's built-in reader
  * (BarcodeDetector, Chrome on Android) and falls back to jsQR, loaded only when needed (iPhone, Firefox).
- * The same code is ignored for a few seconds so one ticket held in front of the camera is checked once.
+ * A ticket held in front of the camera is read once: the same code fires again only after it left the camera for 5 seconds.
  */
 import { useEffect, useRef, useState } from 'react'
 import { t } from '@/lib/i18n'
@@ -67,9 +67,11 @@ export function Scanner({ onCode, paused }: { onCode: (code: string) => void; pa
           const raw = await detect(v, ctx).catch(() => null)
           const code = raw?.trim()
           const now = Date.now()
-          if (code && !(code === last.current.code && now - last.current.at < 4000)) {
+          if (code) {
+            const again = code === last.current.code && now - last.current.at < 5000
+            // Seen again while still in view: refresh the clock, do not check it twice.
             last.current = { code, at: now }
-            onCodeRef.current(code)
+            if (!again) onCodeRef.current(code)
           }
         }
         timer = setTimeout(loop, 200)
@@ -86,9 +88,9 @@ export function Scanner({ onCode, paused }: { onCode: (code: string) => void; pa
   if (error) return <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">{error}</p>
   return (
     <div className="relative overflow-hidden rounded-2xl bg-zinc-900">
-      <video ref={video} playsInline muted className="aspect-square w-full object-cover" />
-      {/* Aim frame */}
-      <div className="pointer-events-none absolute inset-[18%] rounded-2xl border-2 border-white/80" />
+      {/* Natural camera proportions (no zoomed crop), capped so the answer stays visible below. */}
+      <video ref={video} playsInline muted className="mx-auto block max-h-[45vh] w-full object-contain" />
+      <div className="pointer-events-none absolute top-1/2 left-1/2 aspect-square h-[60%] max-h-[60%] -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 border-white/80" />
     </div>
   )
 }
