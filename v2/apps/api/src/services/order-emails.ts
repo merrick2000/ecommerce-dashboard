@@ -473,7 +473,7 @@ export interface EmailEvent {
 }
 
 /** Event tickets: one block per ticket with its code, shown at the entrance. */
-export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; tickets: EmailTicket[]; events: EmailEvent[] }) {
+export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; tickets: EmailTicket[]; events: EmailEvent[]; reminder?: boolean }) {
   const name = first(o.customerName)
   const many = o.tickets.length > 1
   const c = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f59e0b'
@@ -495,13 +495,15 @@ export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; ticket
     )
     .join('')
   return {
-    subject: `${many ? t(o, 'Vos billets', 'Your tickets') : t(o, 'Votre billet', 'Your ticket')} · ${o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber}`,
+    subject: o.reminder
+      ? `${t(o, 'C’est demain', 'It’s tomorrow')} · ${o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber}`
+      : `${many ? t(o, 'Vos billets', 'Your tickets') : t(o, 'Votre billet', 'Your ticket')} · ${o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber}`,
     html: layout({
       lang: L(o),
       storeName: o.storeName,
       color: o.color,
       preheader: t(o, `Paiement confirmé. ${many ? 'Vos billets sont' : 'Votre billet est'} dans cet email.`, `Payment confirmed. Your ${many ? 'tickets are' : 'ticket is'} in this email.`),
-      inner: `${hero(
+      inner: `${o.reminder ? hero(t(o, `${name}, on vous attend demain`, `${name}, see you tomorrow`), t(o, `Voici ${many ? 'vos billets' : 'votre billet'} et l'adresse. Présentez ${many ? 'ces codes' : 'ce code'} à l'entrée.`, `Here ${many ? 'are your tickets' : 'is your ticket'} and the address. Show ${many ? 'these codes' : 'this code'} at the entrance.`)) : hero(
         t(o, `Merci ${name} ! ${many ? 'Vos billets sont prêts' : 'Votre billet est prêt'}`, `Thank you ${name}! Your ${many ? 'tickets are' : 'ticket is'} ready`),
         t(o, `Votre paiement de <strong>${money(o.total, o.currency, L(o))}</strong> est confirmé. Présentez ${many ? 'ces codes' : 'ce code'} à l'entrée.`, `Your payment of <strong>${money(o.total, o.currency, L(o))}</strong> is confirmed. Show ${many ? 'these codes' : 'this code'} at the entrance.`),
       )}

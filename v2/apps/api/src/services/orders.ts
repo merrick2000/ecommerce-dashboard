@@ -288,6 +288,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     const shipping = extras.length && zoneRule ? shippingFee(zoneRule, q.subtotal - q.discount + extraAmount + bumpAmount) : q.shippingFee
 
     const phone = normalizePhone(input.customerPhone)
+    // Event with one name per ticket: the names typed at checkout, in ticket order.
+    const attendees = product.event?.namedTickets ? (input.attendees ?? []).map((n) => n.trim()).filter(Boolean).slice(0, q.quantity) : []
     const customer = await upsertCustomer(tx, store.id, {
       phone,
       name: input.customerName,
@@ -334,8 +336,9 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         eventId: input.eventId ?? randomToken(16),
         trackingContext: { ip: ctx.ip, userAgent: ctx.userAgent, fbp: input.fbp, fbc: input.fbc },
         metadata:
-          customer.isBlocked || custom.answers.length || product.funnel || mainLine.backorder
+          customer.isBlocked || custom.answers.length || product.funnel || mainLine.backorder || attendees.length
             ? {
+                ...(attendees.length ? { attendees } : {}),
                 ...(customer.isBlocked ? { flagged: 'blocked_customer' } : {}),
                 // Reserved while out of stock: the seller contacts the customer once it is back.
                 ...(mainLine.backorder ? { backorder: true } : {}),

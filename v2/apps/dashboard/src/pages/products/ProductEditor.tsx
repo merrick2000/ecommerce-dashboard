@@ -6,7 +6,7 @@ import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate, useParams 
 import { ConfirmDialog } from '@/components/Dialog'
 import { SaveBar } from '@/components/SaveBar'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, cx, ErrorState, Segmented, Skeleton, CollapseAll } from '@/components/ui'
+import { Badge, Button, Card, cx, ErrorState, Segmented, Skeleton, CollapseAll } from '@/components/ui'
 import { useCan, useCurrency, useCurrentStore, useMe, useStoreId } from '@/hooks/auth'
 import { keys, useProduct, useSaveProduct } from '@/hooks/resources'
 import { t } from '@/lib/i18n'
@@ -33,8 +33,21 @@ const TABS: { id: Tab; label: string; physicalOnly?: boolean; match: (k: string)
   { id: 'payment', get label() { return t('Paiement', 'Payment') }, match: (k) => /^(payment|externalProductId)/.test(k) },
 ]
 
+/** Events: what the buyer receives, sent by Zuri on its own (nothing to upload). */
+function TicketDeliveryNote() {
+  return (
+    <Card title={t('Envoi des billets', 'Ticket delivery')}>
+      <ul className="space-y-2 text-sm text-muted">
+        <li>{t('Dès le paiement, l’acheteur reçoit ses billets par email : un code par billet.', 'As soon as they pay, the buyer gets their tickets by email: one code per ticket.')}</li>
+        <li>{t('Ses billets restent aussi sur sa page de commande, à montrer à l’entrée.', 'Their tickets also stay on their order page, to show at the entrance.')}</li>
+        <li>{t('Rien à envoyer de votre côté.', 'Nothing to send on your side.')}</li>
+      </ul>
+    </Card>
+  )
+}
+
 function emptyForm(type: ProductType, ticketing = false): Form {
-  if (ticketing) return { ...emptyForm('digital'), delivery: null, trackInventory: true, stock: 100, event: EMPTY_EVENT }
+  if (ticketing) return { ...emptyForm('digital'), delivery: null, trackInventory: true, stock: null, event: EMPTY_EVENT }
   return {
     type,
     name: '',
@@ -135,7 +148,7 @@ function toPayload(f: Form): Form {
     bundle,
     content: { ...f.content, video, features: f.content.features.filter((x) => x.trim()) },
     delivery: f.type === 'digital' && !f.event ? f.delivery : null,
-    offers: f.type === 'physical' ? f.offers : [],
+    offers: f.type === 'physical' || f.event ? f.offers : [],
     payment: f.type === 'digital' && f.payment.method === 'cod' ? { method: 'native', integration: null } : f.payment,
   }
 }
@@ -217,7 +230,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
   const ticketing = Boolean(useCurrentStore().store?.ticketing)
   // Events store: everything about the event in the first tab; no delivery, offers, funnel or payment choice.
   const tabs = ticketing
-    ? TABS.filter((x) => x.id === 'general' || x.id === 'page' || x.id === 'media').map((x) => (x.id === 'general' ? { ...x, label: t('Événement', 'Event'), match: (k: string) => /^(name|isActive|coverImage|event|trackInventory|stock|variants|price)/.test(k) } : x))
+    ? TABS.filter((x) => x.id !== 'payment').map((x) => (x.id === 'general' ? { ...x, label: t('Événement', 'Event'), match: (k: string) => /^(name|isActive|coverImage|event|trackInventory|stock|variants|price)/.test(k) } : x))
     : TABS.filter((x) => !x.physicalOnly || form.type === 'physical')
   const tabErrors = useMemo(() => {
     const keys = Object.keys(errors)
@@ -225,6 +238,13 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
   }, [errors, tabs])
 
   const submit = () => {
+    // Limited seats: the number is required (no number would silently mean unlimited).
+    if (ticketing && form.trackInventory && !form.variants.length && form.stock == null) {
+      setErrors({ stock: t('Indiquez le nombre de places, ou désactivez « Nombre de places limité ».', 'Enter the number of seats, or turn off “Limited seats”.') })
+      setTab('general')
+      toast.error(t('Certains champs sont à corriger', 'Some fields need fixing'))
+      return
+    }
     const payload = toPayload(form)
     const v = validate(productInputSchema, payload)
     if (v.errors) {
@@ -401,8 +421,8 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           </div>
         )}
         {tab === 'media' && <MediaSection {...props} />}
-        {tab === 'delivery' && <DeliverySection {...props} />}
-        {tab === 'offers' && form.type === 'physical' && <OffersSection {...props} />}
+        {tab === 'delivery' && (ticketing ? <TicketDeliveryNote /> : <DeliverySection {...props} />)}
+        {tab === 'offers' && (form.type === 'physical' || ticketing) && <OffersSection {...props} />}
         {tab === 'funnel' && <FunnelSection {...props} productId={productId} />}
         {tab === 'payment' && (
           <>

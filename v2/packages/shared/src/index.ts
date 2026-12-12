@@ -81,7 +81,7 @@ export const localeSchema = z.enum(LOCALES)
 
 // ─── Équipe : rôles, permissions, périmètre produits ─────────────────────────
 
-export const STORE_ROLES = ['owner', 'admin', 'store_manager', 'order_manager', 'closer'] as const
+export const STORE_ROLES = ['owner', 'admin', 'store_manager', 'order_manager', 'closer', 'door'] as const
 export const storeRoleSchema = z.enum(STORE_ROLES)
 export type StoreRole = z.infer<typeof storeRoleSchema>
 
@@ -91,6 +91,7 @@ export const ROLE_LABELS: Record<StoreRole, string> = {
   store_manager: 'Gestionnaire boutique',
   order_manager: 'Gestionnaire commandes',
   closer: 'Closer',
+  door: 'Contrôleur',
 }
 
 export const ROLE_DESCRIPTIONS: Record<StoreRole, string> = {
@@ -99,6 +100,7 @@ export const ROLE_DESCRIPTIONS: Record<StoreRole, string> = {
   store_manager: 'Produits, promos, zones de livraison. Voit les commandes.',
   order_manager: 'Toutes les commandes : appels, statuts, livraisons, attribution aux closers.',
   closer: 'Appelle et confirme les commandes des produits auxquels il a accès.',
+  door: 'Contrôle les billets à l’entrée. Ne voit ni les ventes ni les clients.',
 }
 
 export const PERMISSIONS = [
@@ -121,6 +123,7 @@ export const PERMISSIONS = [
   'stats.view',
   'stats.revenue',
   'activity.view',
+  'tickets.checkin',
 ] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
@@ -129,8 +132,10 @@ export const ROLE_PERMISSIONS: Record<StoreRole, readonly Permission[]> = {
   owner: ALL_PERMISSIONS,
   admin: ALL_PERMISSIONS.filter((p) => p !== 'payments.manage' && p !== 'integrations.manage'),
   store_manager: ['products.view', 'products.edit', 'marketing.edit', 'delivery.edit', 'orders.view', 'customers.view', 'stats.view', 'activity.view'],
-  order_manager: ['orders.view', 'orders.update', 'orders.create', 'orders.assign', 'customers.view', 'customers.edit', 'products.view', 'stats.view', 'activity.view'],
+  order_manager: ['orders.view', 'orders.update', 'orders.create', 'orders.assign', 'customers.view', 'customers.edit', 'products.view', 'stats.view', 'activity.view', 'tickets.checkin'],
   closer: ['orders.view', 'orders.update', 'customers.view', 'products.view', 'stats.view'],
+  /** Events stores: door staff, check-in only. */
+  door: ['tickets.checkin'],
 }
 
 /** Options cochables par membre, en plus de son rôle. */
@@ -684,8 +689,15 @@ export const productEventSchema = z.object({
   mapUrl: z.string().trim().url().max(500).nullable().default(null),
   /** Shown on the ticket: opening time, dress code, what to bring... */
   info: z.string().trim().max(1000).nullable().default(null),
-  /** Max tickets per order. */
+  /** Max tickets per person (same phone or email, all their orders). */
   maxPerOrder: z.coerce.number().int().min(1).max(50).default(10),
+  /** Ticket sales open / close at these times (null = on sale now / until the event). */
+  salesStartAt: z.string().datetime({ offset: true }).nullable().default(null),
+  salesEndAt: z.string().datetime({ offset: true }).nullable().default(null),
+  /** Asks one name per ticket at checkout (printed on each ticket). */
+  namedTickets: z.boolean().default(false),
+  /** Reminder email to buyers the day before (codes and place). */
+  reminder: z.boolean().default(true),
 })
 export type ProductEvent = z.infer<typeof productEventSchema>
 
@@ -1115,6 +1127,8 @@ export const publicOrderCreateSchema = z
     note: z.string().trim().max(500).nullable().optional(),
     /** Réponses aux champs personnalisés du formulaire, par clé (« cf_xxxx »). */
     customFields: z.record(z.string().regex(/^cf_[a-z0-9]{3,20}$/), z.union([z.string().max(1000), z.array(z.string().max(80)).max(30)])).optional(),
+    /** Event tickets with names: one name per ticket, in order (missing names fall back to the buyer). */
+    attendees: z.array(z.string().trim().max(120)).max(50).optional(),
     promoCode: z.string().trim().toUpperCase().max(30).nullable().optional(),
     /** Identifiant d'événement partagé pixel ↔ Conversions API (déduplication). */
     eventId: z.string().max(64).optional(),

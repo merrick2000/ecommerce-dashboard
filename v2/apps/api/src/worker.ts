@@ -34,6 +34,7 @@ await boss.work<JobPayloads['capi.checkout']>('capi.checkout', { batchSize: 10 }
 })
 await boss.work<JobPayloads['po.expire']>('po.expire', async ([job]) => job && (await import('./services/po')).expireOrderSession(job.data.orderId))
 await boss.work('traffic.rollup', async () => (await import('./services/traffic-rollup')).runTrafficRollup())
+await boss.work('tickets.remind', async () => (await import('./jobs/handlers')).handleTicketReminders())
 await boss.work('traffic.maintain', async () => (await import('./services/traffic-retention')).maintainTraffic())
 
 await boss.work<JobPayloads['order.paid']>('order.paid', async ([job]) => job && handleOrderPaid(job.data))
@@ -115,6 +116,8 @@ await boss.schedule('payments.reconcile', '*/5 * * * *')
 await boss.schedule('onboarding.run', '10 * * * *')
 // Visits: closed days summarized every hour; partitions created ahead and old months dropped at night (UTC).
 await boss.schedule('traffic.rollup', '25 * * * *')
+// Events: reminder email to ticket holders about a day before (each order once).
+await boss.schedule('tickets.remind', '40 * * * *')
 await boss.schedule('traffic.maintain', '20 3 * * *')
 // Partitions of the coming months also checked at start (a missed night must not send visits to the default one).
 void import('./services/traffic-retention').then((m) => m.ensureTrafficPartitions()).catch((e) => console.warn('[traffic]', (e as Error).message))

@@ -93,6 +93,7 @@ export const ROLE_LABEL: Record<StoreRole, string> = lmap({
   store_manager: ['Gestionnaire boutique', 'Store manager'],
   order_manager: ['Gestionnaire commandes', 'Order manager'],
   closer: ['Closer', 'Closer'],
+  door: ['Contrôleur', 'Door staff'],
 })
 
 /** Description des rôles (mêmes clés que ROLE_DESCRIPTIONS de @zuri/shared, mais bilingues). */
@@ -102,6 +103,7 @@ export const ROLE_DESCRIPTION: Record<StoreRole, string> = lmap({
   store_manager: ['Produits, promos, zones de livraison. Voit les commandes.', 'Products, promos, delivery zones. Can see orders.'],
   order_manager: ['Toutes les commandes : appels, statuts, livraisons, attribution aux closers.', 'All orders: calls, statuses, deliveries, assigning to closers.'],
   closer: ['Appelle et confirme les commandes des produits auxquels il a accès.', 'Calls and confirms orders for the products they can access.'],
+  door: ['Contrôle les billets à l’entrée. Ne voit ni les ventes ni les clients.', 'Checks tickets at the entrance. Sees neither sales nor customers.'],
 })
 
 /** Nom anglais d'un pays (Intl), mémorisé ; repli sur le nom français. */

@@ -25,7 +25,7 @@ function fromLocalInput(v: string) {
   return `${v.length === 16 ? `${v}:00` : v}${off >= 0 ? '+' : '-'}${p(off / 60)}:${p(off % 60)}`
 }
 
-export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10 }
+export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10, salesStartAt: null, salesEndAt: null, namedTickets: false, reminder: true }
 
 const nul = (s: string) => (s.trim() === '' ? null : s)
 
@@ -72,7 +72,7 @@ export function EventSection(p: SectionProps) {
           {!types.length && (
             <div className="grid gap-4 sm:grid-cols-2">
               <NumberField label={t('Prix du billet', 'Ticket price')} value={form.price} onChange={(price) => set({ price: price ?? 0 })} suffix={currencyLabel(currency)} error={errors.price} />
-              {limited && <NumberField label={t('Places', 'Seats')} value={form.stock} onChange={(stock) => set({ stock })} error={errors.stock} />}
+              {limited && <NumberField label={t('Nombre de places', 'Number of seats')} placeholder={t('Ex. 200', 'E.g. 200')} value={form.stock} onChange={(stock) => set({ stock })} error={errors.stock} />}
             </div>
           )}
           {types.length > 0 && (
@@ -115,7 +115,18 @@ export function EventSection(p: SectionProps) {
               + {types.length ? t('Ajouter un type de billet', 'Add a ticket type') : t('Plusieurs types de billets (Standard, VIP…)', 'Several ticket types (Standard, VIP…)')}
             </Button>
           )}
-          <NumberField label={t('Billets maximum par personne', 'Max tickets per person')} value={ev.maxPerOrder} onChange={(n) => setEv({ maxPerOrder: n ?? 10 })} error={errors['event.maxPerOrder']} hint={t('Compté sur le téléphone et l’email de l’acheteur, toutes ses commandes ensemble.', 'Counted on the buyer’s phone and email, all their orders together.')} wrapClass="sm:max-w-xs" />
+          <NumberField label={t('Billets maximum par personne', 'Max tickets per person')} placeholder="10" value={ev.maxPerOrder} onChange={(n) => setEv({ maxPerOrder: n ?? 10 })} error={errors['event.maxPerOrder']} hint={t('Compté sur le téléphone et l’email de l’acheteur, toutes ses commandes ensemble.', 'Counted on the buyer’s phone and email, all their orders together.')} wrapClass="sm:max-w-xs" />
+        </div>
+      </Card>
+
+      <Card collapsible title={t('Vente et billets', 'Sales and tickets')} description={t('Quand la vente ouvre, ce qu’on demande à l’acheteur, le rappel.', 'When sales open, what the buyer is asked, the reminder.')}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input label={t('Ouverture de la vente', 'Sales open')} optional type="datetime-local" value={toLocalInput(ev.salesStartAt)} onChange={(e) => setEv({ salesStartAt: fromLocalInput(e.target.value) || null })} error={errors['event.salesStartAt']} hint={t('Avant : compte à rebours sur la page. Vide : en vente tout de suite.', 'Before: countdown on the page. Empty: on sale right away.')} />
+          <Input label={t('Fermeture de la vente', 'Sales close')} optional type="datetime-local" value={toLocalInput(ev.salesEndAt)} onChange={(e) => setEv({ salesEndAt: fromLocalInput(e.target.value) || null })} error={errors['event.salesEndAt']} hint={t('Vide : jusqu’au début de l’événement.', 'Empty: until the event starts.')} />
+          <div className="sm:col-span-2 space-y-3">
+            <Switch checked={ev.namedTickets} onChange={(namedTickets) => setEv({ namedTickets })} label={t('Un nom par billet', 'One name per ticket')} description={t('L’acheteur indique le nom de chaque invité ; il est écrit sur le billet et dans la liste des participants.', 'The buyer gives each guest’s name; it is written on the ticket and in the attendee list.')} />
+            <Switch checked={ev.reminder} onChange={(reminder) => setEv({ reminder })} label={t('Rappel la veille', 'Reminder the day before')} description={t('Email automatique environ 24 h avant, avec les codes et l’adresse.', 'Automatic email about 24 h before, with the codes and the address.')} />
+          </div>
         </div>
       </Card>
     </div>

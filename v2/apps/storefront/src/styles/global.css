@@ -993,6 +993,10 @@ p {
   padding: 0;
   min-width: 0;
 }
+.field .guests {
+  display: grid;
+  gap: 6px;
+}
 .field legend,
 .lbl {
   font-weight: 600;

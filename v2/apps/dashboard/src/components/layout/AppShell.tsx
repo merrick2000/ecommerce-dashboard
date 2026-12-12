@@ -49,7 +49,7 @@ const groupLabel = (g: NavGroup) =>
 const navItems = (): NavItem[] => [
   { to: '', label: t('Accueil', 'Home'), icon: LayoutDashboard, end: true },
   { to: 'tickets', label: t('Billetterie', 'Ticketing'), icon: Ticket, perm: 'orders.view', group: 'sales', ticketing: true },
-  { to: 'tickets/check-in', label: t('Contrôle entrée', 'Door check-in'), short: t('Contrôle', 'Check-in'), icon: ScanLine, perm: 'orders.update', group: 'sales', ticketing: true },
+  { to: 'tickets/check-in', label: t('Contrôle entrée', 'Door check-in'), short: t('Contrôle', 'Check-in'), icon: ScanLine, perm: 'tickets.checkin', group: 'sales', ticketing: true },
   { to: 'orders', label: t('Commandes', 'Orders'), digitalLabel: t('Ventes', 'Sales'), icon: ShoppingBag, perm: 'orders.view', group: 'sales' },
   { to: 'customers', label: t('Clients', 'Customers'), icon: Users, perm: 'customers.view', group: 'sales' },
   { to: 'zones', label: t('Livraison', 'Delivery'), icon: Truck, perm: 'delivery.edit', kind: 'physical', group: 'sales' },

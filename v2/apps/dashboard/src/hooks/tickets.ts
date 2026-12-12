@@ -88,3 +88,15 @@ export function eventDate(ev: Pick<ProductEvent, 'startsAt'>, locale: string) {
 }
 
 export const isPast = (ev: Pick<ProductEvent, 'startsAt' | 'endsAt'>) => new Date(ev.endsAt ?? ev.startsAt).getTime() < Date.now()
+
+export type ManualTickets = { variantId: number | null; quantity: number; kind: 'cash' | 'invite'; name: string; phone: string; email: string | null; names?: string[] }
+
+/** Tickets added by hand (cash sale or invitation): issued and emailed like an online sale. */
+export function useAddTickets(productId: string) {
+  const s = useStoreId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ManualTickets) => api.post<{ orderId: string }>(`${base(s)}/events/${productId}/manual`, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: eventsKey(s) }),
+  })
+}

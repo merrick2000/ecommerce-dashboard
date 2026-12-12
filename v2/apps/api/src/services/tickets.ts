@@ -44,7 +44,10 @@ export function placesLeft(product: Pick<ProductRow, 'trackInventory' | 'stock'>
 /** Order time: refuses when not enough places are left or when the order asks too many tickets. Nothing is taken here. */
 export function checkPlaces(product: ProductRow, variant: VariantRow | null, quantity: number) {
   const ev = product.event
-  if (ev && new Date(ev.endsAt ?? ev.startsAt).getTime() < Date.now()) throw conflict('Cet événement est terminé', 'event_over')
+  const now = Date.now()
+  if (ev && new Date(ev.endsAt ?? ev.startsAt).getTime() < now) throw conflict('Cet événement est terminé', 'event_over')
+  if (ev?.salesStartAt && new Date(ev.salesStartAt).getTime() > now) throw conflict('La vente des billets n’a pas encore commencé', 'sales_not_open')
+  if (ev?.salesEndAt && new Date(ev.salesEndAt).getTime() < now) throw conflict('La vente des billets est terminée', 'sales_closed')
   const max = ev?.maxPerOrder ?? 10
   if (quantity > max) throw conflict(`${max} billet${max > 1 ? 's' : ''} maximum par personne`, 'too_many_tickets')
   const left = placesLeft(product, variant)
@@ -72,13 +75,19 @@ export async function checkPerPerson(tx: Tx, product: ProductRow, quantity: numb
  * Runs inside the payment transaction. Paid tickets are always issued, even if the last places were taken
  * by another payment in the meantime (the stock can then go below zero: the seller sees the overbooking).
  */
-export async function issueTickets(tx: Tx, order: { id: string; storeId: string; customerName: string | null }) {
+export async function issueTickets(tx: Tx, order: { id: string; storeId: string; customerName: string | null; metadata?: Record<string, unknown> | null }) {
+  // Names typed at checkout (events with one name per ticket), used in ticket order across the event lines.
+  const names = Array.isArray(order.metadata?.attendees) ? (order.metadata.attendees as unknown[]).filter((x): x is string => typeof x === 'string') : []
+  let offset = 0
   const lines = await tx
     .select({ item: orderItems, product: products })
     .from(orderItems)
     .innerJoin(products, eq(products.id, orderItems.productId))
     .where(and(eq(orderItems.orderId, order.id), isNotNull(products.event)))
+    .orderBy(asc(orderItems.id))
   for (const { item, product } of lines) {
+    const lineOffset = offset
+    offset += item.quantity
     const already = await tx.select({ seq: tickets.seq }).from(tickets).where(eq(tickets.orderItemId, item.id))
     const have = new Set(already.map((t) => t.seq))
     const missing = Array.from({ length: item.quantity }, (_, i) => i + 1).filter((seq) => !have.has(seq))
@@ -86,6 +95,7 @@ export async function issueTickets(tx: Tx, order: { id: string; storeId: string;
     // A code collision is astronomically rare: the row is skipped by ON CONFLICT and retried with a new code.
     for (let attempt = 0; attempt < 5 && missing.length; attempt++) {
       const rows = missing.map((seq) => ({
+        holderName: (product.event?.namedTickets ? names[lineOffset + seq - 1] : null) || order.customerName,
         storeId: order.storeId,
         orderId: order.id,
         orderItemId: item.id,
@@ -94,7 +104,6 @@ export async function issueTickets(tx: Tx, order: { id: string; storeId: string;
         variantId: item.variantId,
         typeName: item.variantName,
         eventName: product.name,
-        holderName: order.customerName,
         code: newTicketCode(),
       }))
       const inserted = await tx.insert(tickets).values(rows).onConflictDoNothing().returning({ seq: tickets.seq })
@@ -262,4 +271,62 @@ export async function orderTickets(orderId: string) {
     .from(tickets)
     .where(eq(tickets.orderId, orderId))
     .orderBy(asc(tickets.orderItemId), asc(tickets.seq))
+}
+
+/**
+ * Tickets added by the seller (paid in cash, or free invitations): a manual order, paid at once, so the tickets
+ * are issued and emailed exactly like an online sale. The sales window does not apply; seats still count.
+ */
+export async function addManualTickets(
+  store: { id: string; currency: string },
+  userId: number,
+  input: { productId: string; variantId: number | null; quantity: number; kind: 'cash' | 'invite'; name: string; phone: string; email: string | null; names?: string[] },
+) {
+  const { normalizePhone } = await import('./orders')
+  const { orderNumber, randomToken } = await import('../lib/crypto')
+  const { customers, orderEvents } = await import('../db/schema')
+  const [product] = await db.select().from(products).where(and(eq(products.id, input.productId), eq(products.storeId, store.id), isNotNull(products.event))).limit(1)
+  if (!product) throw notFound('Événement')
+  const [variant] = input.variantId ? await db.select().from(productVariants).where(and(eq(productVariants.id, input.variantId), eq(productVariants.productId, product.id))).limit(1) : []
+  if (input.variantId && !variant) throw notFound('Type de billet')
+  const left = placesLeft(product, variant ?? null)
+  if (left != null && left < input.quantity) throw conflict(left <= 0 ? 'Complet : plus aucune place' : `Il ne reste que ${left} place${left > 1 ? 's' : ''}`, 'out_of_stock')
+  const unit = input.kind === 'invite' ? 0 : Number(variant?.price ?? product.price)
+  const total = Math.round(unit * input.quantity * 100) / 100
+  const phone = normalizePhone(input.phone)
+  const names = (input.names ?? []).map((n) => n.trim()).filter(Boolean)
+  const orderId = await db.transaction(async (tx) => {
+    const [customer] = await tx
+      .insert(customers)
+      .values({ storeId: store.id, phone, name: input.name, email: input.email, ordersCount: 1 })
+      .onConflictDoUpdate({ target: [customers.storeId, customers.phone], set: { name: input.name, email: dsql`coalesce(excluded.email, ${customers.email})`, ordersCount: dsql`${customers.ordersCount} + 1`, updatedAt: new Date() } })
+      .returning()
+    const [o] = await tx
+      .insert(orders)
+      .values({
+        storeId: store.id,
+        orderNumber: orderNumber(),
+        accessToken: randomToken(24),
+        customerId: customer?.id,
+        customerName: input.name,
+        customerPhone: phone,
+        customerEmail: input.email,
+        kind: 'digital',
+        subtotal: total,
+        total,
+        currency: store.currency,
+        paymentMethod: 'manual',
+        source: 'manual',
+        eventId: randomToken(16),
+        metadata: { ticketsAdded: input.kind, ...(names.length ? { attendees: names } : {}) },
+      })
+      .returning()
+    if (!o) throw new Error('manual tickets: order insert failed')
+    await tx.insert(orderItems).values({ orderId: o.id, productId: product.id, variantId: variant?.id ?? null, productType: 'digital', name: product.name, variantName: variant?.name ?? null, quantity: input.quantity, unitPrice: unit, unitCost: 0, total })
+    await tx.insert(orderEvents).values({ orderId: o.id, type: 'created', message: input.kind === 'invite' ? 'Invitations ajoutées à la main' : 'Billets vendus en espèces, ajoutés à la main', userId })
+    return o.id
+  })
+  const { markOrderPaid } = await import('./orders')
+  await markOrderPaid(orderId, { provider: input.kind === 'invite' ? 'invitation' : 'cash', userId, note: input.kind === 'invite' ? 'Invitation (gratuite)' : 'Payé en espèces' })
+  return orderId
 }

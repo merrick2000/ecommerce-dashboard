@@ -19,6 +19,7 @@ export interface JobPayloads {
   'traffic.rollup': Record<string, never>
   /** Nightly: create the coming month partitions, drop months beyond the retention once summarized. */
   'traffic.maintain': Record<string, never>
+  'tickets.remind': Record<string, never>
   'order.paid': { orderId: string }
   'order.digital_email': { orderId: string }
   'order.notify-new': { orderId: string }
@@ -56,7 +57,7 @@ export interface JobPayloads {
   'campaign.siteBeta': { at: string }
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['mail.send', 'auth.password-reset', 'capi.checkout', 'po.expire', 'traffic.rollup', 'traffic.maintain', 'order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'payments.webhook', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'campaign.cardBilling', 'campaign.siteBeta', 'order.capi-lead', 'lead.capi', 'domains.refresh']
+export const JOB_NAMES: JobName[] = ['mail.send', 'auth.password-reset', 'capi.checkout', 'po.expire', 'traffic.rollup', 'traffic.maintain', 'tickets.remind', 'order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'payments.webhook', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'campaign.cardBilling', 'campaign.siteBeta', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null

@@ -22,6 +22,10 @@ const m = (n: number) => money(n, price.currency, store.locale)
 const ev = product.event ?? null
 const en = store.locale === 'en'
 const place = ev ? [ev.venue, ev.address, ev.city].filter(Boolean).join(', ') : ''
+// Sales window set by the organizer: before it opens, a countdown; after it closes, no more sales.
+const nowMs = Date.now()
+const opensAt = ev?.salesStartAt && new Date(ev.salesStartAt).getTime() > nowMs ? ev.salesStartAt : null
+const salesClosed = Boolean(ev?.salesEndAt && new Date(ev.salesEndAt).getTime() < nowMs)
 ---
 
 <div class="order-box">
@@ -59,6 +63,15 @@ const place = ev ? [ev.venue, ev.address, ev.city].filter(Boolean).join(', ') : 
       <div class="notice warn soldout">
         <strong>{en ? 'This event is over' : 'Cet événement est terminé'}</strong>
       </div>
+    ) : opensAt ? (
+      <div class="notice sales-soon">
+        <span>{en ? 'Ticket sales open in' : 'Ouverture de la billetterie dans'}</span>
+        <strong class="countdown" data-at={opensAt}>&nbsp;</strong>
+      </div>
+    ) : salesClosed ? (
+      <div class="notice warn soldout">
+        <strong>{en ? 'Ticket sales are closed' : 'La vente des billets est terminée'}</strong>
+      </div>
     ) : product.allowBackorder || (product.inStock && (product.variants.length === 0 || product.variants.some((v) => v.inStock))) ? (
       <OrderForm
         preview={Boolean(d.preview)}
@@ -68,7 +81,7 @@ const place = ev ? [ev.venue, ev.address, ev.city].filter(Boolean).join(', ') : 
         productId={product.id}
         productName={product.name}
         type={product.type}
-        event={product.event ? { maxPerOrder: product.event.maxPerOrder } : null}
+        event={product.event ? { maxPerOrder: product.event.maxPerOrder, namedTickets: Boolean(product.event.namedTickets) } : null}
         currency={price.currency}
         locale={store.locale}
         country={store.country}
@@ -115,4 +128,22 @@ const place = ev ? [ev.venue, ev.address, ev.city].filter(Boolean).join(', ') : 
   .event-place { margin: 2px 0 0; }
   .event-info { margin: 6px 0 0; white-space: pre-line; font-size: 0.92em; }
   .event-left { margin: 6px 0 0; font-weight: 600; color: #b45309; }
+  .sales-soon { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 16px; }
+  .sales-soon .countdown { font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 </style>
+
+<script>
+  // Countdown before ticket sales open; the page reloads at zero so the order form shows.
+  for (const el of document.querySelectorAll<HTMLElement>('.countdown[data-at]')) {
+    const at = new Date(el.dataset.at!).getTime()
+    const tick = () => {
+      const s = Math.max(0, Math.round((at - Date.now()) / 1000))
+      if (s === 0) return location.reload()
+      const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+      const pad = (n: number) => String(n).padStart(2, '0')
+      el.textContent = (d ? `${d} ${document.documentElement.lang === 'en' ? 'd' : 'j'} ` : '') + `${pad(h)}:${pad(m)}:${pad(sec)}`
+      setTimeout(tick, 1000)
+    }
+    tick()
+  }
+</script>

@@ -1,5 +1,5 @@
 /** One event: sales and entrances per ticket type, attendees list (search, CSV, undo an entrance). */
-import { ArrowLeft, CalendarDays, Download, MapPin, Pencil, ScanLine, Search, Undo2 } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Download, MapPin, Pencil, Plus, ScanLine, Search, Undo2 } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useToast } from '@/components/Toast'
@@ -8,6 +8,7 @@ import { useCan, useCurrency, useStoreId } from '@/hooks/auth'
 import { eventDate, useEventDetail, useUndoCheckIn, type TicketRow } from '@/hooks/tickets'
 import { money, prettyPhone } from '@/lib/format'
 import { intlLocale, t } from '@/lib/i18n'
+import { AddTickets } from './AddTickets'
 import { capacity, Meter } from './Events'
 
 const STATUS: Record<TicketRow['status'], { label: () => string; tone: 'green' | 'neutral' | 'red' }> = {
@@ -36,7 +37,9 @@ export default function EventDetail() {
   const currency = useCurrency()
   const toast = useToast()
   const canEdit = useCan('products.edit')
-  const canCheck = useCan('orders.update')
+  const canCheck = useCan('tickets.checkin')
+  const canAdd = useCan('orders.create')
+  const [adding, setAdding] = useState(false)
   const [q, setQ] = useState('')
   const query = useDeferredValue(q.trim())
   const { data, error, isPending, refetch } = useEventDetail(productId, query)
@@ -69,6 +72,11 @@ export default function EventDetail() {
         }
         actions={
           <>
+            {canAdd && !adding && (
+              <Button onClick={() => setAdding(true)}>
+                <Plus className="size-4" /> {t('Ajouter des billets', 'Add tickets')}
+              </Button>
+            )}
             {canEdit && (
               <ButtonLink to={`/stores/${storeId}/products/${e.id}`}>
                 <Pencil className="size-4" /> {t('Modifier', 'Edit')}
@@ -82,6 +90,8 @@ export default function EventDetail() {
           </>
         }
       />
+
+      {adding && <AddTickets productId={e.id} types={types} currency={currency} onDone={() => setAdding(false)} />}
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-surface p-4">

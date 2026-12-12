@@ -173,6 +173,9 @@ export interface PublicEvent {
   mapUrl: string | null
   info: string | null
   maxPerOrder: number
+  salesStartAt?: string | null
+  salesEndAt?: string | null
+  namedTickets?: boolean
   placesLeft: number | null
   past: boolean
 }

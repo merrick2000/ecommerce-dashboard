@@ -1,6 +1,6 @@
 import { AlertTriangle, Banknote, Check, Copy, ExternalLink, Inbox, PackageCheck, PhoneCall, PiggyBank, Plus, ShoppingBag, Truck, UserCheck } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ButtonLink, Card, cx, EmptyState, ErrorState, PageHeader, Segmented, Skeleton } from '@/components/ui'
 import { ReviewPrompt } from '@/components/ReviewPrompt'
@@ -193,6 +193,13 @@ function MiniStat({ label, value, icon }: { label: string; value: ReactNode; ico
 }
 
 export default function Dashboard() {
+  const { storeId, store, permissions } = useCurrentStore()
+  // Door staff (events store): their home is the check-in screen.
+  if (!permissions.includes('orders.view') && permissions.includes('tickets.checkin')) return <Navigate to={`/stores/${storeId}/tickets/check-in`} replace />
+  return <DashboardHome />
+}
+
+function DashboardHome() {
   const { storeId, store } = useCurrentStore()
   const canSetup = useCan('products.edit')
   const [preset, setPreset] = useState<Preset>('30')

@@ -29,6 +29,7 @@ const ROLE_LABELS = lmap<StoreRole>({
   store_manager: ['Gestionnaire boutique', 'Store manager'],
   order_manager: ['Gestionnaire commandes', 'Order manager'],
   closer: ['Closer', 'Closer'],
+  door: ['Contrôleur', 'Door staff'],
 })
 const ROLE_DESCRIPTIONS = lmap<StoreRole>({
   owner: ['Accès total, y compris les moyens de paiement et l’équipe.', 'Full access, including payment methods and the team.'],
@@ -36,6 +37,7 @@ const ROLE_DESCRIPTIONS = lmap<StoreRole>({
   store_manager: ['Produits, promos, zones de livraison. Voit les commandes.', 'Products, promos, delivery zones. Can see orders.'],
   order_manager: ['Toutes les commandes : appels, statuts, livraisons, attribution aux closers.', 'All orders: calls, statuses, deliveries, assigning to closers.'],
   closer: ['Appelle et confirme les commandes des produits auxquels il a accès.', 'Calls and confirms orders for the products they can access.'],
+  door: ['Contrôle les billets à l’entrée. Ne voit ni les ventes ni les clients.', 'Checks tickets at the entrance. Sees neither sales nor customers.'],
 })
 
 /** Case à cocher avec libellé visible (le Checkbox de base n'a qu'un aria-label). */
@@ -169,7 +171,9 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
   const toast = useToast()
   const invite = useInviteMember()
   const update = useUpdateMember()
-  const grantable = STORE_ROLES.filter((r): r is MemberForm['role'] => r !== 'owner' && !!myRole && canGrantRole(myRole, r))
+  // Door staff only makes sense in an events store.
+  const ticketing = Boolean(useCurrentStore().store?.ticketing)
+  const grantable = STORE_ROLES.filter((r): r is MemberForm['role'] => r !== 'owner' && !!myRole && canGrantRole(myRole, r) && (r !== 'door' || ticketing))
   const initial = (): MemberForm => ({
     email: '',
     role: (member?.role && member.role !== 'owner' ? member.role : grantable.includes('closer') ? 'closer' : grantable[0]) ?? 'closer',

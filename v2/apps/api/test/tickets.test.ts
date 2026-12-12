@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
 import { orders, productVariants, products, tickets, users } from '../src/db/schema'
 import { normalizeTicketCode } from '../src/services/tickets'
+import { handleTicketReminders } from '../src/jobs/handlers'
 import { Client } from './helpers'
 
 /** Event tickets: places checked at order time and taken at payment, one code per ticket, check-in once, refund. */
@@ -126,6 +127,38 @@ describe('event tickets', () => {
     expect((await buy(1)).status).toBe(201)
     // Same email with another phone: still the same person.
     expect((await buy(2, '+22997009999')).body.code).toBe('too_many_tickets')
+  })
+
+  test('sales window, one name per ticket, tickets added by hand, reminder the day before', async () => {
+    const soon = new Date(Date.now() + 24 * 3600_000).toISOString()
+    const later = new Date(Date.now() + 3600_000).toISOString()
+    const r = await owner.post(`/api/stores/${storeId}/products`, { type: 'digital', name: 'Gala', isActive: true, price: 3000, event: { startsAt: soon, venue: 'Hôtel', namedTickets: true, salesStartAt: later } })
+    const gala = r.body.id
+    const buy = (extra: Record<string, unknown>) => visitor.post('/api/v1/orders', { storeSlug: 'tickets-shop', productId: gala, customerName: 'Awa', customerPhone: '+22996554433', customerEmail: 'awa-gala@test.dev', ...extra })
+    expect((await buy({ quantity: 1 })).body.code).toBe('sales_not_open')
+    const [p] = await db.select().from(products).where(eq(products.id, gala))
+    await db.update(products).set({ event: { ...p!.event!, salesStartAt: null } }).where(eq(products.id, gala))
+
+    const o = await buy({ quantity: 2, attendees: ['Awa Diallo', 'Moussa Diallo'] })
+    expect(o.status).toBe(201)
+    const id = await orderId(o)
+    await pay(id)
+    const named = await db.select().from(tickets).where(eq(tickets.orderId, id))
+    expect(named.map((x) => x.holderName).sort()).toEqual(['Awa Diallo', 'Moussa Diallo'])
+
+    // Invitations: free, issued at once, counted in seats sold.
+    const inv = await owner.post(`/api/stores/${storeId}/tickets/events/${gala}/manual`, { quantity: 3, kind: 'invite', name: 'Partenaire', phone: '+22990000001', email: 'partner@test.dev' })
+    expect(inv.status).toBe(201)
+    const [io] = await db.select().from(orders).where(eq(orders.id, inv.body.orderId))
+    expect(io).toMatchObject({ paymentStatus: 'paid', source: 'manual' })
+    expect(Number(io!.total)).toBe(0)
+    expect(await db.select().from(tickets).where(eq(tickets.orderId, inv.body.orderId))).toHaveLength(3)
+
+    // Reminder: once per order, for events in about 24 h.
+    await handleTicketReminders()
+    await handleTicketReminders()
+    const reminded = await db.select().from(orders).where(eq(orders.id, id))
+    expect((reminded[0]!.metadata as any).ticketReminder).toBe(true)
   })
 
   test('ticketing is reserved: accounts without it cannot create an events store nor sell tickets', async () => {

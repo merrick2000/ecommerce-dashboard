@@ -26,7 +26,7 @@ export interface OrderFormProps {
   productName: string
   type: 'digital' | 'physical'
   /** Event tickets: ticket type and quantity (up to maxPerOrder). */
-  event?: { maxPerOrder: number } | null
+  event?: { maxPerOrder: number; namedTickets?: boolean } | null
   currency: string
   locale: string
   country: string
@@ -93,6 +93,8 @@ export default function OrderForm(p: OrderFormProps) {
   // Reservations accepted: a sold-out option can still be picked.
   const firstInStock = p.variants.find((v) => v.inStock) ?? (p.allowBackorder ? p.variants[0] : undefined)
   const [name, setName] = useState('')
+  // Event with one name per ticket: guests 2..n (ticket 1 is the buyer).
+  const [guests, setGuests] = useState<string[]>([])
   // Pays de l'indicatif : celui de la boutique au départ, puis celui du visiteur (détecté) ou son dernier choix.
   const [cc, setCc] = useState(p.country)
   // Pays changé à la main dans le formulaire : on propose alors la devise de ce pays (jamais d'office à l'arrivée).
@@ -361,8 +363,9 @@ export default function OrderForm(p: OrderFormProps) {
       productId: p.productId,
       currency: p.currency,
       variantId: multi && variant ? variant.id : null,
-      offerId: physical && offer ? offer.id : null,
+      offerId: multi && offer ? offer.id : null,
       quantity,
+      ...(p.event?.namedTickets && quantity > 1 ? { attendees: [name.trim(), ...Array.from({ length: quantity - 1 }, (_, k) => (guests[k] ?? '').trim())].map((x) => x.slice(0, 120)) } : {}),
       customerName: name.trim().slice(0, 120),
       customerPhone,
       customerEmail: shows('email') && email.trim() ? email.trim().toLowerCase() : null,
@@ -886,6 +889,25 @@ export default function OrderForm(p: OrderFormProps) {
             <input class="input" data-f="name" autoComplete="name" placeholder={ph(f, t.namePh)} maxLength={120} value={name} onInput={(e) => (setName(e.currentTarget.value), clear('name'))} {...inv('name')} />
             {err('name')}
             {help(f, 'name')}
+            {p.event?.namedTickets && quantity > 1 && (
+              <span class="guests">
+                {Array.from({ length: quantity - 1 }, (_, k) => (
+                  <input
+                    key={k}
+                    class="input"
+                    autoComplete="off"
+                    placeholder={`${t.guestPh} ${k + 2}`}
+                    aria-label={`${t.guestPh} ${k + 2}`}
+                    maxLength={120}
+                    value={guests[k] ?? ''}
+                    onInput={(e) => {
+                      const v = e.currentTarget.value
+                      setGuests((g) => Object.assign([...g], { [k]: v }))
+                    }}
+                  />
+                ))}
+              </span>
+            )}
           </label>
         )
       case 'phone':

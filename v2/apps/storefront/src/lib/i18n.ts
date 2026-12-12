@@ -42,6 +42,7 @@ const fr = {
   form: {
     name: 'Nom complet',
     namePh: 'Ex. Awa Koné',
+    guestPh: 'Nom de l’invité',
     phone: 'Téléphone',
     phonePh: 'Numéro WhatsApp de préférence',
     countryLabel: 'Pays de l’indicatif',
@@ -329,6 +330,7 @@ const en: Dict = {
   form: {
     name: 'Full name',
     namePh: 'e.g. Awa Kone',
+    guestPh: 'Guest name',
     phone: 'Phone',
     phonePh: 'WhatsApp number preferably',
     countryLabel: 'Country code',
