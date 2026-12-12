@@ -969,8 +969,8 @@ export default function OrderForm(p: OrderFormProps) {
               {lbl(f, t.email)}
               {physical && !f.required && !f.label ? ` (${t.optional})` : ''}
             </span>
-            <input class="input" data-f="email" type="email" inputMode="email" autoComplete="email" placeholder={ph(f, physical ? '' : t.emailPh)} maxLength={200} value={email} onInput={(e) => (setEmail(e.currentTarget.value), clear('email'))} onBlur={() => sendLead('email')} {...inv('email')} />
-            {err('email') ?? (f.help ? <small class="muted">{tx(f.help)}</small> : physical ? null : <small class="muted">{t.emailHint}</small>)}
+            <input class="input" data-f="email" type="email" inputMode="email" autoComplete="email" placeholder={ph(f, physical ? '' : p.event ? t.emailPhEvent : t.emailPh)} maxLength={200} value={email} onInput={(e) => (setEmail(e.currentTarget.value), clear('email'))} onBlur={() => sendLead('email')} {...inv('email')} />
+            {err('email') ?? (f.help ? <small class="muted">{tx(f.help)}</small> : physical ? null : <small class="muted">{p.event ? t.emailHintEvent : t.emailHint}</small>)}
           </label>
         )
       case 'city':
