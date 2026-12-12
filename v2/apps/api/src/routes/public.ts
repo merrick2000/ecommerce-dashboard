@@ -333,7 +333,8 @@ export const publicRoutes = new Hono<AppEnv>()
     if (!product) throw notFound('Produit')
     const [cfg, variants, zones, providers] = await Promise.all([
       db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, store.id)).limit(1).then((r) => r[0]),
-      product.type === 'physical' ? db.select().from(productVariants).where(and(eq(productVariants.productId, product.id), eq(productVariants.isActive, true))).orderBy(asc(productVariants.position)) : [],
+      // Variants: physical options, or the ticket types of an event (VIP, Standard...).
+      product.type === 'physical' || product.event ? db.select().from(productVariants).where(and(eq(productVariants.productId, product.id), eq(productVariants.isActive, true))).orderBy(asc(productVariants.position)) : [],
       product.type === 'physical'
         ? db
             .select({ id: deliveryZones.id, name: deliveryZones.name, country: deliveryZones.country, cities: deliveryZones.cities, fee: deliveryZones.fee, freeAbove: deliveryZones.freeAbove, codAllowed: deliveryZones.codAllowed, etaLabel: deliveryZones.etaLabel })
@@ -386,7 +387,7 @@ export const publicRoutes = new Hono<AppEnv>()
           platform: product.payment.method === 'integration' ? (product.payment.integration?.platform ?? null) : null,
         },
         variantLabel: product.variantLabel,
-        variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0 })),
+        variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0, ...(product.event && product.trackInventory && vr.stock != null ? { left: Math.max(vr.stock, 0) } : {}) })),
         inStock: bundle ? bundle.inStock : !product.trackInventory || product.stock == null || product.stock > 0,
         /** Manual payment: every method of the store (the form shows the ones of the customer's phone country). */
         manualPayment: product.payment.method === 'manual' ? { methods: (store.manualPayment?.methods ?? []).map((m) => ({ name: m.name, details: m.details, countries: m.countries })) } : null,

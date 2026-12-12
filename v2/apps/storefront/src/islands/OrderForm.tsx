@@ -808,7 +808,30 @@ export default function OrderForm(p: OrderFormProps) {
         if (!multi || !p.variants.length) return null
         return (
           <fieldset class="field" key="variant">
-            <legend>{lbl(f, p.variantLabel || t.variant)}</legend>
+            <legend>{lbl(f, p.variantLabel || (p.event ? t.ticketType : t.variant))}</legend>
+            {p.event ? (
+              // Event: one card per ticket type, with its price and the seats left.
+              <div class="tk-types">
+                {p.variants.map((v, i) => (
+                  <label class={`tk-type${variantId === v.id ? ' on' : ''}${v.inStock ? '' : ' off'}`} key={v.id}>
+                    <input
+                      type="radio"
+                      name="variant"
+                      data-f={i === 0 ? 'variant' : undefined}
+                      disabled={!v.inStock}
+                      checked={variantId === v.id}
+                      onChange={() => {
+                        setVariantId(v.id)
+                        clear('variant')
+                      }}
+                    />
+                    <span class="tk-type-name">{v.name}</span>
+                    <span class="tk-type-price">{fmtMoney((v.price ?? p.unit).effective)}</span>
+                    {!v.inStock ? <small class="tk-type-left">{t.soldOut}</small> : v.left != null && v.left <= 20 ? <small class="tk-type-left">{fmt(t.seatsLeft, String(v.left))}</small> : null}
+                  </label>
+                ))}
+              </div>
+            ) : (
             <div class="chips">
               {p.variants.map((v, i) => (
                 <label class={`chip${variantId === v.id ? ' on' : ''}${v.inStock ? '' : ' off'}`} key={v.id}>
@@ -829,6 +852,7 @@ export default function OrderForm(p: OrderFormProps) {
                 </label>
               ))}
             </div>
+            )}
             {err('variant')}
             {help(f, 'variant')}
           </fieldset>

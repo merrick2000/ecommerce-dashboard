@@ -50,6 +50,8 @@ export interface Variant {
   sku?: string
   price: DisplayPrice | null
   inStock: boolean
+  /** Event ticket type with limited seats: seats left. */
+  left?: number
 }
 
 /** Offre du tunnel telle qu'exposée par l'API (prix fixé par le vendeur). */
