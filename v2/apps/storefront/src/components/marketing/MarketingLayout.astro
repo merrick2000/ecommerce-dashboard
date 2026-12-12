@@ -278,7 +278,7 @@ Astro.response.headers.set('Cloudflare-CDN-Cache-Control', cache)
           {footerGuides.map((g) => <a href={guidePath(g.slug[lang], lang)}>{t(g.h1, lang)}</a>)}
         </nav>
       </div>
-      <div class="mk-wrap mk-footer-bottom">© {new Date().getFullYear()} Zuri (Zurisell). {T.bottom} <a href={`mailto:${contact.email}`}>{contact.email}</a>{(contact.socials ?? []).map((u) => <> · <a href={u} rel="me noopener" target="_blank">{(() => { try { return new URL(u).hostname.replace(/^www\./, '').split('.')[0] } catch { return u } })()}</a></>)}</div>
+      <div class="mk-wrap mk-footer-bottom">© {new Date().getFullYear()} Zuri (Zurisell). {T.bottom} <a href={`mailto:${contact.email}`}>{contact.email}</a> · <a href={lang === 'fr' ? '/confidentialite' : '/en/privacy'}>{lang === 'fr' ? 'Confidentialité' : 'Privacy'}</a> · <a href={lang === 'fr' ? '/cgu' : '/en/terms'}>{lang === 'fr' ? 'Conditions d’utilisation' : 'Terms of use'}</a>{(contact.socials ?? []).map((u) => <> · <a href={u} rel="me noopener" target="_blank">{(() => { try { return new URL(u).hostname.replace(/^www\./, '').split('.')[0] } catch { return u } })()}</a></>)}</div>
     </footer>
     {
       contact.whatsapp && (
