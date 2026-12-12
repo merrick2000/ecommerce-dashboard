@@ -34,6 +34,8 @@ const M = {
     email: 'Votre email',
     phone: 'Téléphone ou WhatsApp',
     optional: 'facultatif',
+    subject: 'Sujet',
+    subjects: { general: 'Question sur Zuri', events: 'Billetterie, événement', other: 'Autre' },
     message: 'Votre message',
     placeholder: 'Ex. je vends des perruques à Abidjan et je veux encaisser à la livraison…',
     send: 'Envoyer le message',
@@ -58,6 +60,8 @@ const M = {
     email: 'Your email',
     phone: 'Phone or WhatsApp',
     optional: 'optional',
+    subject: 'Subject',
+    subjects: { general: 'Question about Zuri', events: 'Ticketing, event', other: 'Other' },
     message: 'Your message',
     placeholder: 'E.g. I sell wigs in Nairobi and I want customers to pay on delivery…',
     send: 'Send message',
@@ -70,12 +74,17 @@ const M = {
 const info = await contactInfo()
 let state: 'idle' | 'sent' | 'error' = 'idle'
 let errorText = ''
-const values = { name: '', email: '', phone: '', message: '' }
+// Subject preset from the link (?sujet=evenement from the ticketing page).
+const preset = Astro.url.searchParams.get('sujet') ?? Astro.url.searchParams.get('subject')
+const SUBJECTS = ['general', 'events', 'other'] as const
+type Subject = (typeof SUBJECTS)[number]
+const values = { name: '', email: '', phone: '', message: '', subject: (preset === 'evenement' || preset === 'event' || preset === 'events' ? 'events' : preset === 'autre' || preset === 'other' ? 'other' : 'general') as Subject }
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null)
   const get = (k: string) => String(form?.get(k) ?? '').trim()
-  Object.assign(values, { name: get('name'), email: get('email'), phone: get('phone'), message: get('message') })
+  const sub = get('subject') as Subject
+  Object.assign(values, { name: get('name'), email: get('email'), phone: get('phone'), message: get('message'), subject: SUBJECTS.includes(sub) ? sub : 'general' })
   try {
     const headers = originHeaders({ 'content-type': 'application/json' })
     const ip = Astro.request.headers.get('cf-connecting-ip')
@@ -151,6 +160,12 @@ const jsonLd = [
       <label class="mk-field">
         <span>{M.phone} <small class="mk-contact-opt">({M.optional})</small></span>
         <input name="phone" type="tel" maxlength="40" autocomplete="tel" inputmode="tel" value={values.phone} />
+      </label>
+      <label class="mk-field">
+        {M.subject}
+        <select name="subject">
+          {SUBJECTS.map((s) => <option value={s} selected={values.subject === s}>{M.subjects[s]}</option>)}
+        </select>
       </label>
       <label class="mk-field">{M.message}<textarea name="message" required minlength="10" maxlength="5000" rows="6" placeholder={M.placeholder}>{values.message}</textarea></label>
       <label class="mk-contact-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>

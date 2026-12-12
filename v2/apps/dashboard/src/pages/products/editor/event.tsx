@@ -26,7 +26,7 @@ function fromLocalInput(v: string) {
   return `${v.length === 16 ? `${v}:00` : v}${off >= 0 ? '+' : '-'}${p(off / 60)}:${p(off % 60)}`
 }
 
-export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10, salesStartAt: null, salesEndAt: null, namedTickets: false, reminder: true }
+export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10, salesStartAt: null, salesEndAt: null, namedTickets: false, reminder: true, showMap: true, calendarButton: true }
 
 const nul = (s: string) => (s.trim() === '' ? null : s)
 
@@ -59,6 +59,10 @@ export function EventSection(p: SectionProps) {
           <Input label={t('Adresse', 'Address')} optional value={ev.address ?? ''} onChange={(e) => setEv({ address: nul(e.target.value) })} error={errors['event.address']} wrapClass="sm:col-span-2" />
           <Input label={t('Lien Google Maps', 'Google Maps link')} optional placeholder="https://maps.app.goo.gl/…" value={ev.mapUrl ?? ''} onChange={(e) => setEv({ mapUrl: nul(e.target.value) })} error={errors['event.mapUrl']} wrapClass="sm:col-span-2" />
           <Textarea label={t('Infos pratiques', 'Practical info')} optional rows={3} placeholder={t('Ex. Ouverture des portes à 17 h. Tenue correcte exigée.', 'E.g. Doors open at 5 pm. Smart dress code.')} value={ev.info ?? ''} onChange={(e) => setEv({ info: nul(e.target.value) })} error={errors['event.info']} wrapClass="sm:col-span-2" />
+        </div>
+        <div className="mt-5 space-y-4 border-t border-line pt-4">
+          <Switch checked={ev.showMap !== false} onChange={(showMap) => setEv({ showMap })} label={t('Afficher le lieu sur une carte', 'Show the venue on a map')} description={t('Désactivé : le lieu est seulement écrit en texte sur la page de vente.', 'Off: the venue is only written as text on the sales page.')} />
+          <Switch checked={ev.calendarButton !== false} onChange={(calendarButton) => setEv({ calendarButton })} label={t('Bouton « Ajouter à mon agenda »', '"Add to my calendar" button')} description={t('Le visiteur enregistre la date dans son agenda Google en un clic.', 'Visitors save the date to their Google Calendar in one click.')} />
         </div>
       </Card>
 

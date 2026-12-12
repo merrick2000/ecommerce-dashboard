@@ -139,7 +139,7 @@ const soldOut = !ev.past && ev.placesLeft === 0
     <main class="ev-main">
       <nav class="ev-actions" aria-label={en ? 'Event actions' : 'Actions'}>
         {
-          !ev.past && (
+          !ev.past && ev.calendarButton !== false && (
             <a href={calHref} target="_blank" rel="noopener">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4M12 13v5M9.5 15.5h5" /></svg>
               {en ? 'Add to calendar' : 'Ajouter à mon agenda'}
@@ -203,7 +203,7 @@ const soldOut = !ev.past && ev.placesLeft === 0
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
           {en ? 'Venue' : 'Le lieu'}
         </h2>
-        <div class="ev-venue">
+        <div class={`ev-venue${ev.showMap === false ? ' no-map' : ''}`}>
           <div class="ev-venue-txt">
             <strong>{ev.venue}</strong>
             {place && <span>{place}</span>}
@@ -212,7 +212,7 @@ const soldOut = !ev.past && ev.placesLeft === 0
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
             </a>
           </div>
-          <iframe class="ev-map" src={mapEmbed} title={en ? `Map: ${ev.venue}` : `Carte : ${ev.venue}`} loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+          {ev.showMap !== false && <iframe class="ev-map" src={mapEmbed} title={en ? `Map: ${ev.venue}` : `Carte : ${ev.venue}`} loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>}
         </div>
       </section>
     </main>
@@ -558,6 +558,9 @@ const soldOut = !ev.past && ev.placesLeft === 0
     gap: 4px;
     padding: 16px 16px 0;
   }
+  .ev-venue.no-map .ev-venue-txt {
+    padding-bottom: 16px;
+  }
   .ev-venue-txt strong {
     font-size: 17px;
   }
@@ -652,6 +655,9 @@ const soldOut = !ev.past && ev.placesLeft === 0
     .ev-venue {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
       gap: 0;
+    }
+    .ev-venue.no-map {
+      grid-template-columns: minmax(0, 1fr);
     }
     .ev-venue-txt {
       padding: 20px;

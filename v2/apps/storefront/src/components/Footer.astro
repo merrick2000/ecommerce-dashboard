@@ -4,17 +4,19 @@ import type { PublicStore } from '../lib/types'
 
 interface Props {
   store: Pick<PublicStore, 'name' | 'supportPhone' | 'supportEmail' | 'locale'> & Partial<Pick<PublicStore, 'slug' | 'branding'>>
+  /** Event page: "Ticketing by Zuri", always shown, links to the ticketing page of Zuri. */
+  event?: boolean
 }
-const { store } = Astro.props
+const { store, event = false } = Astro.props
 const t = dict(store.locale).footer
 const tel = store.supportPhone?.replace(/[^\d+]/g, '')
 // Mention Zuri : affichée par défaut (si l'API ne dit rien), retirable avec la formule Pro ou Business.
-const showBranding = store.branding?.show !== false
+const showBranding = event || store.branding?.show !== false
 const brandingUrl = (() => {
-  const u = new URL('https://zurisell.store/')
+  const u = new URL(event ? (store.locale === 'en' ? 'https://zurisell.store/en/ticketing' : 'https://zurisell.store/billetterie') : 'https://zurisell.store/')
   if (store.branding?.ref) u.searchParams.set('ref', store.branding.ref)
   u.searchParams.set('utm_source', 'boutique')
-  u.searchParams.set('utm_medium', 'mention')
+  u.searchParams.set('utm_medium', event ? 'mention-billetterie' : 'mention')
   if (store.slug) u.searchParams.set('utm_campaign', store.slug)
   return u.toString()
 })()
@@ -42,7 +44,7 @@ const brandingUrl = (() => {
         <a class="made-with" href={brandingUrl} target="_blank" rel="noopener" title={t.madeWithTitle}>
           <span class="made-with-mark" aria-hidden="true">Z</span>
           <span>
-            {t.madeWith} <strong>Zuri</strong>
+            {event ? t.ticketingBy : t.madeWith} <strong>Zuri</strong>
           </span>
         </a>
       )

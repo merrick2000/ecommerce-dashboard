@@ -22,6 +22,7 @@ export const MARKETING_SITEMAPS: Record<string, Group> = {
         ...both(b, PATHS.home.fr, PATHS.home.en, d, 'daily', '1.0'),
         ...both(b, '/tarifs', '/en/pricing', d, 'weekly', '0.9'),
         ...both(b, '/fonctionnalites', '/en/features', d, 'weekly', '0.8'),
+        ...both(b, '/billetterie', '/en/ticketing', d, 'monthly', '0.7'),
         ...both(b, '/a-propos', '/en/about', d, 'monthly', '0.6'),
         ...both(b, '/contact', '/en/contact', d, 'monthly', '0.5'),
         ...both(b, '/nouveautes', '/en/changelog', news, 'weekly', '0.6'),

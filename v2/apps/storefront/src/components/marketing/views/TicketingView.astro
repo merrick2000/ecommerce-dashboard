@@ -1,0 +1,381 @@
+---
+/**
+ * Ticketing page of Zuri (FR /billetterie, EN /en/ticketing): target of the "Ticketing by Zuri" mention on
+ * event pages. Organizers interested leave a message through the contact form, subject preset to events.
+ */
+import MarketingLayout from '../MarketingLayout.astro'
+import Icon from '../Icon.astro'
+import type { Lang } from '../../../content/seo'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const other: Lang = lang === 'fr' ? 'en' : 'fr'
+const path = { fr: '/billetterie', en: '/en/ticketing' }
+const contact = { fr: '/contact?sujet=evenement#formulaire', en: '/en/contact?sujet=evenement#formulaire' }
+
+const M = {
+  fr: {
+    title: 'Billetterie en ligne pour vos événements, paiement Mobile Money | Zuri',
+    description: 'Vendez les billets de vos concerts, soirées, conférences et formations : page d’événement, Mobile Money, billets avec QR code et contrôle à l’entrée depuis un téléphone.',
+    label: 'Billetterie',
+    h1: 'Vendez vos billets en ligne, contrôlez-les à l’entrée.',
+    sub: 'Concerts, soirées, galas, conférences, formations : une page d’événement soignée, le paiement par Mobile Money, des billets avec QR code envoyés tout de suite, et un téléphone suffit pour scanner à la porte.',
+    cta: 'Parlez-nous de votre événement',
+    ctaNote: 'Laissez un message : nous vous recontactons pour préparer votre billetterie.',
+    ticket: { kicker: 'Billet 1/2', name: 'Votre événement', date: 'Samedi 9 janvier, 18:00', place: 'Palais des congrès', type: 'VIP' },
+    stepsTitle: 'De la mise en vente à la porte',
+    steps: [
+      ['Vous créez l’événement', 'Date, lieu, affiche, types de billets (Standard, VIP…) avec leurs places et leurs prix.'],
+      ['Vos clients achètent', 'Sur une page faite pour les événements, avec paiement Mobile Money et une limite de billets par personne.'],
+      ['Ils reçoivent leurs billets', 'Par email, chacun avec son QR code, à ouvrir sur le téléphone ou à télécharger en PDF.'],
+      ['Vous contrôlez à l’entrée', 'Votre équipe scanne avec la caméra du téléphone : chaque billet ne passe qu’une seule fois.'],
+    ],
+    featTitle: 'Tout ce qu’il faut pour un événement',
+    feats: [
+      ['ticket', 'Types de billets', 'Standard, VIP, Table : chacun avec son prix et son nombre de places, « Plus que 12 places » affiché quand il en reste peu.'],
+      ['wallet', 'Mobile Money', 'Vos clients paient avec leur Mobile Money, les billets partent dès que le paiement est confirmé.'],
+      ['check', 'QR code unique', 'Chaque billet a son propre code. Un billet déjà contrôlé est refusé, avec le message « Déjà contrôlé ».'],
+      ['users', 'Rôle Contrôleur', 'Donnez l’accès au scan à votre équipe à la porte, sans leur montrer vos ventes ni vos réglages.'],
+      ['star', 'Billets à votre image', 'Format vertical ou horizontal, style, couleur, affiche : vous voyez le billet changer en direct.'],
+      ['timer', 'Ouverture et fermeture', 'La vente ouvre et se ferme à l’heure choisie, avec un compte à rebours avant l’ouverture.'],
+      ['bell', 'Rappel la veille', 'Un email part automatiquement avant l’événement, avec les billets et l’adresse.'],
+      ['cash', 'Billets sur place et invitations', 'Ajoutez les billets vendus en espèces et vos invités : ils ont aussi leur QR code.'],
+    ],
+    pageTitle: 'Une page faite pour les événements',
+    page: 'Grande affiche, date et lieu avec leurs icônes, carte du lieu, bouton « Ajouter à mon agenda », partage en un clic : vos visiteurs ont tout sous les yeux, et le bloc pour réserver reste à portée de main.',
+    finalTitle: 'Vous organisez un événement ?',
+    finalText: 'Dites-nous ce que vous préparez, la date et le nombre de places : nous revenons vers vous rapidement.',
+  },
+  en: {
+    title: 'Online ticketing for your events, Mobile Money payments | Zuri',
+    description: 'Sell tickets for concerts, parties, conferences and trainings: event page, Mobile Money, QR code tickets and entrance check from a phone.',
+    label: 'Ticketing',
+    h1: 'Sell your tickets online, check them at the door.',
+    sub: 'Concerts, parties, galas, conferences, trainings: a polished event page, Mobile Money payments, QR code tickets sent right away, and a phone is all you need to scan at the door.',
+    cta: 'Tell us about your event',
+    ctaNote: 'Leave a message: we get back to you to set up your ticketing.',
+    ticket: { kicker: 'Ticket 1/2', name: 'Your event', date: 'Saturday 9 January, 6 pm', place: 'Convention center', type: 'VIP' },
+    stepsTitle: 'From sale to the door',
+    steps: [
+      ['You create the event', 'Date, venue, poster, ticket types (Standard, VIP…) with their seats and prices.'],
+      ['Your customers buy', 'On a page made for events, with Mobile Money and a ticket limit per person.'],
+      ['They get their tickets', 'By email, each with its QR code, to open on the phone or download as PDF.'],
+      ['You check at the door', 'Your team scans with the phone camera: each ticket only gets in once.'],
+    ],
+    featTitle: 'Everything an event needs',
+    feats: [
+      ['ticket', 'Ticket types', 'Standard, VIP, Table: each with its price and seats, "Only 12 seats left" shown when few remain.'],
+      ['wallet', 'Mobile Money', 'Customers pay with Mobile Money, tickets are sent as soon as payment is confirmed.'],
+      ['check', 'Unique QR code', 'Each ticket has its own code. A ticket already checked is refused with "Already checked".'],
+      ['users', 'Door staff role', 'Give your door team access to scanning, without showing them your sales or settings.'],
+      ['star', 'Tickets that look like you', 'Portrait or landscape, style, color, poster: watch the ticket change live.'],
+      ['timer', 'Opening and closing', 'Sales open and close at the time you choose, with a countdown before opening.'],
+      ['bell', 'Reminder the day before', 'An email goes out automatically before the event, with the tickets and the address.'],
+      ['cash', 'Cash tickets and guests', 'Add tickets sold in cash and your guests: they get their QR code too.'],
+    ],
+    pageTitle: 'A page made for events',
+    page: 'Large poster, date and venue with their icons, venue map, "Add to calendar" button, one tap sharing: visitors see everything at once, and the booking box stays at hand.',
+    finalTitle: 'Organizing an event?',
+    finalText: 'Tell us what you are preparing, the date and the number of seats: we get back to you quickly.',
+  },
+}[lang]
+---
+
+<MarketingLayout title={M.title} description={M.description} canonicalPath={path[lang]} lang={lang} alternate={{ [lang]: path[lang], [other]: path[other] }} breadcrumbs={[{ label: M.label }]} ogImage={`/og/${lang}/hub/home.jpg`} ogImageAlt={M.h1}>
+  <section class="tk-hero">
+    <div class="mk-wrap tk-hero-in">
+      <div>
+        <span class="tk-eyebrow"><Icon name="ticket" /> {M.label}</span>
+        <h1 class="tk-h1">{M.h1}</h1>
+        <p class="tk-sub">{M.sub}</p>
+        <a class="mk-btn mk-btn-amber tk-cta" href={contact[lang]} data-umami-event="billetterie-contact">{M.cta}</a>
+        <p class="tk-note">{M.ctaNote}</p>
+      </div>
+      <div class="tk-demo" aria-hidden="true">
+        <div class="tk-card">
+          <div class="tk-card-main">
+            <div class="tk-card-band">
+              <small>{M.ticket.kicker}</small>
+              <strong>{M.ticket.name}</strong>
+            </div>
+            <dl>
+              <div><dt>{lang === 'fr' ? 'Date' : 'Date'}</dt><dd>{M.ticket.date}</dd></div>
+              <div><dt>{lang === 'fr' ? 'Lieu' : 'Venue'}</dt><dd>{M.ticket.place}</dd></div>
+              <div><dt>{lang === 'fr' ? 'Billet' : 'Ticket'}</dt><dd>{M.ticket.type}</dd></div>
+            </dl>
+          </div>
+          <div class="tk-card-stub">
+            <svg viewBox="0 0 21 21" class="tk-qr">
+              <path d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0z" fill="currentColor" />
+              <path d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2z" fill="#fbfaf7" />
+              <path d="M9 0h2v2H9zM9 4h3v2H9zM8 8h2v3H8zM12 8h3v2h-3zM17 9h4v2h-4zM9 13h2v2H9zM13 12h2v3h-2zM16 14h3v2h-3zM9 17h3v4H9zM14 18h2v3h-2zM18 18h3v3h-3zM0 9h3v2H0zM4 10h2v2H4z" fill="currentColor" />
+            </svg>
+            <span>K7M2Q-9XH4T</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">{M.stepsTitle}</h2>
+      <ol class="tk-steps">
+        {
+          M.steps.map(([h, p], i) => (
+            <li>
+              <span class="tk-step-n">{i + 1}</span>
+              <h3>{h}</h3>
+              <p>{p}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="mk-section tk-feats-sec">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">{M.featTitle}</h2>
+      <div class="tk-feats">
+        {
+          M.feats.map(([icon, h, p]) => (
+            <div class="tk-feat">
+              <span class="tk-feat-ic"><Icon name={icon as never} /></span>
+              <div>
+                <h3>{h}</h3>
+                <p>{p}</p>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+      <div class="tk-page">
+        <h3>{M.pageTitle}</h3>
+        <p>{M.page}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section mk-section-dark mk-final">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">{M.finalTitle}</h2>
+      <p>{M.finalText}</p>
+      <a class="mk-btn mk-btn-amber" href={contact[lang]} data-umami-event="billetterie-contact-bas">{M.cta}</a>
+    </div>
+  </section>
+</MarketingLayout>
+
+<style>
+  .tk-hero {
+    background: #16131c;
+    color: #f6f3ee;
+    overflow: hidden;
+  }
+  .tk-hero-in {
+    display: grid;
+    gap: 40px;
+    padding-top: 56px;
+    padding-bottom: 64px;
+    align-items: center;
+  }
+  .tk-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(245 158 11 / 0.16);
+    color: #fbbf24;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .tk-eyebrow :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  .tk-h1 {
+    margin: 18px 0 0;
+    font-size: clamp(34px, 5.5vw, 58px);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+  .tk-sub {
+    margin: 18px 0 0;
+    font-size: 18px;
+    line-height: 1.6;
+    color: rgb(246 243 238 / 0.78);
+    max-width: 56ch;
+  }
+  .tk-cta {
+    margin-top: 28px;
+  }
+  .tk-note {
+    margin: 12px 0 0;
+    font-size: 14px;
+    color: rgb(246 243 238 / 0.6);
+  }
+  .tk-demo {
+    display: grid;
+    place-items: center;
+    padding: 28px 16px;
+    border-radius: 24px;
+    background: #24202b;
+  }
+  .tk-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px;
+    width: min(100%, 460px);
+    border-radius: 18px;
+    background: #fbfaf7;
+    color: #16131c;
+    transform: rotate(-3deg);
+    box-shadow: 0 30px 60px rgb(0 0 0 / 0.45);
+    overflow: hidden;
+  }
+  .tk-card-band {
+    display: grid;
+    gap: 4px;
+    padding: 16px 18px;
+    background: #f59e0b;
+    color: #16131c;
+  }
+  .tk-card-band small {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .tk-card-band strong {
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .tk-card dl {
+    margin: 0;
+    padding: 14px 18px 18px;
+    display: grid;
+    gap: 10px;
+  }
+  .tk-card dt {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #78716c;
+  }
+  .tk-card dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .tk-card-stub {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 10px;
+    padding: 14px;
+    border-left: 2px dashed #d6d3d1;
+  }
+  .tk-qr {
+    width: 84px;
+    height: 84px;
+    color: #16131c;
+  }
+  .tk-card-stub span {
+    font: 700 11px/1 ui-monospace, monospace;
+    letter-spacing: 0.08em;
+  }
+  .tk-steps {
+    list-style: none;
+    margin: 28px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+    counter-reset: s;
+  }
+  .tk-steps li {
+    padding: 20px;
+    border-radius: 18px;
+    background: #f7f4ee;
+  }
+  .tk-step-n {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: #16131c;
+    color: #fbbf24;
+    font-weight: 800;
+  }
+  .tk-steps h3,
+  .tk-feat h3,
+  .tk-page h3 {
+    margin: 14px 0 6px;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .tk-steps p,
+  .tk-feat p,
+  .tk-page p {
+    margin: 0;
+    line-height: 1.6;
+    color: #57534e;
+  }
+  .tk-feats {
+    margin-top: 28px;
+    display: grid;
+    gap: 22px 32px;
+  }
+  .tk-feat {
+    display: flex;
+    gap: 14px;
+  }
+  .tk-feat h3 {
+    margin-top: 2px;
+  }
+  .tk-feat-ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: rgb(245 158 11 / 0.14);
+    color: #b45309;
+  }
+  .tk-feat-ic :global(svg) {
+    width: 22px;
+    height: 22px;
+  }
+  .tk-page {
+    margin-top: 40px;
+    padding: 24px;
+    border-radius: 20px;
+    border: 1.5px solid #e7e2d9;
+  }
+  .tk-page h3 {
+    margin-top: 0;
+  }
+  @media (min-width: 900px) {
+    .tk-hero-in {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 56px;
+      padding-top: 88px;
+      padding-bottom: 96px;
+    }
+    .tk-demo {
+      padding: 64px 32px;
+    }
+    .tk-steps {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .tk-feats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

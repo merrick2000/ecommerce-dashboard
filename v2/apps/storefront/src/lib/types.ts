@@ -179,6 +179,8 @@ export interface PublicEvent {
   salesStartAt?: string | null
   salesEndAt?: string | null
   namedTickets?: boolean
+  showMap?: boolean
+  calendarButton?: boolean
   placesLeft: number | null
   past: boolean
   /** Date pieces in the store's time zone (event page). */

@@ -700,6 +700,10 @@ export const productEventSchema = z.object({
   namedTickets: z.boolean().default(false),
   /** Reminder email to buyers the day before (codes and place). */
   reminder: z.boolean().default(true),
+  /** Sales page: the venue on a map (otherwise text only). */
+  showMap: z.boolean().default(true),
+  /** Sales page: "Add to my calendar" button. */
+  calendarButton: z.boolean().default(true),
   /** Ticket design (style, color, details printed); absent = default design. */
   ticket: ticketDesignSchema.optional(),
 })
