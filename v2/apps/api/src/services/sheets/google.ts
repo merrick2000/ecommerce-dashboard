@@ -105,11 +105,18 @@ export async function writeRanges(token: string, id: string, data: { range: stri
   }
 }
 
-export async function appendRows(token: string, id: string, tab: string, rows: string[][]) {
-  if (!rows.length) return
+/**
+ * Rows added under the last filled row (in the empty rows already there, so they keep the dropdown and a plain
+ * format, instead of rows inserted that copy the header). Returns the rows written (1-based, inclusive).
+ */
+export async function appendRows(token: string, id: string, tab: string, rows: string[][]): Promise<{ start: number; end: number }[]> {
+  const out: { start: number; end: number }[] = []
   for (let i = 0; i < rows.length; i += 1000) {
-    await call(token, `${SHEETS}/${encodeURIComponent(id)}/values/${encodeURIComponent(tabRange(tab, 'A1'))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { body: { values: rows.slice(i, i + 1000) } })
+    const r = await call<{ updates?: { updatedRange?: string } }>(token, `${SHEETS}/${encodeURIComponent(id)}/values/${encodeURIComponent(tabRange(tab, 'A1'))}:append?valueInputOption=RAW&insertDataOption=OVERWRITE`, { body: { values: rows.slice(i, i + 1000) } })
+    const m = /![A-Z]+(\d+)(?::[A-Z]+(\d+))?$/.exec(r.updates?.updatedRange ?? '')
+    if (m) out.push({ start: Number(m[1]), end: Number(m[2] ?? m[1]) })
   }
+  return out
 }
 
 export async function batchUpdate(token: string, id: string, requests: unknown[]) {

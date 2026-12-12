@@ -349,7 +349,12 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
     // Sheet emptied (or new tab): the header row comes first.
     if (!map.rows.length && !header) writes.unshift({ range: tabRange(conn.tab, `A1:${colLetter(width - 1)}1`), values: [Array.from({ length: width }, (_, i) => map.header[i] ?? '')] })
     await writeRanges(token, conn.spreadsheetId, writes)
-    await appendRows(token, conn.spreadsheetId, conn.tab, toAppend)
+    const added = await appendRows(token, conn.spreadsheetId, conn.tab, toAppend)
+    // New rows: plain format and the status dropdown (Google may have grown the grid for them).
+    if (added.length) {
+      const tabInfo = (await spreadsheetInfo(token, conn.spreadsheetId)).sheets.find((x) => x.properties.title === conn.tab)
+      if (tabInfo) await batchUpdate(token, conn.spreadsheetId, rowFormat(tabInfo.properties.sheetId, added, map.col.get('status') ?? -1, lang))
+    }
     result.written = writes.length
     result.appended = toAppend.length
     result.errors = errors.size
@@ -384,6 +389,19 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
     }
     throw e
   }
+}
+
+const statusRule = (lang: 'fr' | 'en') => ({ condition: { type: 'ONE_OF_LIST', values: Object.values(SHEET_STATUS_LABEL).map((l) => ({ userEnteredValue: l[lang] })) }, showCustomUi: true, strict: false })
+
+/** Order rows: normal text (not the header's bold and colour) and the status dropdown. */
+function rowFormat(sheetId: number, rows: { start: number; end: number }[], statusCol: number, lang: 'fr' | 'en'): unknown[] {
+  return rows.flatMap(({ start, end }) => {
+    const range = { sheetId, startRowIndex: start - 1, endRowIndex: end }
+    return [
+      { repeatCell: { range, cell: { userEnteredFormat: {} }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } },
+      ...(statusCol >= 0 ? [{ setDataValidation: { range: { ...range, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 }, rule: statusRule(lang) } }] : []),
+    ]
+  })
 }
 
 /** Header row, status dropdown and warning on the columns the sheet must not change. Run after connecting or saving the columns. */
@@ -426,11 +444,13 @@ export async function prepareSheet(storeId: string, previous?: SheetColumn[]) {
     { updateSheetProperties: { properties: { sheetId, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } },
     { repeatCell: { range: { sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.95, green: 0.93, blue: 0.89 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } },
   ]
+  // Order rows already there back to a plain format (rows once inserted under the header copied its bold and colour).
+  if (next.length > 1) requests.push(...rowFormat(sheetId, [{ start: 2, end: next.length }], -1, lang))
   if (statusCol >= 0) {
     requests.push({
       setDataValidation: {
         range: { sheetId, startRowIndex: 1, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 },
-        rule: { condition: { type: 'ONE_OF_LIST', values: Object.values(SHEET_STATUS_LABEL).map((l) => ({ userEnteredValue: l[lang] })) }, showCustomUi: true, strict: false },
+        rule: statusRule(lang),
       },
     })
   }

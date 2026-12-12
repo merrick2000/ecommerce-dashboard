@@ -13,6 +13,7 @@ const google = {
   version: 1,
   files: new Map<string, { title: string; tabs: Map<string, string[][]> }>(),
   revoked: 0,
+  batches: [] as Record<string, any>[][],
 }
 const tabOf = (range: string) => {
   const m = /^'((?:[^']|'')+)'(?:!([A-Z]+)(\d+)(?::[A-Z]+\d+)?)?$/.exec(range)!
@@ -51,6 +52,7 @@ function fakeGoogle(url: string, init?: RequestInit): Response {
   if (!file) return Response.json({ error: { message: 'Requested entity was not found.' } }, { status: 404 })
   if (rest === '') return Response.json({ properties: { title: file.title }, spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${id}/edit`, sheets: [...file.tabs.keys()].map((title, i) => ({ properties: { sheetId: i, title }, protectedRanges: [] })) })
   if (rest === ':batchUpdate') {
+    google.batches.push(body.requests)
     for (const r of body.requests) {
       if (r.addSheet) file.tabs.set(r.addSheet.properties.title, [])
       const ren = r.updateSheetProperties?.properties
@@ -78,9 +80,11 @@ function fakeGoogle(url: string, init?: RequestInit): Response {
   }
   if (rest.startsWith('/values/') && rest.endsWith(':append')) {
     const { tab } = tabOf(rest.slice(8, -7))
-    file.tabs.get(tab)!.push(...body.values.map((l: string[]) => [...l]))
+    const grid = file.tabs.get(tab)!
+    const start = grid.length + 1
+    grid.push(...body.values.map((l: string[]) => [...l]))
     google.version++
-    return Response.json({})
+    return Response.json({ updates: { updatedRange: `'${tab}'!A${start}:X${grid.length}` } })
   }
   if (rest.startsWith('/values/')) {
     const { tab } = tabOf(rest.slice(8))
@@ -163,6 +167,10 @@ describe('synchro Google Sheets des commandes', () => {
     expect(row[9]).toBe('Sac x2')
     expect(row[11]).toBe('16000')
     expect(row[13]).toBe('OK')
+    // The added row gets a plain format and the status dropdown (not the header's look).
+    const fmt = google.batches.at(-1)!
+    expect(fmt.some((r) => r.repeatCell?.range.startRowIndex === 1 && r.repeatCell?.range.endRowIndex === 2)).toBe(true)
+    expect(fmt.find((r) => r.setDataValidation)?.setDataValidation.range).toMatchObject({ startRowIndex: 1, endRowIndex: 2, startColumnIndex: 2, endColumnIndex: 3 })
 
     // Our own write is read back once (a closer may have typed meanwhile), then nothing changed: not read at all.
     expect((await syncSheet(storeId))!.applied).toBe(0)

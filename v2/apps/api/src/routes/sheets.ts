@@ -130,9 +130,10 @@ export const sheetRoutes = new Hono<AppEnv>()
     if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
     if (conn.status !== 'active') throw new HttpError(409, 'Synchro en pause : reconnectez votre compte Google', 'sheets_paused')
     const r = await google(store.id, async () => {
-      // Full: pending edits of the sheet first, then every order rewritten.
+      // Full: pending edits of the sheet first, then layout, format and dropdown set again, every order rewritten.
       if (full) {
         await syncSheet(store.id)
+        await prepareSheet(store.id)
         return syncSheet(store.id, { full: true, skipPull: true })
       }
       return syncSheet(store.id)
