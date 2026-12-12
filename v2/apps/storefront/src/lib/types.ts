@@ -181,6 +181,8 @@ export interface PublicEvent {
   namedTickets?: boolean
   placesLeft: number | null
   past: boolean
+  /** Date pieces in the store's time zone (event page). */
+  parts?: { day: string; month: string; weekday: string; date: string; endDate: string | null; hours: string; startTime: string; endTime: string | null }
 }
 
 export interface PublicOrder {

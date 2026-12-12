@@ -397,7 +397,7 @@ export const publicRoutes = new Hono<AppEnv>()
         bundle: bundle?.items ?? null,
         /** Event ticket: date (formatted in the store's time zone), place, places left (null = no limit). */
         event: product.event
-          ? { ...product.event, when: formatEventDate(product.event, store.locale, store.timezone), placesLeft: placesLeft(product, null), past: new Date(product.event.endsAt ?? product.event.startsAt).getTime() < Date.now() }
+          ? { ...product.event, when: formatEventDate(product.event, store.locale, store.timezone), parts: eventParts(product.event, store.locale, store.timezone), placesLeft: placesLeft(product, null), past: new Date(product.event.endsAt ?? product.event.startsAt).getTime() < Date.now() }
           : null,
       },
       /** Tunnel : order bump et offres après commande, avec les infos produit nécessaires à l'affichage. */
@@ -662,3 +662,28 @@ export const publicRoutes = new Hono<AppEnv>()
     c.header('Cache-Control', 'public, max-age=120')
     return c.json(all.map(({ productId, ...x }) => ({ ...x, image: productId ? (image.get(productId) ?? null) : null })))
   })
+
+/** Date pieces for the event page (badge, date line, hours), in the store's time zone. */
+function eventParts(ev: { startsAt: string; endsAt: string | null }, locale: string, timeZone: string) {
+  const lc = locale === 'en' ? 'en-GB' : 'fr-FR'
+  const at = (iso: string, o: Intl.DateTimeFormatOptions) => {
+    try {
+      return new Intl.DateTimeFormat(lc, { ...o, timeZone }).format(new Date(iso))
+    } catch {
+      return new Intl.DateTimeFormat(lc, o).format(new Date(iso))
+    }
+  }
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+  const sameDay = ev.endsAt && at(ev.startsAt, { year: 'numeric', month: '2-digit', day: '2-digit' }) === at(ev.endsAt, { year: 'numeric', month: '2-digit', day: '2-digit' })
+  const time = (iso: string) => at(iso, { hour: '2-digit', minute: '2-digit' })
+  return {
+    day: at(ev.startsAt, { day: 'numeric' }),
+    month: at(ev.startsAt, { month: 'short' }).replace('.', ''),
+    weekday: cap(at(ev.startsAt, { weekday: 'short' }).replace('.', '')),
+    date: cap(at(ev.startsAt, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
+    endDate: ev.endsAt && !sameDay ? cap(at(ev.endsAt, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) : null,
+    hours: ev.endsAt ? `${time(ev.startsAt)} - ${time(ev.endsAt)}` : time(ev.startsAt),
+    startTime: time(ev.startsAt),
+    endTime: ev.endsAt ? time(ev.endsAt) : null,
+  }
+}

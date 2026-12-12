@@ -11,8 +11,10 @@ interface Props {
   orderBase: string
   /** Mise en page « boutique » : le titre et le prix sont déjà affichés juste au-dessus. */
   compact?: boolean
+  /** Event page: date and place are already shown around the box. */
+  eventPage?: boolean
 }
-const { d, orderBase, compact = false } = Astro.props
+const { d, orderBase, compact = false, eventPage = false } = Astro.props
 const { store, product, checkout, zones, tracking } = d
 const T = dict(store.locale)
 const t = T.page
@@ -39,7 +41,7 @@ const salesClosed = Boolean(ev?.salesEndAt && new Date(ev.salesEndAt).getTime() 
     )
   }
   {
-    ev && (
+    ev && !eventPage && (
       <div class="event-box">
         <p class="event-when">{ev.when}</p>
         <p class="event-place">
