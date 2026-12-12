@@ -82,21 +82,31 @@ export const sheetSettingsSchema = z.object({
   codOnly: z.boolean().default(true),
   /** Orders placed from this date (ISO day); null = from the connection on, plus the backfill if asked. */
   since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  /**
+   * zuri: Zuri lays the columns out (its order, then the closers' own columns).
+   * sheet: the seller's existing sheet keeps its columns where they are; Zuri only fills the matched ones
+   * and adds the missing fields at the end.
+   */
+  layout: z.enum(['zuri', 'sheet']).default('zuri'),
+  /** Words the seller's team uses for each status (written in the sheet, read back with ours). */
+  statusLabels: z.partialRecord(z.enum(FULFILLMENT_STATUSES), z.string().trim().min(1).max(40)).optional(),
 })
 export type SheetSettings = z.infer<typeof sheetSettingsSchema>
 
 /** Saved columns completed with the missing fields (off), required ones forced on, sync column last. */
-export function sheetColumns(saved: SheetColumn[] | null | undefined, lang: 'fr' | 'en' = 'fr'): SheetColumn[] {
+export function sheetColumns(saved: SheetColumn[] | null | undefined, lang: 'fr' | 'en' = 'fr', layout: 'zuri' | 'sheet' = 'zuri'): SheetColumn[] {
+  // In the seller's own sheet only the order number is required (it is how each row is found).
+  const required: readonly SheetField[] = layout === 'sheet' ? ['orderNumber'] : SHEET_REQUIRED
   const seen = new Set<string>()
   const list: SheetColumn[] = []
   for (const c of saved ?? []) {
     if (seen.has(c.key) || !(SHEET_FIELDS as readonly string[]).includes(c.key)) continue
     seen.add(c.key)
-    list.push({ ...c, on: SHEET_REQUIRED.includes(c.key) ? true : c.on, editable: SHEET_EDITABLE.includes(c.key) ? c.editable : false })
+    list.push({ ...c, on: required.includes(c.key) ? true : c.on, editable: SHEET_EDITABLE.includes(c.key) ? c.editable : false })
   }
   for (const key of SHEET_FIELDS) {
     if (seen.has(key)) continue
-    list.push({ key, on: saved?.length ? SHEET_REQUIRED.includes(key) : DEFAULT_ON.includes(key), header: SHEET_FIELD_LABEL[key][lang], editable: SHEET_EDITABLE.includes(key) })
+    list.push({ key, on: saved?.length ? required.includes(key) : DEFAULT_ON.includes(key), header: SHEET_FIELD_LABEL[key][lang], editable: SHEET_EDITABLE.includes(key) })
   }
   const sync = list.findIndex((c) => c.key === 'sync')
   if (sync >= 0 && sync !== list.length - 1) list.push(...list.splice(sync, 1))
@@ -121,15 +131,59 @@ const fold = (s: string) =>
     .replace(/[^a-z]/g, '')
 
 /** Status typed in the sheet (label in either language, with or without accents, or the code). */
-export function parseSheetStatus(value: string): FulfillmentStatus | null {
+export function parseSheetStatus(value: string, custom?: Partial<Record<FulfillmentStatus, string>>): FulfillmentStatus | null {
   const v = fold(value)
   if (!v) return null
+  for (const s of FULFILLMENT_STATUSES) if (custom?.[s] && fold(custom[s]!) === v) return s
   for (const s of FULFILLMENT_STATUSES) {
     if (fold(s) === v || fold(SHEET_STATUS_LABEL[s].fr) === v || fold(SHEET_STATUS_LABEL[s].en) === v) return s
   }
   // Common variants typed by hand.
   const extra: Record<string, FulfillmentStatus> = { confirme: 'confirmed', confirmee: 'confirmed', livre: 'delivered', expedie: 'shipped', annule: 'cancelled', retourne: 'returned', nouveau: 'new', injoignables: 'unreachable', pasjoignable: 'unreachable' }
   return extra[v] ?? null
+}
+
+/** Word written in the sheet for a status: the seller's own word if set, else Zuri's label. */
+export const sheetStatusText = (s: FulfillmentStatus, lang: 'fr' | 'en', custom?: Partial<Record<FulfillmentStatus, string>>) => custom?.[s] || SHEET_STATUS_LABEL[s][lang]
+
+/** Words a seller's team commonly uses for each field: to suggest the match of an existing sheet's columns. */
+const GUESS: [SheetField, RegExp][] = [
+  ['orderNumber', /^((n|no|num|numero|id|ref|reference) )?(de )?(la )?(commande|cmd|order|ordre)( (n|no|id|number|ref|reference))?$|^(id|ref|reference|n|no)$/],
+  ['createdAt', /^(date|jour|day|created|cree le|date (de )?commande|order date)$/],
+  ['status', /^(statut|status|etat|state|statut (de la )?commande|order status)$/],
+  ['callAttempts', /(appel|call|tentative|attempt)/],
+  ['note', /^(note|notes|commentaire|commentaires|remarque|remarques|comment|comments|observation)s?$/],
+  ['customerName', /^(nom|name|client|customer|nom (du )?client|nom complet|full name|customer name|destinataire)$/],
+  ['customerPhone', /(tel|phone|telephone|numero|contact|whatsapp|mobile)/],
+  ['city', /^(ville|city|commune|localite|zone|quartier)$/],
+  ['address', /(adresse|address|lieu|localisation|location)/],
+  ['products', /^(produit|produits|product|products|article|articles|item|items|designation)$/],
+  ['quantity', /^(qte|qty|quantite|quantity|nombre|nb)$/],
+  ['total', /^(total|prix|price|montant|amount|prix total|cod|a encaisser)$/],
+  ['currency', /^(devise|currency|monnaie)$/],
+  ['courier', /^(livreur|coursier|courier|driver|transporteur|delivery man)$/],
+  ['trackingNumber', /(suivi|tracking|colis)/],
+  ['deliveryCost', /(frais|cout|cost).*(livraison|delivery|shipping)|^(livraison|shipping)$/],
+  ['assignedTo', /^(closer|agent|vendeur|operateur|operator|assigne a|assigned to)$/],
+  ['customerNote', /(note|message|instruction).*(client|customer)/],
+  ['source', /^(source|canal|channel|origine)$/],
+  ['utmCampaign', /^(campagne|campaign|pub|ad)$/],
+  ['sync', /^(synchro|sync|zuri)$/],
+]
+/** Zuri field a header most likely means (null: the seller's own column). */
+export function guessSheetField(header: string, lang: 'fr' | 'en' = 'fr'): SheetField | null {
+  const f = fold(header)
+  if (!f) return null
+  for (const key of SHEET_FIELDS) if (fold(SHEET_FIELD_LABEL[key].fr) === f || fold(SHEET_FIELD_LABEL[key].en) === f) return key
+  void lang
+  const h = header
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+  for (const [key, re] of GUESS) if (re.test(h)) return key
+  return null
 }
 
 /** Steps from one status to another through allowed transitions (closers may jump: new → delivered). */

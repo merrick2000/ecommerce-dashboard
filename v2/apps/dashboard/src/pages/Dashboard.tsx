@@ -1,4 +1,5 @@
 import { AlertTriangle, Banknote, Check, Copy, ExternalLink, Inbox, PackageCheck, PhoneCall, PiggyBank, Plus, ShoppingBag, Truck, UserCheck } from 'lucide-react'
+import { SheetsPromo } from '@/components/SheetsPromo'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -253,6 +254,7 @@ function DashboardHome() {
   return (
     <div className={cx('transition-opacity', isFetching && 'opacity-70')}>
       {header}
+      {physical && !empty && <SheetsPromo />}
 
       {!physical && <DigitalOverview from={range.from} to={range.to} base={base} />}
       {physical && (

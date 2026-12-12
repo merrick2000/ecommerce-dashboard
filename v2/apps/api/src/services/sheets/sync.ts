@@ -10,7 +10,7 @@
  * Both sides changed the same cell: the sheet is read first, so the most recent sheet edit wins.
  */
 import { and, asc, desc, eq, gt, gte, inArray, isNull, or, sql as dsql } from 'drizzle-orm'
-import { SHEET_EDITABLE, SHEET_STATUS_LABEL, parseSheetStatus, sheetColumns, statusPath, type SheetColumn, type SheetField } from '@zuri/shared/sheets'
+import { SHEET_EDITABLE, SHEET_STATUS_LABEL, parseSheetStatus, sheetColumns, sheetStatusText, statusPath, type SheetColumn, type SheetField } from '@zuri/shared/sheets'
 import { db } from '../../db/client'
 import { orderEvents, orderItems, orders, sheetConnections, sheetRows, storeMembers, stores, users } from '../../db/schema'
 import { decrypt } from '../../lib/crypto'
@@ -21,6 +21,7 @@ import { GoogleAccessLost, accessToken, appendRows, batchUpdate, colLetter, modi
 type Conn = typeof sheetConnections.$inferSelect
 type Store = typeof stores.$inferSelect
 type OrderRow = typeof orders.$inferSelect
+type Words = Partial<Record<(typeof orders.$inferSelect)['fulfillmentStatus'], string>> | undefined
 
 const fold = (s: string) =>
   s
@@ -53,7 +54,7 @@ function formatDate(d: Date, lang: 'fr' | 'en', timeZone: string) {
 }
 
 /** Cell values of orders, for every field (only the columns shown are written). */
-async function rowValues(store: Store, list: OrderRow[], errors: Map<string, string>): Promise<Map<string, Record<SheetField, string>>> {
+async function rowValues(store: Store, list: OrderRow[], errors: Map<string, string>, words?: Words): Promise<Map<string, Record<SheetField, string>>> {
   const out = new Map<string, Record<SheetField, string>>()
   if (!list.length) return out
   const ids = list.map((o) => o.id)
@@ -77,7 +78,7 @@ async function rowValues(store: Store, list: OrderRow[], errors: Map<string, str
     out.set(o.id, {
       orderNumber: o.orderNumber,
       createdAt: formatDate(o.createdAt, lang, store.timezone),
-      status: SHEET_STATUS_LABEL[o.fulfillmentStatus][lang],
+      status: sheetStatusText(o.fulfillmentStatus, lang, words),
       callAttempts: String(o.callAttempts),
       note: notes.find((n) => n.orderId === o.id)?.message ?? '',
       customerName: o.customerName ?? '',
@@ -161,7 +162,7 @@ const num = (s: string) => {
 }
 
 /** Applies the cells changed in the sheet to one order. Returns an error message for the sync column, or null. */
-async function applyChanges(store: Store, order: OrderRow, changes: Partial<Record<SheetField, string>>, lang: 'fr' | 'en'): Promise<string | null> {
+async function applyChanges(store: Store, order: OrderRow, changes: Partial<Record<SheetField, string>>, lang: 'fr' | 'en', words?: Words): Promise<string | null> {
   const problems: string[] = []
   const patch: Partial<typeof orders.$inferInsert> = {}
   const edited: Record<string, unknown> = {}
@@ -202,13 +203,13 @@ async function applyChanges(store: Store, order: OrderRow, changes: Partial<Reco
     await db.insert(orderEvents).values({ orderId: order.id, type: 'note', message: changes.note.trim().slice(0, 2000), data: { source: 'sheets' } })
   }
   if (changes.status !== undefined && changes.status.trim()) {
-    const to = parseSheetStatus(changes.status)
+    const to = parseSheetStatus(changes.status, words)
     if (!to) problems.push(lang === 'en' ? `Unknown status « ${changes.status} »` : `Statut inconnu « ${changes.status} »`)
     else {
       const [fresh] = await db.select({ s: orders.fulfillmentStatus }).from(orders).where(eq(orders.id, order.id))
       const from = fresh?.s ?? order.fulfillmentStatus
       const path = statusPath(from, to)
-      if (!path) problems.push(lang === 'en' ? `Cannot go from « ${SHEET_STATUS_LABEL[from].en} » to « ${SHEET_STATUS_LABEL[to].en} »` : `Passage « ${SHEET_STATUS_LABEL[from].fr} » → « ${SHEET_STATUS_LABEL[to].fr} » impossible`)
+      if (!path) problems.push(lang === 'en' ? `Cannot go from « ${sheetStatusText(from, 'en', words)} » to « ${sheetStatusText(to, 'en', words)} »` : `Passage « ${sheetStatusText(from, 'fr', words)} » → « ${sheetStatusText(to, 'fr', words)} » impossible`)
       else {
         let cur = from
         for (const step of path) {
@@ -249,7 +250,7 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
   const [store] = await db.select().from(stores).where(eq(stores.id, storeId)).limit(1)
   if (!store) return null
   const lang = store.locale === 'en' ? 'en' : 'fr'
-  const columns = sheetColumns(conn.settings?.columns, lang)
+  const columns = sheetColumns(conn.settings?.columns, lang, conn.settings?.layout)
   const startedAt = new Date()
   const result: SyncResult = { read: false, applied: 0, written: 0, appended: 0, errors: 0 }
   try {
@@ -315,7 +316,7 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
         }
         if (!Object.keys(changes).length) continue
         try {
-          const problem = await applyChanges(store, order, changes, lang)
+          const problem = await applyChanges(store, order, changes, lang, conn.settings?.statusLabels)
           if (problem) errors.set(order.id, problem)
           result.applied++
         } catch (e) {
@@ -331,7 +332,7 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
     // Orders changed in the sheet but out of scope (filter changed): their row is still refreshed.
     const outOfScope = [...touched].filter((id) => !fresh.some((o) => o.id === id))
     if (outOfScope.length) fresh.push(...(await db.select().from(orders).where(inArray(orders.id, outOfScope))))
-    const cells = await rowValues(store, fresh, errors)
+    const cells = await rowValues(store, fresh, errors, conn.settings?.statusLabels)
     const shown = columns.filter((c) => c.on && map.col.has(c.key))
     const width = Math.max(...[...map.col.values()]) + 1
     const toAppend: string[][] = []
@@ -353,7 +354,7 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
     // New rows: plain format and the status dropdown (Google may have grown the grid for them).
     if (added.length) {
       const tabInfo = (await spreadsheetInfo(token, conn.spreadsheetId)).sheets.find((x) => x.properties.title === conn.tab)
-      if (tabInfo) await batchUpdate(token, conn.spreadsheetId, rowFormat(tabInfo.properties.sheetId, added, map.col.get('status') ?? -1, lang))
+      if (tabInfo) await batchUpdate(token, conn.spreadsheetId, rowFormat(tabInfo.properties.sheetId, added, map.col.get('status') ?? -1, lang, conn.settings?.statusLabels, conn.settings?.layout === 'sheet'))
     }
     result.written = writes.length
     result.appended = toAppend.length
@@ -391,15 +392,16 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
   }
 }
 
-const statusRule = (lang: 'fr' | 'en') => ({ condition: { type: 'ONE_OF_LIST', values: Object.values(SHEET_STATUS_LABEL).map((l) => ({ userEnteredValue: l[lang] })) }, showCustomUi: true, strict: false })
+const statusRule = (lang: 'fr' | 'en', words?: Words) => ({ condition: { type: 'ONE_OF_LIST', values: (Object.keys(SHEET_STATUS_LABEL) as (keyof typeof SHEET_STATUS_LABEL)[]).map((k) => ({ userEnteredValue: sheetStatusText(k, lang, words) })) }, showCustomUi: true, strict: false })
 
 /** Order rows: normal text (not the header's bold and colour) and the status dropdown. */
-function rowFormat(sheetId: number, rows: { start: number; end: number }[], statusCol: number, lang: 'fr' | 'en'): unknown[] {
+function rowFormat(sheetId: number, rows: { start: number; end: number }[], statusCol: number, lang: 'fr' | 'en', words?: Words, keepFormat = false): unknown[] {
   return rows.flatMap(({ start, end }) => {
     const range = { sheetId, startRowIndex: start - 1, endRowIndex: end }
     return [
-      { repeatCell: { range, cell: { userEnteredFormat: {} }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } },
-      ...(statusCol >= 0 ? [{ setDataValidation: { range: { ...range, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 }, rule: statusRule(lang) } }] : []),
+      // The seller's own sheet keeps its formatting.
+      ...(keepFormat ? [] : [{ repeatCell: { range, cell: { userEnteredFormat: {} }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } }]),
+      ...(statusCol >= 0 ? [{ setDataValidation: { range: { ...range, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 }, rule: statusRule(lang, words) } }] : []),
     ]
   })
 }
@@ -410,7 +412,9 @@ export async function prepareSheet(storeId: string, previous?: SheetColumn[]) {
   if (!conn?.spreadsheetId) return
   const [store] = await db.select().from(stores).where(eq(stores.id, storeId)).limit(1)
   const lang = store?.locale === 'en' ? 'en' : 'fr'
-  const columns = sheetColumns(conn.settings?.columns, lang)
+  const layout = conn.settings?.layout ?? 'zuri'
+  const words = conn.settings?.statusLabels
+  const columns = sheetColumns(conn.settings?.columns, lang, layout)
   const token = await accessToken(decrypt(conn.refreshTokenEnc))
   const info = await spreadsheetInfo(token, conn.spreadsheetId)
   let sheet = info.sheets.find((s) => s.properties.title === conn.tab)
@@ -420,40 +424,46 @@ export async function prepareSheet(storeId: string, previous?: SheetColumn[]) {
     sheet = { properties: { sheetId, title: conn.tab } }
   }
   const values = await readValues(token, conn.spreadsheetId, conn.tab)
-  // Columns laid out again: Zuri's shown columns first, in the chosen order, then the closers' own columns,
-  // moved with their content. Cells are moved by header, so nothing typed in the sheet is lost.
-  const old = mapSheet(values, previous ?? columns)
-  const zuriIdx = new Set(old.col.values())
-  const own = old.header.map((h, i) => ({ h, i })).filter(({ h, i }) => !zuriIdx.has(i) && h.trim())
   const shown = columns.filter((c) => c.on)
-  const width = Math.max(shown.length + own.length, ...values.map((r) => r.length), 1)
-  const grid = values.length ? values : [[]]
-  const next = grid.map((row, r) => {
-    const line = Array.from({ length: width }, () => '')
-    if (r === 0) shown.forEach((c, i) => (line[i] = c.header))
-    else shown.forEach((c, i) => (line[i] = old.col.has(c.key) ? (row[old.col.get(c.key)!] ?? '') : ''))
-    own.forEach(({ i: from }, j) => (line[shown.length + j] = row[from] ?? ''))
-    return line
-  })
-  await writeRanges(token, conn.spreadsheetId, [{ range: tabRange(conn.tab, `A1:${colLetter(width - 1)}${next.length}`), values: next }])
   const sheetId = sheet.properties.sheetId
-  const statusCol = shown.findIndex((c) => c.key === 'status')
-  const requests: unknown[] = [
-    // Previous dropdown removed (the status column may have moved).
-    { setDataValidation: { range: { sheetId, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: Math.max(width, shown.length) } } },
-    { updateSheetProperties: { properties: { sheetId, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } },
-    { repeatCell: { range: { sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.95, green: 0.93, blue: 0.89 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } },
-  ]
-  // Order rows already there back to a plain format (rows once inserted under the header copied its bold and colour).
-  if (next.length > 1) requests.push(...rowFormat(sheetId, [{ start: 2, end: next.length }], -1, lang))
-  if (statusCol >= 0) {
-    requests.push({
-      setDataValidation: {
-        range: { sheetId, startRowIndex: 1, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 },
-        rule: statusRule(lang),
-      },
+  /** Column of each shown field once laid out. */
+  const pos = new Map<SheetField, number>()
+  const requests: unknown[] = [{ updateSheetProperties: { properties: { sheetId, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } }]
+  let rows = values.length
+  if (layout === 'sheet') {
+    // The seller's sheet: nothing moves, the matched columns stay where they are, missing fields go at the end.
+    const map = mapSheet(values, columns)
+    const header = completeHeader(map, columns)
+    if (header) await writeRanges(token, conn.spreadsheetId, [{ range: tabRange(conn.tab, header.range), values: header.values }])
+    for (const [k, i] of map.col) pos.set(k, i)
+  } else {
+    // Columns laid out again: Zuri's shown columns first, in the chosen order, then the closers' own columns,
+    // moved with their content. Cells are moved by header, so nothing typed in the sheet is lost.
+    const old = mapSheet(values, previous ?? columns)
+    const zuriIdx = new Set(old.col.values())
+    const own = old.header.map((h, i) => ({ h, i })).filter(({ h, i }) => !zuriIdx.has(i) && h.trim())
+    const width = Math.max(shown.length + own.length, ...values.map((r) => r.length), 1)
+    const grid = values.length ? values : [[]]
+    const next = grid.map((row, r) => {
+      const line = Array.from({ length: width }, () => '')
+      if (r === 0) shown.forEach((c, i) => (line[i] = c.header))
+      else shown.forEach((c, i) => (line[i] = old.col.has(c.key) ? (row[old.col.get(c.key)!] ?? '') : ''))
+      own.forEach(({ i: from }, j) => (line[shown.length + j] = row[from] ?? ''))
+      return line
     })
+    await writeRanges(token, conn.spreadsheetId, [{ range: tabRange(conn.tab, `A1:${colLetter(width - 1)}${next.length}`), values: next }])
+    shown.forEach((c, i) => pos.set(c.key, i))
+    rows = next.length
+    requests.push(
+      // Previous dropdown removed (the status column may have moved).
+      { setDataValidation: { range: { sheetId, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: Math.max(width, shown.length) } } },
+      { repeatCell: { range: { sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.95, green: 0.93, blue: 0.89 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } },
+    )
+    // Order rows already there back to a plain format (rows once inserted under the header copied its bold and colour).
+    if (rows > 1) requests.push(...rowFormat(sheetId, [{ start: 2, end: rows }], -1, lang))
   }
+  const statusCol = pos.get('status')
+  if (statusCol != null) requests.push({ setDataValidation: { range: { sheetId, startRowIndex: 1, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 }, rule: statusRule(lang, words) } })
   // Read-only columns: a warning when someone edits them (Zuri rewrites them anyway).
   const full = await (async () => {
     const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(conn.spreadsheetId!)}?fields=sheets(properties.sheetId,protectedRanges(protectedRangeId,description))`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) })
@@ -462,10 +472,11 @@ export async function prepareSheet(storeId: string, previous?: SheetColumn[]) {
   for (const p of full.sheets?.find((s) => s.properties.sheetId === sheetId)?.protectedRanges ?? []) {
     if (p.description?.startsWith('Zuri')) requests.push({ deleteProtectedRange: { protectedRangeId: p.protectedRangeId } })
   }
-  shown.forEach((c, i) => {
-    if (c.editable && SHEET_EDITABLE.includes(c.key)) return
+  for (const c of shown) {
+    const i = pos.get(c.key)
+    if (i == null || (c.editable && SHEET_EDITABLE.includes(c.key))) continue
     requests.push({ addProtectedRange: { protectedRange: { range: { sheetId, startRowIndex: 1, startColumnIndex: i, endColumnIndex: i + 1 }, description: `Zuri : ${c.header}`, warningOnly: true } } })
-  })
+  }
   await batchUpdate(token, conn.spreadsheetId, requests)
   await db.update(sheetConnections).set({ spreadsheetName: info.properties.title }).where(eq(sheetConnections.storeId, storeId))
 }

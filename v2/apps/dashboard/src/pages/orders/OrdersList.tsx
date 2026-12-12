@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ConfirmDialog, Dialog } from '@/components/Dialog'
 import { useToast } from '@/components/Toast'
+import { SheetsPromo } from '@/components/SheetsPromo'
 import { Badge, Button, ButtonLink, buttonClass, Checkbox, cx, EmptyState, ErrorState, Input, ListSkeleton, PageHeader, Segmented, Select } from '@/components/ui'
 import { useCan, useCurrentStore } from '@/hooks/auth'
 import { ordersCsvUrl, useArchiveOrders, useBulkOrderStatus, useOrders } from '@/hooks/resources'
@@ -296,6 +297,7 @@ function PhysicalOrders() {
           </>
         }
       />
+      <SheetsPromo />
 
       {/* Attribution : toutes, les miennes, les libres */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

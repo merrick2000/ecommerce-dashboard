@@ -1,3 +1,4 @@
+import type { FulfillmentStatus } from '@zuri/shared'
 import { SHEET_EDITABLE, SHEET_FIELD_LABEL, SHEET_REQUIRED, type SheetColumn } from '@zuri/shared/sheets'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, FilePlus2, FolderOpen, Pencil, RefreshCw, Unplug } from 'lucide-react'
@@ -11,19 +12,20 @@ import { useStoreId } from '@/hooks/auth'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { fdate } from '../admin/shared'
+import { SheetMapping, type MappingResult } from './SheetMapping'
 
 interface SheetsInfo {
   available: boolean
   picker: { apiKey: string; appId: string } | null
   connected: boolean
   googleEmail: string | null
-  status: 'active' | 'paused' | null
+  status: 'active' | 'paused' | 'setup' | null
   pauseReason: string | null
   spreadsheetId: string | null
   spreadsheetName: string | null
   spreadsheetUrl: string | null
   tab: string
-  settings: { codOnly: boolean; since: string | null; columns: SheetColumn[] }
+  settings: { codOnly: boolean; since: string | null; layout: 'zuri' | 'sheet'; statusLabels: Partial<Record<FulfillmentStatus, string>>; columns: SheetColumn[] }
   lastSyncAt: string | null
   lastErrors: { row: number | null; order: string | null; message: string; at: string }[]
 }
@@ -84,6 +86,7 @@ export function SheetsSettings() {
   const [name, setName] = useState('')
   const [disconnect, setDisconnect] = useState(false)
   const [rename, setRename] = useState<string | null>(null)
+  const [mapping, setMapping] = useState(false)
 
   useEffect(() => {
     if (!data) return
@@ -128,7 +131,7 @@ export function SheetsSettings() {
     },
     onSuccess: (picked) => {
       if (!picked) return
-      toast.success(t('Sheet relié : un onglet « Commandes Zuri » y a été ajouté', 'Sheet linked: a “Commandes Zuri” tab was added'))
+      toast.success(t('Sheet relié : dites maintenant à quoi correspondent ses colonnes', 'Sheet linked: now tell what its columns mean'))
       done()
     },
     onError: (e) => {
@@ -137,9 +140,21 @@ export function SheetsSettings() {
     },
   })
   const save = useMutation({
-    mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { columns: cols, codOnly, since: since || null }),
+    mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { columns: cols, codOnly, since: since || null, layout: data!.settings.layout, statusLabels: data!.settings.statusLabels }),
     onSuccess: () => {
       toast.success(t('Colonnes enregistrées, le sheet est à jour', 'Columns saved, the sheet is up to date'))
+      done()
+    },
+    onError: (e) => {
+      toast.error(e)
+      done()
+    },
+  })
+  const applyMap = useMutation({
+    mutationFn: (m: MappingResult) => api.put(`/stores/${storeId}/sheets/settings`, { ...m, codOnly, since: since || null }),
+    onSuccess: () => {
+      setMapping(false)
+      toast.success(t('C’est parti : vos commandes s’écrivent dans le sheet', 'Done: your orders are being written to the sheet'))
       done()
     },
     onError: (e) => {
@@ -186,6 +201,8 @@ export function SheetsSettings() {
       ? t('En pause : reconnectez Google', 'Paused: reconnect Google')
       : !data.spreadsheetId
         ? t('Compte connecté, choisissez un sheet', 'Account connected, choose a sheet')
+        : data.status === 'setup'
+          ? t('À terminer : correspondance des colonnes', 'To finish: match the columns')
         : data.lastSyncAt
           ? t(`Synchronisé le ${fdate(data.lastSyncAt, true)}`, `Synced ${fdate(data.lastSyncAt, true)}`)
           : t('Relié', 'Linked')
@@ -228,6 +245,16 @@ export function SheetsSettings() {
               <FolderOpen className="size-4" /> {t('Utiliser un sheet existant', 'Use an existing sheet')}
             </Button>
           )}
+        </div>
+      ) : data.status === 'setup' || mapping ? (
+        <div className="space-y-4">
+          <p className="text-[13px] text-muted">
+            {t('Sheet relié :', 'Linked sheet:')}{' '}
+            <a href={data.spreadsheetUrl!} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+              {data.spreadsheetName ?? 'Google Sheets'}
+            </a>
+          </p>
+          <SheetMapping current={data.settings} currentTab={data.tab} saving={applyMap.isPending} onSubmit={(m) => applyMap.mutate(m)} onCancel={data.status === 'setup' ? undefined : () => setMapping(false)} />
         </div>
       ) : (
         <div className="space-y-5">
@@ -272,6 +299,31 @@ export function SheetsSettings() {
             </div>
           </div>
 
+          {data.settings.layout === 'sheet' ? (
+            <div>
+              <p className="text-sm font-medium">{t('Vos colonnes', 'Your columns')}</p>
+              <p className="mt-0.5 text-[12.5px] text-muted">{t('Votre sheet garde ses colonnes. Zuri remplit celles-ci :', 'Your sheet keeps its columns. Zuri fills these:')}</p>
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                {data.settings.columns
+                  .filter((c) => c.on)
+                  .map((c) => (
+                    <Badge key={c.key} tone={c.editable && SHEET_EDITABLE.includes(c.key) ? 'green' : 'neutral'}>
+                      {c.header}
+                      {c.header !== SHEET_FIELD_LABEL[c.key][t('fr', 'en') as 'fr' | 'en'] && <span className="opacity-60"> · {SHEET_FIELD_LABEL[c.key][t('fr', 'en') as 'fr' | 'en']}</span>}
+                    </Badge>
+                  ))}
+              </p>
+              <p className="mt-1 text-[12px] text-subtle">{t('En vert : modifiables par vos closers.', 'Green: your closers can change them.')}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button onClick={() => setMapping(true)}>{t('Modifier la correspondance', 'Edit the matching')}</Button>
+                {dirty && (
+                  <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending}>
+                    {t('Enregistrer', 'Save')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
           <div>
             <p className="text-sm font-medium">{t('Colonnes du sheet', 'Sheet columns')}</p>
             <p className="mt-0.5 text-[12.5px] text-muted">{t('Glissez pour changer l’ordre, renommez l’en-tête, et choisissez ce que les closers peuvent modifier. Les colonnes non modifiables affichent un avertissement dans Google Sheets.', 'Drag to reorder, rename the header, and choose what closers may change. Non-editable columns show a warning in Google Sheets.')}</p>
@@ -326,6 +378,7 @@ export function SheetsSettings() {
               )}
             </div>
           </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <Button size="sm" variant="ghost" onClick={() => sync.mutate(true)} loading={sync.isPending}>

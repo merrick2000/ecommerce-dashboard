@@ -1412,7 +1412,7 @@ export const sheetConnections = pgTable('sheet_connections', {
   tab: varchar('tab', { length: 100 }).notNull().default('Commandes Zuri'),
   settings: jsonb('settings').$type<import('@zuri/shared/sheets').SheetSettings>(),
   /** active | paused (access lost, the seller is told) */
-  status: varchar('status', { length: 12 }).$type<'active' | 'paused'>().notNull().default('active'),
+  status: varchar('status', { length: 12 }).$type<'active' | 'paused' | 'setup'>().notNull().default('active'),
   pauseReason: text('pause_reason'),
   /** Orders changed after this time are written to the sheet at the next sync. */
   pushedAt: ts('pushed_at'),

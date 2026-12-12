@@ -5,7 +5,7 @@
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { sheetColumns, sheetSettingsSchema, type SheetColumn } from '@zuri/shared/sheets'
+import { guessSheetField, sheetColumns, sheetSettingsSchema, type SheetColumn } from '@zuri/shared/sheets'
 import { db } from '../db/client'
 import { sheetConnections, sheetRows } from '../db/schema'
 import { requirePermission } from '../lib/auth'
@@ -16,7 +16,7 @@ import { HttpError } from '../lib/errors'
 import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { googleEnabled, sheetsConnectUrl } from './google'
-import { GoogleAccessLost, GoogleApiError, accessToken, createSpreadsheet, spreadsheetInfo } from '../services/sheets/google'
+import { GoogleAccessLost, GoogleApiError, accessToken, createSpreadsheet, readValues, spreadsheetInfo } from '../services/sheets/google'
 import { forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
 
 const tabSchema = z.string().trim().min(1).max(100).regex(/^[^'[\]*?/\\:]+$/, 'Nom d’onglet invalide')
@@ -65,7 +65,7 @@ export const sheetRoutes = new Hono<AppEnv>()
       spreadsheetName: conn?.spreadsheetName ?? null,
       spreadsheetUrl: conn?.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${conn.spreadsheetId}/edit` : null,
       tab: conn?.tab ?? 'Commandes Zuri',
-      settings: { codOnly: conn?.settings?.codOnly ?? true, since: conn?.settings?.since ?? null, columns: sheetColumns(conn?.settings?.columns, lang) },
+      settings: { codOnly: conn?.settings?.codOnly ?? true, since: conn?.settings?.since ?? null, layout: conn?.settings?.layout ?? 'zuri', statusLabels: conn?.settings?.statusLabels ?? {}, columns: sheetColumns(conn?.settings?.columns, lang, conn?.settings?.layout) },
       lastSyncAt: conn?.lastSyncAt?.toISOString() ?? null,
       lastErrors: conn?.lastErrors ?? [],
     })
@@ -87,36 +87,81 @@ export const sheetRoutes = new Hono<AppEnv>()
     const conn = await connection(store.id)
     if (!conn) throw new HttpError(409, 'Connectez d’abord votre compte Google', 'sheets_not_connected')
     const sheet = await google(store.id, async () => createSpreadsheet(await accessToken(decrypt(conn.refreshTokenEnc)), body.name, body.tab))
-    await db.update(sheetConnections).set({ spreadsheetId: sheet.spreadsheetId, spreadsheetName: body.name, tab: body.tab, sheetModifiedAt: null, pushedAt: null, status: 'active', pauseReason: null }).where(eq(sheetConnections.storeId, store.id))
+    // A new file is laid out by Zuri (the columns matched to a seller's previous sheet no longer apply).
+    const settings = conn.settings?.layout === 'sheet' ? { ...conn.settings, layout: 'zuri' as const, columns: sheetColumns(undefined, store.locale === 'en' ? 'en' : 'fr') } : conn.settings
+    await db.update(sheetConnections).set({ spreadsheetId: sheet.spreadsheetId, spreadsheetName: body.name, tab: body.tab, settings, sheetModifiedAt: null, pushedAt: null, status: 'active', pauseReason: null }).where(eq(sheetConnections.storeId, store.id))
     await db.delete(sheetRows).where(eq(sheetRows.storeId, store.id))
     forgetActiveSheets()
     await google(store.id, () => applyLayout(store.id, { pullFirst: false }))
     return c.json({ ok: true, spreadsheetUrl: sheet.spreadsheetUrl })
   })
-  /** Sheet picked in the Google Picker: its orders tab is used (created if missing). */
-  .post('/use', v('json', z.object({ spreadsheetId: z.string().trim().regex(/^[\w-]{20,120}$/), tab: tabSchema.default('Commandes Zuri') })), async (c) => {
+  /**
+   * Sheet picked in the Google Picker. Nothing is written yet: the seller first says which tab holds the orders
+   * and what each of its columns means (GET /headers, then PUT /settings starts the sync).
+   */
+  .post('/use', v('json', z.object({ spreadsheetId: z.string().trim().regex(/^[\w-]{20,120}$/) })), async (c) => {
     const store = c.get('store')
     const body = c.req.valid('json')
     const conn = await connection(store.id)
     if (!conn) throw new HttpError(409, 'Connectez d’abord votre compte Google', 'sheets_not_connected')
     const info = await google(store.id, async () => spreadsheetInfo(await accessToken(decrypt(conn.refreshTokenEnc)), body.spreadsheetId))
-    const changedFile = conn.spreadsheetId !== body.spreadsheetId || conn.tab !== body.tab
-    await db.update(sheetConnections).set({ spreadsheetId: body.spreadsheetId, spreadsheetName: info.properties.title, tab: body.tab, sheetModifiedAt: null, pushedAt: null, status: 'active', pauseReason: null }).where(eq(sheetConnections.storeId, store.id))
-    if (changedFile) await db.delete(sheetRows).where(eq(sheetRows.storeId, store.id))
+    if (conn.spreadsheetId !== body.spreadsheetId) await db.delete(sheetRows).where(eq(sheetRows.storeId, store.id))
+    const tabs = info.sheets.map((x) => x.properties.title)
+    await db
+      .update(sheetConnections)
+      .set({ spreadsheetId: body.spreadsheetId, spreadsheetName: info.properties.title, tab: tabs[0] ?? 'Commandes Zuri', sheetModifiedAt: null, pushedAt: null, status: 'setup', pauseReason: null })
+      .where(eq(sheetConnections.storeId, store.id))
     forgetActiveSheets()
-    await google(store.id, () => applyLayout(store.id, { pullFirst: false }))
-    return c.json({ ok: true, spreadsheetUrl: info.spreadsheetUrl })
+    return c.json({ ok: true, tabs })
   })
-  .put('/settings', v('json', sheetSettingsSchema), async (c) => {
+  /** Columns of a tab of the linked sheet, with a few values each and the Zuri field each one most likely means. */
+  .get('/headers', v('query', z.object({ tab: tabSchema.optional() })), async (c) => {
+    const store = c.get('store')
+    const conn = await connection(store.id)
+    if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
+    const lang = store.locale === 'en' ? 'en' : 'fr'
+    const { tab } = c.req.valid('query')
+    const res = await google(store.id, async () => {
+      const token = await accessToken(decrypt(conn.refreshTokenEnc))
+      const info = await spreadsheetInfo(token, conn.spreadsheetId!)
+      const tabs = info.sheets.map((x) => x.properties.title)
+      const chosen = tab && tabs.includes(tab) ? tab : conn.tab && tabs.includes(conn.tab) ? conn.tab : tabs[0]!
+      const values = await readValues(token, conn.spreadsheetId!, chosen)
+      return { tabs, tab: chosen, values }
+    })
+    const header = res.values[0] ?? []
+    const rows = res.values.slice(1, 400)
+    const columns = header.map((h, i) => {
+      const distinct = [...new Set(rows.map((r) => (r[i] ?? '').trim()).filter(Boolean))]
+      return { index: i, header: h.trim(), guess: guessSheetField(h, lang), samples: distinct.slice(0, 3), distinct: distinct.length <= 15 ? distinct : null }
+    })
+    return c.json({ tabs: res.tabs, tab: res.tab, rows: Math.max(0, res.values.length - 1), columns })
+  })
+  .put('/settings', v('json', sheetSettingsSchema.extend({ tab: tabSchema.optional() })), async (c) => {
     const store = c.get('store')
     const conn = await connection(store.id)
     if (!conn) throw new HttpError(409, 'Connectez d’abord votre compte Google', 'sheets_not_connected')
-    const body = c.req.valid('json')
+    const { tab, ...body } = c.req.valid('json')
     const lang = store.locale === 'en' ? 'en' : 'fr'
-    const columns = sheetColumns(body.columns, lang)
+    const columns = sheetColumns(body.columns, lang, body.layout)
     const headers = columns.filter((x) => x.on).map((x) => x.header.trim().toLowerCase())
     if (new Set(headers).size !== headers.length) throw new HttpError(422, 'Deux colonnes portent le même nom : renommez l’une d’elles.', 'sheets_duplicate_header')
-    const previous = sheetColumns(conn.settings?.columns, lang)
+    const words = Object.values(body.statusLabels ?? {}).map((w) => w!.trim().toLowerCase())
+    if (new Set(words).size !== words.length) throw new HttpError(422, 'Deux statuts portent le même mot : changez l’un d’eux.', 'sheets_duplicate_status')
+    const starting = conn.status === 'setup' || (tab != null && tab !== conn.tab)
+    if (starting) {
+      // First setup of the seller's sheet (or another tab): nothing to read back yet, every order is written.
+      if (!conn.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
+      await db.delete(sheetRows).where(eq(sheetRows.storeId, store.id))
+      await db
+        .update(sheetConnections)
+        .set({ settings: { ...body, columns }, ...(tab ? { tab } : {}), status: 'active', sheetModifiedAt: null, pushedAt: null, lastErrors: [] })
+        .where(eq(sheetConnections.storeId, store.id))
+      forgetActiveSheets()
+      await google(store.id, () => applyLayout(store.id, { pullFirst: false }))
+      return c.json({ ok: true })
+    }
+    const previous = sheetColumns(conn.settings?.columns, lang, conn.settings?.layout)
     // Edits still pending in the sheet are read with the old columns, before anything moves.
     if (conn.spreadsheetId && conn.status === 'active') await google(store.id, () => syncSheet(store.id))
     await db.update(sheetConnections).set({ settings: { ...body, columns } }).where(eq(sheetConnections.storeId, store.id))

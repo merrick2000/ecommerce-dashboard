@@ -264,3 +264,59 @@ describe('synchro Google Sheets des commandes', () => {
     expect((await owner.get(`/api/stores/${storeId}/sheets`)).body.connected).toBe(false)
   }, 20_000)
 })
+
+describe('sheet existant du vendeur : ses colonnes, ses mots', () => {
+  const owner = new Client()
+  const visitor = new Client()
+
+  test('correspondance des colonnes, rien ne bouge, statuts dans ses mots', async () => {
+    await db.insert(users).values({ email: 'sheets2@test.dev', name: 'Sheets2', passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await owner.post('/api/auth/login', { email: 'sheets2@test.dev', password: 'motdepasse-solide' })
+    const storeId = (await owner.post('/api/stores', { name: 'Own Sheet', slug: 'own-sheet', currency: 'XOF' })).body.id
+    const productId = (await owner.post(`/api/stores/${storeId}/products`, { type: 'physical', name: 'Montre', isActive: true, price: 12000 })).body.id
+    await db.insert(sheetConnections).values({ storeId, refreshTokenEnc: encrypt('rt-2'), googleEmail: 'boss@gmail.com', createdAt: new Date(Date.now() - 60_000) })
+    // The seller's sheet, used with their delivery company: their own headers, an old order, their own column.
+    const id = 'ownsheetxxxxxxxxxxxxxxxxxxxx'
+    google.files.set(id, { title: 'Suivi livreur', tabs: new Map([['Feuil1', [['Réf', 'Date', 'Client', 'Tel', 'Etat', 'Remarque livreur'], ['OLD-1', '01/12', 'Ancien', '+22990000000', 'Livré', 'payé cash']]]]) })
+
+    const used = await owner.post(`/api/stores/${storeId}/sheets/use`, { spreadsheetId: id })
+    expect(used.body.tabs).toEqual(['Feuil1'])
+    expect((await owner.get(`/api/stores/${storeId}/sheets`)).body.status).toBe('setup')
+    const h = (await owner.get(`/api/stores/${storeId}/sheets/headers?tab=Feuil1`)).body
+    expect(h.columns.map((x: { guess: string | null }) => x.guess)).toEqual(['orderNumber', 'createdAt', 'customerName', 'customerPhone', 'status', null])
+    expect(h.columns[4].distinct).toEqual(['Livré'])
+
+    const o = await visitor.post('/api/v1/orders', { storeSlug: 'own-sheet', productId, customerName: 'Yao', customerPhone: '+22997000009', city: 'Lomé' })
+    const number = o.body.order.orderNumber as string
+    const base = (await owner.get(`/api/stores/${storeId}/sheets`)).body.settings.columns as { key: string; on: boolean; header: string; editable: boolean }[]
+    const mapped: Record<string, string> = { orderNumber: 'Réf', createdAt: 'Date', customerName: 'Client', customerPhone: 'Tel', status: 'Etat' }
+    const columns = base.map((c) => (mapped[c.key] ? { ...c, on: true, header: mapped[c.key]! } : { ...c, on: c.key === 'total' }))
+    const saved = await owner.put(`/api/stores/${storeId}/sheets/settings`, { tab: 'Feuil1', layout: 'sheet', codOnly: true, since: null, columns, statusLabels: { unreachable: 'Pas de réponse', confirmed: 'OK', delivered: 'Livré' } })
+    expect(saved.status).toBe(200)
+
+    const grid = google.files.get(id)!.tabs.get('Feuil1')!
+    // Nothing moved: their header kept, the missing field (Total) added at the end, their old row untouched.
+    expect(grid[0]).toEqual(['Réf', 'Date', 'Client', 'Tel', 'Etat', 'Remarque livreur', 'Total'])
+    expect(grid[1]).toEqual(['OLD-1', '01/12', 'Ancien', '+22990000000', 'Livré', 'payé cash'])
+    const row = grid.find((r) => r[0] === number)!
+    expect(row[2]).toBe('Yao')
+    expect(row[4]).toBe('Nouvelle')
+    expect(row[5] ?? '').toBe('')
+    expect(row[6]).toBe('12000')
+    // Dropdown in their words, their header not restyled.
+    const reqs = google.batches.at(-2)!.concat(google.batches.at(-1)!)
+    const rule = reqs.find((r) => r.setDataValidation?.rule)?.setDataValidation
+    expect(rule.range.startColumnIndex).toBe(4)
+    expect(rule.rule.condition.values.map((v: { userEnteredValue: string }) => v.userEnteredValue)).toContain('Pas de réponse')
+    expect(reqs.some((r) => r.repeatCell?.range.endRowIndex === 1)).toBe(false)
+
+    // A closer writes their own word: understood.
+    row[4] = 'Pas de réponse'
+    google.version++
+    await syncSheet(storeId)
+    const [after] = await db.select().from(orders).where(eq(orders.orderNumber, number))
+    expect(after!.fulfillmentStatus).toBe('unreachable')
+    expect(grid.find((r) => r[0] === number)![4]).toBe('Pas de réponse')
+    expect(grid[1]![4]).toBe('Livré')
+  }, 30_000)
+})
