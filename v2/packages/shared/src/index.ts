@@ -681,6 +681,18 @@ export type FunnelRole = 'main' | 'bump' | 'upsell' | 'downsell'
  * Event ticket (digital product): each unit sold becomes a ticket with its own code, checked at the entrance.
  * Ticket types are the product variants (Standard, VIP...), each with its own price and quota (stock).
  */
+/** Sections of the event sales page, in the order the organizer chooses (content blocks + event sections). */
+export const EVENT_SECTIONS = ['info', 'description', 'video', 'custom_text', 'features', 'trust_badges', 'guarantee', 'testimonials', 'faq', 'gallery', 'venue'] as const
+export type EventSection = (typeof EVENT_SECTIONS)[number]
+export const eventSectionsSchema = z.array(z.object({ key: z.enum(EVENT_SECTIONS), visible: z.boolean() })).max(EVENT_SECTIONS.length)
+/** Saved order, completed with the sections it lacks (hidden only if they were never shown: custom text). */
+export function eventSections(saved: { key: EventSection; visible: boolean }[] | null | undefined): { key: EventSection; visible: boolean }[] {
+  const seen = new Set<string>()
+  const list = (saved ?? []).filter((x) => (EVENT_SECTIONS as readonly string[]).includes(x.key) && !seen.has(x.key) && seen.add(x.key))
+  for (const key of EVENT_SECTIONS) if (!seen.has(key)) list.push({ key, visible: key !== 'custom_text' })
+  return list
+}
+
 export const productEventSchema = z.object({
   /** Start, ISO date-time with offset (e.g. 2027-01-09T18:00:00+01:00). */
   startsAt: z.string().datetime({ offset: true }),
@@ -704,6 +716,10 @@ export const productEventSchema = z.object({
   showMap: z.boolean().default(true),
   /** Sales page: "Add to my calendar" button. */
   calendarButton: z.boolean().default(true),
+  /** Sales page top: dark (poster on a dark background) or light. */
+  theme: z.enum(['dark', 'light']).default('dark'),
+  /** Sales page sections order and visibility (absent = default order). */
+  sections: eventSectionsSchema.optional(),
   /** Ticket design (style, color, details printed); absent = default design. */
   ticket: ticketDesignSchema.optional(),
 })

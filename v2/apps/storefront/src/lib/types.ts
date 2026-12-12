@@ -181,6 +181,8 @@ export interface PublicEvent {
   namedTickets?: boolean
   showMap?: boolean
   calendarButton?: boolean
+  theme?: 'dark' | 'light'
+  sections?: { key: import('@zuri/shared').EventSection; visible: boolean }[]
   placesLeft: number | null
   past: boolean
   /** Date pieces in the store's time zone (event page). */

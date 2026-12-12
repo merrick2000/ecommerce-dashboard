@@ -827,7 +827,7 @@ export default function OrderForm(p: OrderFormProps) {
                     />
                     <span class="tk-type-name">{v.name}</span>
                     <span class="tk-type-price">{fmtMoney((v.price ?? p.unit).effective)}</span>
-                    {!v.inStock ? <small class="tk-type-left">{t.soldOut}</small> : v.left != null && v.left <= 20 ? <small class="tk-type-left">{fmt(t.seatsLeft, String(v.left))}</small> : null}
+                    {!v.inStock ? <small class="tk-type-left">{t.soldOut}</small> : v.left != null && v.left <= 20 ? <small class="tk-type-left">{v.left === 1 ? t.seatLeft : fmt(t.seatsLeft, String(v.left))}</small> : null}
                   </label>
                 ))}
               </div>

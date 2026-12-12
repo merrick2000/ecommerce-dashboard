@@ -1,7 +1,8 @@
 /** Events store: the "Event" tab of the product editor (date, place, ticket types with price and seats). */
-import type { ProductEvent } from '@zuri/shared'
-import { Trash2 } from 'lucide-react'
-import { Button, Card, Input, Switch, Textarea } from '@/components/ui'
+import { eventSections, type EventSection as SectionKey, type ProductEvent } from '@zuri/shared'
+import { Eye, EyeOff, Trash2 } from 'lucide-react'
+import { DragHandle, draggingClass, useSortable } from '@/components/Sortable'
+import { Button, Card, cx, Input, Segmented, Switch, Textarea } from '@/components/ui'
 import { currencyLabel } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { ImageUpload, NumberField } from './fields'
@@ -26,9 +27,23 @@ function fromLocalInput(v: string) {
   return `${v.length === 16 ? `${v}:00` : v}${off >= 0 ? '+' : '-'}${p(off / 60)}:${p(off % 60)}`
 }
 
-export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10, salesStartAt: null, salesEndAt: null, namedTickets: false, reminder: true, showMap: true, calendarButton: true }
+export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10, salesStartAt: null, salesEndAt: null, namedTickets: false, reminder: true, showMap: true, calendarButton: true, theme: 'dark' }
 
 const nul = (s: string) => (s.trim() === '' ? null : s)
+
+const SECTION_LABEL: Record<SectionKey, () => string> = {
+  info: () => t('Infos pratiques', 'Practical info'),
+  description: () => t('À propos (description)', 'About (description)'),
+  video: () => t('Vidéo', 'Video'),
+  custom_text: () => t('Texte personnalisé', 'Custom text'),
+  features: () => t('Points forts', 'Highlights'),
+  trust_badges: () => t('Badges de confiance', 'Trust badges'),
+  guarantee: () => t('Garantie', 'Guarantee'),
+  testimonials: () => t('Témoignages', 'Testimonials'),
+  faq: () => t('FAQ', 'FAQ'),
+  gallery: () => t('Photos', 'Photos'),
+  venue: () => t('Le lieu', 'Venue'),
+}
 
 export function EventSection(p: SectionProps) {
   const { form, set, errors, currency } = p
@@ -37,6 +52,8 @@ export function EventSection(p: SectionProps) {
   const types = form.variants
   const setTypes = (variants: Form['variants']) => set({ variants })
   const limited = form.trackInventory
+  const sections = eventSections(ev.sections)
+  const sort = useSortable(sections, (next) => setEv({ sections: next }))
 
   return (
     <div className="space-y-4">
@@ -59,10 +76,6 @@ export function EventSection(p: SectionProps) {
           <Input label={t('Adresse', 'Address')} optional value={ev.address ?? ''} onChange={(e) => setEv({ address: nul(e.target.value) })} error={errors['event.address']} wrapClass="sm:col-span-2" />
           <Input label={t('Lien Google Maps', 'Google Maps link')} optional placeholder="https://maps.app.goo.gl/…" value={ev.mapUrl ?? ''} onChange={(e) => setEv({ mapUrl: nul(e.target.value) })} error={errors['event.mapUrl']} wrapClass="sm:col-span-2" />
           <Textarea label={t('Infos pratiques', 'Practical info')} optional rows={3} placeholder={t('Ex. Ouverture des portes à 17 h. Tenue correcte exigée.', 'E.g. Doors open at 5 pm. Smart dress code.')} value={ev.info ?? ''} onChange={(e) => setEv({ info: nul(e.target.value) })} error={errors['event.info']} wrapClass="sm:col-span-2" />
-        </div>
-        <div className="mt-5 space-y-4 border-t border-line pt-4">
-          <Switch checked={ev.showMap !== false} onChange={(showMap) => setEv({ showMap })} label={t('Afficher le lieu sur une carte', 'Show the venue on a map')} description={t('Désactivé : le lieu est seulement écrit en texte sur la page de vente.', 'Off: the venue is only written as text on the sales page.')} />
-          <Switch checked={ev.calendarButton !== false} onChange={(calendarButton) => setEv({ calendarButton })} label={t('Bouton « Ajouter à mon agenda »', '"Add to my calendar" button')} description={t('Le visiteur enregistre la date dans son agenda Google en un clic.', 'Visitors save the date to their Google Calendar in one click.')} />
         </div>
       </Card>
 
@@ -125,6 +138,39 @@ export function EventSection(p: SectionProps) {
       </Card>
 
       <TicketDesignCard form={form} ev={ev} setEv={setEv} />
+
+      <Card collapsible title={t('Page de l’événement', 'Event page')} summary={`${ev.theme === 'light' ? t('Fond clair', 'Light') : t('Fond sombre', 'Dark')} · ${sections.filter((x) => x.visible).length} ${t('sections', 'sections')}`} description={t('Le haut de la page, l’ordre des sections et ce qui s’affiche.', 'The top of the page, the order of sections and what shows.')}>
+        <div className="space-y-5">
+          <Segmented
+            showLabel
+            label={t('Haut de la page', 'Top of the page')}
+            value={ev.theme ?? 'dark'}
+            onChange={(theme) => setEv({ theme })}
+            options={[
+              { value: 'dark', label: t('Fond sombre', 'Dark') },
+              { value: 'light', label: t('Fond clair', 'Light') },
+            ]}
+          />
+          <Switch checked={ev.showMap !== false} onChange={(showMap) => setEv({ showMap })} label={t('Afficher le lieu sur une carte', 'Show the venue on a map')} description={t('Désactivé : le lieu est seulement écrit en texte sur la page de vente.', 'Off: the venue is only written as text on the sales page.')} />
+          <Switch checked={ev.calendarButton !== false} onChange={(calendarButton) => setEv({ calendarButton })} label={t('Bouton « Ajouter à mon agenda »', '"Add to my calendar" button')} description={t('Le visiteur enregistre la date dans son agenda Google en un clic.', 'Visitors save the date to their Google Calendar in one click.')} />
+                  <div>
+            <p className="mb-1 text-sm font-medium">{t('Ordre des sections', 'Section order')}</p>
+            <p className="mb-2 text-[13px] text-muted">{t('Glissez la poignée pour changer l’ordre ; l’œil affiche ou masque. Une section vide (pas de vidéo, pas de FAQ…) ne s’affiche pas.', 'Drag the handle to reorder; the eye shows or hides. An empty section (no video, no FAQ…) is not shown.')}</p>
+            <ol ref={sort.listRef} className={cx('divide-y divide-line rounded-lg border border-line', sort.dragging && 'select-none')}>
+              {sections.map((x, i) => (
+                <li key={x.key} {...sort.itemProps(i)} className={cx('flex items-center gap-2 px-3 py-2', !x.visible && 'bg-surface-2/50', sort.dragIndex === i && draggingClass)}>
+                  <DragHandle {...sort.handleProps(i, SECTION_LABEL[x.key]())} className="-ml-1" />
+                  <span className="tabular w-5 text-[12px] text-subtle">{i + 1}</span>
+                  <span className={cx('flex-1 text-sm', !x.visible && 'text-muted line-through')}>{SECTION_LABEL[x.key]()}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setEv({ sections: sections.map((y, k) => (k === i ? { ...y, visible: !y.visible } : y)) })} aria-label={x.visible ? `${t('Masquer', 'Hide')} ${SECTION_LABEL[x.key]()}` : `${t('Afficher', 'Show')} ${SECTION_LABEL[x.key]()}`}>
+                    {x.visible ? <Eye className="size-4" /> : <EyeOff className="size-4 text-subtle" />}
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </Card>
 
       <Card collapsible title={t('Vente et billets', 'Sales and tickets')} description={t('Quand la vente ouvre, ce qu’on demande à l’acheteur, le rappel.', 'When sales open, what the buyer is asked, the reminder.')}>
         <div className="grid gap-4 sm:grid-cols-2">
