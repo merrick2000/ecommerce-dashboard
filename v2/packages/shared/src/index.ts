@@ -93,7 +93,7 @@ export const ROLE_LABELS: Record<StoreRole, string> = {
   store_manager: 'Gestionnaire boutique',
   order_manager: 'Gestionnaire commandes',
   closer: 'Closer',
-  door: 'Contrôleur',
+  door: 'Contrôleur d’entrée',
 }
 
 export const ROLE_DESCRIPTIONS: Record<StoreRole, string> = {
@@ -102,7 +102,7 @@ export const ROLE_DESCRIPTIONS: Record<StoreRole, string> = {
   store_manager: 'Produits, promos, zones de livraison. Voit les commandes.',
   order_manager: 'Toutes les commandes : appels, statuts, livraisons, attribution aux closers.',
   closer: 'Appelle et confirme les commandes des produits auxquels il a accès.',
-  door: 'Contrôle les billets à l’entrée. Ne voit ni les ventes ni les clients.',
+  door: 'Scanne les billets à l’entrée, rien d’autre. Ne voit ni les ventes ni les clients.',
 }
 
 export const PERMISSIONS = [
@@ -126,6 +126,10 @@ export const PERMISSIONS = [
   'stats.revenue',
   'activity.view',
   'tickets.checkin',
+  /** Participants of an event (names, ticket types, check-in state). */
+  'tickets.view',
+  /** Tickets added on site (cash sale, guests). */
+  'tickets.add',
 ] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
@@ -133,10 +137,10 @@ const ALL_PERMISSIONS = [...PERMISSIONS]
 export const ROLE_PERMISSIONS: Record<StoreRole, readonly Permission[]> = {
   owner: ALL_PERMISSIONS,
   admin: ALL_PERMISSIONS.filter((p) => p !== 'payments.manage' && p !== 'integrations.manage'),
-  store_manager: ['products.view', 'products.edit', 'marketing.edit', 'delivery.edit', 'orders.view', 'customers.view', 'stats.view', 'activity.view'],
-  order_manager: ['orders.view', 'orders.update', 'orders.create', 'orders.assign', 'customers.view', 'customers.edit', 'products.view', 'stats.view', 'activity.view', 'tickets.checkin'],
-  closer: ['orders.view', 'orders.update', 'customers.view', 'products.view', 'stats.view'],
-  /** Events stores: door staff, check-in only. */
+  store_manager: ['products.view', 'products.edit', 'marketing.edit', 'delivery.edit', 'orders.view', 'customers.view', 'stats.view', 'activity.view', 'tickets.view'],
+  order_manager: ['orders.view', 'orders.update', 'orders.create', 'orders.assign', 'customers.view', 'customers.edit', 'products.view', 'stats.view', 'activity.view', 'tickets.checkin', 'tickets.view', 'tickets.add'],
+  closer: ['orders.view', 'orders.update', 'customers.view', 'products.view', 'stats.view', 'tickets.view'],
+  /** Events stores: door staff, check-in only (participants list and on-site tickets are options). */
   door: ['tickets.checkin'],
 }
 
@@ -146,6 +150,10 @@ export const memberOptionsSchema = z.object({
   viewRevenue: z.boolean().default(false),
   /** Exporter les commandes en CSV. */
   exportData: z.boolean().default(false),
+  /** Door staff: see the participants of their events (names, ticket types, who already came in). */
+  viewAttendees: z.boolean().default(false),
+  /** Door staff: add tickets on site (cash sale, guests). */
+  addTickets: z.boolean().default(false),
 })
 export type MemberOptions = z.infer<typeof memberOptionsSchema>
 
@@ -156,6 +164,8 @@ export function permissionsFor(role: StoreRole, options: Partial<MemberOptions> 
   const set = new Set<Permission>(ROLE_PERMISSIONS[role])
   if (options.viewRevenue) set.add('stats.revenue')
   if (options.exportData && set.has('orders.view')) set.add('orders.export')
+  if (role === 'door' && options.viewAttendees) set.add('tickets.view')
+  if (role === 'door' && options.addTickets) set.add('tickets.add')
   return [...set]
 }
 
@@ -170,7 +180,7 @@ const memberAccessFields = {
   role: storeRoleSchema.exclude(['owner']),
   /** null = tous les produits de la boutique ; sinon la liste des produits accessibles. */
   productIds: z.array(z.string().max(40)).max(500).nullable().default(null),
-  options: memberOptionsSchema.default({ viewRevenue: false, exportData: false }),
+  options: memberOptionsSchema.default({ viewRevenue: false, exportData: false, viewAttendees: false, addTickets: false }),
 }
 
 export const invitationCreateSchema = z.object({

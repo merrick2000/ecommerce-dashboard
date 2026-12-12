@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
-import { orders, productVariants, products, tickets, users } from '../src/db/schema'
+import { orders, productVariants, products, storeMembers, tickets, users } from '../src/db/schema'
 import { normalizeTicketCode } from '../src/services/tickets'
 import { handleTicketReminders } from '../src/jobs/handlers'
 import { Client } from './helpers'
+import { permissionsFor } from '@zuri/shared'
 
 /** Event tickets: places checked at order time and taken at payment, one code per ticket, check-in once, refund. */
 const owner = new Client()
@@ -189,5 +190,29 @@ describe('event tickets', () => {
     const [p] = await db.select().from(products).where(eq(products.id, productId))
     await db.update(products).set({ event: { ...p!.event!, startsAt: past, endsAt: null } }).where(eq(products.id, productId))
     expect((await order({ variantId: standard, quantity: 1 })).body.code).toBe('event_over')
+  })
+
+  test('door staff: scan only by default, participants and on-site tickets as options, no buyer contact', async () => {
+    expect(permissionsFor('door')).toEqual(['tickets.checkin'])
+    expect(permissionsFor('door', { viewAttendees: true, addTickets: true }).sort()).toEqual(['tickets.add', 'tickets.checkin', 'tickets.view'])
+    expect(permissionsFor('closer', { viewAttendees: true, addTickets: true })).not.toContain('tickets.add')
+
+    await db.insert(users).values({ email: 'door@test.dev', name: 'Porte', passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    const [u] = await db.select().from(users).where(eq(users.email, 'door@test.dev'))
+    await db.insert(storeMembers).values({ storeId, userId: u!.id, role: 'door', options: { viewRevenue: false, exportData: false, viewAttendees: false, addTickets: false } })
+    const door = new Client()
+    await door.post('/api/auth/login', { email: 'door@test.dev', password: 'motdepasse-solide' })
+    expect((await door.get(`/api/stores/${storeId}/tickets/events`)).status).toBe(200)
+    expect((await door.get(`/api/stores/${storeId}/tickets/events/${productId}`)).status).toBe(403)
+    expect((await door.post(`/api/stores/${storeId}/tickets/events/${productId}/manual`, { quantity: 1, kind: 'invite', name: 'Invité', phone: '+22961000999' })).status).toBe(403)
+    expect((await door.get(`/api/stores/${storeId}/orders`)).status).toBe(403)
+
+    await db.update(storeMembers).set({ options: { viewRevenue: false, exportData: false, viewAttendees: true, addTickets: true } }).where(eq(storeMembers.userId, u!.id))
+    const list = await door.get(`/api/stores/${storeId}/tickets/events/${productId}`)
+    expect(list.status).toBe(200)
+    expect(list.body.tickets.length).toBeGreaterThan(0)
+    expect(list.body.tickets.every((x: { customerPhone: unknown; customerEmail: unknown; orderNumber: unknown; holderName: unknown }) => x.customerPhone === null && x.customerEmail === null && x.orderNumber === null)).toBe(true)
+    expect((await door.post(`/api/stores/${storeId}/tickets/events/${productId}/manual`, { quantity: 1, kind: 'invite', name: 'Invité VIP', phone: '+22961000999' })).status).toBe(201)
+    expect((await door.get(`/api/stores/${storeId}/orders`)).status).toBe(403)
   })
 })

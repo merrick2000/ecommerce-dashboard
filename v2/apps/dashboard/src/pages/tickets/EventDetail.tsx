@@ -38,7 +38,7 @@ export default function EventDetail() {
   const toast = useToast()
   const canEdit = useCan('products.edit')
   const canCheck = useCan('tickets.checkin')
-  const canAdd = useCan('orders.create')
+  const canAdd = useCan('tickets.add')
   const [adding, setAdding] = useState(false)
   const [q, setQ] = useState('')
   const query = useDeferredValue(q.trim())
@@ -164,10 +164,12 @@ export default function EventDetail() {
                   <p className="font-mono text-sm font-semibold tracking-wide">{r.code}</p>
                   <p className="text-[12.5px] text-muted">
                     {r.typeName ?? ''}
-                    {r.typeName ? ' · ' : ''}
-                    <Link to={`/stores/${storeId}/orders/${r.orderId}`} className="hover:text-fg hover:underline">
-                      {r.orderNumber}
-                    </Link>
+                    {r.typeName && r.orderNumber ? ' · ' : ''}
+                    {r.orderNumber && (
+                      <Link to={`/stores/${storeId}/orders/${r.orderId}`} className="hover:text-fg hover:underline">
+                        {r.orderNumber}
+                      </Link>
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

@@ -287,7 +287,7 @@ export const storeMembers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     role: varchar('role', { length: 20 }).$type<StoreRole>().notNull().default('owner'),
     /** Options en plus du rôle (voir le CA, exporter). */
-    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false }),
+    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false } as MemberOptions),
     /** false = accès limité aux produits listés dans store_member_products. */
     allProducts: boolean('all_products').notNull().default(true),
     createdAt: createdAt(),
@@ -323,7 +323,7 @@ export const storeInvitations = pgTable(
     email: varchar('email', { length: 255 }).notNull(),
     role: varchar('role', { length: 20 }).$type<StoreRole>().notNull(),
     productIds: jsonb('product_ids').$type<string[] | null>(),
-    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false }),
+    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false } as MemberOptions),
     invitedBy: fk('invited_by').references(() => users.id, { onDelete: 'set null' }),
     expiresAt: ts('expires_at').notNull(),
     acceptedAt: ts('accepted_at'),

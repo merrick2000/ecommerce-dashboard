@@ -43,12 +43,15 @@ export const ticketRoutes = new Hono<AppEnv>()
     const rows = await listEvents(c.get('store').id)
     return c.json(scope ? rows.filter((r) => scope.includes(r.id)) : rows)
   })
-  .get('/events/:productId', requirePermission('orders.view'), v('param', productParam), v('query', z.object({ q: z.string().max(100).optional() })), async (c) => {
+  .get('/events/:productId', requirePermission('tickets.view'), v('param', productParam), v('query', z.object({ q: z.string().max(100).optional() })), async (c) => {
     const { productId } = c.req.valid('param')
     inScope(c.get('access').productIds, productId)
     const event = (await listEvents(c.get('store').id)).find((e) => e.id === productId)
     if (!event) throw notFound('Événement')
-    return c.json({ event, types: await eventTypes(productId), tickets: await listTickets(c.get('store').id, productId, c.req.valid('query').q) })
+    const list = await listTickets(c.get('store').id, productId, c.req.valid('query').q)
+    // Door staff allowed to see the participants: names, ticket types and check-in state, no buyer contact.
+    const buyers = c.get('access').permissions.has('orders.view')
+    return c.json({ event, types: await eventTypes(productId), tickets: buyers ? list : list.map((x) => ({ ...x, customerPhone: null, customerEmail: null, orderNumber: null })) })
   })
   .post('/check-in', requirePermission('tickets.checkin'), v('json', z.object({ code: z.string().trim().min(1).max(40), productId: z.string().max(40).nullable().optional() })), async (c) => {
     const { code, productId } = c.req.valid('json')
@@ -61,7 +64,7 @@ export const ticketRoutes = new Hono<AppEnv>()
     return c.json(await undoCheckIn(c.get('store').id, c.req.valid('param').id, c.get('access').productIds))
   })
   /** Tickets added by hand: sold in cash, or free invitations. Issued and emailed like an online sale. */
-  .post('/events/:productId/manual', requirePermission('orders.create'), v('param', productParam), v('json', manualSchema), async (c) => {
+  .post('/events/:productId/manual', requirePermission('tickets.add'), v('param', productParam), v('json', manualSchema), async (c) => {
     const { productId } = c.req.valid('param')
     inScope(c.get('access').productIds, productId)
     const orderId = await addManualTickets(c.get('store'), c.get('access').userId, { productId, ...c.req.valid('json') })

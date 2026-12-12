@@ -37,7 +37,8 @@ export interface TicketRow {
   usedByName: string | null
   createdAt: string
   orderId: string
-  orderNumber: string
+  /** Null for door staff (they see the participants, not the buyers). */
+  orderNumber: string | null
   customerPhone: string | null
   customerEmail: string | null
 }

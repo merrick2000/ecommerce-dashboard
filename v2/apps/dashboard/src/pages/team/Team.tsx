@@ -29,7 +29,7 @@ const ROLE_LABELS = lmap<StoreRole>({
   store_manager: ['Gestionnaire boutique', 'Store manager'],
   order_manager: ['Gestionnaire commandes', 'Order manager'],
   closer: ['Closer', 'Closer'],
-  door: ['Contrôleur', 'Door staff'],
+  door: ['Contrôleur d’entrée', 'Door staff'],
 })
 const ROLE_DESCRIPTIONS = lmap<StoreRole>({
   owner: ['Accès total, y compris les moyens de paiement et l’équipe.', 'Full access, including payment methods and the team.'],
@@ -37,7 +37,7 @@ const ROLE_DESCRIPTIONS = lmap<StoreRole>({
   store_manager: ['Produits, promos, zones de livraison. Voit les commandes.', 'Products, promos, delivery zones. Can see orders.'],
   order_manager: ['Toutes les commandes : appels, statuts, livraisons, attribution aux closers.', 'All orders: calls, statuses, deliveries, assigning to closers.'],
   closer: ['Appelle et confirme les commandes des produits auxquels il a accès.', 'Calls and confirms orders for the products they can access.'],
-  door: ['Contrôle les billets à l’entrée. Ne voit ni les ventes ni les clients.', 'Checks tickets at the entrance. Sees neither sales nor customers.'],
+  door: ['Scanne les billets à l’entrée, rien d’autre. Ne voit ni les ventes ni les clients.', 'Scans tickets at the entrance, nothing else. Sees neither sales nor customers.'],
 })
 
 /** Case à cocher avec libellé visible (le Checkbox de base n'a qu'un aria-label). */
@@ -50,7 +50,7 @@ function CheckRow({ checked, onChange, label }: { checked: boolean; onChange: (v
   )
 }
 
-const DEFAULT_OPTIONS: MemberOptions = { viewRevenue: false, exportData: false }
+const DEFAULT_OPTIONS: MemberOptions = { viewRevenue: false, exportData: false, viewAttendees: false, addTickets: false }
 
 function initials(name: string) {
   return name
@@ -75,8 +75,10 @@ function OptionBadges({ options, role }: { options: MemberOptions; role: StoreRo
   if (FULL_SCOPE_ROLES.includes(role)) return null
   return (
     <>
-      {options.viewRevenue && <Badge tone="green">{t('Voit le CA', 'Sees revenue')}</Badge>}
-      {options.exportData && <Badge tone="blue">{t('Export', 'Export')}</Badge>}
+      {role !== 'door' && options.viewRevenue && <Badge tone="green">{t('Voit le CA', 'Sees revenue')}</Badge>}
+      {role !== 'door' && options.exportData && <Badge tone="blue">{t('Export', 'Export')}</Badge>}
+      {role === 'door' && options.viewAttendees && <Badge tone="blue">{t('Voit les participants', 'Sees participants')}</Badge>}
+      {role === 'door' && options.addTickets && <Badge tone="green">{t('Ajoute des billets', 'Adds tickets')}</Badge>}
     </>
   )
 }
@@ -173,13 +175,17 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
   const update = useUpdateMember()
   // Door staff only makes sense in an events store.
   const ticketing = Boolean(useCurrentStore().store?.ticketing)
-  const grantable = STORE_ROLES.filter((r): r is MemberForm['role'] => r !== 'owner' && !!myRole && canGrantRole(myRole, r) && (r !== 'door' || ticketing))
+  // Events store: no orders to call, so no closer; the door staff comes first. Other stores: no door staff.
+  const grantable = STORE_ROLES.filter(
+    (r): r is MemberForm['role'] => r !== 'owner' && !!myRole && canGrantRole(myRole, r) && (r !== 'door' || ticketing) && (r !== 'closer' || !ticketing || member?.role === 'closer'),
+  ).sort((a, b) => (ticketing ? Number(b === 'door') - Number(a === 'door') : 0))
+  const fallback = ticketing ? 'door' : 'closer'
   const initial = (): MemberForm => ({
     email: '',
-    role: (member?.role && member.role !== 'owner' ? member.role : grantable.includes('closer') ? 'closer' : grantable[0]) ?? 'closer',
+    role: (member?.role && member.role !== 'owner' ? member.role : grantable.includes(fallback) ? fallback : grantable[0]) ?? fallback,
     scope: member?.productIds ? 'some' : 'all',
     productIds: member?.productIds ?? [],
-    options: member?.options ?? DEFAULT_OPTIONS,
+    options: { ...DEFAULT_OPTIONS, ...member?.options },
   })
   const [form, setForm] = useState<MemberForm>(initial)
   const [errors, setErrors] = useState<Errors>({})
@@ -304,15 +310,19 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
 
         {!fullScope && (
           <fieldset>
-            <legend className="mb-1 text-sm font-medium">{t('Produits accessibles', 'Accessible products')}</legend>
-            <p className="mb-2 text-[12.5px] text-muted">{t('Le membre ne voit que les commandes, clients et notifications de ces produits.', 'The member only sees orders, customers and notifications for these products.')}</p>
+            <legend className="mb-1 text-sm font-medium">{ticketing ? t('Événements accessibles', 'Accessible events') : t('Produits accessibles', 'Accessible products')}</legend>
+            <p className="mb-2 text-[12.5px] text-muted">
+              {form.role === 'door'
+                ? t('Le contrôleur ne peut scanner que les billets de ces événements.', 'The door staff can only scan tickets of these events.')
+                : t('Le membre ne voit que les commandes, clients et notifications de ces produits.', 'The member only sees orders, customers and notifications for these products.')}
+            </p>
             <Segmented
               label={t('Périmètre', 'Scope')}
               value={form.scope}
               onChange={(scope) => set({ scope })}
               options={[
-                { value: 'all', label: t('Tous les produits', 'All products') },
-                { value: 'some', label: t('Certains produits', 'Some products') },
+                { value: 'all', label: ticketing ? t('Tous les événements', 'All events') : t('Tous les produits', 'All products') },
+                { value: 'some', label: ticketing ? t('Certains événements', 'Some events') : t('Certains produits', 'Some products') },
               ]}
             />
             {form.scope === 'some' && (
@@ -323,7 +333,22 @@ function MemberDialog({ mode, member, open, onClose }: { mode: 'invite' | 'edit'
           </fieldset>
         )}
 
-        {!fullScope && (
+        {form.role === 'door' && (
+          <fieldset>
+            <legend className="mb-1 text-sm font-medium">{t('Accès en plus (facultatif)', 'Extra access (optional)')}</legend>
+            <p className="mb-2 text-[12.5px] text-muted">{t('Sans rien cocher, il ouvre Zuri directement sur l’écran de scan, et c’est tout.', 'With nothing ticked, Zuri opens straight on the scan screen, and that is all.')}</p>
+            <div className="space-y-2.5">
+              <CheckRow
+                checked={form.options.viewAttendees}
+                onChange={(viewAttendees) => set({ options: { ...form.options, viewAttendees } })}
+                label={t('Voir la liste des participants (noms, type de billet, déjà entrés ou non)', 'See the participants list (names, ticket type, already in or not)')}
+              />
+              <CheckRow checked={form.options.addTickets} onChange={(addTickets) => set({ options: { ...form.options, addTickets } })} label={t('Ajouter des billets sur place (vente en espèces, invités)', 'Add tickets on site (cash sale, guests)')} />
+            </div>
+          </fieldset>
+        )}
+
+        {!fullScope && form.role !== 'door' && (
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('Options', 'Options')}</legend>
             <div className="space-y-2.5">
