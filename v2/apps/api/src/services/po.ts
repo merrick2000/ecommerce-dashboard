@@ -153,7 +153,7 @@ const checkoutPageUrl = (store: StoreAddress, productId: string) => storeLink(st
  * Une session ouverte au bon montant est réutilisée ; si le total a changé (upsell ajouté), l'ancienne
  * session est expirée et une nouvelle est créée (nouvelle clé d'idempotence).
  */
-export async function createPoSession(token: string): Promise<{ paid: true } | { paid: false; sessionId: string; url: string; mode: PoSettings['widgetMode']; locale: string | null }> {
+export async function createPoSession(token: string, opts: { fresh?: boolean } = {}): Promise<{ paid: true } | { paid: false; sessionId: string; url: string; mode: PoSettings['widgetMode']; locale: string | null }> {
   const { order, store } = await loadOrderByToken(token)
   if (order.paymentStatus === 'paid') return { paid: true }
   if (order.paymentStatus !== 'pending') throw conflict('Cette commande ne peut plus être payée', 'not_payable')
@@ -173,7 +173,9 @@ export async function createPoSession(token: string): Promise<{ paid: true } | {
         await confirmFromSession(order, s)
         return { paid: true }
       }
-      if (s.status === 'open' && sameAmount(s.amount, order.total) && s.currency === order.currency) return out(s)
+      // Retry after closing the payment window: a new session, so the buyer picks a method again
+      // (the old one stays on the method they chose, e.g. a mobile money request still waiting).
+      if (s.status === 'open' && !opts.fresh && sameAmount(s.amount, order.total) && s.currency === order.currency) return out(s)
       if (s.status === 'open') await expireSession(acc, order.poSessionId)
     } catch (e) {
       // Session introuvable (autre mode test/live, supprimée) : on en crée une nouvelle.

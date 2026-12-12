@@ -52,12 +52,40 @@ export default function PoPayStep(p: PoPayStepProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // The window was opened once already: the next click starts over (method chosen again).
+  const opened = useRef(false)
+
+  // Back from the payment page or from the order page (browser back, page kept in memory):
+  // never stay stuck on "confirming" or "loading".
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return
+      setBusy(false)
+      setConfirming(false)
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
+
+  // Confirming: the order page is the answer. Go there, and keep checking in case the navigation was lost.
+  useEffect(() => {
+    if (!confirming) return
+    let n = 0
+    const id = setInterval(async () => {
+      n++
+      const r = await api<{ paymentStatus?: string }>(`/orders/${p.token}`, { timeoutMs: 8000 })
+      if (r.data?.paymentStatus === 'paid' || n >= 3) location.assign(p.orderUrl)
+    }, 2500)
+    return () => clearInterval(id)
+  }, [confirming])
 
   const pay = async () => {
     if (busy) return
     setBusy(true)
     setError(null)
-    const r = await api<{ paid: true } | { paid: false; sessionId: string; url: string; mode: Gateway['widgetMode']; locale: string | null }>(`/orders/${p.token}/po-session`, { body: {}, timeoutMs: 25_000 })
+    const fresh = opened.current
+    opened.current = true
+    const r = await api<{ paid: true } | { paid: false; sessionId: string; url: string; mode: Gateway['widgetMode']; locale: string | null }>(`/orders/${p.token}/po-session`, { body: { fresh }, timeoutMs: 25_000 })
     if (!r.ok || !r.data) {
       setBusy(false)
       return setError(r.error?.error ?? p.t.failed)
@@ -97,7 +125,8 @@ export default function PoPayStep(p: PoPayStepProps) {
       <p class="pay-title">{p.t.title}</p>
       {confirming ? (
         <p class="notice" role="status">
-          <span class="spinner" aria-hidden="true" /> {p.t.poConfirming}
+          <span class="spinner" aria-hidden="true" /> {p.t.poConfirming}{' '}
+          <a href={p.orderUrl}>{p.t.poSeeOrder}</a>
         </p>
       ) : (
         <>

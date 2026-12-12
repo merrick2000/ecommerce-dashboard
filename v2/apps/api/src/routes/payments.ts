@@ -55,7 +55,8 @@ export const paymentRoutes = new Hono<AppEnv>()
   /** Payment Orchestrator : session de paiement (montant calculé côté serveur), à ouvrir avec le widget ou en redirection. */
   .post('/orders/:token/po-session', rateLimit({ key: 'po-session', limit: 20, windowSec: 600, per: perToken, ipLimit: 400 }), v('param', tokenParam), async (c) => {
     c.header('Cache-Control', 'no-store')
-    return c.json(await createPoSession(c.req.valid('param').token))
+    const body = (await c.req.json().catch(() => ({}))) as { fresh?: unknown }
+    return c.json(await createPoSession(c.req.valid('param').token, { fresh: body?.fresh === true }))
   })
   /**
    * Webhooks Payment Orchestrator (corps BRUT pour la signature) : URL propre à la boutique (recommandée,
