@@ -39,17 +39,26 @@ export async function accessToken(refreshToken: string): Promise<string> {
   return json.access_token
 }
 
-async function call<T>(token: string, url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function call<T>(token: string, url: string, init: { method?: string; body?: unknown; /** Request about an existing file: a refusal means the file is gone or no longer shared. */ onFile?: boolean } = {}): Promise<T> {
   const res = await fetch(url, {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
     headers: { authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: AbortSignal.timeout(20_000),
   })
-  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; status?: string } }
+  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; status?: string; details?: { reason?: string }[]; errors?: { reason?: string }[] } }
   if (!res.ok) {
+    const reasons = [...(json.error?.details ?? []), ...(json.error?.errors ?? [])].map((d) => d.reason ?? '')
+    const msg = json.error?.message ?? ''
+    // API not turned on in the Google Cloud project: a setup problem, not a lost access (the sync must not pause).
+    if (reasons.some((r) => /SERVICE_DISABLED|accessNotConfigured/i.test(r)) || /has not been used in project|is disabled/i.test(msg)) {
+      const api = /drive/i.test(msg) ? 'Google Drive API' : 'Google Sheets API'
+      throw new GoogleApiError(`${api} n’est pas activée dans le projet Google Cloud de Zuri (${msg})`, res.status)
+    }
     // The file was deleted or is no longer shared with Zuri: same as a lost access for the seller.
     if (res.status === 401) throw new GoogleAccessLost(json.error?.message ?? 'Accès Google refusé')
+    if (reasons.some((r) => /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(r))) throw new GoogleAccessLost(msg || 'Autorisation Google insuffisante')
+    if (init.onFile === false) throw new GoogleApiError(msg || `Google ${res.status}`, res.status)
     if (res.status === 404) throw new GoogleAccessLost('Le fichier Google Sheets est introuvable (supprimé ou plus partagé avec Zuri)')
     if (res.status === 403 && /insufficient|permission/i.test(json.error?.message ?? '')) throw new GoogleAccessLost(json.error?.message ?? 'Accès refusé au fichier')
     throw new GoogleApiError(json.error?.message ?? `Google ${res.status}`, res.status)
@@ -61,10 +70,15 @@ const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets'
 /** A1 notation of a tab name (quotes doubled). */
 export const tabRange = (tab: string, range = '') => `'${tab.replace(/'/g, "''")}'${range ? `!${range}` : ''}`
 
+/** New spreadsheet created through Drive (the way the drive.file permission is meant to create files), first tab renamed. */
 export async function createSpreadsheet(token: string, title: string, tab: string) {
-  return call<{ spreadsheetId: string; spreadsheetUrl: string; sheets: { properties: { sheetId: number; title: string } }[] }>(token, SHEETS, {
-    body: { properties: { title }, sheets: [{ properties: { title: tab, gridProperties: { frozenRowCount: 1 } } }] },
+  const file = await call<{ id: string }>(token, 'https://www.googleapis.com/drive/v3/files?fields=id', { body: { name: title, mimeType: 'application/vnd.google-apps.spreadsheet' }, onFile: false })
+  const info = await spreadsheetInfo(token, file.id)
+  const first = info.sheets[0]?.properties.sheetId ?? 0
+  await call(token, `${SHEETS}/${encodeURIComponent(file.id)}:batchUpdate`, {
+    body: { requests: [{ updateSheetProperties: { properties: { sheetId: first, title: tab, gridProperties: { frozenRowCount: 1 } }, fields: 'title,gridProperties.frozenRowCount' } }] },
   })
+  return { spreadsheetId: file.id, spreadsheetUrl: info.spreadsheetUrl, sheets: [{ properties: { sheetId: first, title: tab } }] }
 }
 
 export async function spreadsheetInfo(token: string, id: string) {

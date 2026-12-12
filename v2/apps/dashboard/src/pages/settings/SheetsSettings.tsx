@@ -113,7 +113,10 @@ export function SheetsSettings() {
       toast.success(t('Sheet créé, vos commandes y sont', 'Sheet created, your orders are in it'))
       done()
     },
-    onError: (e) => toast.error(e),
+    onError: (e) => {
+      toast.error(e)
+      done()
+    },
   })
   const choose = useMutation({
     mutationFn: async () => {
@@ -128,7 +131,10 @@ export function SheetsSettings() {
       toast.success(t('Sheet relié : un onglet « Commandes Zuri » y a été ajouté', 'Sheet linked: a “Commandes Zuri” tab was added'))
       done()
     },
-    onError: (e) => toast.error(e),
+    onError: (e) => {
+      toast.error(e)
+      done()
+    },
   })
   const save = useMutation({
     mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { columns: cols, codOnly, since: since || null }),
@@ -136,7 +142,10 @@ export function SheetsSettings() {
       toast.success(t('Colonnes enregistrées, le sheet est à jour', 'Columns saved, the sheet is up to date'))
       done()
     },
-    onError: (e) => toast.error(e),
+    onError: (e) => {
+      toast.error(e)
+      done()
+    },
   })
   const sync = useMutation({
     mutationFn: (full: boolean) => api.post(`/stores/${storeId}/sheets/sync`, { full }),
@@ -156,7 +165,10 @@ export function SheetsSettings() {
       toast.success(t('Google Sheets déconnecté. Le fichier reste dans votre Drive.', 'Google Sheets disconnected. The file stays in your Drive.'))
       done()
     },
-    onError: (e) => toast.error(e),
+    onError: (e) => {
+      toast.error(e)
+      done()
+    },
   })
   const sort = useSortable(cols ?? [], (next) => {
     // The sync column stays last (it shows the problems found on each row).

@@ -28,6 +28,12 @@ function fakeGoogle(url: string, init?: RequestInit): Response {
     return new Response('')
   }
   if (u.host === 'openidconnect.googleapis.com') return Response.json({ email: 'closers@gmail.com' })
+  if (u.host === 'www.googleapis.com' && u.pathname === '/drive/v3/files' && init?.method === 'POST') {
+    const id = `sheet${google.files.size + 1}xxxxxxxxxxxxxxxxxxxx`
+    google.files.set(id, { title: body.name, tabs: new Map([['Feuille 1', []]]) })
+    google.version++
+    return Response.json({ id })
+  }
   if (u.host === 'www.googleapis.com' && u.pathname.startsWith('/drive/v3/files/')) {
     const f = google.files.get(decodeURIComponent(u.pathname.split('/').pop()!))
     return f ? Response.json({ modifiedTime: `v${google.version}`, trashed: false, name: f.title }) : Response.json({ error: { message: 'File not found' } }, { status: 404 })
@@ -45,7 +51,16 @@ function fakeGoogle(url: string, init?: RequestInit): Response {
   if (!file) return Response.json({ error: { message: 'Requested entity was not found.' } }, { status: 404 })
   if (rest === '') return Response.json({ properties: { title: file.title }, spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${id}/edit`, sheets: [...file.tabs.keys()].map((title, i) => ({ properties: { sheetId: i, title }, protectedRanges: [] })) })
   if (rest === ':batchUpdate') {
-    for (const r of body.requests) if (r.addSheet) file.tabs.set(r.addSheet.properties.title, [])
+    for (const r of body.requests) {
+      if (r.addSheet) file.tabs.set(r.addSheet.properties.title, [])
+      const ren = r.updateSheetProperties?.properties
+      if (ren?.title) {
+        const name = [...file.tabs.keys()][ren.sheetId]!
+        const grid = file.tabs.get(name)!
+        file.tabs.delete(name)
+        file.tabs.set(ren.title, grid)
+      }
+    }
     google.version++
     return Response.json({ replies: body.requests.map((r: { addSheet?: unknown }) => (r.addSheet ? { addSheet: { properties: { sheetId: file.tabs.size - 1 } } } : {})) })
   }

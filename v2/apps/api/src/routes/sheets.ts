@@ -33,7 +33,7 @@ async function google<T>(storeId: string, fn: () => Promise<T>): Promise<T> {
   } catch (e) {
     if (e instanceof GoogleAccessLost) {
       await pauseSheet(storeId, e.message)
-      throw new HttpError(409, 'Zuri n’a plus accès à votre compte Google : reconnectez-le.', 'sheets_access_lost')
+      throw new HttpError(409, `Zuri n’a plus accès à votre compte Google : reconnectez-le. (Google : ${e.message})`, 'sheets_access_lost')
     }
     if (e instanceof GoogleApiError) throw new HttpError(502, `Google Sheets : ${e.message}`, 'sheets_google_error')
     throw e
