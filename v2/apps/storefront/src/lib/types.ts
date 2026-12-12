@@ -120,6 +120,8 @@ export interface CheckoutData {
   funnel: PublicFunnel | null
   /** Paiement en ligne : Payment Orchestrator (widget) ou direct (réseau par réseau). */
   paymentGateway?: PaymentGateway
+  /** Ways to pay online (payment mention under the button). */
+  payWith?: { mobileMoney: boolean; card: boolean }
   zones: Zone[]
   checkout: CheckoutSettings
   /** Popups marketing qui visent ce produit (codes promo déjà vérifiés par l'API). */

@@ -413,6 +413,11 @@ export const publicRoutes = new Hono<AppEnv>()
       orderForm: parseOrderForm(product.content.orderForm ?? cfg?.settings.form),
       tracking: { facebookPixelId: cfg?.facebookPixelId ?? null, tiktokPixelId: cfg?.tiktokPixelId ?? null },
       onlinePaymentEnabled,
+      /** Ways the customer can pay online, for the payment mention under the button (Mobile Money, card). */
+      payWith: {
+        mobileMoney: Boolean(poAcc) || providers.some((p) => ['feexpay', 'fedapay', 'paydunya', 'pawapay'].includes(p.provider)),
+        card: providers.some((p) => ['stripe', 'whop', 'whop_platform'].includes(p.provider)),
+      },
       /** Paiement en ligne : via Payment Orchestrator (widget) ou directement réseau par réseau. Aucun secret ici. */
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
     })

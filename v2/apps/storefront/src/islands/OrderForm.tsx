@@ -45,6 +45,8 @@ export interface OrderFormProps {
   mt?: ManualStrings
   externalUrl: string | null
   onlineEnabled: boolean
+  /** Ways to pay online: the mention under the button names them (Mobile Money, card). */
+  payWith?: { mobileMoney: boolean; card: boolean }
   ctaText: string
   ctaStyle: string
   orderBase: string
@@ -1046,7 +1048,7 @@ export default function OrderForm(p: OrderFormProps) {
     }
   }
 
-  const assure = texts.footnote ? tx(texts.footnote) : p.method === 'cod' ? t.codNote : leadMode ? '' : p.method === 'manual' ? (p.mt?.note ?? '') : p.method === 'integration' ? t.externalNote : t.secureNote
+  const assure = texts.footnote ? tx(texts.footnote) : p.method === 'cod' ? t.codNote : leadMode ? '' : p.method === 'manual' ? (p.mt?.note ?? '') : p.method === 'integration' ? t.externalNote : p.payWith?.card ? (p.payWith.mobileMoney ? t.secureNoteBoth : t.secureNoteCard) : t.secureNote
 
   return (
     <div ref={rootRef}>

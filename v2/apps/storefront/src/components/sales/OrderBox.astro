@@ -100,6 +100,7 @@ const salesClosed = Boolean(ev?.salesEndAt && new Date(ev.salesEndAt).getTime() 
         mt={T.manual}
         externalUrl={product.payment.externalUrl}
         onlineEnabled={d.onlinePaymentEnabled}
+        payWith={d.payWith}
         ctaText={checkout.ctaText}
         ctaStyle={checkout.ctaStyle}
         orderBase={orderBase}

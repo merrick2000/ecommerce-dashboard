@@ -6,6 +6,7 @@
 import Block from './Block.astro'
 import OrderBox from './OrderBox.astro'
 import PausedNotice from './PausedNotice.astro'
+import CurrencyMenu from '../site/CurrencyMenu.astro'
 import { money } from '../../lib/format'
 import { dict } from '../../lib/i18n'
 import type { CheckoutData } from '../../lib/types'
@@ -77,7 +78,15 @@ const soldOut = !ev.past && ev.placesLeft === 0
 ---
 
 <div class="ev">
-  <header class={`ev-hero${ev.theme === 'light' ? ' ev-light' : ''}`}>
+  <header class={`ev-hero${ev.theme === 'light' ? ' ev-light' : ''}`} data-sticky-after>
+    {
+      // Currency picker on top, when the store sells in several currencies (and no store site header carries it).
+      !d.site && d.currencyMenu && d.currencyMenu.list.length > 1 && (
+        <div class="ev-bar">
+          <CurrencyMenu menu={d.currencyMenu} locale={store.locale} t={T} place="header" />
+        </div>
+      )
+    }
     {cover && <img class="ev-hero-bg" src={img(cover, 480)} alt="" aria-hidden="true" decoding="async" />}
     <div class="ev-hero-in">
       {
@@ -305,6 +314,13 @@ const soldOut = !ev.past && ev.placesLeft === 0
     background: linear-gradient(180deg, rgb(20 18 26 / 0.35), rgb(20 18 26 / 0.85));
     z-index: -1;
   }
+  .ev-bar {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 16px 0;
+    display: flex;
+    justify-content: flex-end;
+  }
   .ev-hero-in {
     max-width: 1120px;
     margin: 0 auto;
@@ -323,8 +339,13 @@ const soldOut = !ev.past && ev.placesLeft === 0
     display: block;
     width: 100%;
     height: auto;
-    max-height: 70vh;
+    max-height: 52vh;
     object-fit: cover;
+  }
+  @media (min-width: 960px) {
+    .ev-poster img {
+      max-height: 70vh;
+    }
   }
   .ev-head {
     align-self: center;
