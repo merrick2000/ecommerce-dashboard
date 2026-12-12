@@ -37,6 +37,10 @@ const fs = o?.fulfillmentStatus
 const stepIndex = fs === 'delivered' ? 3 : fs === 'shipped' ? 2 : fs === 'confirmed' ? 1 : 0
 const statusLabel = o ? (isCod && o.paymentStatus === 'pending' ? t.cod : o.paymentMethod === 'manual' && o.paymentStatus === 'pending' ? T.manual.pending : t[o.paymentStatus as 'paid' | 'pending' | 'failed' | 'refunded']) : ''
 const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
+// Event tickets: shown on this page for good (no access window), with the event's date and place.
+const tickets = o?.tickets ?? []
+const en = store?.locale === 'en'
+const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelled: 'Cancelled' } : { valid: 'Valable', used: 'Utilisé', cancelled: 'Annulé' }
 ---
 
 {
@@ -94,6 +98,44 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
           />
         </section>
 
+        {tickets.length > 0 && (
+          <section class="panel">
+            <h2 class="section-title">{tickets.length > 1 ? (en ? 'Your tickets' : 'Vos billets') : en ? 'Your ticket' : 'Votre billet'}</h2>
+            {(o.events ?? []).map((ev) => (
+              <div class="ev">
+                <strong>{ev.name}</strong>
+                <span>{ev.when}</span>
+                <span>
+                  {[ev.venue, ev.address, ev.city].filter(Boolean).join(', ')}
+                  {ev.mapUrl && (
+                    <>
+                      {' · '}
+                      <a href={ev.mapUrl} target="_blank" rel="noopener">
+                        {en ? 'Map' : 'Carte'}
+                      </a>
+                    </>
+                  )}
+                </span>
+                {ev.info && <span class="muted ev-info">{ev.info}</span>}
+              </div>
+            ))}
+            <ul class="tk-list">
+              {tickets.map((tk, i) => (
+                <li class={`tk ${tk.status}`}>
+                  <span class="tk-head">
+                    {en ? 'Ticket' : 'Billet'} {i + 1}/{tickets.length}
+                    {tk.typeName && ` · ${tk.typeName}`}
+                    {tk.status !== 'valid' && <em> · {TS[tk.status]}</em>}
+                  </span>
+                  <span class="tk-code">{tk.code}</span>
+                  {tk.holderName && <span class="muted">{tk.holderName}</span>}
+                </li>
+              ))}
+            </ul>
+            <p class="muted small" style="margin:10px 0 0">{en ? 'Show this code at the entrance. Each code works only once: do not share it.' : 'Présentez ce code à l’entrée. Chaque code ne sert qu’une fois : ne le partagez pas.'}</p>
+          </section>
+        )}
+
         <section class="panel">
           <h2 class="section-title">{t.items}</h2>
           <ul class="items">
@@ -140,3 +182,13 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
     </Layout>
   )
 }
+
+<style>
+  .ev { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+  .ev-info { white-space: pre-line; font-size: 0.92em; }
+  .tk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .tk { border: 2px dashed var(--accent, #f59e0b); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .tk.used, .tk.cancelled { opacity: 0.55; border-style: solid; }
+  .tk-head { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
+  .tk-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em; }
+</style>

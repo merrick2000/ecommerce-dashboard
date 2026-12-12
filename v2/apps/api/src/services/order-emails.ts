@@ -455,3 +455,63 @@ ${totals(o, t(o, 'À payer', 'To pay'))}`,
     }),
   }
 }
+
+export interface EmailTicket {
+  code: string
+  typeName: string | null
+  eventName: string
+  holderName: string | null
+}
+export interface EmailEvent {
+  name: string
+  when: string
+  venue: string
+  city: string | null
+  address: string | null
+  mapUrl: string | null
+  info: string | null
+}
+
+/** Event tickets: one block per ticket with its code, shown at the entrance. */
+export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; tickets: EmailTicket[]; events: EmailEvent[] }) {
+  const name = first(o.customerName)
+  const many = o.tickets.length > 1
+  const c = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f59e0b'
+  const events = o.events
+    .map((ev) => {
+      const place = [ev.venue, ev.address, ev.city].filter(Boolean).map((x) => e(x!)).join(', ')
+      return box(
+        `<strong style="font-size:16px;color:#111827">${e(ev.name)}</strong><br>${e(ev.when)}<br>${place}${ev.mapUrl ? `<br><a href="${e(ev.mapUrl)}" style="color:${c};font-weight:700">${t(o, 'Voir sur la carte', 'See on the map')}</a>` : ''}${ev.info ? `<br><span style="color:#4b5563">${e(ev.info).replace(/\n/g, '<br>')}</span>` : ''}`,
+      )
+    })
+    .join('')
+  const tickets = o.tickets
+    .map(
+      (tk, i) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed ${c};border-radius:14px;margin:0 0 12px"><tr><td style="padding:14px 18px">
+<div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.06em">${t(o, 'Billet', 'Ticket')} ${i + 1}/${o.tickets.length}${tk.typeName ? ` · ${e(tk.typeName)}` : ''}</div>
+<div style="font-size:14px;font-weight:700;color:#111827;margin:2px 0 8px">${e(tk.eventName)}${tk.holderName ? ` · ${e(tk.holderName)}` : ''}</div>
+<div style="font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:28px;font-weight:800;letter-spacing:.08em;color:#111827">${e(tk.code)}</div>
+</td></tr></table>`,
+    )
+    .join('')
+  return {
+    subject: `${many ? t(o, 'Vos billets', 'Your tickets') : t(o, 'Votre billet', 'Your ticket')} · ${o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber}`,
+    html: layout({
+      lang: L(o),
+      storeName: o.storeName,
+      color: o.color,
+      preheader: t(o, `Paiement confirmé. ${many ? 'Vos billets sont' : 'Votre billet est'} dans cet email.`, `Payment confirmed. Your ${many ? 'tickets are' : 'ticket is'} in this email.`),
+      inner: `${hero(
+        t(o, `Merci ${name} ! ${many ? 'Vos billets sont prêts' : 'Votre billet est prêt'}`, `Thank you ${name}! Your ${many ? 'tickets are' : 'ticket is'} ready`),
+        t(o, `Votre paiement de <strong>${money(o.total, o.currency, L(o))}</strong> est confirmé. Présentez ${many ? 'ces codes' : 'ce code'} à l'entrée.`, `Your payment of <strong>${money(o.total, o.currency, L(o))}</strong> is confirmed. Show ${many ? 'these codes' : 'this code'} at the entrance.`),
+      )}
+${events}
+${tickets}
+<div style="margin:6px 0 20px">${btn(o.accessUrl, many ? t(o, 'Voir mes billets', 'See my tickets') : t(o, 'Voir mon billet', 'See my ticket'), o.color)}</div>
+${itemsTable(o, true)}
+${totals(o, t(o, 'Payé', 'Paid'))}
+${box(t(o, `Gardez cet email. Chaque code ne sert qu'une fois : ne le partagez pas.<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)}</span>`, `Keep this email. Each code works only once: do not share it.<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)}</span>`))}`,
+      footer: supportFooter(o),
+    }),
+  }
+}

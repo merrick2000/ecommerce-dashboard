@@ -25,6 +25,8 @@ export interface OrderFormProps {
   productId: string
   productName: string
   type: 'digital' | 'physical'
+  /** Event tickets: ticket type and quantity (up to maxPerOrder). */
+  event?: { maxPerOrder: number } | null
   currency: string
   locale: string
   country: string
@@ -83,6 +85,9 @@ const ISSUE_FIELD: Record<string, Field> = { customerName: 'name', customerPhone
 export default function OrderForm(p: OrderFormProps) {
   const t = p.t
   const physical = p.type === 'physical'
+  // Event tickets: digital, but sold by quantity with a ticket type (variant).
+  const multi = physical || Boolean(p.event)
+  const maxQty = p.event?.maxPerOrder ?? 50
   const fmtMoney = (n: number) => money(n, p.currency, p.locale)
 
   // Reservations accepted: a sold-out option can still be picked.
@@ -120,7 +125,7 @@ export default function OrderForm(p: OrderFormProps) {
   const [address, setAddress] = useState('')
   const [note, setNote] = useState('')
   const [custom, setCustom] = useState<Record<string, CustomFieldValue>>({})
-  const fields = useMemo(() => resolveFormFields(p.form, p.type), [p.form, p.type])
+  const fields = useMemo(() => resolveFormFields(p.form, p.type, { event: Boolean(p.event) }), [p.form, p.type, p.event])
   const fc = (key: string): OrderFormField | undefined => fields.find((f) => f.key === key)
   const shows = (key: string) => fc(key)?.visible ?? false
   const texts = p.form.texts
@@ -150,7 +155,7 @@ export default function OrderForm(p: OrderFormProps) {
   const unitPrice = variant?.price?.effective ?? p.unit.effective
   const hasUnitOffer = p.offers.some((o) => o.quantity === 1)
   const offer = p.offers.find((o) => o.id === offerId)
-  const quantity = physical ? (offer ? offer.quantity : qty) : 1
+  const quantity = multi ? (offer ? offer.quantity : qty) : 1
   const subtotal = offer ? roundMoney(offer.price, p.currency) : roundMoney(unitPrice * quantity, p.currency)
   const discount = promo?.status === 'ok' ? Math.min(promo.discount, subtotal) : 0
   const zone = picked?.zone ?? null
@@ -173,7 +178,7 @@ export default function OrderForm(p: OrderFormProps) {
       const mine = readCart(p.storeId).find((i) => i.productId === p.productId)
       if (mine) {
         if (mine.variantId && p.variants.some((v) => v.id === mine.variantId)) setVariantId(mine.variantId)
-        if (physical && !p.offers.length) setQty(Math.max(1, Math.min(50, mine.quantity)))
+        if (multi && !p.offers.length) setQty(Math.max(1, Math.min(maxQty, mine.quantity)))
       }
     }
     void loadCart()
@@ -189,7 +194,7 @@ export default function OrderForm(p: OrderFormProps) {
   const extraAmount = roundMoney(extras.reduce((sum, l) => sum + (l.total ?? 0), 0), p.currency)
   const [cartMsg, setCartMsg] = useState(false)
   const addCurrentToCart = () => {
-    addToCart(p.storeId, { productId: p.productId, variantId: physical && variant ? variant.id : null, quantity: physical ? quantity : 1 })
+    addToCart(p.storeId, { productId: p.productId, variantId: multi && variant ? variant.id : null, quantity: multi ? quantity : 1 })
     // Stays on the page: the cart button counts the item, the customer keeps shopping.
     window.dispatchEvent(new CustomEvent('sf-cart', { detail: { storeId: p.storeId } }))
     setCartMsg(true)
@@ -355,7 +360,7 @@ export default function OrderForm(p: OrderFormProps) {
       storeSlug: p.slug,
       productId: p.productId,
       currency: p.currency,
-      variantId: physical && variant ? variant.id : null,
+      variantId: multi && variant ? variant.id : null,
       offerId: physical && offer ? offer.id : null,
       quantity,
       customerName: name.trim().slice(0, 120),
@@ -399,7 +404,7 @@ export default function OrderForm(p: OrderFormProps) {
     saveBuyer()
     // Commande passée : le panier est vidé (les produits commandés séparément y restent).
     if (cartOn && cartLines.length) {
-      const sent = new Set([`${p.productId}:${physical && variant ? variant.id : null}`, ...extras.map((l) => `${l.productId}:${l.variantId ?? null}`)])
+      const sent = new Set([`${p.productId}:${multi && variant ? variant.id : null}`, ...extras.map((l) => `${l.productId}:${l.variantId ?? null}`)])
       const rest = readCart(p.storeId).filter((i) => !sent.has(`${i.productId}:${i.variantId ?? null}`))
       if (!rest.length) clearCart(p.storeId)
       else for (const i of readCart(p.storeId)) if (sent.has(`${i.productId}:${i.variantId ?? null}`)) removeFromCart(p.storeId, i.productId, i.variantId)
@@ -624,7 +629,7 @@ export default function OrderForm(p: OrderFormProps) {
         <div>
           <dt>
             {t.subtotal}
-            {physical && quantity > 1 ? ` (${quantity} ${t.units})` : ''}
+            {multi && quantity > 1 ? ` (${quantity} ${t.units})` : ''}
           </dt>
           <dd>{fmtMoney(subtotal)}</dd>
         </div>
@@ -797,7 +802,7 @@ export default function OrderForm(p: OrderFormProps) {
   function builtinField(f: OrderFormField) {
     switch (f.key) {
       case 'variant':
-        if (!physical || !p.variants.length) return null
+        if (!multi || !p.variants.length) return null
         return (
           <fieldset class="field" key="variant">
             <legend>{lbl(f, p.variantLabel || t.variant)}</legend>
@@ -826,7 +831,7 @@ export default function OrderForm(p: OrderFormProps) {
           </fieldset>
         )
       case 'quantity':
-        if (!physical || !f.visible) return null
+        if (!multi || !f.visible) return null
         if (p.offers.length > 0)
           return (
             <fieldset class="field" key="quantity">
@@ -867,7 +872,7 @@ export default function OrderForm(p: OrderFormProps) {
                 −
               </button>
               <output aria-live="polite">{qty}</output>
-              <button type="button" aria-label="+" disabled={qty >= 50} onClick={() => setQty(Math.min(50, qty + 1))}>
+              <button type="button" aria-label="+" disabled={qty >= maxQty} onClick={() => setQty(Math.min(maxQty, qty + 1))}>
                 +
               </button>
             </div>

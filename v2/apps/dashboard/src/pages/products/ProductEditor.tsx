@@ -1,5 +1,5 @@
 import { productContentSchema, productInputSchema, type ProductType } from '@zuri/shared'
-import { ArrowLeft, Box, Eye, FileDown, Rocket, Sparkles } from 'lucide-react'
+import { ArrowLeft, Box, Eye, FileDown, Rocket, Sparkles, Ticket } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
@@ -18,6 +18,7 @@ import type { Product } from '@/lib/types'
 import { BundleSection, FunnelSection } from './editor/funnel'
 import { CustomPageSection } from './editor/customPage'
 import { newCtaId } from './editor/ctaSlot'
+import { EMPTY_EVENT, EventSection } from './editor/event'
 import { DeliverySection, GeneralSection, MediaSection, OffersSection, OrderFormSection, PaymentSection, SalesPageSection, type Form, type SectionProps } from './editor/sections'
 
 type Tab = 'general' | 'page' | 'media' | 'delivery' | 'offers' | 'funnel' | 'payment'
@@ -32,7 +33,8 @@ const TABS: { id: Tab; label: string; physicalOnly?: boolean; match: (k: string)
   { id: 'payment', get label() { return t('Paiement', 'Payment') }, match: (k) => /^(payment|externalProductId)/.test(k) },
 ]
 
-function emptyForm(type: ProductType): Form {
+function emptyForm(type: ProductType, ticketing = false): Form {
+  if (ticketing) return { ...emptyForm('digital'), delivery: null, trackInventory: true, stock: 100, event: EMPTY_EVENT }
   return {
     type,
     name: '',
@@ -60,6 +62,7 @@ function emptyForm(type: ProductType): Form {
     variants: [],
     bundle: null,
     funnel: null,
+    event: null,
   }
 }
 
@@ -86,7 +89,8 @@ function fromProduct(p: Product): Form {
       return { ...c, descriptionCtas: c.descriptionCtas.map((x) => (x.id ? x : { ...x, id: newCtaId() })) }
     })(),
     payment,
-    delivery: p.type === 'digital' ? (p.delivery ?? { type: 'file', filePath: null }) : null,
+    // Events: no file to deliver, the tickets are the delivery.
+    delivery: p.type === 'digital' && !p.event ? (p.delivery ?? { type: 'file', filePath: null }) : null,
     externalProductId: p.externalProductId,
     category: p.category ?? null,
     sku: p.sku,
@@ -98,6 +102,7 @@ function fromProduct(p: Product): Form {
     variants: p.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku, price: v.price, costPrice: v.costPrice ?? null, stock: v.stock, isActive: v.isActive })),
     bundle: p.bundle ?? null,
     funnel: p.funnel ?? null,
+    event: p.event ?? null,
   }
 }
 
@@ -129,7 +134,7 @@ function toPayload(f: Form): Form {
     funnel,
     bundle,
     content: { ...f.content, video, features: f.content.features.filter((x) => x.trim()) },
-    delivery: f.type === 'digital' ? f.delivery : null,
+    delivery: f.type === 'digital' && !f.event ? f.delivery : null,
     offers: f.type === 'physical' ? f.offers : [],
     payment: f.type === 'digital' && f.payment.method === 'cod' ? { method: 'native', integration: null } : f.payment,
   }
@@ -209,7 +214,8 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
     if (type === 'digital' && tab === 'offers') setTab('general')
   }
 
-  const tabs = TABS.filter((x) => !x.physicalOnly || form.type === 'physical')
+  const ticketing = Boolean(useCurrentStore().store?.ticketing)
+  const tabs = TABS.filter((x) => !x.physicalOnly || form.type === 'physical').map((x) => (ticketing && x.id === 'delivery' ? { ...x, label: t('Événement', 'Event'), match: (k: string) => /^(event|trackInventory|stock|variants|price)/.test(k) } : x))
   const tabErrors = useMemo(() => {
     const keys = Object.keys(errors)
     return Object.fromEntries(tabs.map((x) => [x.id, keys.some(x.match)])) as Record<Tab, boolean>
@@ -278,7 +284,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           <ArrowLeft className="size-4" /> {t('Produits', 'Products')}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">{form.name.trim() || (productId ? t('Produit', 'Product') : t('Nouveau produit', 'New product'))}</h1>
+          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">{form.name.trim() || (productId ? (ticketing ? t('Événement', 'Event') : t('Produit', 'Product')) : ticketing ? t('Nouvel événement', 'New event') : t('Nouveau produit', 'New product'))}</h1>
           <div className="flex items-center gap-2">
             {dirty && <Badge tone="amber">{t('Non enregistré', 'Unsaved')}</Badge>}
             {!canEdit && <Badge>{t('Lecture seule', 'Read only')}</Badge>}
@@ -318,7 +324,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         {/* Le type suit la boutique ; le sélecteur n'apparaît que pour un ancien produit d'un autre type. */}
         {storeKind && form.type === storeKind ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] text-muted">
-            {form.type === 'physical' ? <Box className="size-4" /> : <FileDown className="size-4" />} {form.type === 'physical' ? t('Produit physique', 'Physical product') : t('Produit digital', 'Digital product')}
+            {ticketing ? <Ticket className="size-4" /> : form.type === 'physical' ? <Box className="size-4" /> : <FileDown className="size-4" />} {ticketing ? t('Événement', 'Event') : form.type === 'physical' ? t('Produit physique', 'Physical product') : t('Produit digital', 'Digital product')}
           </span>
         ) : (
         <Segmented
@@ -386,7 +392,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           </div>
         )}
         {tab === 'media' && <MediaSection {...props} />}
-        {tab === 'delivery' && <DeliverySection {...props} />}
+        {tab === 'delivery' && (ticketing ? <EventSection {...props} /> : <DeliverySection {...props} />)}
         {tab === 'offers' && form.type === 'physical' && <OffersSection {...props} />}
         {tab === 'funnel' && <FunnelSection {...props} productId={productId} />}
         {tab === 'payment' && (
@@ -420,7 +426,7 @@ export default function ProductEditor() {
   const { store } = useCurrentStore()
 
   // Nouveau produit : du type de la boutique (une boutique vend du physique OU du digital).
-  if (id === null) return <Editor key="new" initial={emptyForm(store?.kind ?? 'physical')} productId={null} />
+  if (id === null) return <Editor key="new" initial={emptyForm(store?.kind ?? 'physical', Boolean(store?.ticketing))} productId={null} />
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (isPending)
     return (

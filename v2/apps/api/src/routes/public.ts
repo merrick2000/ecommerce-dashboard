@@ -3,7 +3,7 @@
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
 import { productSiteHeader, publicSite, sitePagePaths } from '../services/store-site'
-import { COUNTRY_CURRENCY, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
+import { COUNTRY_CURRENCY, formatEventDate, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
 import { countryOfPhone } from '@zuri/shared/lang'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -22,6 +22,7 @@ import { arrivalEvent } from '../jobs/handlers'
 import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
 import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
+import { orderTickets, placesLeft } from '../services/tickets'
 import { rateBetween, rates } from '../services/fx'
 import { planForStore, storeCartAllowed, storeOwner } from '../services/platform'
 import { hasOnlinePayment } from '../payments/service'
@@ -385,6 +386,10 @@ export const publicRoutes = new Hono<AppEnv>()
         allowBackorder: product.type === 'physical' && product.allowBackorder,
         /** Pack : produits inclus (pour la page de vente). */
         bundle: bundle?.items ?? null,
+        /** Event ticket: date (formatted in the store's time zone), place, places left (null = no limit). */
+        event: product.event
+          ? { ...product.event, when: formatEventDate(product.event, store.locale, store.timezone), placesLeft: placesLeft(product, null), past: new Date(product.event.endsAt ?? product.event.startsAt).getTime() < Date.now() }
+          : null,
       },
       /** Tunnel : order bump et offres après commande, avec les infos produit nécessaires à l'affichage. */
       funnel,
@@ -463,8 +468,15 @@ export const publicRoutes = new Hono<AppEnv>()
       order.paymentMethod === 'manual' && order.paymentStatus !== 'paid' && store
         ? manualMethodsFor(store.manualPayment?.methods ?? [], countryOfPhone(order.customerPhone, store.country)).map((m) => ({ name: m.name, details: m.details }))
         : null
+    // Event tickets (issued once paid): codes and event details, always visible on the order page.
+    const tks = order.paymentStatus === 'paid' || order.paymentStatus === 'refunded' ? await orderTickets(order.id) : []
+    const evIds = [...new Set(tks.map((x) => x.productId).filter((x): x is string => !!x))]
+    const evRows = evIds.length ? await db.select({ id: products.id, name: products.name, event: products.event }).from(products).where(inArray(products.id, evIds)) : []
+    const events = evRows.flatMap((p) => (p.event && store ? [{ productId: p.id, name: p.name, when: formatEventDate(p.event, store.locale, store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info }] : []))
     return c.json({
       orderNumber: order.orderNumber,
+      tickets: tks.map((x) => ({ code: x.code, typeName: x.typeName, eventName: x.eventName, holderName: x.holderName, status: x.status })),
+      events,
       externalPayment,
       manualMethods,
       whatsapp,
@@ -482,9 +494,10 @@ export const publicRoutes = new Hono<AppEnv>()
       fulfillmentStatus: order.fulfillmentStatus,
       eventId: order.eventId,
       pixelEvent: arrivalEvent(order, cfg?.codPurchaseOn),
-      canDownload: order.kind !== 'physical' && order.paymentStatus === 'paid',
+      // Event orders: the tickets are the delivery (shown on the page), no download step.
+      canDownload: order.kind !== 'physical' && order.paymentStatus === 'paid' && !tks.length,
       // Fenêtre d'accès au produit digital (ouverte au premier clic sur « Accéder ») et adresse de l'email, masquée.
-      access: order.kind !== 'physical' && order.paymentStatus === 'paid' ? { ...accessState(order), email: maskEmail(order.customerEmail) } : null,
+      access: order.kind !== 'physical' && order.paymentStatus === 'paid' && !tks.length ? { ...accessState(order), email: maskEmail(order.customerEmail) } : null,
       // Thème + pixels : la page commande garde l'apparence de la boutique et peut déclarer l'achat une fois payé.
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       template: cfg?.settings.template ?? DEFAULT_CHECKOUT.template,

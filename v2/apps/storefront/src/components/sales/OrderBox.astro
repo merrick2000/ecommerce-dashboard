@@ -18,6 +18,10 @@ const T = dict(store.locale)
 const t = T.page
 const price = product.price
 const m = (n: number) => money(n, price.currency, store.locale)
+// Event tickets: date and place above the form; finished event = no more sales.
+const ev = product.event ?? null
+const en = store.locale === 'en'
+const place = ev ? [ev.venue, ev.address, ev.city].filter(Boolean).join(', ') : ''
 ---
 
 <div class="order-box">
@@ -31,7 +35,31 @@ const m = (n: number) => money(n, price.currency, store.locale)
     )
   }
   {
-    product.allowBackorder || (product.inStock && (product.variants.length === 0 || product.variants.some((v) => v.inStock))) ? (
+    ev && (
+      <div class="event-box">
+        <p class="event-when">{ev.when}</p>
+        <p class="event-place">
+          {place}
+          {ev.mapUrl && (
+            <>
+              {' · '}
+              <a href={ev.mapUrl} target="_blank" rel="noopener">
+                {en ? 'Map' : 'Carte'}
+              </a>
+            </>
+          )}
+        </p>
+        {ev.info && <p class="muted event-info">{ev.info}</p>}
+        {!ev.past && ev.placesLeft != null && ev.placesLeft > 0 && ev.placesLeft <= 20 && <p class="event-left">{en ? `Only ${ev.placesLeft} seat${ev.placesLeft > 1 ? 's' : ''} left` : `Plus que ${ev.placesLeft} place${ev.placesLeft > 1 ? 's' : ''}`}</p>}
+      </div>
+    )
+  }
+  {
+    ev?.past ? (
+      <div class="notice warn soldout">
+        <strong>{en ? 'This event is over' : 'Cet événement est terminé'}</strong>
+      </div>
+    ) : product.allowBackorder || (product.inStock && (product.variants.length === 0 || product.variants.some((v) => v.inStock))) ? (
       <OrderForm
         preview={Boolean(d.preview)}
         client:idle
@@ -40,6 +68,7 @@ const m = (n: number) => money(n, price.currency, store.locale)
         productId={product.id}
         productName={product.name}
         type={product.type}
+        event={product.event ? { maxPerOrder: product.event.maxPerOrder } : null}
         currency={price.currency}
         locale={store.locale}
         country={store.country}
@@ -79,3 +108,11 @@ const m = (n: number) => money(n, price.currency, store.locale)
     )
   }
 </div>
+
+<style>
+  .event-box { border: 1px solid var(--line, #e5e7eb); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+  .event-when { margin: 0; font-weight: 700; }
+  .event-place { margin: 2px 0 0; }
+  .event-info { margin: 6px 0 0; white-space: pre-line; font-size: 0.92em; }
+  .event-left { margin: 6px 0 0; font-weight: 600; color: #b45309; }
+</style>

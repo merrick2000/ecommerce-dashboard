@@ -69,7 +69,8 @@ const PHYSICAL_ONLY: readonly string[] = ['variant', 'quantity', 'city', 'addres
  * nom et téléphone toujours visibles et obligatoires ; email obligatoire pour un produit digital
  * (c'est là qu'il reçoit son accès) ; ville toujours demandée pour un produit physique (frais de livraison).
  */
-export function resolveFormFields(form: Pick<OrderForm, 'fields'> | null | undefined, productType: 'digital' | 'physical'): OrderFormField[] {
+/** `event`: event tickets (digital) keep the ticket type (variant) and the quantity. */
+export function resolveFormFields(form: Pick<OrderForm, 'fields'> | null | undefined, productType: 'digital' | 'physical', opts: { event?: boolean } = {}): OrderFormField[] {
   const source = form?.fields?.length ? form.fields : DEFAULT_FORM_FIELDS
   const seen = new Set<string>()
   const list: OrderFormField[] = []
@@ -89,9 +90,10 @@ export function resolveFormFields(form: Pick<OrderForm, 'fields'> | null | undef
     seen.add(d.key)
   }
   return list
-    .filter((f) => !(productType === 'digital' && f.builtin && PHYSICAL_ONLY.includes(f.key)))
+    .filter((f) => !(productType === 'digital' && f.builtin && PHYSICAL_ONLY.includes(f.key) && !(opts.event && (f.key === 'variant' || f.key === 'quantity'))))
     .map((f) => {
       if (!f.builtin) return f
+      if (opts.event && f.key === 'quantity') return { ...f, visible: true }
       if (f.key === 'name' || f.key === 'phone') return { ...f, visible: true, required: true }
       if (f.key === 'email' && productType === 'digital') return { ...f, visible: true, required: true }
       if (f.key === 'city') return { ...f, visible: true, required: true }

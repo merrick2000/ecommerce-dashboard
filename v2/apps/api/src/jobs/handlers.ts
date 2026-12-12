@@ -1,6 +1,7 @@
 import { buyerLang, countryOfPhone } from '@zuri/shared/lang'
-import { DIGITAL_ACCESS_MINUTES, manualMethodsFor } from '@zuri/shared'
+import { DIGITAL_ACCESS_MINUTES, formatEventDate, manualMethodsFor } from '@zuri/shared'
 import { digitalItems, EMAIL_LINK_DAYS } from '../services/digital-access'
+import { orderTickets } from '../services/tickets'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { checkoutSettings, deliveryZones, leads, orderEvents, orderItems, orders, products, promoCodes, stores, users } from '../db/schema'
@@ -8,7 +9,7 @@ import { decrypt } from '../lib/crypto'
 import { env } from '../lib/env'
 import { abandonedCartEmail, formatMoney } from '../services/emails'
 import { notifyPlatformAdmins } from '../services/admin-notify'
-import { customerDigitalEmail, customerManualPaymentEmail, customerOrderEmail, customerStatusEmail, type EmailOrder, type SaleEmailData } from '../services/order-emails'
+import { customerDigitalEmail, customerTicketsEmail, customerManualPaymentEmail, customerOrderEmail, customerStatusEmail, type EmailOrder, type SaleEmailData } from '../services/order-emails'
 import { publicUrl } from '../services/storage'
 import { displayPrice } from '../services/pricing'
 import { localMidnight } from '../routes/stats'
@@ -86,6 +87,15 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
 
 /** Email d'accès digital : tout le contenu livré (texte libre, boutons, téléchargements signés). */
 export async function digitalAccessEmail(o: Loaded) {
+  // Event tickets: the email carries the ticket codes (and the event: date, place).
+  const tks = await orderTickets(o.order.id)
+  if (tks.length) {
+    const eo = await emailOrder(o)
+    const ids = [...new Set(tks.map((x) => x.productId).filter((x): x is string => !!x))]
+    const evs = ids.length ? await db.select({ name: products.name, event: products.event }).from(products).where(inArray(products.id, ids)) : []
+    const events = evs.flatMap((p) => (p.event ? [{ name: p.name, when: formatEventDate(p.event, eo.lang, o.store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info }] : []))
+    return customerTicketsEmail({ ...eo, accessUrl: orderUrl(o.store, o.order.accessToken), tickets: tks.filter((x) => x.status !== 'cancelled'), events })
+  }
   return customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store, o.order.accessToken), delivery: await digitalItems(o.order, 'email'), accessMinutes: DIGITAL_ACCESS_MINUTES, linkDays: EMAIL_LINK_DAYS })
 }
 

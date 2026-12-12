@@ -70,7 +70,7 @@ export function useCurrentStore() {
   // Admin plateforme dans une boutique dont il n'est pas membre : on charge la boutique pour connaître son type (physique ou digital).
   const { data: visited } = useQuery({
     queryKey: ['store', id, 'info'],
-    queryFn: () => api.get<{ id: string; name: string; slug: string; currency: string; status: string; kind: 'physical' | 'digital' }>(`/stores/${id}`),
+    queryFn: () => api.get<{ id: string; name: string; slug: string; currency: string; status: string; kind: 'physical' | 'digital'; ticketing: boolean }>(`/stores/${id}`),
     enabled: !!id && !member && !!me?.isPlatformAdmin,
     staleTime: 300_000,
   })

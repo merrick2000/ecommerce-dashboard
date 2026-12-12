@@ -28,6 +28,7 @@ import type {
   PaymentProvider,
   PaymentStatus,
   ProductContent,
+  ProductEvent,
   ProductPayment,
   ProductType,
   Promo,
@@ -248,6 +249,11 @@ export const stores = pgTable('stores', {
   selarLastEvent: jsonb('selar_last_event').$type<{ at: string; payload: unknown; result: string; orderId?: string | null } | null>(),
   /** Boutique de produits physiques (livrés, paiement à la livraison possible) OU de produits digitaux : jamais les deux. */
   kind: varchar('kind', { length: 10 }).$type<ProductType>().notNull().default('physical'),
+  /**
+   * Events store (ticketing): a digital store whose products are all events with tickets. Chosen at creation,
+   * only for accounts where the super admin opened ticketing. Own dashboard (events, door check-in, attendees).
+   */
+  ticketing: boolean('ticketing').notNull().default(false),
   /** active | paused (boutique fermée temporairement, aucune commande) | closed (fermée définitivement). */
   status: varchar('status', { length: 10 }).$type<StoreStatus>().notNull().default('active'),
   pausedAt: ts('paused_at'),
@@ -499,6 +505,8 @@ export const products = pgTable(
     allowBackorder: boolean('allow_backorder').notNull().default(false),
     weightGrams: integer('weight_grams'),
     variantLabel: varchar('variant_label', { length: 40 }),
+    /** Event ticket: date, venue... Each unit sold becomes a ticket with its own code (see tickets). */
+    event: jsonb('event').$type<ProductEvent | null>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -735,6 +743,42 @@ export const orderItems = pgTable(
   },
   (t) => [index('order_items_order_idx').on(t.orderId), index('order_items_product_idx').on(t.productId)],
 )
+
+/**
+ * Event tickets: one row per unit sold, issued when the order is paid.
+ * `code` is random (31^10 possibilities): it cannot be guessed, and it is what the door staff types or reads.
+ */
+export const tickets = pgTable(
+  'tickets',
+  {
+    id: id(),
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    orderId: ref('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    orderItemId: fk('order_item_id')
+      .notNull()
+      .references(() => orderItems.id, { onDelete: 'cascade' }),
+    /** Position of the ticket in its order line (1..quantity): the same line never gets two sets of tickets. */
+    seq: smallint('seq').notNull(),
+    productId: ref('product_id').references(() => products.id, { onDelete: 'set null' }),
+    variantId: fk('variant_id').references(() => productVariants.id, { onDelete: 'set null' }),
+    /** Snapshot: ticket type and event name at purchase. */
+    typeName: varchar('type_name', { length: 80 }),
+    eventName: varchar('event_name', { length: 255 }).notNull(),
+    holderName: varchar('holder_name', { length: 120 }),
+    code: varchar('code', { length: 16 }).notNull().unique(),
+    /** valid | used | cancelled */
+    status: varchar('status', { length: 10 }).$type<'valid' | 'used' | 'cancelled'>().notNull().default('valid'),
+    usedAt: ts('used_at'),
+    usedBy: fk('used_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('tickets_item_seq_uq').on(t.orderItemId, t.seq), index('tickets_product_idx').on(t.productId, t.status), index('tickets_order_idx').on(t.orderId)],
+)
+export type Ticket = typeof tickets.$inferSelect
 
 /** Événements webhook Payment Orchestrator déjà traités (un même événement peut arriver plusieurs fois). */
 export const poWebhookEvents = pgTable('po_webhook_events', {

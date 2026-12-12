@@ -670,6 +670,36 @@ export const funnelSchema = z.object({
 export type Funnel = z.infer<typeof funnelSchema>
 export type FunnelRole = 'main' | 'bump' | 'upsell' | 'downsell'
 
+/**
+ * Event ticket (digital product): each unit sold becomes a ticket with its own code, checked at the entrance.
+ * Ticket types are the product variants (Standard, VIP...), each with its own price and quota (stock).
+ */
+export const productEventSchema = z.object({
+  /** Start, ISO date-time with offset (e.g. 2027-01-09T18:00:00+01:00). */
+  startsAt: z.string().datetime({ offset: true }),
+  endsAt: z.string().datetime({ offset: true }).nullable().default(null),
+  venue: z.string().trim().min(2, 'Indiquez le lieu').max(160),
+  city: z.string().trim().max(80).nullable().default(null),
+  address: z.string().trim().max(300).nullable().default(null),
+  mapUrl: z.string().trim().url().max(500).nullable().default(null),
+  /** Shown on the ticket: opening time, dress code, what to bring... */
+  info: z.string().trim().max(1000).nullable().default(null),
+  /** Max tickets per order. */
+  maxPerOrder: z.coerce.number().int().min(1).max(50).default(10),
+})
+export type ProductEvent = z.infer<typeof productEventSchema>
+
+/** « samedi 9 janvier 2027, 18:00 » (end on the same day: « 18:00 - 23:00 »), in the event's time zone. */
+export function formatEventDate(ev: Pick<ProductEvent, 'startsAt' | 'endsAt'>, locale: 'fr' | 'en' | string = 'fr', timeZone = 'Africa/Lagos'): string {
+  const lang = locale === 'en' ? 'en-GB' : 'fr-FR'
+  const start = new Date(ev.startsAt)
+  const end = ev.endsAt ? new Date(ev.endsAt) : null
+  const day = (d: Date) => new Intl.DateTimeFormat(lang, { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+  const hour = (d: Date) => new Intl.DateTimeFormat(lang, { timeZone, hour: '2-digit', minute: '2-digit' }).format(d)
+  const s = !end ? `${day(start)}, ${hour(start)}` : day(start) === day(end) ? `${day(start)}, ${hour(start)} - ${hour(end)}` : `${day(start)}, ${hour(start)} - ${day(end)}, ${hour(end)}`
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 export const productInputSchema = z.object({
   type: productTypeSchema,
   name: z.string().trim().min(2).max(160),
@@ -704,11 +734,15 @@ export const productInputSchema = z.object({
   weightGrams: z.coerce.number().int().min(0).nullable().default(null),
   variantLabel: z.string().max(40).nullable().default(null),
   variants: z.array(variantInputSchema).max(50).default([]),
+  /** Event ticket (digital only). null = regular product. */
+  event: productEventSchema.nullable().default(null),
 })
   .superRefine((p, ctx) => {
     if (p.type === 'digital' && p.payment?.method === 'cod') {
       ctx.addIssue({ code: 'custom', path: ['payment', 'method'], message: 'Le paiement à la livraison est réservé aux produits physiques' })
     }
+    if (p.event && p.type !== 'digital') ctx.addIssue({ code: 'custom', path: ['event'], message: 'Les billets sont des produits digitaux' })
+    if (p.event?.endsAt && p.event.endsAt <= p.event.startsAt) ctx.addIssue({ code: 'custom', path: ['event', 'endsAt'], message: 'La fin doit être après le début' })
   })
   .transform((p) => ({
     ...p,
@@ -748,13 +782,15 @@ export const storeCreateSchema = z.object({
   slug,
   /** Physique (livraison, paiement à la livraison) OU digital (ebooks, formations…) : fixé à la création. */
   kind: productTypeSchema.default('physical'),
+  /** Events store (ticketing, digital): reserved to the accounts where the super admin opened it. */
+  ticketing: z.boolean().default(false),
   currency: currencySchema.default('XOF'),
   locale: localeSchema.default('fr'),
   country: z.string().length(2).toUpperCase().default('BJ'),
 })
 
 /** Réglages : le serveur refuse un nom réservé seulement s'il change (une ancienne boutique garde le sien). */
-export const storeUpdateSchema = storeCreateSchema.omit({ kind: true }).partial().extend({
+export const storeUpdateSchema = storeCreateSchema.omit({ kind: true, ticketing: true }).partial().extend({
   slug: slugFormat.optional(),
   subdomain: slugFormat.nullable().optional(),
   /** Domaine personnalisé tel que saisi (« https://www.maboutique.com/ » accepté) : nettoyé et contrôlé par le serveur. */
@@ -1208,9 +1244,9 @@ export interface Me {
   googleLinked: boolean
   createdAt: string
   /** Options du compte (paiements en ligne, abonnement…) : déjà résolues avec les réglages globaux. */
-  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean; siteBuilder: boolean }
+  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean; siteBuilder: boolean; ticketing: boolean }
   plan: EffectivePlan
-  stores: { id: string; name: string; slug: string; role: StoreRole; currency: Currency; permissions: Permission[]; productIds: string[] | null; status: StoreStatus; kind: ProductType }[]
+  stores: { id: string; name: string; slug: string; role: StoreRole; currency: Currency; permissions: Permission[]; productIds: string[] | null; status: StoreStatus; kind: ProductType; ticketing: boolean }[]
 }
 
 export interface Paginated<T> {

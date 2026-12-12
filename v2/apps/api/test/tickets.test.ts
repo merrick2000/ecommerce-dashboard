@@ -1,0 +1,135 @@
+import { describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
+import { db } from '../src/db/client'
+import { orders, productVariants, products, tickets, users } from '../src/db/schema'
+import { normalizeTicketCode } from '../src/services/tickets'
+import { Client } from './helpers'
+
+/** Event tickets: places checked at order time and taken at payment, one code per ticket, check-in once, refund. */
+const owner = new Client()
+const visitor = new Client()
+let storeId = ''
+let productId = ''
+let vip = 0
+let standard = 0
+const in30Days = new Date(Date.now() + 30 * 86400_000).toISOString()
+
+let n = 0
+const order = (extra: Record<string, unknown>) =>
+  visitor.post('/api/v1/orders', { storeSlug: 'tickets-shop', productId, customerName: 'Awa Kone', customerPhone: `+2296100${String(++n).padStart(4, '0')}`, customerEmail: `buyer${n}@test.dev`, ...extra })
+const orderId = async (r: { body: any }) => (await db.select().from(orders).where(eq(orders.accessToken, r.body.order.token)))[0]!.id
+const pay = (id: string) => owner.post(`/api/stores/${storeId}/orders/${id}/payment`, { paymentStatus: 'paid' })
+
+describe('event tickets', () => {
+  test('setup: event product with two ticket types', async () => {
+    await db.insert(users).values({ email: 'tickets-owner@test.dev', name: 'Organisateur', features: { onlinePayments: true, ticketing: true }, passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await owner.post('/api/auth/login', { email: 'tickets-owner@test.dev', password: 'motdepasse-solide' })
+    const created = (await owner.post('/api/stores', { name: 'Concerts', slug: 'tickets-shop', currency: 'XOF', ticketing: true })).body
+    expect(created).toMatchObject({ kind: 'digital', ticketing: true })
+    storeId = created.id
+    await owner.put(`/api/stores/${storeId}/payment-accounts/feexpay`, { enabled: true, mode: 'sandbox', sandbox: { apiKey: 'k', shopId: 's' } })
+    // Events store: every product is an event.
+    expect((await owner.post(`/api/stores/${storeId}/products`, { type: 'digital', name: 'Ebook', price: 1000 })).body.code).toBe('event_required')
+    const r = await owner.post(`/api/stores/${storeId}/products`, {
+      type: 'digital',
+      name: 'Concert de Noël',
+      isActive: true,
+      price: 5000,
+      trackInventory: true,
+      event: { startsAt: in30Days, venue: 'Palais des congrès', city: 'Cotonou', maxPerOrder: 4 },
+      variants: [
+        { name: 'Standard', price: 5000, stock: 3, isActive: true },
+        { name: 'VIP', price: 20000, stock: 1, isActive: true },
+      ],
+    })
+    expect(r.status).toBe(201)
+    productId = r.body.id
+    const vs = await db.select().from(productVariants).where(eq(productVariants.productId, productId))
+    standard = vs.find((v) => v.name === 'Standard')!.id
+    vip = vs.find((v) => v.name === 'VIP')!.id
+
+    const page = await visitor.get(`/api/v1/checkout/tickets-shop/${productId}`)
+    expect(page.body.product.event.venue).toBe('Palais des congrès')
+    expect(page.body.product.event.when).toBeTruthy()
+  })
+
+  test('order: quantity kept, places checked but not taken before payment', async () => {
+    expect((await order({ variantId: standard, quantity: 5 })).body.code).toBe('too_many_tickets')
+    expect((await order({ variantId: vip, quantity: 2 })).body.code).toBe('out_of_stock')
+    const r = await order({ variantId: standard, quantity: 2 })
+    expect(r.status).toBe(201)
+    const id = await orderId(r)
+    const [o] = await db.select().from(orders).where(eq(orders.id, id))
+    expect(Number(o!.total)).toBe(10000)
+    expect((await db.select().from(productVariants).where(eq(productVariants.id, standard)))[0]!.stock).toBe(3)
+    expect(await db.select().from(tickets).where(eq(tickets.orderId, id))).toHaveLength(0)
+
+    await pay(id)
+    const issued = await db.select().from(tickets).where(eq(tickets.orderId, id))
+    expect(issued).toHaveLength(2)
+    expect(issued.every((t) => /^[2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}$/.test(t.code))).toBe(true)
+    expect(issued[0]!.typeName).toBe('Standard')
+    expect((await db.select().from(productVariants).where(eq(productVariants.id, standard)))[0]!.stock).toBe(1)
+
+    // Paying twice (webhook + manual) never issues more tickets.
+    await pay(id)
+    expect(await db.select().from(tickets).where(eq(tickets.orderId, id))).toHaveLength(2)
+
+    // Order page shows the tickets and the event.
+    const page = await visitor.get(`/api/v1/orders/${r.body.order.token}`)
+    expect(page.body.tickets).toHaveLength(2)
+    expect(page.body.events[0].venue).toBe('Palais des congrès')
+  })
+
+  test('check-in: once, any spelling, wrong code refused, undo', async () => {
+    const [t] = await db.select().from(tickets).where(eq(tickets.productId, productId)).limit(1)
+    const typed = t!.code.toLowerCase().replace('-', ' ')
+    expect(normalizeTicketCode(typed)).toBe(t!.code)
+
+    const both = await Promise.all([0, 1].map(() => owner.post(`/api/stores/${storeId}/tickets/check-in`, { code: typed, productId })))
+    expect(both.filter((r) => r.body.ok)).toHaveLength(1)
+    expect(both.find((r) => !r.body.ok)!.body.reason).toBe('used')
+
+    expect((await owner.post(`/api/stores/${storeId}/tickets/check-in`, { code: 'AAAAA-BBBBB', productId })).body).toMatchObject({ ok: false, reason: 'not_found' })
+
+    const ev = await owner.get(`/api/stores/${storeId}/tickets/events/${productId}`)
+    expect(ev.body.event).toMatchObject({ sold: 2, checkedIn: 1 })
+    expect(ev.body.tickets).toHaveLength(2)
+    expect((await owner.get(`/api/stores/${storeId}/tickets/events/${productId}?q=${encodeURIComponent(t!.code)}`)).body.tickets).toHaveLength(1)
+
+    expect((await owner.post(`/api/stores/${storeId}/tickets/${t!.id}/undo`, {})).status).toBe(200)
+    expect((await owner.post(`/api/stores/${storeId}/tickets/check-in`, { code: t!.code, productId })).body.ok).toBe(true)
+  })
+
+  test('refund: valid tickets cancelled and places given back, used ones stay used', async () => {
+    const r = await order({ variantId: vip, quantity: 1 })
+    const id = await orderId(r)
+    await pay(id)
+    expect((await db.select().from(productVariants).where(eq(productVariants.id, vip)))[0]!.stock).toBe(0)
+    expect((await order({ variantId: vip, quantity: 1 })).body.code).toBe('out_of_stock')
+
+    await owner.post(`/api/stores/${storeId}/orders/${id}/payment`, { paymentStatus: 'refunded' })
+    const [tk] = await db.select().from(tickets).where(eq(tickets.orderId, id))
+    expect(tk!.status).toBe('cancelled')
+    expect((await db.select().from(productVariants).where(eq(productVariants.id, vip)))[0]!.stock).toBe(1)
+    expect((await owner.post(`/api/stores/${storeId}/tickets/check-in`, { code: tk!.code, productId })).body.reason).toBe('cancelled')
+  })
+
+  test('ticketing is reserved: accounts without it cannot create an events store nor sell tickets', async () => {
+    const other = new Client()
+    await db.insert(users).values({ email: 'no-tickets@test.dev', name: 'Autre', features: { onlinePayments: true }, passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await other.post('/api/auth/login', { email: 'no-tickets@test.dev', password: 'motdepasse-solide' })
+    expect((await other.post('/api/stores', { name: 'Pas de billets', slug: 'no-tickets', currency: 'XOF', ticketing: true })).body.code).toBe('ticketing_disabled')
+    const s2 = (await other.post('/api/stores', { name: 'Digital', slug: 'plain-digital', currency: 'XOF', kind: 'digital' })).body.id
+    const p = await other.post(`/api/stores/${s2}/products`, { type: 'digital', name: 'Faux concert', price: 1000, delivery: { type: 'external_url', url: 'https://x.test/e' }, event: { startsAt: in30Days, venue: 'Salle' } })
+    expect(p.body.code).toBe('event_not_allowed')
+    expect((await other.get(`/api/stores/${s2}/tickets/events`)).status).toBe(404)
+  })
+
+  test('finished event: no more orders', async () => {
+    const past = new Date(Date.now() - 86400_000).toISOString()
+    const [p] = await db.select().from(products).where(eq(products.id, productId))
+    await db.update(products).set({ event: { ...p!.event!, startsAt: past, endsAt: null } }).where(eq(products.id, productId))
+    expect((await order({ variantId: standard, quantity: 1 })).body.code).toBe('event_over')
+  })
+})

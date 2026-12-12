@@ -9,6 +9,7 @@ import {
   type PaymentStatus,
   type PublicOrderCreate,
 } from '@zuri/shared'
+import { cancelOrderTickets, checkPlaces, issueTickets } from './tickets'
 import { HttpError } from '../lib/errors'
 import { and, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
@@ -111,6 +112,11 @@ export async function reserveLine(
     }
     return { unitCost: product.costPrice ?? cost, bundle: snapshot, backorder: Boolean(short) }
   }
+  // Event tickets: places are only checked here, and taken once the order is paid (see services/tickets).
+  if (product.event) {
+    checkPlaces(product, variant, quantity)
+    return { unitCost: variant?.costPrice ?? product.costPrice ?? 0, bundle: null, backorder: false }
+  }
   if (product.type === 'physical' && product.trackInventory) {
     // The product row is read without a lock: the stock is taken in ONE conditional statement ("only if enough is
     // left"), so two buyers can never get the same last unit, and the row is locked only from here to the commit.
@@ -170,6 +176,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     if (input.variantId && (!variant || !variant.isActive)) throw badRequest('Variante indisponible')
 
     const isPhysical = product.type === 'physical'
+    // Event tickets are digital but sold by quantity (one ticket per unit, ticket types = variants).
+    const multiUnit = isPhysical || Boolean(product.event)
     const choice = product.payment.method
     if (choice === 'cod' && !isPhysical) throw badRequest('Paiement à la livraison indisponible pour ce produit')
     if (choice === 'native') {
@@ -196,7 +204,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
 
     // Formulaire effectif (produit, sinon boutique) : le serveur revérifie ce que le storefront a validé.
     const [cfg] = await tx.select({ settings: checkoutSettings.settings }).from(checkoutSettings).where(eq(checkoutSettings.storeId, store.id)).limit(1)
-    const formFields = resolveFormFields(parseOrderForm(product.content.orderForm ?? cfg?.settings.form), product.type)
+    const formFields = resolveFormFields(parseOrderForm(product.content.orderForm ?? cfg?.settings.form), product.type, { event: Boolean(product.event) })
     const required = (key: string) => formFields.some((f) => f.key === key && f.visible && f.required)
     if (required('email') && !input.customerEmail) throw badRequest('Email requis', 'email_required')
     const custom = checkCustomFields(formFields, input.customFields)
@@ -231,7 +239,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       product: sold,
       variant: convertVariant(variant, money.factor, money.current),
       storeCurrency: money.current,
-      quantity: isPhysical ? input.quantity : 1,
+      quantity: multiUnit ? input.quantity : 1,
       offerId: input.offerId,
       promoCode: convertPromoRule(promo, money.fx, money.current),
       productId: product.id,
@@ -268,7 +276,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       const m2 = await orderCurrency(store, p2, money.current, hasOrchestrator)
       const unit = displayPrice(convertProduct(p2, m2.factor, m2.current), m2.current, convertVariant(v2, m2.factor, m2.current))
       if (unit.currency !== q.currency) throw badRequest('Produits dans des devises différentes : commandez-les séparément', 'cart_currency')
-      const quantity = isPhysical ? it.quantity : 1
+      const quantity = p2.type === 'physical' || p2.event ? it.quantity : 1
       const line = await reserveLine(tx, store.id, p2, v2 ?? null, quantity)
       const unitPrice = roundMoney(unit.effective, q.currency)
       extras.push({ product: p2, variant: v2 ?? null, quantity, unitPrice, total: roundMoney(unitPrice * quantity, q.currency), line })
@@ -469,6 +477,8 @@ export async function markOrderPaid(orderId: string, info: { provider?: string |
       userId: info.userId ?? null,
     })
     await convertLeads(tx, order)
+    // Event tickets of the order: issued with the payment, both or neither.
+    await issueTickets(tx, order)
     // Paiement encaissé par Zuri (portefeuille) et confirmé par le serveur de paiement : crédit de la boutique.
     if (order.walletCollected && info.userId == null && info.provider === 'orchestrator') await (await import('./wallet')).creditSale(tx, order)
     // Delivery and referral jobs written in the same transaction as the payment: both or neither.
@@ -622,6 +632,7 @@ export async function markOrderRefunded(orderId: string, info: { provider: strin
     if (!order || order.paymentStatus !== 'paid') return false
     await tx.update(orders).set({ paymentStatus: 'refunded' }).where(eq(orders.id, orderId))
     await tx.insert(orderEvents).values({ orderId, type: 'payment_refunded', message: info.note, data: { provider: info.provider, ref: info.ref } })
+    await cancelOrderTickets(tx, orderId)
     if (order.walletCollected) await (await import('./wallet')).debitRefund(tx, order)
     return true
   })
@@ -634,6 +645,7 @@ export async function setPaymentStatus(store: Store, orderId: string, status: Pa
   await db.transaction(async (tx) => {
     await tx.update(orders).set({ paymentStatus: status }).where(eq(orders.id, orderId))
     await tx.insert(orderEvents).values({ orderId, type: `payment_${status}`, message: note ?? `Paiement : ${status}`, userId })
+    if (status === 'refunded') await cancelOrderTickets(tx, orderId)
     // Vente remboursée qui avait crédité le portefeuille : le net est retiré.
     if (status === 'refunded' && order.walletCollected) await (await import('./wallet')).debitRefund(tx, order)
   })

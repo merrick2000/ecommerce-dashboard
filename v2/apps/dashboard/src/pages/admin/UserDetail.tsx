@@ -171,6 +171,7 @@ export default function AdminUserDetail() {
           <Switch label={t('Importer des produits par lien (AliExpress, Amazon, boutiques)', 'Import products by link (AliExpress, Amazon, stores)')} checked={!!features.urlImport} onChange={(v) => setFeature('urlImport', v)} />
           <Switch label={t('Panier : plusieurs produits par commande (en observation)', 'Cart: several products per order (under observation)')} checked={!!features.cart} onChange={(v) => setFeature('cart', v)} />
           <Switch label={t('Site de la boutique en bêta : accueil en sections, logo', 'Store site beta: home page in sections, logo')} checked={!!features.siteBuilder} onChange={(v) => setFeature('siteBuilder', v)} />
+          <Switch label={t('Billetterie : créer une boutique Événements et vendre des billets (option payante)', 'Ticketing: create an Events store and sell tickets (paid option)')} checked={!!features.ticketing} onChange={(v) => setFeature('ticketing', v)} />
           <Switch
             label={t('Compte suspendu (connexion refusée)', 'Account suspended (login refused)')}
             checked={!!u.disabledAt}

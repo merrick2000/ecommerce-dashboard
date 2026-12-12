@@ -1,0 +1,113 @@
+/** Events store: the "Event" tab of the product editor (date, place, ticket types with price and seats). */
+import type { ProductEvent } from '@zuri/shared'
+import { Trash2 } from 'lucide-react'
+import { Button, Card, Input, Switch, Textarea } from '@/components/ui'
+import { currencyLabel } from '@/lib/format'
+import { t } from '@/lib/i18n'
+import { NumberField } from './fields'
+import type { Form, SectionProps } from './sections'
+
+/** ISO date (any offset) -> value of a datetime-local field, in the seller's time zone. */
+function toLocalInput(iso: string | null | undefined) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+/** datetime-local value -> ISO with the seller's offset (empty = not set). */
+function fromLocalInput(v: string) {
+  if (!v) return ''
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return ''
+  const off = -d.getTimezoneOffset()
+  const p = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0')
+  return `${v.length === 16 ? `${v}:00` : v}${off >= 0 ? '+' : '-'}${p(off / 60)}:${p(off % 60)}`
+}
+
+export const EMPTY_EVENT: ProductEvent = { startsAt: '', endsAt: null, venue: '', city: null, address: null, mapUrl: null, info: null, maxPerOrder: 10 }
+
+const nul = (s: string) => (s.trim() === '' ? null : s)
+
+export function EventSection(p: SectionProps) {
+  const { form, set, errors, currency } = p
+  const ev = form.event ?? EMPTY_EVENT
+  const setEv = (patch: Partial<ProductEvent>) => set({ event: { ...ev, ...patch } })
+  const types = form.variants
+  const setTypes = (variants: Form['variants']) => set({ variants })
+  const limited = form.trackInventory
+
+  return (
+    <div className="space-y-4">
+      <Card collapsible title={t('Date et lieu', 'Date and place')} description={t('Affichés sur la page de vente, sur le billet et dans l’email du client.', 'Shown on the sales page, on the ticket and in the customer email.')}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input label={t('Début', 'Starts')} type="datetime-local" value={toLocalInput(ev.startsAt)} onChange={(e) => setEv({ startsAt: fromLocalInput(e.target.value) })} error={errors['event.startsAt'] ?? errors.event} />
+          <Input label={t('Fin', 'Ends')} optional type="datetime-local" value={toLocalInput(ev.endsAt)} onChange={(e) => setEv({ endsAt: fromLocalInput(e.target.value) || null })} error={errors['event.endsAt']} hint={t('Les ventes s’arrêtent à la fin (ou au début, sans fin).', 'Sales stop at the end (or at the start, with no end).')} />
+          <Input label={t('Lieu', 'Venue')} placeholder={t('Ex. Palais des congrès', 'E.g. Convention center')} value={ev.venue} onChange={(e) => setEv({ venue: e.target.value })} error={errors['event.venue']} />
+          <Input label={t('Ville', 'City')} optional value={ev.city ?? ''} onChange={(e) => setEv({ city: nul(e.target.value) })} error={errors['event.city']} />
+          <Input label={t('Adresse', 'Address')} optional value={ev.address ?? ''} onChange={(e) => setEv({ address: nul(e.target.value) })} error={errors['event.address']} wrapClass="sm:col-span-2" />
+          <Input label={t('Lien Google Maps', 'Google Maps link')} optional placeholder="https://maps.app.goo.gl/…" value={ev.mapUrl ?? ''} onChange={(e) => setEv({ mapUrl: nul(e.target.value) })} error={errors['event.mapUrl']} wrapClass="sm:col-span-2" />
+          <Textarea label={t('Infos pratiques', 'Practical info')} optional rows={3} placeholder={t('Ex. Ouverture des portes à 17 h. Tenue correcte exigée.', 'E.g. Doors open at 5 pm. Smart dress code.')} value={ev.info ?? ''} onChange={(e) => setEv({ info: nul(e.target.value) })} error={errors['event.info']} wrapClass="sm:col-span-2" />
+        </div>
+      </Card>
+
+      <Card collapsible title={t('Billets', 'Tickets')} description={t('Un type par tarif (Standard, VIP…). Chaque billet vendu reçoit son propre code, contrôlé une seule fois à l’entrée.', 'One type per price (Standard, VIP…). Each ticket sold gets its own code, checked once at the entrance.')}>
+        <div className="space-y-4">
+          <Switch
+            checked={limited}
+            onChange={(trackInventory) => set({ trackInventory })}
+            label={t('Nombre de places limité', 'Limited seats')}
+            description={limited ? t('Les ventes s’arrêtent quand il n’y a plus de place. Une place n’est prise qu’une fois le paiement confirmé.', 'Sales stop when no seats are left. A seat is only taken once the payment is confirmed.') : t('Pas de limite : vendez autant de billets que vous voulez.', 'No limit: sell as many tickets as you want.')}
+          />
+          {!types.length && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField label={t('Prix du billet', 'Ticket price')} value={form.price} onChange={(price) => set({ price: price ?? 0 })} suffix={currencyLabel(currency)} error={errors.price} />
+              {limited && <NumberField label={t('Places', 'Seats')} value={form.stock} onChange={(stock) => set({ stock })} error={errors.stock} />}
+            </div>
+          )}
+          {types.length > 0 && (
+            <ul className="space-y-3">
+              {types.map((v, i) => {
+                const update = (patch: Partial<Form['variants'][number]>) => setTypes(types.map((x, k) => (k === i ? { ...x, ...patch } : x)))
+                return (
+                  <li key={v.id ?? `new-${i}`} className="grid grid-cols-2 gap-3 rounded-xl border border-line p-3 sm:grid-cols-[1.4fr_1fr_1fr_auto_auto] sm:items-end">
+                    <Input label={t('Type', 'Type')} placeholder={t('Ex. VIP', 'E.g. VIP')} value={v.name} onChange={(e) => update({ name: e.target.value })} error={errors[`variants.${i}.name`]} wrapClass="col-span-2 sm:col-span-1" />
+                    <NumberField label={t('Prix', 'Price')} placeholder={String(form.price)} value={v.price ?? null} onChange={(price) => update({ price })} suffix={currencyLabel(currency)} error={errors[`variants.${i}.price`]} />
+                    <NumberField label={limited ? t('Places restantes', 'Seats left') : t('Places', 'Seats')} placeholder={limited ? '0' : t('Illimité', 'Unlimited')} value={v.stock ?? null} onChange={(stock) => update({ stock })} error={errors[`variants.${i}.stock`]} />
+                    <div className="flex h-10 items-center gap-2">
+                      <Switch size="sm" checked={v.isActive} onChange={(isActive) => update({ isActive })} ariaLabel={`${t('Type', 'Type')} ${v.name || i + 1} ${t('en vente', 'on sale')}`} />
+                      <span className="text-[13px] text-muted">{t('En vente', 'On sale')}</span>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => setTypes(types.filter((_, k) => k !== i))} aria-label={t('Supprimer ce type', 'Delete this type')} className="justify-self-end text-red-600 dark:text-red-400">
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {types.length < 20 && (
+            <Button
+              size="sm"
+              onClick={() =>
+                set({
+                  variantLabel: form.variantLabel ?? t('Billet', 'Ticket'),
+                  // First type: takes the single price and seats, so nothing is lost.
+                  variants: types.length
+                    ? [...types, { name: '', isActive: true, sku: null, price: null, stock: null }]
+                    : [
+                        { name: t('Standard', 'Standard'), isActive: true, sku: null, price: form.price || null, stock: form.stock },
+                        { name: 'VIP', isActive: true, sku: null, price: null, stock: null },
+                      ],
+                })
+              }
+            >
+              + {types.length ? t('Ajouter un type de billet', 'Add a ticket type') : t('Plusieurs types de billets (Standard, VIP…)', 'Several ticket types (Standard, VIP…)')}
+            </Button>
+          )}
+          <NumberField label={t('Billets maximum par commande', 'Max tickets per order')} value={ev.maxPerOrder} onChange={(n) => setEv({ maxPerOrder: n ?? 10 })} error={errors['event.maxPerOrder']} wrapClass="sm:max-w-xs" />
+        </div>
+      </Card>
+    </div>
+  )
+}

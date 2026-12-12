@@ -24,6 +24,7 @@ import { productImportUrlRoutes } from './product-import-url'
 import { launchRoutes } from './launch'
 import { productAiRoutes } from './product-ai'
 import { promoRoutes } from './promos'
+import { ticketRoutes } from './tickets'
 import { walletRoutes } from './wallet'
 import { digitalStatsRoute, funnelStatsRoute, statsRoutes } from './stats'
 import { liveRoute } from './live'
@@ -36,7 +37,7 @@ import { zoneRoutes } from './zones'
 import { rotateIntegrationSecret } from './integrations'
 import { env } from '../lib/env'
 import { HttpError } from '../lib/errors'
-import { assertWithinLimit, countOwnedStores, planForStore, planForUser } from '../services/platform'
+import { assertWithinLimit, countOwnedStores, planForStore, planForUser, resolveFeatures } from '../services/platform'
 
 export const DEFAULT_CHECKOUT = checkoutSettingsSchema.parse({})
 
@@ -293,6 +294,7 @@ const storeScoped = new Hono<AppEnv>()
   .route('/customers', customerRoutes)
   .route('/zones', zoneRoutes)
   .route('/promo-codes', promoRoutes)
+  .route('/tickets', ticketRoutes)
   .route('/wallet', walletRoutes)
   .route('/payment-accounts', paymentAccountRoutes)
   .route('/stats', statsRoutes)
@@ -315,6 +317,11 @@ export const storeRoutes = new Hono<AppEnv>()
     const user = c.get('user')
     if (c.get('apiKey')?.storeId) throw new HttpError(403, 'Cette clé API est limitée à une boutique', 'api_key_forbidden')
     if (!user.isPlatformAdmin) assertWithinLimit(await planForUser(user), 'stores', await countOwnedStores(user.id))
+    // Events store: a digital store with tickets, only where the super admin opened ticketing.
+    if (input.ticketing) {
+      if (!(await resolveFeatures(user)).ticketing) throw new HttpError(403, 'La billetterie n’est pas ouverte sur ton compte.', 'ticketing_disabled')
+      input.kind = 'digital'
+    }
     await assertUnique({ slug: input.slug, subdomain: input.slug })
     const store = await db.transaction(async (tx) => {
       const [s] = await tx.insert(stores).values({ ...input, subdomain: input.slug, timezone: timezoneForCountry(input.country) }).returning()

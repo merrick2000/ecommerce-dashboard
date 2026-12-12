@@ -26,6 +26,8 @@ export interface Store {
   name: string
   slug: string
   kind: ProductType
+  /** Events store (ticketing): digital store whose products are events with tickets. */
+  ticketing?: boolean
   status: 'active' | 'paused' | 'closed'
   pauseMessage: string | null
   pausedAt: Iso | null
@@ -132,6 +134,8 @@ export interface Product {
   weightGrams: number | null
   variantLabel: string | null
   variants: ProductVariant[]
+  /** Event ticket (events store only). */
+  event?: ProductInput['event']
   createdAt: Iso
   updatedAt: Iso
 }

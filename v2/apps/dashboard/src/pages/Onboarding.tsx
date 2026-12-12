@@ -1,6 +1,6 @@
 import { STORE_DOMAIN } from '@/lib/storefront'
 import { COUNTRY_CURRENCY, CURRENCIES, storeCreateSchema } from '@zuri/shared'
-import { ArrowLeft, Download, Package, Store } from 'lucide-react'
+import { ArrowLeft, Download, Package, Store, Ticket } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Logo } from '@/components/layout/Guards'
@@ -20,7 +20,7 @@ export default function Onboarding() {
   const create = useCreateStore()
   // Langue de la boutique (page de vente, emails aux clients) : celle du navigateur par défaut, modifiable.
   const browserLocale: 'fr' | 'en' = /^en\b/i.test(navigator.language) ? 'en' : 'fr'
-  const [form, setForm] = useState({ name: '', slug: '', currency: 'XOF', country: 'BJ', kind: 'physical' as 'physical' | 'digital', locale: browserLocale })
+  const [form, setForm] = useState({ name: '', slug: '', currency: 'XOF', country: 'BJ', kind: 'physical' as 'physical' | 'digital', ticketing: false, locale: browserLocale })
   const [slugTouched, setSlugTouched] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const first = !me?.stores.length
@@ -67,25 +67,30 @@ export default function Onboarding() {
           <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium">{t('Que vendez-vous ?', 'What do you sell?')}</legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={cx('grid gap-2', me?.features.ticketing ? 'grid-cols-3' : 'grid-cols-2')}>
                 {[
-                  { kind: 'physical' as const, icon: Package, title: t('Produits physiques', 'Physical products'), text: t('Livrés, paiement à la livraison possible', 'Delivered, cash on delivery available') },
-                  { kind: 'digital' as const, icon: Download, title: t('Produits digitaux', 'Digital products'), text: t('Ebooks, formations, fichiers', 'Ebooks, courses, files') },
-                ].map((o) => (
-                  <button
-                    key={o.kind}
-                    type="button"
-                    aria-pressed={form.kind === o.kind}
-                    onClick={() => setForm({ ...form, kind: o.kind })}
-                    className={cx('rounded-xl border p-3 text-left transition', form.kind === o.kind ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong')}
-                  >
-                    <o.icon className={cx('size-5', form.kind === o.kind ? 'text-accent' : 'text-muted')} />
-                    <span className="mt-1.5 block text-sm font-semibold">{o.title}</span>
-                    <span className="block text-[12px] text-muted">{o.text}</span>
-                  </button>
-                ))}
+                  { id: 'physical', kind: 'physical' as const, ticketing: false, icon: Package, title: t('Produits physiques', 'Physical products'), text: t('Livrés, paiement à la livraison possible', 'Delivered, cash on delivery available') },
+                  { id: 'digital', kind: 'digital' as const, ticketing: false, icon: Download, title: t('Produits digitaux', 'Digital products'), text: t('Ebooks, formations, fichiers', 'Ebooks, courses, files') },
+                  // Events store (ticketing): only for the accounts where it was opened.
+                  ...(me?.features.ticketing ? [{ id: 'events', kind: 'digital' as const, ticketing: true, icon: Ticket, title: t('Événements', 'Events'), text: t('Billets : concerts, soirées, formations', 'Tickets: concerts, parties, trainings') }] : []),
+                ].map((o) => {
+                  const on = form.kind === o.kind && form.ticketing === o.ticketing
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setForm({ ...form, kind: o.kind, ticketing: o.ticketing })}
+                      className={cx('rounded-xl border p-3 text-left transition', on ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong')}
+                    >
+                      <o.icon className={cx('size-5', on ? 'text-accent' : 'text-muted')} />
+                      <span className="mt-1.5 block text-sm font-semibold">{o.title}</span>
+                      <span className="block text-[12px] text-muted">{o.text}</span>
+                    </button>
+                  )
+                })}
               </div>
-              <p className="mt-1.5 text-[12px] text-muted">{t('Une boutique vend l’un ou l’autre. Pour vendre les deux, crée une deuxième boutique.', 'A store sells one or the other. To sell both, create a second store.')}</p>
+              <p className="mt-1.5 text-[12px] text-muted">{me?.features.ticketing ? t('Une boutique vend un seul type. Pour en vendre plusieurs, crée une boutique par type.', 'A store sells one type only. To sell several, create one store per type.') : t('Une boutique vend l’un ou l’autre. Pour vendre les deux, crée une deuxième boutique.', 'A store sells one or the other. To sell both, create a second store.')}</p>
             </fieldset>
             <Input label={t('Nom de la boutique', 'Store name')} value={form.name} onChange={(e) => setName(e.target.value)} error={errors.name} placeholder={t('Ex. Awa Beauté', 'E.g. Awa Beauty')} autoFocus />
             <Input

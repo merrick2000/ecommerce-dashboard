@@ -2,7 +2,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import type { Permission } from '@zuri/shared'
 import { MARKETING_PERMS } from '@/pages/Marketing'
 import { LangSwitch } from '@/components/LangSwitch'
-import { Activity, Bell, Bot, LayoutTemplate, PanelsTopLeft, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, Sun, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle, UserRound } from 'lucide-react'
+import { Activity, Bell, Bot, LayoutTemplate, PanelsTopLeft, ChartLine, Check, ChevronsUpDown, Crown, LayoutDashboard, Megaphone, Wallet, LogOut, Menu, Moon, Package, PanelLeftClose, PanelLeftOpen, PauseCircle, Plus, Receipt, Settings, Shield, ShoppingBag, ScanLine, Sun, Ticket, Tag, Truck, UserPlus, Users, type LucideIcon, Gift, MessageCircle, UserRound } from 'lucide-react'
 import { chatCompact, chatIdentify, chatReady, chatReset, openLiveChat } from '@/lib/livechat'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router'
@@ -36,6 +36,9 @@ interface NavItem {
   feature?: 'siteBuilder'
   /** Libellé pour une boutique digitale. */
   digitalLabel?: string
+  /** Events store (ticketing): true = only there, false = never there. Label used there. */
+  ticketing?: boolean
+  eventsLabel?: string
   /** Groupe du menu (titre affiché au-dessus). */
   group?: NavGroup
 }
@@ -45,10 +48,12 @@ const groupLabel = (g: NavGroup) =>
 
 const navItems = (): NavItem[] => [
   { to: '', label: t('Accueil', 'Home'), icon: LayoutDashboard, end: true },
+  { to: 'tickets', label: t('Billetterie', 'Ticketing'), icon: Ticket, perm: 'orders.view', group: 'sales', ticketing: true },
+  { to: 'tickets/check-in', label: t('Contrôle entrée', 'Door check-in'), short: t('Contrôle', 'Check-in'), icon: ScanLine, perm: 'orders.update', group: 'sales', ticketing: true },
   { to: 'orders', label: t('Commandes', 'Orders'), digitalLabel: t('Ventes', 'Sales'), icon: ShoppingBag, perm: 'orders.view', group: 'sales' },
   { to: 'customers', label: t('Clients', 'Customers'), icon: Users, perm: 'customers.view', group: 'sales' },
   { to: 'zones', label: t('Livraison', 'Delivery'), icon: Truck, perm: 'delivery.edit', kind: 'physical', group: 'sales' },
-  { to: 'products', label: t('Produits', 'Products'), icon: Package, perm: 'products.view', group: 'store' },
+  { to: 'products', label: t('Produits', 'Products'), eventsLabel: t('Événements', 'Events'), icon: Package, perm: 'products.view', group: 'store' },
   { to: 'site', label: t('Site (bêta)', 'Site (beta)'), icon: PanelsTopLeft, perm: 'store.settings', group: 'store', feature: 'siteBuilder' },
   { to: 'sales-page', label: t('Page de vente', 'Sales page'), icon: LayoutTemplate, perm: 'store.settings', group: 'store' },
   { to: 'marketing', label: t('Marketing', 'Marketing'), icon: Megaphone, group: 'store' },
@@ -67,6 +72,8 @@ const navItems = (): NavItem[] => [
 const SETTINGS_PERMS: Permission[] = ['store.settings', 'payments.manage']
 /** Barre du bas sur téléphone : les 4 entrées les plus utilisées (le reste est dans « Plus »). */
 const MOBILE_PRIMARY = ['', 'orders', 'products', 'customers']
+/** Events store: the door check-in is one tap away. */
+const MOBILE_PRIMARY_EVENTS = ['', 'tickets', 'tickets/check-in', 'orders']
 
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
@@ -203,9 +210,10 @@ export function AppShell() {
     })
   }
   const permissions = usePermissions()
-  const nav = navItems().filter((i) => (!i.feature || !!me?.features[i.feature]) && (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
-    .map((i) => (store?.kind === 'digital' && i.digitalLabel ? { ...i, label: i.digitalLabel } : i))
-  const primaryMobile = [...nav.filter((i) => MOBILE_PRIMARY.includes(i.to)), ...nav.filter((i) => !MOBILE_PRIMARY.includes(i.to))].slice(0, 4)
+  const nav = navItems().filter((i) => (i.ticketing === undefined || i.ticketing === Boolean(store?.ticketing)) && (!i.feature || !!me?.features[i.feature]) && (!i.kind || !store || store.kind === i.kind) && (i.to === 'settings' ? SETTINGS_PERMS.some((p) => permissions.includes(p)) : i.to === 'marketing' ? MARKETING_PERMS.some((p) => permissions.includes(p)) : !i.perm || permissions.includes(i.perm)))
+    .map((i) => (store?.ticketing && i.eventsLabel ? { ...i, label: i.eventsLabel } : store?.kind === 'digital' && i.digitalLabel ? { ...i, label: i.digitalLabel } : i))
+  const mobileFirst = store?.ticketing ? MOBILE_PRIMARY_EVENTS : MOBILE_PRIMARY
+  const primaryMobile = [...nav.filter((i) => mobileFirst.includes(i.to)), ...nav.filter((i) => !mobileFirst.includes(i.to))].slice(0, 4)
   const moreMobile = nav.filter((i) => !primaryMobile.includes(i))
   const canOrders = permissions.includes('orders.view')
   // Commandes à traiter (nouvelles) : pastille sur l'onglet Commandes.
