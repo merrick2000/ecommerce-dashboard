@@ -125,7 +125,9 @@ export function renderTicket(v: TicketView, design: Partial<TicketDesign> | null
 ${d.show.order && v.orderNumber ? `<div style="font-size:12px;color:${soft};margin-top:4px">${en ? 'Order' : 'Commande'} ${esc(v.orderNumber)}</div>` : ''}
 ${stamp}`
   const note = d.note ? `<div style="padding:12px 22px 16px;border-top:1px solid ${night ? '#1f2937' : '#ece7dc'};font-size:12px;line-height:1.5;color:${soft};${wide ? '' : 'text-align:center'}">${esc(d.note).replace(/\n/g, '<br>')}</div>` : ''
-  const notch = (r: string) => `<div style="width:14px;height:28px;background:${page};border-radius:${r}"></div>`
+  // The cut-outs are filled with the page color AND outlined, so they always show, even on a white page (PDF, mail apps).
+  const notch = (r: string, open: 'left' | 'right') =>
+    `<div style="box-sizing:border-box;width:14px;height:28px;background:${page};border-radius:${r};border:1.5px solid ${line};border-${open}:0"></div>`
   const wrap = `border-collapse:separate;border-radius:18px;overflow:hidden;background:${body};${frame}${font}page-break-inside:avoid;break-inside:avoid${off ? ';opacity:.6' : ''}`
 
   if (wide) {
@@ -133,13 +135,13 @@ ${stamp}`
     // round cut-outs at the top and bottom) and the stub with the QR centered on the right.
     // Under 560 px it folds back into the vertical ticket (classes ztl-*): horizontal tear line with side cut-outs.
     const tearH = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('0 14px 14px 0')}</td>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('0 14px 14px 0', 'left')}</td>
 <td style="padding:0;line-height:0;font-size:0"><div style="border-top:2px dashed ${line};height:0"></div></td>
-<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('14px 0 0 14px')}</td>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('14px 0 0 14px', 'right')}</td>
 </tr></table>`
     // One row: details | tear column | stub. The tear column draws, in its background, the round cut-out at the top
     // and at the bottom and the dashed line between them, so it always spans the full height of the ticket.
-    const tear = `background:radial-gradient(circle at 50% 0, ${page} 13px, transparent 14px) center top / 28px 14px no-repeat, radial-gradient(circle at 50% 100%, ${page} 13px, transparent 14px) center bottom / 28px 14px no-repeat, linear-gradient(${line} 55%, transparent 55%) center top / 2px 11px repeat-y`
+    const tear = `background:radial-gradient(circle at 50% 0, ${page} 12px, ${line} 12.5px, ${line} 13.5px, transparent 14px) center top / 28px 14px no-repeat, radial-gradient(circle at 50% 100%, ${page} 12px, ${line} 12.5px, ${line} 13.5px, transparent 14px) center bottom / 28px 14px no-repeat, linear-gradient(${line} 55%, transparent 55%) center top / 2px 11px repeat-y`
     return `<style>@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}.ztl-col img{border-radius:17px 17px 0 0!important}}</style>
 <table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto 18px;${wrap}"><tr>
 <td class="ztl-col" valign="top" style="padding:0">${imgHtml(150, '17px 0 0 0')}${head}${details}${note}</td>
@@ -155,9 +157,9 @@ ${image ? `<tr><td colspan="3" style="padding:0;line-height:0;font-size:0">${img
 <tr><td colspan="3" style="padding:0">${head}</td></tr>
 <tr><td colspan="3" style="padding:0">${details}</td></tr>
 <tr>
-<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('0 14px 14px 0')}</td>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('0 14px 14px 0', 'left')}</td>
 <td style="padding:0;line-height:0;font-size:0"><div style="border-top:2px dashed ${line};height:0"></div></td>
-<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('14px 0 0 14px')}</td>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('14px 0 0 14px', 'right')}</td>
 </tr>
 <tr><td colspan="3" align="center" style="padding:10px 22px 20px;text-align:center">${stub(opts.qr)}</td></tr>
 ${note ? `<tr><td colspan="3" style="padding:0">${note}</td></tr>` : ''}
