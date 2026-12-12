@@ -110,8 +110,11 @@ export function renderTicket(v: TicketView, design: Partial<TicketDesign> | null
   const counter = v.total > 1 ? `${en ? 'Ticket' : 'Billet'} ${v.index}/${v.total}` : en ? 'Ticket' : 'Billet'
   const organizer = d.organizer || v.storeName
 
-  const imgHtml = (maxH: number) => (image ? `<img src="${esc(image)}" alt="" width="640" style="display:block;width:100%;height:auto;max-height:${maxH}px;object-fit:cover;border:0">` : '')
-  const head = `<div style="background:${headBg};padding:18px 22px 16px;${minimal ? `border-bottom:1px solid ${c}33;` : ''}">
+  // Rounded on the image itself: tables do not clip their corners in every browser and mail app.
+  const imgHtml = (maxH: number, radius: string) => (image ? `<img src="${esc(image)}" alt="" width="640" style="display:block;width:100%;height:auto;max-height:${maxH}px;object-fit:cover;border:0;border-radius:${radius}">` : '')
+  // Header straight under an image; rounded top corners when it is the top of the ticket.
+  const headRadius = (r: string) => (image ? '' : `border-radius:${r};`)
+  const head = `<div style="background:${headBg};padding:18px 22px 16px;${headRadius(wide ? '17px 0 0 0' : '17px 17px 0 0')}${minimal ? `border-bottom:1px solid ${c}33;` : ''}">
 <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:${d.style === 'classic' ? headInk : c};opacity:${d.style === 'classic' ? '.85' : '1'}">${esc(counter)}</div>
 <div style="font-size:22px;line-height:1.2;font-weight:800;color:${headInk};margin-top:4px;word-break:break-word">${esc(v.eventName)}</div>
 <div style="font-size:13px;color:${headInk};opacity:.8;margin-top:4px">${en ? 'Presented by' : 'Présenté par'} ${esc(organizer)}</div>
@@ -137,9 +140,9 @@ ${stamp}`
     // One row: details | tear column | stub. The tear column draws, in its background, the round cut-out at the top
     // and at the bottom and the dashed line between them, so it always spans the full height of the ticket.
     const tear = `background:radial-gradient(circle at 50% 0, ${page} 13px, transparent 14px) center top / 28px 14px no-repeat, radial-gradient(circle at 50% 100%, ${page} 13px, transparent 14px) center bottom / 28px 14px no-repeat, linear-gradient(${line} 55%, transparent 55%) center top / 2px 11px repeat-y`
-    return `<style>@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}}</style>
+    return `<style>@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}.ztl-col img{border-radius:17px 17px 0 0!important}}</style>
 <table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto 18px;${wrap}"><tr>
-<td class="ztl-col" valign="top" style="padding:0">${imgHtml(150)}${head}${details}${note}</td>
+<td class="ztl-col" valign="top" style="padding:0">${imgHtml(150, '17px 0 0 0')}${head}${details}${note}</td>
 <td class="ztl-v" width="28" style="width:28px;min-width:28px;padding:0;font-size:0;line-height:0;${tear}">&nbsp;</td>
 <td class="ztl-col" width="210" valign="middle" align="center" style="width:210px;padding:0;text-align:center;vertical-align:middle">
 <div class="ztl-h" style="display:none">${tearH}</div>
@@ -148,7 +151,7 @@ ${stamp}`
   }
 
   return `<table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto 18px;${wrap}">
-${image ? `<tr><td colspan="3" style="padding:0;line-height:0;font-size:0">${imgHtml(200)}</td></tr>` : ''}
+${image ? `<tr><td colspan="3" style="padding:0;line-height:0;font-size:0">${imgHtml(200, '17px 17px 0 0')}</td></tr>` : ''}
 <tr><td colspan="3" style="padding:0">${head}</td></tr>
 <tr><td colspan="3" style="padding:0">${details}</td></tr>
 <tr>
