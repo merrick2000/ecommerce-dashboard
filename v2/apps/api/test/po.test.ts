@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { promoPrice } from '@zuri/shared'
 import { billingPromo } from '../src/services/billing'
 import { createHmac } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { app } from '../src/app'
 import { db } from '../src/db/client'
-import { orders, users } from '../src/db/schema'
+import { orderEvents, orders, users } from '../src/db/schema'
 import { env } from '../src/lib/env'
 import { verifyPoSignature } from '../src/services/po'
 import { Client } from './helpers'
@@ -41,6 +41,7 @@ function mockPo() {
     }
     const m = path.match(/^\/checkout\/sessions\/([^/]+)(\/expire)?$/)
     if (m && sessions[m[1]!]) {
+      if (m[2] && sessions[m[1]!].inProgress) return Response.json({ error: 'payment in progress', error_code: 'payment_in_progress', status: 409 }, { status: 409 })
       if (m[2]) sessions[m[1]!].status = 'expired'
       return Response.json(sessions[m[1]!])
     }
@@ -126,6 +127,20 @@ describe('Payment Orchestrator', () => {
     expect(calls.filter((c) => c.method === 'POST' && c.path === '/checkout/sessions').at(-1)!.headers['idempotency-key']).toBe(`order_${o.id}_2`)
   })
 
+  test('pay again after closing: new session; but never while a payment runs on the old one', async () => {
+    mockPo()
+    const o = await newOrder()
+    const first = await visitor.post(`/api/v1/orders/${o.accessToken}/po-session`)
+    const second = await visitor.post(`/api/v1/orders/${o.accessToken}/po-session`, { fresh: true })
+    expect(second.body.sessionId).not.toBe(first.body.sessionId)
+    expect(sessions[first.body.sessionId].status).toBe('expired')
+    // A mobile money request waits on the phone: same session, no second one (no double charge).
+    sessions[second.body.sessionId].inProgress = true
+    const third = await visitor.post(`/api/v1/orders/${o.accessToken}/po-session`, { fresh: true })
+    expect(third.body).toMatchObject({ sessionId: second.body.sessionId, inProgress: true })
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/checkout/sessions')).toHaveLength(2)
+  })
+
   test('webhook signé payment.succeeded : commande payée une seule fois ; faux ou rejoué : sans effet', async () => {
     mockPo()
     const o = await newOrder()
@@ -138,6 +153,22 @@ describe('Payment Orchestrator', () => {
     expect((await hook(webhookUrl, body, sign(body))).status).toBe(200) // même événement : dédoublonné
     const [paid] = await db.select().from(orders).where(eq(orders.id, o.id))
     expect(paid).toMatchObject({ paymentStatus: 'paid', poStatus: 'paid', poTransactionId: 'tx_1', poProvider: 'pawapay', poOperator: 'mtn', paymentProvider: 'orchestrator' })
+  })
+
+  test('second, different payment on a paid order: flagged for refund once, nothing delivered twice', async () => {
+    mockPo()
+    const o = await newOrder()
+    const s = (await visitor.post(`/api/v1/orders/${o.accessToken}/po-session`)).body
+    const one = event('payment.succeeded', { id: 'tx_a', status: 'succeeded', amount: 5000, currency: 'XOF', checkout_session: s.sessionId, client_reference: o.id })
+    const two = event('payment.succeeded', { id: 'tx_b', status: 'succeeded', amount: 5000, currency: 'XOF', client_reference: o.id })
+    await hook(webhookUrl, one, sign(one))
+    await hook(webhookUrl, two, sign(two))
+    const again = event('payment.succeeded', { id: 'tx_b', status: 'succeeded', amount: 5000, currency: 'XOF', client_reference: o.id })
+    await hook(webhookUrl, again, sign(again))
+    const [row] = await db.select().from(orders).where(eq(orders.id, o.id))
+    expect(row!.poTransactionId).toBe('tx_a')
+    const dup = await db.select().from(orderEvents).where(and(eq(orderEvents.orderId, o.id), eq(orderEvents.type, 'payment_duplicate')))
+    expect(dup).toHaveLength(1)
   })
 
   test('montant différent : jamais payée ; échec : raison enregistrée, commande en attente', async () => {

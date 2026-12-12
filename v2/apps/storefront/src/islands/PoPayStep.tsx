@@ -52,6 +52,7 @@ export default function PoPayStep(p: PoPayStepProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   // The window was opened once already: the next click starts over (method chosen again).
   const opened = useRef(false)
 
@@ -85,13 +86,15 @@ export default function PoPayStep(p: PoPayStepProps) {
     setError(null)
     const fresh = opened.current
     opened.current = true
-    const r = await api<{ paid: true } | { paid: false; sessionId: string; url: string; mode: Gateway['widgetMode']; locale: string | null }>(`/orders/${p.token}/po-session`, { body: { fresh }, timeoutMs: 25_000 })
+    const r = await api<{ paid: true } | { paid: false; sessionId: string; url: string; mode: Gateway['widgetMode']; locale: string | null; inProgress?: boolean }>(`/orders/${p.token}/po-session`, { body: { fresh }, timeoutMs: 25_000 })
     if (!r.ok || !r.data) {
       setBusy(false)
       return setError(r.error?.error ?? p.t.failed)
     }
     const d = r.data
     if (d.paid) return location.assign(p.orderUrl)
+    // A payment request is still waiting (phone): same session, explain why the method cannot change yet.
+    setNotice(d.inProgress ? p.t.poInProgress : null)
     const mode = d.mode ?? p.gateway.widgetMode
     if (mode === 'redirect') return location.assign(d.url)
     const widget = await loadWidget(p.gateway.widgetUrl)
@@ -107,7 +110,14 @@ export default function PoPayStep(p: PoPayStepProps) {
         location.assign(`${p.orderUrl}?session=${encodeURIComponent(d.sessionId)}`)
       },
       onFailed: () => setError(p.t.poFailed),
-      onClose: () => setBusy(false),
+      // Closed after a success ("Retour à la boutique"): not an abandon, go to the order.
+      onClose: (ev?: { status?: string; paid?: boolean }) => {
+        setBusy(false)
+        if (ev?.paid || ev?.status === 'SUCCESS') {
+          setConfirming(true)
+          location.assign(`${p.orderUrl}?session=${encodeURIComponent(d.sessionId)}`)
+        }
+      },
     })
   }
 
@@ -135,6 +145,7 @@ export default function PoPayStep(p: PoPayStepProps) {
           </button>
           <p class="muted small" style="margin-top:8px">{p.t.poHint}</p>
           {p.gateway.test && <p class="notice warn small">{p.t.poTest}</p>}
+          {notice && <p class="notice warn small">{notice}</p>}
           {error && (
             <p class="err" role="alert">
               {error}

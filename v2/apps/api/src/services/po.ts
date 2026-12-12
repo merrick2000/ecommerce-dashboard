@@ -153,7 +153,7 @@ const checkoutPageUrl = (store: StoreAddress, productId: string) => storeLink(st
  * Une session ouverte au bon montant est réutilisée ; si le total a changé (upsell ajouté), l'ancienne
  * session est expirée et une nouvelle est créée (nouvelle clé d'idempotence).
  */
-export async function createPoSession(token: string, opts: { fresh?: boolean } = {}): Promise<{ paid: true } | { paid: false; sessionId: string; url: string; mode: PoSettings['widgetMode']; locale: string | null }> {
+export async function createPoSession(token: string, opts: { fresh?: boolean } = {}): Promise<{ paid: true } | { paid: false; sessionId: string; url: string; mode: PoSettings['widgetMode']; locale: string | null; inProgress?: boolean }> {
   const { order, store } = await loadOrderByToken(token)
   if (order.paymentStatus === 'paid') return { paid: true }
   if (order.paymentStatus !== 'pending') throw conflict('Cette commande ne peut plus être payée', 'not_payable')
@@ -176,7 +176,8 @@ export async function createPoSession(token: string, opts: { fresh?: boolean } =
       // Retry after closing the payment window: a new session, so the buyer picks a method again
       // (the old one stays on the method they chose, e.g. a mobile money request still waiting).
       if (s.status === 'open' && !opts.fresh && sameAmount(s.amount, order.total) && s.currency === order.currency) return out(s)
-      if (s.status === 'open') await expireSession(acc, order.poSessionId)
+      // Payment still running (or just completed) on the old session: reopen it (the widget resumes the wait).
+      if (s.status === 'open' && !(await expireSession(acc, order.poSessionId))) return { ...out(s), inProgress: true }
     } catch (e) {
       // Session introuvable (autre mode test/live, supprimée) : on en crée une nouvelle.
       if (!(e instanceof PoError) || e.status !== 404) throw toHttp(e)
@@ -241,12 +242,18 @@ function toHttp(e: unknown): Error {
   return e as Error
 }
 
-async function expireSession(acc: PoAccount, sessionId: string) {
+/**
+ * Returns false when the session could not be expired: already paid (session_complete) or a payment is
+ * still running on it (payment_in_progress, e.g. a mobile money request waiting on the phone).
+ * Then no new session must be created: a second session is how a buyer gets charged twice.
+ */
+async function expireSession(acc: PoAccount, sessionId: string): Promise<boolean> {
   try {
     await po(acc.secretKey, `/checkout/sessions/${sessionId}/expire`, { method: 'POST' })
+    return true
   } catch (e) {
-    // 409 session_complete : déjà payée (le webhook ou la réconciliation la confirmera) ; 409 payment_in_progress : on laisse faire.
     if (!(e instanceof PoError) || e.status !== 409) throw e
+    return false
   }
 }
 
@@ -422,6 +429,15 @@ async function processEvent(event: PoEvent, order: Order | null) {
   }
   if (event.type === 'payment.succeeded') {
     if (order.paymentStatus === 'paid') {
+      // A second, different payment for an order already paid: never deliver twice, flag it for a refund.
+      if (order.poTransactionId && order.poTransactionId !== tx.id) {
+        const [seen] = await db.select({ id: orderEvents.id }).from(orderEvents).where(and(eq(orderEvents.orderId, order.id), eq(orderEvents.type, 'payment_duplicate'), dsql`${orderEvents.data}->>'transactionId' = ${tx.id}`)).limit(1)
+        if (!seen) {
+          console.warn('[po webhook] second payment on a paid order', order.id, tx.id)
+          await db.insert(orderEvents).values({ orderId: order.id, type: 'payment_duplicate', message: `Deuxième paiement reçu pour cette commande déjà payée (${tx.amount} ${tx.currency}, transaction ${tx.id}) : à rembourser au client.`, data: { transactionId: tx.id, amount: tx.amount, currency: tx.currency } })
+        }
+        return
+      }
       await db.update(orders).set({ poTransactionId: order.poTransactionId ?? tx.id, ...txFields(tx) }).where(eq(orders.id, order.id))
       return
     }
