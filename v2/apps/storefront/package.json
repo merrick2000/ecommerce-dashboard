@@ -17,10 +17,12 @@
     "@astrojs/preact": "6.1.6",
     "@zuri/shared": "workspace:*",
     "astro": "7.4.12",
-    "preact": "11.2.0"
+    "preact": "11.2.0",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/qrcode": "^1.5.6",
     "opentype.js": "^2.0.0",
     "sharp": "0.35.5",
     "typescript": "^5.9.3",

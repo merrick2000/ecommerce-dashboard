@@ -161,6 +161,18 @@ describe('event tickets', () => {
     expect((reminded[0]!.metadata as any).ticketReminder).toBe(true)
   })
 
+  test('QR code: PNG of the ticket code, only for well-formed codes', async () => {
+    const { app } = await import('../src/app')
+    const ok = await app.request('/api/v1/qr/ABCDE-23456.png')
+    expect(ok.status).toBe(200)
+    expect(ok.headers.get('content-type')).toBe('image/png')
+    const { PNG } = await import('pngjs')
+    const img = PNG.sync.read(Buffer.from(await ok.arrayBuffer()))
+    const jsQR = (await import('jsqr')).default
+    expect(jsQR(new Uint8ClampedArray(img.data), img.width, img.height)?.data).toBe('ABCDE-23456')
+    expect((await app.request('/api/v1/qr/hello-world.png')).status).toBe(404)
+  })
+
   test('ticketing is reserved: accounts without it cannot create an events store nor sell tickets', async () => {
     const other = new Client()
     await db.insert(users).values({ email: 'no-tickets@test.dev', name: 'Autre', features: { onlinePayments: true }, passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()

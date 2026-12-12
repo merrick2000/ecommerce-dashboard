@@ -1,8 +1,8 @@
 /**
- * Door check-in, made for a phone at the entrance: type the ticket code, a big green or red answer,
+ * Door check-in, made for a phone at the entrance: scan the QR code (or type the ticket code), a big green or red answer,
  * the field is ready again for the next person. Codes are accepted in any case, with or without the dash.
  */
-import { ArrowLeft, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
+import { ArrowLeft, Camera, CameraOff, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button, cx, EmptyState, ErrorState, ListSkeleton, Select } from '@/components/ui'
@@ -10,6 +10,7 @@ import { useStoreId } from '@/hooks/auth'
 import { isPast, useCheckIn, useEvents, type CheckInResult } from '@/hooks/tickets'
 import { errorMessage } from '@/lib/api'
 import { intlLocale, t } from '@/lib/i18n'
+import { Scanner } from './Scanner'
 
 type Shown = { at: number; code: string; result: CheckInResult | { ok: false; reason: 'error'; message: string } }
 
@@ -83,6 +84,13 @@ export default function CheckIn() {
   const [code, setCode] = useState('')
   const [shown, setShown] = useState<Shown | null>(null)
   const [history, setHistory] = useState<Shown[]>([])
+  // Camera on by default on phones the staff already allowed; remembered per device.
+  const [camera, setCamera] = useState(() => localStorage.getItem('zuri.checkin.camera') === '1')
+  const toggleCamera = () =>
+    setCamera((on) => {
+      localStorage.setItem('zuri.checkin.camera', on ? '0' : '1')
+      return !on
+    })
 
   // Event chosen in the URL, otherwise the next one to come (or the only one).
   const list = events.data ?? []
@@ -90,11 +98,16 @@ export default function CheckIn() {
   const eventId = params.get('event') ?? upcoming[0]?.id ?? list[0]?.id ?? ''
   const current = list.find((e) => e.id === eventId)
 
-  useEffect(() => input.current?.focus(), [eventId])
+  useEffect(() => {
+    if (!camera) input.current?.focus()
+  }, [eventId, camera])
 
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
-    const c = code.trim()
+    run(code.trim())
+  }
+
+  const run = (c: string) => {
     if (!c || check.isPending) return
     check.mutate(
       { code: c, productId: eventId || null },
@@ -105,12 +118,12 @@ export default function CheckIn() {
           setShown(s)
           setHistory((h) => [s, ...h].slice(0, 20))
           setCode('')
-          input.current?.focus()
+          if (!camera) input.current?.focus()
         },
         onError: (err) => {
           buzz(false)
           setShown({ at: Date.now(), code: c.toUpperCase(), result: { ok: false, reason: 'error', message: errorMessage(err) } })
-          input.current?.focus()
+          if (!camera) input.current?.focus()
         },
       },
     )
@@ -143,6 +156,18 @@ export default function CheckIn() {
         </p>
       )}
 
+      <Button type="button" onClick={toggleCamera} variant={camera ? 'secondary' : 'primary'} className="mt-4 h-12 w-full text-base">
+        {camera ? <CameraOff className="size-5" /> : <Camera className="size-5" />} {camera ? t('Fermer la caméra', 'Close camera') : t('Scanner le QR code', 'Scan the QR code')}
+      </Button>
+      {camera && (
+        <div className="mt-3">
+          <Scanner onCode={run} paused={check.isPending} />
+          <div className="mt-3" aria-live="assertive">
+            {shown && <Answer key={shown.at} s={shown} />}
+          </div>
+        </div>
+      )}
+
       <form onSubmit={submit} className="mt-4 flex gap-2">
         <input
           ref={input}
@@ -162,9 +187,11 @@ export default function CheckIn() {
         </Button>
       </form>
 
-      <div className="mt-4" aria-live="assertive">
-        {shown && <Answer key={shown.at} s={shown} />}
-      </div>
+      {!camera && (
+        <div className="mt-4" aria-live="assertive">
+          {shown && <Answer key={shown.at} s={shown} />}
+        </div>
+      )}
 
       {history.length > 1 && (
         <section className="mt-6">

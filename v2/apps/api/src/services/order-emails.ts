@@ -485,13 +485,21 @@ export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; ticket
       )
     })
     .join('')
+  // QR images served through the store's own domain (relay to the API), like the order page link.
+  const qrBase = (() => {
+    try {
+      return new URL(o.accessUrl).origin
+    } catch {
+      return ''
+    }
+  })()
   const tickets = o.tickets
     .map(
       (tk, i) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed ${c};border-radius:14px;margin:0 0 12px"><tr><td style="padding:14px 18px">
 <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.06em">${t(o, 'Billet', 'Ticket')} ${i + 1}/${o.tickets.length}${tk.typeName ? ` · ${e(tk.typeName)}` : ''}</div>
 <div style="font-size:14px;font-weight:700;color:#111827;margin:2px 0 8px">${e(tk.eventName)}${tk.holderName ? ` · ${e(tk.holderName)}` : ''}</div>
 <div style="font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:28px;font-weight:800;letter-spacing:.08em;color:#111827">${e(tk.code)}</div>
-</td></tr></table>`,
+</td><td width="132" style="padding:10px 12px 10px 0;text-align:right;vertical-align:middle"><img src="${qrBase}/api/v1/qr/${e(tk.code)}.png" width="120" height="120" alt="QR ${e(tk.code)}" style="display:block;border:0;width:120px;height:120px;margin-left:auto"></td></tr></table>`,
     )
     .join('')
   return {

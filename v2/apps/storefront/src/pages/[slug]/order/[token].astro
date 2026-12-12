@@ -39,6 +39,10 @@ const statusLabel = o ? (isCod && o.paymentStatus === 'pending' ? t.cod : o.paym
 const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
 // Event tickets: shown on this page for good (no access window), with the event's date and place.
 const tickets = o?.tickets ?? []
+// One QR per valid ticket (the ticket code), drawn as inline SVG: scanned at the door, works without images loading.
+const QR = tickets.length ? await import('qrcode') : null
+const qrs: Record<string, string> = {}
+for (const tk of tickets) if (QR && tk.status === 'valid') qrs[tk.code] = await QR.toString(tk.code, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#111827', light: '#ffffff' } })
 const en = store?.locale === 'en'
 const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelled: 'Cancelled' } : { valid: 'Valable', used: 'Utilisé', cancelled: 'Annulé' }
 ---
@@ -127,12 +131,17 @@ const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelle
                     {tk.typeName && ` · ${tk.typeName}`}
                     {tk.status !== 'valid' && <em> · {TS[tk.status]}</em>}
                   </span>
-                  <span class="tk-code">{tk.code}</span>
-                  {tk.holderName && <span class="muted">{tk.holderName}</span>}
+                  <span class="tk-body">
+                    <span class="tk-text">
+                      <span class="tk-code">{tk.code}</span>
+                      {tk.holderName && <span class="muted">{tk.holderName}</span>}
+                    </span>
+                    {qrs[tk.code] && <span class="tk-qr" role="img" aria-label={`QR ${tk.code}`} set:html={qrs[tk.code]} />}
+                  </span>
                 </li>
               ))}
             </ul>
-            <p class="muted small" style="margin:10px 0 0">{en ? 'Show this code at the entrance. Each code works only once: do not share it.' : 'Présentez ce code à l’entrée. Chaque code ne sert qu’une fois : ne le partagez pas.'}</p>
+            <p class="muted small" style="margin:10px 0 0">{en ? 'Show the QR code or the code at the entrance. Each ticket works only once: do not share it.' : 'Présentez le QR code ou le code à l’entrée. Chaque billet ne sert qu’une fois : ne le partagez pas.'}</p>
           </section>
         )}
 
@@ -190,5 +199,9 @@ const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelle
   .tk { border: 2px dashed var(--accent, #f59e0b); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
   .tk.used, .tk.cancelled { opacity: 0.55; border-style: solid; }
   .tk-head { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
+  .tk-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .tk-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tk-qr { flex: none; width: 116px; height: 116px; background: #fff; border-radius: 8px; padding: 4px; }
+  .tk-qr :global(svg) { display: block; width: 100%; height: 100%; }
   .tk-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em; }
 </style>

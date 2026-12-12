@@ -22,7 +22,7 @@ import { arrivalEvent } from '../jobs/handlers'
 import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
 import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
-import { orderTickets, placesLeft } from '../services/tickets'
+import { normalizeTicketCode, orderTickets, placesLeft } from '../services/tickets'
 import { rateBetween, rates } from '../services/fx'
 import { planForStore, storeCartAllowed, storeOwner } from '../services/platform'
 import { hasOnlinePayment } from '../payments/service'
@@ -199,6 +199,14 @@ export const publicRoutes = new Hono<AppEnv>()
   /** Résolution sous-domaine / domaine perso → slug (appelé par le Worker/middleware). */
   // Taux du jour depuis une devise vers celles des pays servis : prix indicatif dans la devise du visiteur
   // sur le formulaire de commande (même source que Payment Orchestrator, qui fixe le montant débité).
+  /** Ticket QR code (PNG, for emails and the order page). Only well-formed ticket codes: not a general QR service. */
+  .get('/qr/:file{[0-9A-Za-z-]{10,11}\\.png}', async (c) => {
+    const code = normalizeTicketCode(c.req.param('file').replace(/\.png$/, ''))
+    if (!code) return c.json({ error: 'Code invalide', code: 'bad_code' }, 404)
+    const QR = await import('qrcode')
+    const png = await QR.toBuffer(code, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 360, color: { dark: '#111827', light: '#ffffff' } })
+    return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' })
+  })
   .get('/fx', v('query', z.object({ from: z.string().regex(/^[A-Z]{3}$/) })), async (c) => {
     const { from } = c.req.valid('query')
     const r = await rates()
