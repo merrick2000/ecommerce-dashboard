@@ -1,6 +1,7 @@
 import { and, eq, gt } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { clientIp } from './rate-limit'
 import { createMiddleware } from 'hono/factory'
 import { db } from '../db/client'
 import { apiKeys, sessions, storeMemberProducts, storeMembers, stores, users } from '../db/schema'
@@ -30,7 +31,7 @@ export async function createSession(c: Context, userId: number) {
     id: sha256(token),
     userId,
     expiresAt: new Date(Date.now() + SESSION_TTL_MS),
-    ip: c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+    ip: ((ip) => (ip === 'local' ? undefined : ip))(clientIp((n) => c.req.header(n))),
     userAgent: c.req.header('user-agent')?.slice(0, 512),
   })
   setCookie(c, SESSION_COOKIE, token, {

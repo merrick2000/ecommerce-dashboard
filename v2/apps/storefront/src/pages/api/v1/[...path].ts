@@ -27,6 +27,9 @@ export const ALL: APIRoute = async ({ request, url, params }) => {
   if (ip) {
     headers.set('cf-connecting-ip', ip)
     headers.set('x-forwarded-for', ip)
+    // Cloudflare rewrites cf-connecting-ip on Worker subrequests (it becomes the Worker's own address, shared by
+    // every visitor): the visitor's address also travels in a header of ours, trusted by the API behind the edge secret.
+    headers.set('x-zuri-client-ip', ip)
   }
   // Position approximative du visiteur (ville) pour la vue en direct : seulement pour la collecte de visites.
   const cf = (request as Request & { cf?: { city?: string; region?: string; latitude?: string; longitude?: string } }).cf

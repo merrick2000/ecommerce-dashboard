@@ -88,7 +88,10 @@ if (Astro.request.method === 'POST') {
   try {
     const headers = originHeaders({ 'content-type': 'application/json' })
     const ip = Astro.request.headers.get('cf-connecting-ip')
-    if (ip) headers.set('cf-connecting-ip', ip)
+    if (ip) {
+      headers.set('cf-connecting-ip', ip)
+      headers.set('x-zuri-client-ip', ip)
+    }
     const res = await fetch(apiUrl('/contact'), {
       method: 'POST',
       headers,

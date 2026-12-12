@@ -21,7 +21,9 @@ setInterval(() => {
 }, 60_000).unref?.()
 
 export function clientIp(header: (name: string) => string | undefined): string {
-  return header('cf-connecting-ip') ?? header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'
+  // x-zuri-client-ip: the visitor's address relayed by our Worker (Cloudflare replaces cf-connecting-ip on Worker
+  // subrequests with the Worker's address, shared by all visitors). Behind EDGE_SECRET, only the Worker reaches the API.
+  return header('x-zuri-client-ip') ?? header('cf-connecting-ip') ?? header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'
 }
 
 /** Dev only: a load test carrying the secret key skips the limits (see LOADTEST_KEY). Always false in production. */
