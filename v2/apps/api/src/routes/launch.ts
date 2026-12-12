@@ -30,11 +30,10 @@ export const launchRoutes = new Hono<AppEnv>().get('/', requirePermission('produ
   // Analytics boundary: visits are read in their own statement (they may move to their own database).
   const [seen] = await db.execute<{ visited: boolean }>(dsql`select exists (select 1 from page_events where store_id = ${store.id} and event_type = 'page_view') as visited`)
   const x = { ...r!, visits: seen?.visited ? 1 : 0 }
-  // Events store: short on purpose (event on sale, payment, share, first ticket sold).
+  // Events store: short on purpose (event on sale, share, first ticket sold). Payment is handled by Zuri.
   const steps: { key: LaunchStep; done: boolean }[] = store.ticketing
     ? [
         { key: 'product', done: x.events > 0 },
-        { key: 'payment', done: x.accounts > 0 },
         { key: 'share', done: x.visits > 0 },
         { key: 'order', done: x.tickets > 0 },
       ]

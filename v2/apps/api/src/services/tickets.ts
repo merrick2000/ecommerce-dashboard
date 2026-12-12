@@ -46,9 +46,25 @@ export function checkPlaces(product: ProductRow, variant: VariantRow | null, qua
   const ev = product.event
   if (ev && new Date(ev.endsAt ?? ev.startsAt).getTime() < Date.now()) throw conflict('Cet événement est terminé', 'event_over')
   const max = ev?.maxPerOrder ?? 10
-  if (quantity > max) throw conflict(`${max} billets maximum par commande`, 'too_many_tickets')
+  if (quantity > max) throw conflict(`${max} billet${max > 1 ? 's' : ''} maximum par personne`, 'too_many_tickets')
   const left = placesLeft(product, variant)
   if (left != null && left < quantity) throw conflict(left <= 0 ? 'Complet : plus aucune place' : `Il ne reste que ${left} place${left > 1 ? 's' : ''}`, 'out_of_stock')
+}
+
+/** Max tickets per person: the tickets this buyer (phone or email) already holds for the event count too. */
+export async function checkPerPerson(tx: Tx, product: ProductRow, quantity: number, phone: string, email: string | null) {
+  const max = product.event?.maxPerOrder ?? 10
+  const who = email ? or(eq(orders.customerPhone, phone), eq(orders.customerEmail, email)) : eq(orders.customerPhone, phone)
+  const [r] = await tx
+    .select({ n: dsql<number>`count(*)::int` })
+    .from(tickets)
+    .innerJoin(orders, eq(orders.id, tickets.orderId))
+    .where(and(eq(tickets.productId, product.id), dsql`${tickets.status} <> 'cancelled'`, who))
+  const have = Number(r?.n ?? 0)
+  if (have + quantity > max) {
+    const left = Math.max(max - have, 0)
+    throw conflict(left ? `Vous avez déjà ${have} billet${have > 1 ? 's' : ''} : encore ${left} possible${left > 1 ? 's' : ''} (${max} maximum par personne)` : `Vous avez déjà ${have} billet${have > 1 ? 's' : ''} pour cet événement (${max} maximum par personne)`, 'too_many_tickets')
+  }
 }
 
 /**

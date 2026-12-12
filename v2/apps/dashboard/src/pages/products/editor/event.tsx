@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { Button, Card, Input, Switch, Textarea } from '@/components/ui'
 import { currencyLabel } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { NumberField } from './fields'
+import { ImageUpload, NumberField } from './fields'
 import type { Form, SectionProps } from './sections'
 
 /** ISO date (any offset) -> value of a datetime-local field, in the seller's time zone. */
@@ -39,6 +39,16 @@ export function EventSection(p: SectionProps) {
 
   return (
     <div className="space-y-4">
+      <Card collapsible title={t('L’événement', 'The event')}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4">
+            <Input label={t('Nom de l’événement', 'Event name')} placeholder={t('Ex. Concert de Noël 2026', 'E.g. Christmas concert 2026')} value={form.name} onChange={(e) => set({ name: e.target.value })} error={errors.name} />
+            <Switch checked={form.isActive} onChange={(isActive) => set({ isActive })} label={t('En vente', 'On sale')} description={t('Désactivé, la page reste visible mais personne ne peut acheter.', 'Off, the page stays visible but nobody can buy.')} />
+          </div>
+          <ImageUpload label={t('Affiche (facultative)', 'Poster (optional)')} hint={t('En haut de la page et dans les aperçus WhatsApp et Facebook.', 'At the top of the page and in WhatsApp and Facebook previews.')} preset="cover" aspect="video" value={form.coverImage} onChange={(coverImage) => set({ coverImage })} error={errors.coverImage} />
+        </div>
+      </Card>
+
       <Card collapsible title={t('Date et lieu', 'Date and place')} description={t('Affichés sur la page de vente, sur le billet et dans l’email du client.', 'Shown on the sales page, on the ticket and in the customer email.')}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label={t('Début', 'Starts')} type="datetime-local" value={toLocalInput(ev.startsAt)} onChange={(e) => setEv({ startsAt: fromLocalInput(e.target.value) })} error={errors['event.startsAt'] ?? errors.event} />
@@ -105,7 +115,7 @@ export function EventSection(p: SectionProps) {
               + {types.length ? t('Ajouter un type de billet', 'Add a ticket type') : t('Plusieurs types de billets (Standard, VIP…)', 'Several ticket types (Standard, VIP…)')}
             </Button>
           )}
-          <NumberField label={t('Billets maximum par commande', 'Max tickets per order')} value={ev.maxPerOrder} onChange={(n) => setEv({ maxPerOrder: n ?? 10 })} error={errors['event.maxPerOrder']} wrapClass="sm:max-w-xs" />
+          <NumberField label={t('Billets maximum par personne', 'Max tickets per person')} value={ev.maxPerOrder} onChange={(n) => setEv({ maxPerOrder: n ?? 10 })} error={errors['event.maxPerOrder']} hint={t('Compté sur le téléphone et l’email de l’acheteur, toutes ses commandes ensemble.', 'Counted on the buyer’s phone and email, all their orders together.')} wrapClass="sm:max-w-xs" />
         </div>
       </Card>
     </div>

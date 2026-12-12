@@ -115,6 +115,19 @@ describe('event tickets', () => {
     expect((await owner.post(`/api/stores/${storeId}/tickets/check-in`, { code: tk!.code, productId })).body.reason).toBe('cancelled')
   })
 
+  test('max per person: counts the tickets the same buyer already holds', async () => {
+    const p2 = (await owner.post(`/api/stores/${storeId}/products`, { type: 'digital', name: 'Soirée', isActive: true, price: 2000, event: { startsAt: in30Days, venue: 'Club', maxPerOrder: 3 } })).body.id
+    const buy = (quantity: number, phone = '+22997001122') => visitor.post('/api/v1/orders', { storeSlug: 'tickets-shop', productId: p2, customerName: 'Koffi', customerPhone: phone, customerEmail: 'koffi@test.dev', quantity })
+    const first = await buy(2)
+    await pay(await orderId(first))
+    const refused = await buy(2)
+    expect(refused.body.code).toBe('too_many_tickets')
+    expect(refused.body.error).toContain('encore 1')
+    expect((await buy(1)).status).toBe(201)
+    // Same email with another phone: still the same person.
+    expect((await buy(2, '+22997009999')).body.code).toBe('too_many_tickets')
+  })
+
   test('ticketing is reserved: accounts without it cannot create an events store nor sell tickets', async () => {
     const other = new Client()
     await db.insert(users).values({ email: 'no-tickets@test.dev', name: 'Autre', features: { onlinePayments: true }, passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()

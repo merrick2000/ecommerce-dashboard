@@ -9,7 +9,7 @@ import {
   type PaymentStatus,
   type PublicOrderCreate,
 } from '@zuri/shared'
-import { cancelOrderTickets, checkPlaces, issueTickets } from './tickets'
+import { cancelOrderTickets, checkPerPerson, checkPlaces, issueTickets } from './tickets'
 import { HttpError } from '../lib/errors'
 import { and, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
@@ -249,6 +249,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     // Stock : réservé à la commande, rendu en cas d'annulation/retour (pack : chaque produit inclus).
     // Out of stock: a reservation if the seller allows it (the product page says so before ordering).
     const mainLine = await reserveLine(tx, store.id, product, variant ?? null, q.quantity, { backorder: product.allowBackorder })
+    // Event tickets: the max applies per person (same phone or email), all their paid orders together.
+    if (product.event) await checkPerPerson(tx, product, q.quantity, normalizePhone(input.customerPhone), input.customerEmail ?? null)
     // A reservation is a single-product order: no cart items alongside it.
     if (mainLine.backorder && input.extraItems?.length) throw conflict('Ce produit est en rupture de stock : réservez-le seul, sans le panier.', 'backorder_alone')
 

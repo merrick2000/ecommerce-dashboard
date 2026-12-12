@@ -215,7 +215,10 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
   }
 
   const ticketing = Boolean(useCurrentStore().store?.ticketing)
-  const tabs = TABS.filter((x) => !x.physicalOnly || form.type === 'physical').map((x) => (ticketing && x.id === 'delivery' ? { ...x, label: t('Événement', 'Event'), match: (k: string) => /^(event|trackInventory|stock|variants|price)/.test(k) } : x))
+  // Events store: everything about the event in the first tab; no delivery, offers, funnel or payment choice.
+  const tabs = ticketing
+    ? TABS.filter((x) => x.id === 'general' || x.id === 'page' || x.id === 'media').map((x) => (x.id === 'general' ? { ...x, label: t('Événement', 'Event'), match: (k: string) => /^(name|isActive|coverImage|event|trackInventory|stock|variants|price)/.test(k) } : x))
+    : TABS.filter((x) => !x.physicalOnly || form.type === 'physical')
   const tabErrors = useMemo(() => {
     const keys = Object.keys(errors)
     return Object.fromEntries(tabs.map((x) => [x.id, keys.some(x.match)])) as Record<Tab, boolean>
@@ -381,8 +384,14 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         <CollapseAll className="mb-2" />
         {tab === 'general' && (
           <div className="space-y-4">
-            <GeneralSection {...props} />
-            <BundleSection {...props} productId={productId} />
+            {ticketing ? (
+              <EventSection {...props} />
+            ) : (
+              <>
+                <GeneralSection {...props} />
+                <BundleSection {...props} productId={productId} />
+              </>
+            )}
           </div>
         )}
         {tab === 'page' && (
@@ -392,7 +401,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           </div>
         )}
         {tab === 'media' && <MediaSection {...props} />}
-        {tab === 'delivery' && (ticketing ? <EventSection {...props} /> : <DeliverySection {...props} />)}
+        {tab === 'delivery' && <DeliverySection {...props} />}
         {tab === 'offers' && form.type === 'physical' && <OffersSection {...props} />}
         {tab === 'funnel' && <FunnelSection {...props} productId={productId} />}
         {tab === 'payment' && (
