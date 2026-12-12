@@ -84,15 +84,6 @@ describe('API Conversions de Meta', () => {
     const ok = await sendCapiEvent({ ...base, storeId: s })
     expect(ok).toMatchObject({ ok: true, eventsReceived: 1, fbtraceId: 'AbC123' })
 
-    mockFetch(() => {
-      calls++
-      return Response.json({ error: { message: 'Invalid OAuth access token', fbtrace_id: 'Err9' } }, { status: 400 })
-    })
-    calls = 0
-    const refused = await sendCapiEvent({ ...base, storeId: s })
-    expect(refused).toMatchObject({ ok: false, status: 400, error: 'Invalid OAuth access token' })
-    expect(calls).toBe(1)
-
     calls = 0
     mockFetch(() => {
       calls++
@@ -101,10 +92,29 @@ describe('API Conversions de Meta', () => {
     await expect(sendCapiEvent({ ...base, storeId: s })).rejects.toThrow()
     expect(calls).toBe(3)
 
+    // Token refused: sending paused, the next events are not even sent.
+    mockFetch(() => {
+      calls++
+      return Response.json({ error: { message: 'Invalid OAuth access token - Cannot parse access token', code: 190, fbtrace_id: 'Err9' } }, { status: 400 })
+    })
+    calls = 0
+    const refused = await sendCapiEvent({ ...base, storeId: s })
+    expect(refused).toMatchObject({ ok: false, status: 400 })
+    expect(calls).toBe(1)
+    const [paused] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, s))
+    expect(paused?.capiPausedAt).toBeTruthy()
+    calls = 0
+    expect(await sendCapiEvent({ ...base, storeId: s })).toMatchObject({ ok: false, error: 'paused' })
+    expect(calls).toBe(0)
+    // A new token saved: the pause ends.
+    await owner.put(`/api/stores/${s}/tracking`, { facebookPixelId: '472781488939349', facebookAccessToken: TOKEN })
+    const [resumed] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, s))
+    expect(resumed?.capiPausedAt).toBeNull()
+
     const log = await capiLog(s)
     expect(log.map((l) => [l.ok, l.status])).toEqual([
-      [false, 503],
       [false, 400],
+      [false, 503],
       [true, 200],
     ])
     expect(log[2]).toMatchObject({ event: 'Purchase', ref: 'ZR-1001', eventsReceived: 1, fbtraceId: 'AbC123' })

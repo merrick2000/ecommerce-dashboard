@@ -351,6 +351,13 @@
       "when": 1797061571914,
       "tag": "0049_event_tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797077772817,
+      "tag": "0050_capi_pause",
+      "breakpoints": true
     }
   ]
 }

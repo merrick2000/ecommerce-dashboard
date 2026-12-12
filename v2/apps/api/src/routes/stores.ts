@@ -145,6 +145,8 @@ const storeScoped = new Hono<AppEnv>()
         clarityProjectId: row?.clarityProjectId ?? null,
         codPurchaseOn: row?.codPurchaseOn ?? 'delivered',
         hasFacebookAccessToken: Boolean(row?.facebookAccessTokenEnc),
+        /** Meta refused the token: server sending paused until a working token is saved. */
+        capiPaused: row?.capiPausedAt ? { at: row.capiPausedAt.toISOString(), reason: row.capiPauseReason } : null,
         /** Derniers envois serveur à Meta (réponse ou erreur, jamais le jeton). */
         capiLog: await (await import('../services/capi-log')).capiLog(c.get('store').id),
       },
@@ -224,6 +226,7 @@ const storeScoped = new Hono<AppEnv>()
       pixelId: row.facebookPixelId,
       accessToken: decrypt(row.facebookAccessTokenEnc),
       testEventCode: row.facebookTestEventCode,
+      force: true,
       eventName: 'PageView',
       eventId: `test_${crypto.randomUUID()}`,
       eventTime: new Date(),
@@ -265,6 +268,8 @@ const storeScoped = new Hono<AppEnv>()
       ...(t.codPurchaseOn ? { codPurchaseOn: t.codPurchaseOn } : {}),
       // undefined = inchangé, null = supprimer, string = remplacer
       ...(t.facebookAccessToken !== undefined ? { facebookAccessTokenEnc: t.facebookAccessToken ? encrypt(t.facebookAccessToken) : null } : {}),
+      // New token (or token removed): the pause ends; if Meta refuses the new one too, the next send pauses again.
+      ...(t.facebookAccessToken !== undefined ? { capiPausedAt: null, capiPauseReason: null } : {}),
     }
     await db
       .insert(checkoutSettings)

@@ -402,6 +402,9 @@ export const checkoutSettings = pgTable('checkout_settings', {
   /** Derniers envois à l'API Conversions de Meta (réponse ou erreur), visibles dans Paramètres, Suivi. */
   /** Chiffré (AES-256-GCM, voir lib/crypto.ts). */
   facebookAccessTokenEnc: text('facebook_access_token_enc'),
+  /** Meta refused the token (invalid or expired): sending is paused until a working token is saved. */
+  capiPausedAt: timestamp('capi_paused_at', { withTimezone: true }),
+  capiPauseReason: text('capi_pause_reason'),
   updatedAt: updatedAt(),
 })
 
