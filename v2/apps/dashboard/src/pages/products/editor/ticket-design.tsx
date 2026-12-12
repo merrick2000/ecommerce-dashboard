@@ -3,12 +3,13 @@
  * The preview uses the same renderer as the email, the order page and the printed PDF: what you see is what buyers get.
  */
 import { DEFAULT_TICKET_DESIGN, formatEventDate, renderTicket, TICKET_STYLES, type ProductEvent, type TicketDesign } from '@zuri/shared'
-import { useMemo } from 'react'
-import { Card, Checkbox, Field, Input, Segmented, Switch, Textarea } from '@/components/ui'
+import { useMemo, useState } from 'react'
+import { Card, Checkbox, cx, Field, Input, Segmented, Textarea } from '@/components/ui'
 import { useCurrentStore } from '@/hooks/auth'
 import { useCheckoutSettings } from '@/hooks/resources'
 import { money } from '@/lib/format'
 import { getLang, t } from '@/lib/i18n'
+import { ImageUpload } from './fields'
 import type { Form } from './sections'
 
 const STYLE_LABEL: Record<(typeof TICKET_STYLES)[number], () => string> = {
@@ -48,6 +49,7 @@ export function TicketDesignCard({ form, ev, setEv }: { form: Form; ev: ProductE
   const setD = (patch: Partial<TicketDesign>) => setEv({ ticket: { ...d, ...patch } })
   const setShow = (patch: Partial<TicketDesign['show']>) => setD({ show: { ...d.show, ...patch } })
   const currency = store?.currency ?? 'XOF'
+  const [imageMode, setImageMode] = useState<'event' | 'custom' | 'none'>(!d.image ? 'none' : d.imageUrl ? 'custom' : 'event')
 
   const html = useMemo(() => {
     const firstType = form.variants.find((v) => v.isActive !== false)
@@ -80,10 +82,21 @@ export function TicketDesignCard({ form, ev, setEv }: { form: Form; ev: ProductE
   }, [form.name, form.variants, form.price, form.coverImage, ev, d, accent, currency, store?.name])
 
   const color = d.color ?? accent
+  const wide = d.layout === 'landscape'
   return (
     <Card collapsible title={t('Modèle de billet', 'Ticket design')} description={t('Ce que vos clients reçoivent par email, voient sur leur page et impriment.', 'What your buyers get by email, see on their page and print.')}>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className={wide ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]'}>
         <div className="space-y-5">
+          <Segmented
+            showLabel
+            label={t('Format', 'Format')}
+            value={d.layout}
+            onChange={(layout) => setD({ layout })}
+            options={[
+              { value: 'portrait', label: t('Vertical', 'Portrait') },
+              { value: 'landscape', label: t('Horizontal', 'Landscape') },
+            ]}
+          />
           <Segmented showLabel label={t('Style', 'Style')} value={d.style} onChange={(style) => setD({ style })} options={TICKET_STYLES.map((s) => ({ value: s, label: STYLE_LABEL[s]() }))} />
           <Field label={t('Couleur', 'Color')}>
             <div className="flex items-center gap-2">
@@ -96,7 +109,34 @@ export function TicketDesignCard({ form, ev, setEv }: { form: Form; ev: ProductE
               )}
             </div>
           </Field>
-          <Switch checked={d.image} onChange={(image) => setD({ image })} label={t('Affiche en haut du billet', 'Poster at the top')} description={form.coverImage ? t('L’affiche de l’événement (onglet Événement).', 'The event poster (Event tab).') : t('Ajoutez une affiche dans l’onglet Événement.', 'Add a poster in the Event tab.')} />
+          <Segmented
+            showLabel
+            label={t('Image du billet', 'Ticket image')}
+            value={imageMode}
+            onChange={(m) => {
+              setImageMode(m)
+              if (m === 'none') setD({ image: false })
+              else if (m === 'event') setD({ image: true, imageUrl: null })
+              else setD({ image: true })
+            }}
+            options={[
+              { value: 'event', label: t('Affiche de l’événement', 'Event poster') },
+              { value: 'custom', label: t('Autre image', 'Other image') },
+              { value: 'none', label: t('Aucune', 'None') },
+            ]}
+          />
+          {imageMode === 'event' && !form.coverImage && <p className="-mt-3 text-[12.5px] text-muted">{t('Pas encore d’affiche : ajoutez-la en haut de l’onglet Événement.', 'No poster yet: add it at the top of the Event tab.')}</p>}
+          {imageMode === 'custom' && (
+            <ImageUpload
+              label={t('Image du billet', 'Ticket image')}
+              hint={t('Envoyez une image ou collez un lien : elle est compressée automatiquement (format large conseillé).', 'Upload an image or paste a link: it is compressed automatically (wide format recommended).')}
+              preset="cover"
+              aspect="video"
+              importUrl
+              value={d.imageUrl}
+              onChange={(imageUrl) => setD({ imageUrl, image: true })}
+            />
+          )}
           <Input label={t('Présenté par', 'Presented by')} optional placeholder={store?.name} value={d.organizer ?? ''} onChange={(e) => setD({ organizer: e.target.value.trim() ? e.target.value : null })} />
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('Informations imprimées', 'Details printed')}</legend>
@@ -122,7 +162,8 @@ export function TicketDesignCard({ form, ev, setEv }: { form: Form; ev: ProductE
         </div>
         <div>
           <p className="mb-2 text-[12.5px] font-medium text-muted">{t('Aperçu', 'Preview')}</p>
-          <div className="rounded-2xl bg-[#eeedea] p-4 lg:sticky lg:top-4" dangerouslySetInnerHTML={{ __html: html }} />
+          <div className={cx('rounded-2xl bg-[#eeedea] p-4', !wide && 'lg:sticky lg:top-4')} dangerouslySetInnerHTML={{ __html: html }} />
+          {wide && <p className="mt-2 text-[12.5px] text-muted">{t('Sur un petit écran de téléphone, le billet horizontal se replie automatiquement en vertical.', 'On a small phone screen, the landscape ticket folds into a vertical one automatically.')}</p>}
         </div>
       </div>
     </Card>

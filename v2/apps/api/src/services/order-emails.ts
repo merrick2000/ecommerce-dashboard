@@ -73,7 +73,7 @@ function onColor(hex: string) {
 function layout(o: { storeName: string; color: string; preheader: string; inner: string; footer?: string; lang?: Lang }) {
   const c = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f59e0b'
   return `<!doctype html><html lang="${L(o)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><title>${e(o.storeName)}</title>
-<style>a{word-break:break-word}img{max-width:100%}@media (max-width:560px){.zo{padding:12px 6px!important}.zc{padding-left:16px!important;padding-right:16px!important}.zb{display:block!important;margin:6px 0!important;text-align:center!important}}</style></head>
+<style>a{word-break:break-word}img{max-width:100%}@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}.zo{padding:12px 6px!important}.zc{padding-left:16px!important;padding-right:16px!important}.zb{display:block!important;margin:6px 0!important;text-align:center!important}}</style></head>
 <body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;-webkit-font-smoothing:antialiased">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${e(o.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="zo" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">

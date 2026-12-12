@@ -8,6 +8,8 @@ import { z } from 'zod'
 export const TICKET_STYLES = ['classic', 'night', 'minimal'] as const
 
 export const ticketDesignSchema = z.object({
+  /** portrait: vertical ticket (phones); landscape: horizontal with a tear-off stub (stacks on small screens). */
+  layout: z.enum(['portrait', 'landscape']).default('portrait'),
   /** classic: colored header; night: dark ticket; minimal: white with a colored frame. */
   style: z.enum(TICKET_STYLES).default('classic'),
   /** Ticket color; null = the store color. */
@@ -16,8 +18,10 @@ export const ticketDesignSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .nullable()
     .default(null),
-  /** Event poster at the top of the ticket. */
+  /** Show an image on the ticket. */
   image: z.boolean().default(true),
+  /** Image of the ticket: null = the event poster; otherwise an image uploaded or imported (compressed by Zuri). */
+  imageUrl: z.string().trim().max(2000).regex(/^https?:\/\//).nullable().default(null),
   /** "Presented by ..." under the event name (null = store name). */
   organizer: z.string().trim().max(80).nullable().default(null),
   /** Which details are printed. */
@@ -74,19 +78,22 @@ export function renderTicket(v: TicketView, design: Partial<TicketDesign> | null
   const page = opts.page ?? '#ffffff'
   const night = d.style === 'night'
   const minimal = d.style === 'minimal'
+  const wide = d.layout === 'landscape'
   const body = night ? '#111827' : '#fffdf8'
   const ink = night ? '#f9fafb' : '#111827'
   const soft = night ? '#9ca3af' : '#6b7280'
+  const line = night ? '#374151' : '#d6cfc0'
   const headBg = d.style === 'classic' ? c : body
   const headInk = d.style === 'classic' ? onColor(c) : night ? '#ffffff' : '#111827'
   const frame = minimal ? `border:2px solid ${c};` : night ? 'border:1px solid #1f2937;' : 'border:1px solid #ece7dc;'
+  const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
   const label = (s: string) => `<div style="font-size:10px;line-height:1.3;letter-spacing:.12em;text-transform:uppercase;color:${soft};font-weight:700">${s}</div>`
   const value = (s: string) => `<div style="font-size:15px;line-height:1.35;color:${ink};font-weight:700;margin-top:2px;word-break:break-word">${s}</div>`
   const cell = (l: string, val: string) => `<td valign="top" width="50%" style="padding:0 8px 14px 0">${label(l)}${value(val)}</td>`
+  const image = d.image ? d.imageUrl || v.image : null
 
   const place = [v.venue, v.city].filter(Boolean).join(', ')
-  const pairs: [string, string][] = []
-  pairs.push([en ? 'Date' : 'Date', esc(v.when)])
+  const pairs: [string, string][] = [[en ? 'Date' : 'Date', esc(v.when)]]
   if (d.show.venue && place) pairs.push([en ? 'Place' : 'Lieu', esc(place)])
   if (d.show.holder && v.holderName) pairs.push([en ? 'Name' : 'Nom', esc(v.holderName)])
   if (d.show.type && v.typeName) pairs.push([en ? 'Ticket' : 'Billet', esc(v.typeName)])
@@ -103,26 +110,44 @@ export function renderTicket(v: TicketView, design: Partial<TicketDesign> | null
   const counter = v.total > 1 ? `${en ? 'Ticket' : 'Billet'} ${v.index}/${v.total}` : en ? 'Ticket' : 'Billet'
   const organizer = d.organizer || v.storeName
 
-  return `<table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto 18px;border-collapse:separate;border-radius:18px;overflow:hidden;background:${body};${frame}font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;page-break-inside:avoid;break-inside:avoid${off ? ';opacity:.6' : ''}">
-${d.image && v.image ? `<tr><td colspan="3" style="padding:0;line-height:0;font-size:0"><img src="${esc(v.image)}" alt="" width="420" style="display:block;width:100%;max-width:420px;height:auto;max-height:200px;object-fit:cover;border:0"></td></tr>` : ''}
-<tr><td colspan="3" style="background:${headBg};padding:18px 22px 16px;${minimal ? `border-bottom:1px solid ${c}33;` : ''}">
+  const imgHtml = (maxH: number) => (image ? `<img src="${esc(image)}" alt="" width="640" style="display:block;width:100%;height:auto;max-height:${maxH}px;object-fit:cover;border:0">` : '')
+  const head = `<div style="background:${headBg};padding:18px 22px 16px;${minimal ? `border-bottom:1px solid ${c}33;` : ''}">
 <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:${d.style === 'classic' ? headInk : c};opacity:${d.style === 'classic' ? '.85' : '1'}">${esc(counter)}</div>
 <div style="font-size:22px;line-height:1.2;font-weight:800;color:${headInk};margin-top:4px;word-break:break-word">${esc(v.eventName)}</div>
 <div style="font-size:13px;color:${headInk};opacity:.8;margin-top:4px">${en ? 'Presented by' : 'Présenté par'} ${esc(organizer)}</div>
-</td></tr>
-<tr><td colspan="3" style="padding:18px 22px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>
-<tr>
-<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0"><div style="width:14px;height:28px;background:${page};border-radius:0 14px 14px 0"></div></td>
-<td style="padding:0;line-height:0;font-size:0"><div style="border-top:2px dashed ${night ? '#374151' : '#d6cfc0'};height:0"></div></td>
-<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0"><div style="width:14px;height:28px;background:${page};border-radius:14px 0 0 14px"></div></td>
-</tr>
-<tr><td colspan="3" align="center" style="padding:10px 22px 20px;text-align:center">
-<div style="display:inline-block;background:#ffffff;padding:8px;border-radius:12px;line-height:0">${opts.qr}</div>
-<div style="font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-size:22px;font-weight:800;letter-spacing:.12em;color:${ink};margin-top:10px">${esc(v.code)}</div>
+</div>`
+  const details = `<div style="padding:18px 22px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></div>`
+  const stub = (qrSize: string) => `<div style="display:inline-block;background:#ffffff;padding:8px;border-radius:12px;line-height:0">${qrSize}</div>
+<div style="font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-size:20px;font-weight:800;letter-spacing:.1em;color:${ink};margin-top:10px;white-space:nowrap">${esc(v.code)}</div>
 ${d.show.order && v.orderNumber ? `<div style="font-size:12px;color:${soft};margin-top:4px">${en ? 'Order' : 'Commande'} ${esc(v.orderNumber)}</div>` : ''}
-${stamp}
-</td></tr>
-${d.note ? `<tr><td colspan="3" style="padding:12px 22px 16px;border-top:1px solid ${night ? '#1f2937' : '#ece7dc'};font-size:12px;line-height:1.5;color:${soft};text-align:center">${esc(d.note).replace(/\n/g, '<br>')}</td></tr>` : ''}
+${stamp}`
+  const note = d.note ? `<div style="padding:12px 22px 16px;border-top:1px solid ${night ? '#1f2937' : '#ece7dc'};font-size:12px;line-height:1.5;color:${soft};${wide ? '' : 'text-align:center'}">${esc(d.note).replace(/\n/g, '<br>')}</div>` : ''
+  const notch = (r: string) => `<div style="width:14px;height:28px;background:${page};border-radius:${r}"></div>`
+  const wrap = `border-collapse:separate;border-radius:18px;overflow:hidden;background:${body};${frame}${font}page-break-inside:avoid;break-inside:avoid${off ? ';opacity:.6' : ''}`
+
+  if (wide) {
+    // Horizontal: details on the left, tear-off stub with the QR on the right. Under 560 px it stacks (class zt-*).
+    return `<style>@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}}</style>
+<table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto 18px;${wrap}"><tr>
+<td class="ztl-col" valign="top" style="padding:0">${imgHtml(150)}${head}${details}${note}</td>
+<td class="ztl-v" width="2" style="width:2px;padding:0;border-left:2px dashed ${line}">&nbsp;</td>
+<td class="ztl-col" width="200" valign="middle" align="center" style="width:200px;padding:0;text-align:center">
+<div class="ztl-h" style="display:none;border-top:2px dashed ${line};margin:0 14px"></div>
+<div style="padding:20px 16px">${stub(opts.qr)}</div>
+</td></tr></table>`
+  }
+
+  return `<table role="presentation" class="zt" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto 18px;${wrap}">
+${image ? `<tr><td colspan="3" style="padding:0;line-height:0;font-size:0">${imgHtml(200)}</td></tr>` : ''}
+<tr><td colspan="3" style="padding:0">${head}</td></tr>
+<tr><td colspan="3" style="padding:0">${details}</td></tr>
+<tr>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('0 14px 14px 0')}</td>
+<td style="padding:0;line-height:0;font-size:0"><div style="border-top:2px dashed ${line};height:0"></div></td>
+<td width="14" style="width:14px;height:28px;padding:0;line-height:0;font-size:0">${notch('14px 0 0 14px')}</td>
+</tr>
+<tr><td colspan="3" align="center" style="padding:10px 22px 20px;text-align:center">${stub(opts.qr)}</td></tr>
+${note ? `<tr><td colspan="3" style="padding:0">${note}</td></tr>` : ''}
 </table>`
 }
 

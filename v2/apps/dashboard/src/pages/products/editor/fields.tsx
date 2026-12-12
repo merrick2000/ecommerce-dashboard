@@ -5,7 +5,7 @@ import { useToast } from '@/components/Toast'
 import { Button, cx, Field, Input } from '@/components/ui'
 import { useStoreId } from '@/hooks/auth'
 import { uploadImage } from '@/hooks/resources'
-import { errorMessage } from '@/lib/api'
+import { api, errorMessage } from '@/lib/api'
 import { t } from '@/lib/i18n'
 
 /**
@@ -149,6 +149,7 @@ export function ImageUpload({
   hint,
   aspect = 'square',
   error,
+  importUrl = false,
 }: {
   value: string | null
   onChange: (v: string | null) => void
@@ -157,6 +158,8 @@ export function ImageUpload({
   hint?: string
   aspect?: 'square' | 'video'
   error?: string
+  /** Pasted link: downloaded and compressed by our image engine (WebP), not stored as an outside link. */
+  importUrl?: boolean
 }) {
   const storeId = useStoreId()
   const toast = useToast()
@@ -171,6 +174,7 @@ export function ImageUpload({
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [urlMode, setUrlMode] = useState(false)
   const [url, setUrl] = useState('')
+  const [importing, setImporting] = useState(false)
   const busy = phase !== 'idle'
 
   useEffect(() => () => {
@@ -265,12 +269,23 @@ export function ImageUpload({
         <div className="flex gap-2">
           <Input aria-label={t('URL de l’image', 'Image URL')} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button
-            onClick={() => {
-              if (/^https?:\/\//.test(url.trim())) {
-                onChange(url.trim())
-                setUrl('')
-                setUrlMode(false)
-              } else toast.error(t('URL http(s) attendue', 'An http(s) URL is required'))
+            loading={importing}
+            onClick={async () => {
+              const link = url.trim()
+              if (!/^https?:\/\//.test(link)) return toast.error(t('URL http(s) attendue', 'An http(s) URL is required'))
+              if (importUrl) {
+                setImporting(true)
+                try {
+                  const r = await api.post<{ key: string; url: string | null }>(`/stores/${storeId}/uploads/image-url`, { url: link, preset })
+                  onChange(r.url ?? r.key)
+                } catch (e) {
+                  setImporting(false)
+                  return toast.error(errorMessage(e))
+                }
+                setImporting(false)
+              } else onChange(link)
+              setUrl('')
+              setUrlMode(false)
             }}
           >
             OK
