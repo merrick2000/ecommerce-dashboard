@@ -11,3 +11,18 @@ const t = dict('fr').errors
 ---
 
 <Message title={t.unavailable} text={t.unavailableText} action={{ href: Astro.url.pathname, label: t.retry }} />
+
+<script is:inline>
+  // Usually an API restart (deploy): reload by itself every 5 s, for about 2 minutes, so the visitor lands on the shop.
+  ;(function () {
+    var k = 'zuri:retry:' + location.pathname
+    var s = JSON.parse(sessionStorage.getItem(k) || 'null')
+    // A new outage later on starts a new count.
+    if (!s || Date.now() - s.t > 10 * 60 * 1000) s = { n: 0, t: Date.now() }
+    if (s.n >= 24) return
+    setTimeout(function () {
+      sessionStorage.setItem(k, JSON.stringify({ n: s.n + 1, t: s.t }))
+      location.reload()
+    }, 5000)
+  })()
+</script>

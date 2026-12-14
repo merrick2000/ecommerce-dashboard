@@ -26,11 +26,11 @@ export function apiUrl(path: string): URL {
   return new URL(`/api/v1${path}`, env.API_ORIGIN)
 }
 
-/** GET JSON avec délai maximal ; 404 → ApiError(404), réseau/timeout → ApiError(503). API restarting: retried for up to 10 s. */
+/** GET JSON avec délai maximal ; 404 → ApiError(404), réseau/timeout → ApiError(503). API restarting: retried for up to 20 s. */
 export async function apiGet<T>(path: string, opts: { timeoutMs?: number } = {}): Promise<T> {
   let res: Response
   try {
-    res = await fetchOrigin(apiUrl(path), { headers: originHeaders(), timeoutMs: opts.timeoutMs ?? 6000 }, { budgetMs: 10_000 })
+    res = await fetchOrigin(apiUrl(path), { headers: originHeaders(), timeoutMs: opts.timeoutMs ?? 6000 }, { budgetMs: 20_000 })
   } catch {
     throw new ApiError(503, 'origin_unreachable', 'origin_unreachable')
   }
