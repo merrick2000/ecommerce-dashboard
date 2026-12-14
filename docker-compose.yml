@@ -46,6 +46,8 @@ x-api-env: &api-env
   LEGACY_DATABASE_URL: ${LEGACY_DATABASE_URL:-}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  # Google Picker (choose an existing sheet for the orders sync). Empty: "create a sheet" only.
+  GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
   KIE_API_KEY: ${KIE_API_KEY:-}
   KIE_MODEL: ${KIE_MODEL:-}
   # Domaines personnalisés des boutiques (Cloudflare for SaaS).
