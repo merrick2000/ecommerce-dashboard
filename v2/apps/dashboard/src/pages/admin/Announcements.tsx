@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { lmap, t } from '@/lib/i18n'
 import { fdate } from './shared'
 import { CardBillingCampaign } from './CardBillingCampaign'
+import { CodSheetsCampaign } from './CodSheetsCampaign'
 import { SiteBetaCampaign } from './SiteBetaCampaign'
 
 type Stage = 'no_store' | 'no_product' | 'no_order' | 'active'
@@ -143,6 +144,7 @@ export default function AdminAnnouncements() {
           </Button>
         )}
       </div>
+      <CodSheetsCampaign />
       <CardBillingCampaign />
       <SiteBetaCampaign />
       {creating && (

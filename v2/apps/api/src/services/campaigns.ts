@@ -22,7 +22,7 @@ export interface LastDayContext {
 
 const DURATIONS: BillingMonths[] = [1, 6, 12, 24]
 
-function money(n: number, cur: BillingCurrency, en: boolean) {
+export function money(n: number, cur: BillingCurrency, en: boolean) {
   if (cur === 'xof') return `${new Intl.NumberFormat('fr-FR').format(n).replace(/ /g, ' ')} FCFA`
   return new Intl.NumberFormat(en ? 'en-US' : 'fr-FR', { style: 'currency', currency: cur === 'eur' ? 'EUR' : 'USD', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n).replace(/ /g, ' ')
 }

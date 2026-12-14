@@ -580,6 +580,16 @@ export const adminRoutes = new Hono<AppEnv>()
     await cancelWave()
     return c.json({ ok: true })
   })
+  .get('/campaigns/cod-sheets', async (c) => c.json(await (await import('../services/cod-sheets-campaign')).codSheetsStatus()))
+  .get('/campaigns/cod-sheets/preview', v('query', z.object({ variant: z.enum(['offer', 'plain']).default('offer'), lang: z.enum(['fr', 'en']).default('fr') })), async (c) => {
+    const q = c.req.valid('query')
+    return c.json(await (await import('../services/cod-sheets-campaign')).codSheetsPreview(q.variant, q.lang, c.get('user').id))
+  })
+  .post('/campaigns/cod-sheets/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255), variant: z.enum(['offer', 'plain']).default('offer') })), async (c) => {
+    const b = c.req.valid('json')
+    return c.json(await (await import('../services/cod-sheets-campaign')).sendCodSheetsTest(c.get('user').id, b.email, b.variant))
+  })
+  .post('/campaigns/cod-sheets/send', async (c) => c.json(await (await import('../services/cod-sheets-campaign')).scheduleCodSheets()))
   .get('/campaigns/card-billing', async (c) => c.json(await (await import('../services/card-billing-notice')).cardBillingStatus()))
   .post('/campaigns/card-billing/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255) })), async (c) => c.json(await (await import('../services/card-billing-notice')).sendCardBillingTest(c.get('user').id, c.req.valid('json').email)))
   .post('/campaigns/card-billing/send', v('json', z.object({ at: z.string().datetime({ offset: true }).nullish() })), async (c) => {

@@ -89,6 +89,12 @@ await boss.work<JobPayloads['campaign.wave']>('campaign.wave', async ([job]) => 
   const r = await runWaveCampaign(job.data.at)
   console.log(`[campagne] Wave Sénégal : ${r.sent} email(s) envoyé(s)${r.skipped ? ` (${r.skipped})` : ''}`)
 })
+await boss.work<JobPayloads['campaign.codSheets']>('campaign.codSheets', async ([job]) => {
+  if (!job) return
+  const { runCodSheetsCampaign } = await import('./services/cod-sheets-campaign')
+  const r = await runCodSheetsCampaign(job.data.at)
+  console.log(`[campagne] Google Sheets COD : ${r.sent} email(s) envoyé(s), ${r.withOffer} avec l'offre${r.skipped ? ` (${r.skipped})` : ''}`)
+})
 await boss.work<JobPayloads['campaign.cardBilling']>('campaign.cardBilling', async ([job]) => {
   if (!job) return
   const { runCardBillingCampaign } = await import('./services/card-billing-notice')
