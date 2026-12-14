@@ -1,12 +1,12 @@
 import { productContentSchema, productInputSchema, type ProductType } from '@zuri/shared'
-import { ArrowLeft, Box, Eye, FileDown, Rocket, Sparkles } from 'lucide-react'
+import { ArrowLeft, Box, Eye, FileDown, Rocket, Sparkles, Ticket } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
 import { ConfirmDialog } from '@/components/Dialog'
 import { SaveBar } from '@/components/SaveBar'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, cx, ErrorState, Segmented, Skeleton, CollapseAll } from '@/components/ui'
+import { Badge, Button, Card, cx, ErrorState, Segmented, Skeleton, CollapseAll } from '@/components/ui'
 import { useCan, useCurrency, useCurrentStore, useMe, useStoreId } from '@/hooks/auth'
 import { keys, useProduct, useSaveProduct } from '@/hooks/resources'
 import { t } from '@/lib/i18n'
@@ -18,6 +18,7 @@ import type { Product } from '@/lib/types'
 import { BundleSection, FunnelSection } from './editor/funnel'
 import { CustomPageSection } from './editor/customPage'
 import { newCtaId } from './editor/ctaSlot'
+import { EMPTY_EVENT, EventSection } from './editor/event'
 import { DeliverySection, GeneralSection, MediaSection, OffersSection, OrderFormSection, PaymentSection, SalesPageSection, type Form, type SectionProps } from './editor/sections'
 
 type Tab = 'general' | 'page' | 'media' | 'delivery' | 'offers' | 'funnel' | 'payment'
@@ -32,7 +33,21 @@ const TABS: { id: Tab; label: string; physicalOnly?: boolean; match: (k: string)
   { id: 'payment', get label() { return t('Paiement', 'Payment') }, match: (k) => /^(payment|externalProductId)/.test(k) },
 ]
 
-function emptyForm(type: ProductType): Form {
+/** Events: what the buyer receives, sent by Zuri on its own (nothing to upload). */
+function TicketDeliveryNote() {
+  return (
+    <Card title={t('Envoi des billets', 'Ticket delivery')}>
+      <ul className="space-y-2 text-sm text-muted">
+        <li>{t('Dès le paiement, l’acheteur reçoit ses billets par email : un code par billet.', 'As soon as they pay, the buyer gets their tickets by email: one code per ticket.')}</li>
+        <li>{t('Ses billets restent aussi sur sa page de commande, à montrer à l’entrée.', 'Their tickets also stay on their order page, to show at the entrance.')}</li>
+        <li>{t('Rien à envoyer de votre côté.', 'Nothing to send on your side.')}</li>
+      </ul>
+    </Card>
+  )
+}
+
+function emptyForm(type: ProductType, ticketing = false): Form {
+  if (ticketing) return { ...emptyForm('digital'), delivery: null, trackInventory: true, stock: null, event: EMPTY_EVENT }
   return {
     type,
     name: '',
@@ -60,6 +75,7 @@ function emptyForm(type: ProductType): Form {
     variants: [],
     bundle: null,
     funnel: null,
+    event: null,
   }
 }
 
@@ -86,7 +102,8 @@ function fromProduct(p: Product): Form {
       return { ...c, descriptionCtas: c.descriptionCtas.map((x) => (x.id ? x : { ...x, id: newCtaId() })) }
     })(),
     payment,
-    delivery: p.type === 'digital' ? (p.delivery ?? { type: 'file', filePath: null }) : null,
+    // Events: no file to deliver, the tickets are the delivery.
+    delivery: p.type === 'digital' && !p.event ? (p.delivery ?? { type: 'file', filePath: null }) : null,
     externalProductId: p.externalProductId,
     category: p.category ?? null,
     sku: p.sku,
@@ -98,6 +115,7 @@ function fromProduct(p: Product): Form {
     variants: p.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku, price: v.price, costPrice: v.costPrice ?? null, stock: v.stock, isActive: v.isActive })),
     bundle: p.bundle ?? null,
     funnel: p.funnel ?? null,
+    event: p.event ?? null,
   }
 }
 
@@ -129,8 +147,8 @@ function toPayload(f: Form): Form {
     funnel,
     bundle,
     content: { ...f.content, video, features: f.content.features.filter((x) => x.trim()) },
-    delivery: f.type === 'digital' ? f.delivery : null,
-    offers: f.type === 'physical' ? f.offers : [],
+    delivery: f.type === 'digital' && !f.event ? f.delivery : null,
+    offers: f.type === 'physical' || f.event ? f.offers : [],
     payment: f.type === 'digital' && f.payment.method === 'cod' ? { method: 'native', integration: null } : f.payment,
   }
 }
@@ -209,13 +227,24 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
     if (type === 'digital' && tab === 'offers') setTab('general')
   }
 
-  const tabs = TABS.filter((x) => !x.physicalOnly || form.type === 'physical')
+  const ticketing = Boolean(useCurrentStore().store?.ticketing)
+  // Events store: everything about the event in the first tab; no delivery, offers, funnel or payment choice.
+  const tabs = ticketing
+    ? TABS.filter((x) => x.id !== 'payment').map((x) => (x.id === 'general' ? { ...x, label: t('Événement', 'Event'), match: (k: string) => /^(name|isActive|coverImage|event|trackInventory|stock|variants|price)/.test(k) } : x))
+    : TABS.filter((x) => !x.physicalOnly || form.type === 'physical')
   const tabErrors = useMemo(() => {
     const keys = Object.keys(errors)
     return Object.fromEntries(tabs.map((x) => [x.id, keys.some(x.match)])) as Record<Tab, boolean>
   }, [errors, tabs])
 
   const submit = () => {
+    // Limited seats: the number is required (no number would silently mean unlimited).
+    if (ticketing && form.trackInventory && !form.variants.length && form.stock == null) {
+      setErrors({ stock: t('Indiquez le nombre de places, ou désactivez « Nombre de places limité ».', 'Enter the number of seats, or turn off “Limited seats”.') })
+      setTab('general')
+      toast.error(t('Certains champs sont à corriger', 'Some fields need fixing'))
+      return
+    }
     const payload = toPayload(form)
     const v = validate(productInputSchema, payload)
     if (v.errors) {
@@ -278,7 +307,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           <ArrowLeft className="size-4" /> {t('Produits', 'Products')}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">{form.name.trim() || (productId ? t('Produit', 'Product') : t('Nouveau produit', 'New product'))}</h1>
+          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight sm:text-2xl">{form.name.trim() || (productId ? (ticketing ? t('Événement', 'Event') : t('Produit', 'Product')) : ticketing ? t('Nouvel événement', 'New event') : t('Nouveau produit', 'New product'))}</h1>
           <div className="flex items-center gap-2">
             {dirty && <Badge tone="amber">{t('Non enregistré', 'Unsaved')}</Badge>}
             {!canEdit && <Badge>{t('Lecture seule', 'Read only')}</Badge>}
@@ -318,7 +347,7 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         {/* Le type suit la boutique ; le sélecteur n'apparaît que pour un ancien produit d'un autre type. */}
         {storeKind && form.type === storeKind ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] text-muted">
-            {form.type === 'physical' ? <Box className="size-4" /> : <FileDown className="size-4" />} {form.type === 'physical' ? t('Produit physique', 'Physical product') : t('Produit digital', 'Digital product')}
+            {ticketing ? <Ticket className="size-4" /> : form.type === 'physical' ? <Box className="size-4" /> : <FileDown className="size-4" />} {ticketing ? t('Événement', 'Event') : form.type === 'physical' ? t('Produit physique', 'Physical product') : t('Produit digital', 'Digital product')}
           </span>
         ) : (
         <Segmented
@@ -375,8 +404,14 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
         <CollapseAll className="mb-2" />
         {tab === 'general' && (
           <div className="space-y-4">
-            <GeneralSection {...props} />
-            <BundleSection {...props} productId={productId} />
+            {ticketing ? (
+              <EventSection {...props} />
+            ) : (
+              <>
+                <GeneralSection {...props} />
+                <BundleSection {...props} productId={productId} />
+              </>
+            )}
           </div>
         )}
         {tab === 'page' && (
@@ -386,8 +421,8 @@ function Editor({ initial, productId }: { initial: Form; productId: string | nul
           </div>
         )}
         {tab === 'media' && <MediaSection {...props} />}
-        {tab === 'delivery' && <DeliverySection {...props} />}
-        {tab === 'offers' && form.type === 'physical' && <OffersSection {...props} />}
+        {tab === 'delivery' && (ticketing ? <TicketDeliveryNote /> : <DeliverySection {...props} />)}
+        {tab === 'offers' && (form.type === 'physical' || ticketing) && <OffersSection {...props} />}
         {tab === 'funnel' && <FunnelSection {...props} productId={productId} />}
         {tab === 'payment' && (
           <>
@@ -420,7 +455,7 @@ export default function ProductEditor() {
   const { store } = useCurrentStore()
 
   // Nouveau produit : du type de la boutique (une boutique vend du physique OU du digital).
-  if (id === null) return <Editor key="new" initial={emptyForm(store?.kind ?? 'physical')} productId={null} />
+  if (id === null) return <Editor key="new" initial={emptyForm(store?.kind ?? 'physical', Boolean(store?.ticketing))} productId={null} />
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (isPending)
     return (

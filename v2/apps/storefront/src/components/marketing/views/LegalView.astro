@@ -1,0 +1,319 @@
+---
+/**
+ * Legal pages of Zuri: privacy policy (FR /confidentialite, EN /en/privacy) and terms of use
+ * (FR /cgu, EN /en/terms). The privacy page holds the Google API data disclosure Google asks for.
+ */
+import MarketingLayout from '../MarketingLayout.astro'
+import { contactInfo } from '../../../lib/contact'
+import type { Lang } from '../../../content/seo'
+
+interface Props {
+  lang: Lang
+  kind: 'privacy' | 'terms'
+}
+const { lang, kind } = Astro.props
+const other: Lang = lang === 'fr' ? 'en' : 'fr'
+const PATH = { privacy: { fr: '/confidentialite', en: '/en/privacy' }, terms: { fr: '/cgu', en: '/en/terms' } }
+const path = PATH[kind]
+const { email } = await contactInfo()
+const updated = { fr: '12 décembre 2026', en: 'December 12, 2026' }[lang]
+const mail = `<a href="mailto:${email}">${email}</a>`
+const privacyLink = `<a href="${PATH.privacy[lang]}">${lang === 'fr' ? 'politique de confidentialité' : 'privacy policy'}</a>`
+const googlePolicy = '<a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener" target="_blank">Google API Services User Data Policy</a>'
+
+type Section = { h: string; lead?: string; p?: string[]; list?: string[] }
+const PAGES: Record<'privacy' | 'terms', Record<Lang, { title: string; description: string; label: string; h1: string; intro: string; sections: Section[] }>> = {
+  privacy: {
+    fr: {
+      title: 'Politique de confidentialité | Zuri',
+      description: 'Quelles données Zuri (zurisell.store) collecte, pourquoi, avec qui elles sont partagées, combien de temps elles sont gardées et comment exercer vos droits.',
+      label: 'Confidentialité',
+      h1: 'Politique de confidentialité',
+      intro: 'Zuri (Zurisell, zurisell.store) est une plateforme qui permet de créer une boutique en ligne et de gérer ses commandes. Cette page explique quelles données nous traitons, pourquoi, et ce que vous pouvez demander. Elle s’applique au site zurisell.store, au tableau de bord app.zurisell.store et aux boutiques hébergées par Zuri.',
+      sections: [
+        {
+          h: 'Qui est concerné',
+          list: [
+            '<strong>Les vendeurs</strong> qui ont un compte Zuri et leurs équipes (closers, contrôleurs, livreurs). Pour leurs données, Zuri est responsable du traitement.',
+            '<strong>Les clients des boutiques</strong> qui passent commande sur une boutique Zuri. Chaque vendeur reste responsable des données de ses clients ; Zuri les traite pour son compte, uniquement pour faire fonctionner sa boutique.',
+            '<strong>Les visiteurs</strong> du site zurisell.store.',
+          ],
+        },
+        {
+          h: 'Les données que nous collectons',
+          list: [
+            '<strong>Compte vendeur</strong> : nom, adresse email, numéro de téléphone, mot de passe (enregistré chiffré, jamais lisible), langue, pays, et la photo de profil si vous vous connectez avec Google.',
+            '<strong>Boutique</strong> : nom, produits, prix, images, réglages, moyens de paiement et connexions que vous activez.',
+            '<strong>Commandes</strong> : nom, téléphone, ville, adresse de livraison, email s’il est donné, produits commandés, montants, statut de la commande et notes de suivi.',
+            '<strong>Données techniques</strong> : adresse IP, type d’appareil et de navigateur, pages vues, utilisées pour la sécurité (limiter les abus, détecter les fraudes) et pour mesurer l’audience.',
+            '<strong>Messages</strong> envoyés par le formulaire de contact ou au support.',
+          ],
+        },
+        {
+          h: 'Pourquoi nous les utilisons',
+          list: [
+            'Fournir le service : créer et afficher les boutiques, recevoir et suivre les commandes, envoyer les emails de commande, les billets et les notifications.',
+            'Encaisser les paiements, ceux des clients des boutiques comme les abonnements des vendeurs.',
+            'Sécuriser les comptes et la plateforme, prévenir la fraude et les abus.',
+            'Répondre à vos messages et vous informer des changements importants du service.',
+            'Améliorer Zuri à partir de statistiques d’utilisation.',
+          ],
+          p: ['Nous ne vendons aucune donnée personnelle et nous ne les utilisons pas pour de la publicité ciblée en dehors de ce que le vendeur active lui-même pour sa boutique (pixel Facebook ou TikTok, par exemple).'],
+        },
+        {
+          h: 'Connexion avec Google et Google Sheets',
+          p: [
+            '<strong>Se connecter avec Google</strong> : Zuri reçoit votre adresse email, votre nom et votre photo de profil, uniquement pour créer votre compte et vous connecter.',
+            '<strong>Synchronisation Google Sheets</strong> (optionnelle, activée par le vendeur) : Zuri demande l’autorisation <code>drive.file</code>. Elle donne accès <strong>seulement</strong> aux fichiers que Zuri crée pour vous ou que vous choisissez vous-même ; Zuri ne voit aucun autre fichier de votre Google Drive. Zuri y écrit les commandes de votre boutique et lit les changements faits par votre équipe (statut, appels, note, livraison) pour mettre à jour ces commandes dans Zuri. Rien d’autre n’est lu ni modifié.',
+            `L’utilisation et le transfert à toute autre application des informations reçues des API Google respectent la ${googlePolicy}, y compris les exigences d’utilisation limitée (Limited Use). Les données Google ne servent qu’à fournir ces fonctions visibles dans Zuri : elles ne sont ni vendues, ni utilisées pour de la publicité, ni pour entraîner des modèles d’intelligence artificielle, et aucune personne ne les lit, sauf avec votre accord pour vous aider, pour la sécurité ou si la loi l’exige.`,
+            'Le jeton d’accès Google est enregistré chiffré. Vous pouvez couper l’accès à tout moment : bouton « Déconnecter » dans Paramètres, Intégrations (Zuri rend alors l’accès à Google et efface le jeton), ou depuis votre compte Google (myaccount.google.com, Sécurité, Applications tierces). Le fichier reste dans votre Drive.',
+          ],
+        },
+        {
+          h: 'Avec qui elles sont partagées',
+          lead: 'Uniquement avec les prestataires nécessaires au service, qui n’ont le droit de les utiliser que pour nous :',
+          list: [
+            'Hébergement et diffusion du site : nos serveurs et Cloudflare.',
+            'Paiements : FedaPay, FeexPay, pawaPay, PayDunya, Stripe, PayPal ou Whop, selon ce que le vendeur ou l’abonné utilise. Zuri ne voit ni n’enregistre les numéros de carte.',
+            'Envoi des emails et des notifications.',
+            'Mesure d’audience : Umami (sans cookie publicitaire) et Microsoft Clarity sur le tableau de bord.',
+            'Services que le vendeur relie lui-même à sa boutique : Meta (pixel et API Conversions), TikTok, Google Sheets, Selar, Telegram, ses livreurs.',
+            'Les autorités, lorsque la loi nous y oblige.',
+          ],
+        },
+        {
+          h: 'Combien de temps nous les gardons',
+          p: [
+            'Les données du compte et de la boutique sont gardées tant que le compte existe. Quand un compte est supprimé, ses données sont effacées, sauf ce que la loi impose de garder (factures par exemple).',
+            'Les données de commande sont gardées tant que la boutique du vendeur existe, ou jusqu’à ce que le vendeur les supprime. Les journaux techniques sont gardés quelques mois au plus.',
+          ],
+        },
+        {
+          h: 'Sécurité',
+          p: ['Connexions chiffrées (HTTPS), mots de passe et jetons d’accès enregistrés chiffrés, droits d’accès par rôle dans chaque boutique, et accès limité au strict nécessaire dans notre équipe.'],
+        },
+        {
+          h: 'Vos droits',
+          p: [
+            `Vous pouvez demander à consulter, corriger, exporter ou supprimer vos données, ou vous opposer à un traitement, en écrivant à ${mail}. Nous répondons sous 30 jours. Si vous êtes client d’une boutique, adressez-vous d’abord au vendeur : il gère les données de ses commandes, et nous l’aidons à répondre.`,
+            'Vous pouvez aussi saisir l’autorité de protection des données de votre pays.',
+          ],
+        },
+        {
+          h: 'Cookies',
+          p: ['Zuri utilise un cookie de session pour vous garder connecté, et des cookies techniques pour la sécurité et la langue. La mesure d’audience Umami n’utilise pas de cookie. Les pixels publicitaires ne sont présents que sur les boutiques dont le vendeur les a activés.'],
+        },
+        {
+          h: 'Changements et contact',
+          p: [`Nous pouvons mettre cette page à jour ; la date ci-dessus change alors, et les changements importants sont annoncés aux vendeurs. Pour toute question : ${mail}.`],
+        },
+      ],
+    },
+    en: {
+      title: 'Privacy policy | Zuri',
+      description: 'What data Zuri (zurisell.store) collects, why, who it is shared with, how long it is kept and how to exercise your rights.',
+      label: 'Privacy',
+      h1: 'Privacy policy',
+      intro: 'Zuri (Zurisell, zurisell.store) is a platform to create an online store and manage orders. This page explains what data we process, why, and what you can ask for. It applies to zurisell.store, the app.zurisell.store dashboard and the stores hosted by Zuri.',
+      sections: [
+        {
+          h: 'Who this covers',
+          list: [
+            '<strong>Sellers</strong> with a Zuri account and their teams (closers, door staff, couriers). For their data, Zuri is the controller.',
+            '<strong>Store customers</strong> who order from a Zuri store. Each seller remains responsible for their customers’ data; Zuri processes it on the seller’s behalf, only to run their store.',
+            '<strong>Visitors</strong> of zurisell.store.',
+          ],
+        },
+        {
+          h: 'Data we collect',
+          list: [
+            '<strong>Seller account</strong>: name, email address, phone number, password (stored hashed, never readable), language, country, and profile picture if you sign in with Google.',
+            '<strong>Store</strong>: name, products, prices, images, settings, payment methods and connections you turn on.',
+            '<strong>Orders</strong>: name, phone, city, delivery address, email if given, items ordered, amounts, order status and follow-up notes.',
+            '<strong>Technical data</strong>: IP address, device and browser type, pages viewed, used for security (limiting abuse, detecting fraud) and audience measurement.',
+            '<strong>Messages</strong> sent through the contact form or to support.',
+          ],
+        },
+        {
+          h: 'Why we use it',
+          list: [
+            'To provide the service: create and show stores, receive and track orders, send order emails, tickets and notifications.',
+            'To collect payments, from store customers as well as seller subscriptions.',
+            'To secure accounts and the platform, and prevent fraud and abuse.',
+            'To answer your messages and tell you about important changes to the service.',
+            'To improve Zuri from usage statistics.',
+          ],
+          p: ['We do not sell any personal data and do not use it for targeted advertising beyond what a seller turns on for their own store (Facebook or TikTok pixel, for example).'],
+        },
+        {
+          h: 'Google sign-in and Google Sheets',
+          p: [
+            '<strong>Sign in with Google</strong>: Zuri receives your email address, name and profile picture, only to create your account and sign you in.',
+            '<strong>Google Sheets sync</strong> (optional, turned on by the seller): Zuri asks for the <code>drive.file</code> permission. It gives access <strong>only</strong> to files Zuri creates for you or that you pick yourself; Zuri sees no other file in your Google Drive. Zuri writes your store’s orders there and reads the changes your team makes (status, calls, note, delivery) to update those orders in Zuri. Nothing else is read or changed.',
+            `Zuri’s use and transfer to any other app of information received from Google APIs will adhere to the ${googlePolicy}, including the Limited Use requirements. Google data is only used to provide these features visible in Zuri: it is not sold, not used for advertising, not used to train artificial intelligence models, and no person reads it unless you agree so we can help you, for security, or when the law requires it.`,
+            'The Google access token is stored encrypted. You can revoke access at any time: “Disconnect” button in Settings, Integrations (Zuri then gives the access back to Google and erases the token), or from your Google account (myaccount.google.com, Security, Third-party apps). The file stays in your Drive.',
+          ],
+        },
+        {
+          h: 'Who it is shared with',
+          lead: 'Only with the providers the service needs, who may use it only on our behalf:',
+          list: [
+            'Hosting and delivery of the site: our servers and Cloudflare.',
+            'Payments: FedaPay, FeexPay, pawaPay, PayDunya, Stripe, PayPal or Whop, depending on what the seller or subscriber uses. Zuri never sees or stores card numbers.',
+            'Sending emails and notifications.',
+            'Audience measurement: Umami (no advertising cookie) and Microsoft Clarity on the dashboard.',
+            'Services a seller connects to their own store: Meta (pixel and Conversions API), TikTok, Google Sheets, Selar, Telegram, their couriers.',
+            'Authorities, when the law requires it.',
+          ],
+        },
+        {
+          h: 'How long we keep it',
+          p: [
+            'Account and store data is kept as long as the account exists. When an account is deleted, its data is erased, except what the law requires us to keep (invoices, for example).',
+            'Order data is kept as long as the seller’s store exists, or until the seller deletes it. Technical logs are kept a few months at most.',
+          ],
+        },
+        {
+          h: 'Security',
+          p: ['Encrypted connections (HTTPS), passwords and access tokens stored encrypted, role-based access within each store, and access limited to what is strictly needed within our team.'],
+        },
+        {
+          h: 'Your rights',
+          p: [
+            `You can ask to access, correct, export or delete your data, or object to processing, by writing to ${mail}. We answer within 30 days. If you are a store customer, contact the seller first: they manage their order data, and we help them answer.`,
+            'You can also contact the data protection authority of your country.',
+          ],
+        },
+        {
+          h: 'Cookies',
+          p: ['Zuri uses a session cookie to keep you signed in, and technical cookies for security and language. Umami audience measurement uses no cookie. Advertising pixels are only present on stores whose seller turned them on.'],
+        },
+        {
+          h: 'Changes and contact',
+          p: [`We may update this page; the date above then changes, and important changes are announced to sellers. For any question: ${mail}.`],
+        },
+      ],
+    },
+  },
+  terms: {
+    fr: {
+      title: 'Conditions d’utilisation | Zuri',
+      description: 'Les règles d’utilisation de Zuri (zurisell.store) : compte, boutiques, paiements, abonnements, contenus interdits, responsabilités.',
+      label: 'Conditions',
+      h1: 'Conditions d’utilisation',
+      intro: 'Ces conditions encadrent l’utilisation de Zuri (Zurisell) : le site zurisell.store, le tableau de bord app.zurisell.store et les boutiques hébergées. En créant un compte ou en utilisant le service, vous les acceptez.',
+      sections: [
+        { h: 'Le service', p: ['Zuri permet de créer une boutique en ligne, de vendre des produits physiques, numériques ou des billets d’événement, de recevoir et suivre les commandes, et de relier des outils (paiement, publicité, Google Sheets…). Les fonctions disponibles dépendent de la formule choisie.'] },
+        {
+          h: 'Votre compte',
+          list: [
+            'Vous devez donner des informations exactes et garder votre mot de passe confidentiel. Vous êtes responsable de ce qui est fait depuis votre compte et par les membres que vous invitez.',
+            'Prévenez-nous sans attendre en cas d’accès non autorisé.',
+          ],
+        },
+        {
+          h: 'Votre boutique et vos ventes',
+          list: [
+            'Vous êtes le vendeur : vous êtes seul responsable de vos produits, de vos prix, de vos descriptions, des livraisons, des remboursements, du service après-vente et du respect des lois de votre pays (fiscalité, protection des consommateurs, données de vos clients).',
+            'Zuri n’est pas partie aux ventes conclues entre vous et vos clients.',
+          ],
+        },
+        {
+          h: 'Contenus et activités interdits',
+          list: [
+            'Produits illégaux, contrefaits, dangereux ou soumis à autorisation que vous n’avez pas.',
+            'Arnaques, fausses promesses, faux avis, usurpation d’identité ou de marque.',
+            'Contenus haineux, violents, à caractère sexuel impliquant des mineurs, ou portant atteinte aux droits d’autrui.',
+            'Toute tentative de contourner la sécurité, de surcharger ou de détourner la plateforme.',
+          ],
+          p: ['Nous pouvons retirer un contenu, suspendre une boutique ou fermer un compte qui ne respecte pas ces règles, si possible après vous avoir prévenu.'],
+        },
+        {
+          h: 'Paiements et abonnements',
+          list: [
+            'Les paiements de vos clients passent par des prestataires de paiement (FedaPay, FeexPay, pawaPay, PayDunya, Stripe, PayPal, Whop…) selon leurs propres conditions. Zuri ne prend aucune commission sur vos ventes.',
+            'Les formules payantes sont facturées à l’avance pour la période choisie. Sans renouvellement, le compte repasse sur la formule gratuite avec ses limites ; vos données sont conservées.',
+          ],
+        },
+        { h: 'Services de tiers', p: ['Quand vous reliez un service externe (Google, Meta, TikTok, Selar, un prestataire de paiement…), son utilisation est soumise à ses propres conditions. Vous pouvez couper ces connexions à tout moment depuis vos paramètres.'] },
+        { h: 'Vos contenus', p: ['Vous restez propriétaire de vos contenus (textes, images, produits). Vous nous autorisez à les héberger et à les afficher pour faire fonctionner votre boutique. Le logiciel Zuri, sa marque et son design restent la propriété de Zuri.'] },
+        { h: 'Disponibilité et responsabilité', p: ['Nous faisons de notre mieux pour que Zuri soit disponible et fiable, sans pouvoir garantir l’absence totale d’interruption ou d’erreur. Dans la limite permise par la loi, Zuri n’est pas responsable des pertes indirectes (manque à gagner, perte de clientèle) ; sa responsabilité est limitée aux sommes que vous nous avez payées au cours des douze derniers mois.'] },
+        { h: 'Fin du service', p: [`Vous pouvez arrêter d’utiliser Zuri et demander la suppression de votre compte à tout moment en écrivant à ${mail}. Le traitement de vos données est décrit dans notre ${privacyLink}.`] },
+        { h: 'Changements et contact', p: [`Nous pouvons faire évoluer ces conditions ; les changements importants sont annoncés aux vendeurs avant de s’appliquer. Pour toute question : ${mail}.`] },
+      ],
+    },
+    en: {
+      title: 'Terms of use | Zuri',
+      description: 'The rules for using Zuri (zurisell.store): account, stores, payments, subscriptions, forbidden content, liability.',
+      label: 'Terms',
+      h1: 'Terms of use',
+      intro: 'These terms govern the use of Zuri (Zurisell): zurisell.store, the app.zurisell.store dashboard and hosted stores. By creating an account or using the service, you accept them.',
+      sections: [
+        { h: 'The service', p: ['Zuri lets you create an online store, sell physical goods, digital products or event tickets, receive and track orders, and connect tools (payments, ads, Google Sheets…). Available features depend on the chosen plan.'] },
+        {
+          h: 'Your account',
+          list: [
+            'You must give accurate information and keep your password private. You are responsible for what is done from your account and by the members you invite.',
+            'Tell us right away about any unauthorized access.',
+          ],
+        },
+        {
+          h: 'Your store and your sales',
+          list: [
+            'You are the seller: you alone are responsible for your products, prices, descriptions, deliveries, refunds, customer service and compliance with the laws of your country (tax, consumer protection, your customers’ data).',
+            'Zuri is not a party to sales between you and your customers.',
+          ],
+        },
+        {
+          h: 'Forbidden content and activities',
+          list: [
+            'Illegal, counterfeit or dangerous products, or products requiring a licence you do not hold.',
+            'Scams, false promises, fake reviews, impersonation of a person or a brand.',
+            'Hateful or violent content, sexual content involving minors, or content infringing the rights of others.',
+            'Any attempt to bypass security, overload or misuse the platform.',
+          ],
+          p: ['We may remove content, suspend a store or close an account that breaks these rules, after warning you where possible.'],
+        },
+        {
+          h: 'Payments and subscriptions',
+          list: [
+            'Your customers’ payments go through payment providers (FedaPay, FeexPay, pawaPay, PayDunya, Stripe, PayPal, Whop…) under their own terms. Zuri takes no commission on your sales.',
+            'Paid plans are billed in advance for the chosen period. Without renewal, the account goes back to the free plan and its limits; your data is kept.',
+          ],
+        },
+        { h: 'Third-party services', p: ['When you connect an outside service (Google, Meta, TikTok, Selar, a payment provider…), its use is governed by its own terms. You can cut these connections at any time from your settings.'] },
+        { h: 'Your content', p: ['You keep ownership of your content (texts, images, products). You allow us to host and display it to run your store. The Zuri software, brand and design remain Zuri’s property.'] },
+        { h: 'Availability and liability', p: ['We do our best to keep Zuri available and reliable, without being able to guarantee it will never be interrupted or contain errors. To the extent allowed by law, Zuri is not liable for indirect losses (lost profit, lost customers); its liability is limited to the amounts you paid us over the last twelve months.'] },
+        { h: 'Ending the service', p: [`You can stop using Zuri and ask for your account to be deleted at any time by writing to ${mail}. How your data is handled is described in our ${privacyLink}.`] },
+        { h: 'Changes and contact', p: [`We may update these terms; important changes are announced to sellers before they apply. For any question: ${mail}.`] },
+      ],
+    },
+  },
+}
+const M = PAGES[kind][lang]
+const updatedLabel = lang === 'fr' ? 'Dernière mise à jour' : 'Last updated'
+const jsonLd = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: M.h1, url: `https://zurisell.store${path[lang]}`, description: M.description, inLanguage: lang, dateModified: '2026-12-12' }]
+---
+
+<MarketingLayout title={M.title} description={M.description} canonicalPath={path[lang]} lang={lang} alternate={{ [lang]: path[lang], [other]: path[other] }} breadcrumbs={[{ label: M.label }]} jsonLd={jsonLd}>
+  <section class="mk-page-hero">
+    <div class="mk-wrap">
+      <span class="mk-eyebrow">{M.label}</span>
+      <h1 class="mk-h1 mk-h1-page">{M.h1}</h1>
+      <p class="mk-hero-sub">{M.intro}</p>
+      <p class="mk-hero-sub" style="font-size:0.9rem;opacity:0.75">{updatedLabel}{lang === 'fr' ? ' : ' : ': '}{updated}</p>
+    </div>
+  </section>
+  <div class="mk-wrap mk-prose">
+    {
+      M.sections.map((s) => (
+        <section class="mk-block">
+          <h2 class="mk-h2-sm">{s.h}</h2>
+          {s.lead && <p set:html={s.lead} />}
+          {s.list && <ul>{s.list.map((x) => <li set:html={x} />)}</ul>}
+          {s.p?.map((x) => <p set:html={x} />)}
+        </section>
+      ))
+    }
+  </div>
+</MarketingLayout>

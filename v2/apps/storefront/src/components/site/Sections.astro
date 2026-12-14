@@ -8,7 +8,7 @@ import type { CatalogData, SiteTestimonial } from '../../lib/types'
 import type { Dict } from '../../lib/i18n'
 import { siteHref, targetPath } from '../../lib/site'
 import { img, imgSrcset } from '../../lib/urls'
-import { breakableSpaces } from '../../lib/content'
+import { breakableSpaces, parseVideo, resolveVideoUrl } from '../../lib/content'
 import Catalog from './Catalog.astro'
 import ProductCard from './ProductCard.astro'
 import '../../styles/site.css'
@@ -29,22 +29,13 @@ interface Props {
 const { sections, products, testimonials, locale, cart, buttons, t, site, basePath = '/' } = Astro.props
 const preview = Astro.url.searchParams.get('site_preview')
 const shown = sections.filter((s) => s.visible)
+// Video addresses resolved once here (TikTok / Facebook share links redirect to the real video).
+const videos = new Map(await Promise.all(shown.flatMap((s) => (s.type === 'video' && s.url ? [(async () => [s.id, parseVideo(await resolveVideoUrl(s.url))] as const)()] : []))))
 
 /** A link typed by the seller: store paths follow the store address, the rest opens in a new tab. */
 const link = (href: string) => (href ? siteHref(Astro.locals, href, preview) : null)
 const collectionHref = (category: string) => siteHref(Astro.locals, targetPath(site, { kind: 'collection', ref: category }) ?? '/', preview).href
 const deviceClass = (s: SiteSection) => (s.device === 'mobile' ? 'sx-only-mobile' : s.device === 'desktop' ? 'sx-only-desktop' : '')
-
-/** YouTube or Vimeo address to an embeddable player; a direct video file is played as is. */
-function videoOf(url: string): { kind: 'youtube' | 'vimeo'; id: string; embed: string; thumb: string | null } | { kind: 'file'; src: string } | null {
-  if (!url) return null
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,20})/i)
-  if (yt) return { kind: 'youtube', id: yt[1]!, embed: `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0`, thumb: `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` }
-  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d{5,12})/i)
-  if (vm) return { kind: 'vimeo', id: vm[1]!, embed: `https://player.vimeo.com/video/${vm[1]}?autoplay=1`, thumb: null }
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) return { kind: 'file', src: url }
-  return null
-}
 
 /** Products of a section, in the seller's order for a hand-picked list. */
 function productsOf(s: Extract<SiteSection, { type: 'products' }>) {
@@ -128,7 +119,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
         )
       }
       case 'video': {
-        const v = videoOf(s.url)
+        const v = videos.get(s.id) ?? null
         if (!v) return null
         const cover = s.cover ?? (v.kind === 'youtube' ? v.thumb : null)
         return (
@@ -140,7 +131,7 @@ const stars = (n: number) => Array.from({ length: 5 }, (_, i) => i < n)
                   {s.text && <p class="sx-lead">{s.text}</p>}
                 </div>
               )}
-              <div class="sx-player">
+              <div class={v.kind !== 'file' && v.vertical ? 'sx-player sx-player-vertical' : 'sx-player'}>
                 {v.kind === 'file' ? (
                   <video src={v.src} controls preload="none" playsinline poster={cover ? (img(cover, 1200) ?? undefined) : undefined} />
                 ) : (

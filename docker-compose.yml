@@ -17,6 +17,10 @@
 x-api-env: &api-env
   NODE_ENV: production
   DATABASE_URL: ${DATABASE_URL}
+  DB_POOL_MAX: ${DB_POOL_MAX:-20}
+  PGBOSS_POOL_MAX: ${PGBOSS_POOL_MAX:-6}
+  # Dev only (ignored outside zurisell.dev): load tests carrying this key skip the anti-flood limits. Empty in prod.
+  LOADTEST_KEY: ${LOADTEST_KEY:-}
   APP_KEY: ${APP_KEY}
   APP_URL: ${APP_URL:-https://app.zurisell.store}
   STOREFRONT_URL: ${STOREFRONT_URL:-https://zurisell.store}
@@ -42,6 +46,8 @@ x-api-env: &api-env
   LEGACY_DATABASE_URL: ${LEGACY_DATABASE_URL:-}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  # Google Picker (choose an existing sheet for the orders sync). Empty: "create a sheet" only.
+  GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
   KIE_API_KEY: ${KIE_API_KEY:-}
   KIE_MODEL: ${KIE_MODEL:-}
   # Domaines personnalisés des boutiques (Cloudflare for SaaS).
@@ -66,6 +72,8 @@ services:
     networks:
       - default
       - dokploy-network
+    # Time to finish the requests in flight before the container is killed (see SIGTERM in src/index.ts).
+    stop_grace_period: 30s
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8787/api/health']
       interval: 15s

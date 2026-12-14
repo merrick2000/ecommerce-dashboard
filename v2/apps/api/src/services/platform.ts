@@ -10,7 +10,7 @@ import { db } from '../db/client'
 import { platformSettings, storeMembers, stores, subscriptions, users, type User } from '../db/schema'
 import { HttpError } from '../lib/errors'
 
-export type SettingKey = 'whop.platform' | 'whop.subaccounts' | 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'site.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app' | 'livechat' | 'mail.boxes' | 'billing.launch' | 'billing.cardContact' | 'campaign.lastday' | 'campaign.wave' | 'campaign.siteBeta' | 'mail.routing' | 'campaign.cardBilling'
+export type SettingKey = 'whop.platform' | 'whop.subaccounts' | 'payments.online' | 'billing.enabled' | 'billing.account' | 'import.url' | 'firecrawl.key' | 'po.platform' | 'contact.email' | 'contact.whatsapp' | 'social.links' | 'cart.enabled' | 'site.enabled' | 'billing.promo' | 'wallet.config' | 'fx.rates' | 'clarity.site' | 'clarity.app' | 'livechat' | 'mail.boxes' | 'billing.launch' | 'billing.cardContact' | 'campaign.lastday' | 'campaign.wave' | 'campaign.siteBeta' | 'mail.routing' | 'campaign.cardBilling' | 'traffic.retentionDays' | 'traffic.rollupBackfill'
 
 /**
  * Date de référence du calcul des formules. Toujours l'heure réelle, sauf dans les tests (ZURI_PLAN_NOW
@@ -36,7 +36,7 @@ export async function setSetting(key: SettingKey, value: unknown) {
 
 /** Options effectives d'un compte : le super admin a tout, sinon réglage global OU option propre au compte. */
 export async function resolveFeatures(user: Pick<User, 'isPlatformAdmin' | 'features'>) {
-  if (user.isPlatformAdmin) return { onlinePayments: true, billing: true, urlImport: true, cart: true, siteBuilder: true }
+  if (user.isPlatformAdmin) return { onlinePayments: true, billing: true, urlImport: true, cart: true, siteBuilder: true, ticketing: true }
   const [online, billing, urlImport, cart, site] = await Promise.all([getSetting('payments.online', false), getSetting('billing.enabled', false), getSetting('import.url', false), getSetting('cart.enabled', false), getSetting('site.enabled', false)])
   return {
     onlinePayments: Boolean(online || user.features?.onlinePayments),
@@ -47,6 +47,8 @@ export async function resolveFeatures(user: Pick<User, 'isPlatformAdmin' | 'feat
     cart: Boolean(env.CART_ENABLED === 'true' || cart || user.features?.cart),
     /** Store site editor (home page in sections, beta): per account or for everyone from the super admin. */
     siteBuilder: Boolean(site || user.features?.siteBuilder),
+    /** Events store (ticketing): paid option, opened account by account by the super admin only. */
+    ticketing: Boolean(user.features?.ticketing),
   }
 }
 

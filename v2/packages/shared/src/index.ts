@@ -3,6 +3,8 @@
  * à terme, le storefront. Toute donnée qui traverse le réseau est décrite ici.
  */
 import { z } from 'zod'
+import { ticketDesignSchema } from './ticket'
+export * from './ticket'
 import { CUSTOM_FIELD_TYPES, DEFAULT_FORM_FIELDS, DEFAULT_FORM_TEXTS, DEFAULT_ORDER_FORM, type OrderForm } from './form-runtime'
 
 export * from './form-runtime'
@@ -81,7 +83,7 @@ export const localeSchema = z.enum(LOCALES)
 
 // ─── Équipe : rôles, permissions, périmètre produits ─────────────────────────
 
-export const STORE_ROLES = ['owner', 'admin', 'store_manager', 'order_manager', 'closer'] as const
+export const STORE_ROLES = ['owner', 'admin', 'store_manager', 'order_manager', 'closer', 'door'] as const
 export const storeRoleSchema = z.enum(STORE_ROLES)
 export type StoreRole = z.infer<typeof storeRoleSchema>
 
@@ -91,6 +93,7 @@ export const ROLE_LABELS: Record<StoreRole, string> = {
   store_manager: 'Gestionnaire boutique',
   order_manager: 'Gestionnaire commandes',
   closer: 'Closer',
+  door: 'Contrôleur d’entrée',
 }
 
 export const ROLE_DESCRIPTIONS: Record<StoreRole, string> = {
@@ -99,6 +102,7 @@ export const ROLE_DESCRIPTIONS: Record<StoreRole, string> = {
   store_manager: 'Produits, promos, zones de livraison. Voit les commandes.',
   order_manager: 'Toutes les commandes : appels, statuts, livraisons, attribution aux closers.',
   closer: 'Appelle et confirme les commandes des produits auxquels il a accès.',
+  door: 'Scanne les billets à l’entrée, rien d’autre. Ne voit ni les ventes ni les clients.',
 }
 
 export const PERMISSIONS = [
@@ -121,6 +125,11 @@ export const PERMISSIONS = [
   'stats.view',
   'stats.revenue',
   'activity.view',
+  'tickets.checkin',
+  /** Participants of an event (names, ticket types, check-in state). */
+  'tickets.view',
+  /** Tickets added on site (cash sale, guests). */
+  'tickets.add',
 ] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
@@ -128,9 +137,11 @@ const ALL_PERMISSIONS = [...PERMISSIONS]
 export const ROLE_PERMISSIONS: Record<StoreRole, readonly Permission[]> = {
   owner: ALL_PERMISSIONS,
   admin: ALL_PERMISSIONS.filter((p) => p !== 'payments.manage' && p !== 'integrations.manage'),
-  store_manager: ['products.view', 'products.edit', 'marketing.edit', 'delivery.edit', 'orders.view', 'customers.view', 'stats.view', 'activity.view'],
-  order_manager: ['orders.view', 'orders.update', 'orders.create', 'orders.assign', 'customers.view', 'customers.edit', 'products.view', 'stats.view', 'activity.view'],
-  closer: ['orders.view', 'orders.update', 'customers.view', 'products.view', 'stats.view'],
+  store_manager: ['products.view', 'products.edit', 'marketing.edit', 'delivery.edit', 'orders.view', 'customers.view', 'stats.view', 'activity.view', 'tickets.view'],
+  order_manager: ['orders.view', 'orders.update', 'orders.create', 'orders.assign', 'customers.view', 'customers.edit', 'products.view', 'stats.view', 'activity.view', 'tickets.checkin', 'tickets.view', 'tickets.add'],
+  closer: ['orders.view', 'orders.update', 'customers.view', 'products.view', 'stats.view', 'tickets.view'],
+  /** Events stores: door staff, check-in only (participants list and on-site tickets are options). */
+  door: ['tickets.checkin'],
 }
 
 /** Options cochables par membre, en plus de son rôle. */
@@ -139,6 +150,10 @@ export const memberOptionsSchema = z.object({
   viewRevenue: z.boolean().default(false),
   /** Exporter les commandes en CSV. */
   exportData: z.boolean().default(false),
+  /** Door staff: see the participants of their events (names, ticket types, who already came in). */
+  viewAttendees: z.boolean().default(false),
+  /** Door staff: add tickets on site (cash sale, guests). */
+  addTickets: z.boolean().default(false),
 })
 export type MemberOptions = z.infer<typeof memberOptionsSchema>
 
@@ -149,6 +164,8 @@ export function permissionsFor(role: StoreRole, options: Partial<MemberOptions> 
   const set = new Set<Permission>(ROLE_PERMISSIONS[role])
   if (options.viewRevenue) set.add('stats.revenue')
   if (options.exportData && set.has('orders.view')) set.add('orders.export')
+  if (role === 'door' && options.viewAttendees) set.add('tickets.view')
+  if (role === 'door' && options.addTickets) set.add('tickets.add')
   return [...set]
 }
 
@@ -163,7 +180,7 @@ const memberAccessFields = {
   role: storeRoleSchema.exclude(['owner']),
   /** null = tous les produits de la boutique ; sinon la liste des produits accessibles. */
   productIds: z.array(z.string().max(40)).max(500).nullable().default(null),
-  options: memberOptionsSchema.default({ viewRevenue: false, exportData: false }),
+  options: memberOptionsSchema.default({ viewRevenue: false, exportData: false, viewAttendees: false, addTickets: false }),
 }
 
 export const invitationCreateSchema = z.object({
@@ -670,6 +687,65 @@ export const funnelSchema = z.object({
 export type Funnel = z.infer<typeof funnelSchema>
 export type FunnelRole = 'main' | 'bump' | 'upsell' | 'downsell'
 
+/**
+ * Event ticket (digital product): each unit sold becomes a ticket with its own code, checked at the entrance.
+ * Ticket types are the product variants (Standard, VIP...), each with its own price and quota (stock).
+ */
+/** Sections of the event sales page, in the order the organizer chooses (content blocks + event sections). */
+export const EVENT_SECTIONS = ['info', 'description', 'video', 'custom_text', 'features', 'trust_badges', 'guarantee', 'testimonials', 'faq', 'gallery', 'venue'] as const
+export type EventSection = (typeof EVENT_SECTIONS)[number]
+export const eventSectionsSchema = z.array(z.object({ key: z.enum(EVENT_SECTIONS), visible: z.boolean() })).max(EVENT_SECTIONS.length)
+/** Saved order, completed with the sections it lacks (hidden only if they were never shown: custom text). */
+export function eventSections(saved: { key: EventSection; visible: boolean }[] | null | undefined): { key: EventSection; visible: boolean }[] {
+  const seen = new Set<string>()
+  const list = (saved ?? []).filter((x) => (EVENT_SECTIONS as readonly string[]).includes(x.key) && !seen.has(x.key) && seen.add(x.key))
+  for (const key of EVENT_SECTIONS) if (!seen.has(key)) list.push({ key, visible: key !== 'custom_text' })
+  return list
+}
+
+export const productEventSchema = z.object({
+  /** Start, ISO date-time with offset (e.g. 2027-01-09T18:00:00+01:00). */
+  startsAt: z.string().datetime({ offset: true }),
+  endsAt: z.string().datetime({ offset: true }).nullable().default(null),
+  venue: z.string().trim().min(2, 'Indiquez le lieu').max(160),
+  city: z.string().trim().max(80).nullable().default(null),
+  address: z.string().trim().max(300).nullable().default(null),
+  mapUrl: z.string().trim().url().max(500).nullable().default(null),
+  /** Shown on the ticket: opening time, dress code, what to bring... */
+  info: z.string().trim().max(1000).nullable().default(null),
+  /** Max tickets per person (same phone or email, all their orders). */
+  maxPerOrder: z.coerce.number().int().min(1).max(50).default(10),
+  /** Ticket sales open / close at these times (null = on sale now / until the event). */
+  salesStartAt: z.string().datetime({ offset: true }).nullable().default(null),
+  salesEndAt: z.string().datetime({ offset: true }).nullable().default(null),
+  /** Asks one name per ticket at checkout (printed on each ticket). */
+  namedTickets: z.boolean().default(false),
+  /** Reminder email to buyers the day before (codes and place). */
+  reminder: z.boolean().default(true),
+  /** Sales page: the venue on a map (otherwise text only). */
+  showMap: z.boolean().default(true),
+  /** Sales page: "Add to my calendar" button. */
+  calendarButton: z.boolean().default(true),
+  /** Sales page top: dark (poster on a dark background) or light. */
+  theme: z.enum(['dark', 'light']).default('dark'),
+  /** Sales page sections order and visibility (absent = default order). */
+  sections: eventSectionsSchema.optional(),
+  /** Ticket design (style, color, details printed); absent = default design. */
+  ticket: ticketDesignSchema.optional(),
+})
+export type ProductEvent = z.infer<typeof productEventSchema>
+
+/** « samedi 9 janvier 2027, 18:00 » (end on the same day: « 18:00 - 23:00 »), in the event's time zone. */
+export function formatEventDate(ev: Pick<ProductEvent, 'startsAt' | 'endsAt'>, locale: 'fr' | 'en' | string = 'fr', timeZone = 'Africa/Lagos'): string {
+  const lang = locale === 'en' ? 'en-GB' : 'fr-FR'
+  const start = new Date(ev.startsAt)
+  const end = ev.endsAt ? new Date(ev.endsAt) : null
+  const day = (d: Date) => new Intl.DateTimeFormat(lang, { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+  const hour = (d: Date) => new Intl.DateTimeFormat(lang, { timeZone, hour: '2-digit', minute: '2-digit' }).format(d)
+  const s = !end ? `${day(start)}, ${hour(start)}` : day(start) === day(end) ? `${day(start)}, ${hour(start)} - ${hour(end)}` : `${day(start)}, ${hour(start)} - ${day(end)}, ${hour(end)}`
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 export const productInputSchema = z.object({
   type: productTypeSchema,
   name: z.string().trim().min(2).max(160),
@@ -704,11 +780,15 @@ export const productInputSchema = z.object({
   weightGrams: z.coerce.number().int().min(0).nullable().default(null),
   variantLabel: z.string().max(40).nullable().default(null),
   variants: z.array(variantInputSchema).max(50).default([]),
+  /** Event ticket (digital only). null = regular product. */
+  event: productEventSchema.nullable().default(null),
 })
   .superRefine((p, ctx) => {
     if (p.type === 'digital' && p.payment?.method === 'cod') {
       ctx.addIssue({ code: 'custom', path: ['payment', 'method'], message: 'Le paiement à la livraison est réservé aux produits physiques' })
     }
+    if (p.event && p.type !== 'digital') ctx.addIssue({ code: 'custom', path: ['event'], message: 'Les billets sont des produits digitaux' })
+    if (p.event?.endsAt && p.event.endsAt <= p.event.startsAt) ctx.addIssue({ code: 'custom', path: ['event', 'endsAt'], message: 'La fin doit être après le début' })
   })
   .transform((p) => ({
     ...p,
@@ -748,13 +828,15 @@ export const storeCreateSchema = z.object({
   slug,
   /** Physique (livraison, paiement à la livraison) OU digital (ebooks, formations…) : fixé à la création. */
   kind: productTypeSchema.default('physical'),
+  /** Events store (ticketing, digital): reserved to the accounts where the super admin opened it. */
+  ticketing: z.boolean().default(false),
   currency: currencySchema.default('XOF'),
   locale: localeSchema.default('fr'),
   country: z.string().length(2).toUpperCase().default('BJ'),
 })
 
 /** Réglages : le serveur refuse un nom réservé seulement s'il change (une ancienne boutique garde le sien). */
-export const storeUpdateSchema = storeCreateSchema.omit({ kind: true }).partial().extend({
+export const storeUpdateSchema = storeCreateSchema.omit({ kind: true, ticketing: true }).partial().extend({
   slug: slugFormat.optional(),
   subdomain: slugFormat.nullable().optional(),
   /** Domaine personnalisé tel que saisi (« https://www.maboutique.com/ » accepté) : nettoyé et contrôlé par le serveur. */
@@ -1079,6 +1161,8 @@ export const publicOrderCreateSchema = z
     note: z.string().trim().max(500).nullable().optional(),
     /** Réponses aux champs personnalisés du formulaire, par clé (« cf_xxxx »). */
     customFields: z.record(z.string().regex(/^cf_[a-z0-9]{3,20}$/), z.union([z.string().max(1000), z.array(z.string().max(80)).max(30)])).optional(),
+    /** Event tickets with names: one name per ticket, in order (missing names fall back to the buyer). */
+    attendees: z.array(z.string().trim().max(120)).max(50).optional(),
     promoCode: z.string().trim().toUpperCase().max(30).nullable().optional(),
     /** Identifiant d'événement partagé pixel ↔ Conversions API (déduplication). */
     eventId: z.string().max(64).optional(),
@@ -1208,9 +1292,9 @@ export interface Me {
   googleLinked: boolean
   createdAt: string
   /** Options du compte (paiements en ligne, abonnement…) : déjà résolues avec les réglages globaux. */
-  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean; siteBuilder: boolean }
+  features: { onlinePayments: boolean; billing: boolean; urlImport: boolean; cart: boolean; siteBuilder: boolean; ticketing: boolean }
   plan: EffectivePlan
-  stores: { id: string; name: string; slug: string; role: StoreRole; currency: Currency; permissions: Permission[]; productIds: string[] | null; status: StoreStatus; kind: ProductType }[]
+  stores: { id: string; name: string; slug: string; role: StoreRole; currency: Currency; permissions: Permission[]; productIds: string[] | null; status: StoreStatus; kind: ProductType; ticketing: boolean }[]
 }
 
 export interface Paginated<T> {

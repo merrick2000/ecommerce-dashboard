@@ -4,10 +4,12 @@
  */
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
+import { fetchOrigin } from '../../../lib/origin-fetch'
 
 export const prerender = false
 
-const FORWARD = ['content-type', 'accept', 'accept-language', 'user-agent', 'referer', 'cf-ipcountry']
+// x-loadtest-key: only honoured by the dev API (zurisell.dev with LOADTEST_KEY set), ignored in production.
+const FORWARD = ['content-type', 'accept', 'accept-language', 'user-agent', 'referer', 'cf-ipcountry', 'x-loadtest-key']
 const MAX_BODY = 64 * 1024
 
 export const ALL: APIRoute = async ({ request, url, params }) => {
@@ -25,6 +27,9 @@ export const ALL: APIRoute = async ({ request, url, params }) => {
   if (ip) {
     headers.set('cf-connecting-ip', ip)
     headers.set('x-forwarded-for', ip)
+    // Cloudflare rewrites cf-connecting-ip on Worker subrequests (it becomes the Worker's own address, shared by
+    // every visitor): the visitor's address also travels in a header of ours, trusted by the API behind the edge secret.
+    headers.set('x-zuri-client-ip', ip)
   }
   // Position approximative du visiteur (ville) pour la vue en direct : seulement pour la collecte de visites.
   const cf = (request as Request & { cf?: { city?: string; region?: string; latitude?: string; longitude?: string } }).cf
@@ -49,7 +54,8 @@ export const ALL: APIRoute = async ({ request, url, params }) => {
 
   let res: Response
   try {
-    res = await fetch(target, { method: request.method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(25_000) })
+    // API restarting (deploy): retried for a while, the buyer just waits a little longer (visits: shorter wait).
+    res = await fetchOrigin(target, { method: request.method, headers, body, redirect: 'manual', timeoutMs: 25_000 }, { budgetMs: path === 'track' ? 5_000 : 20_000 })
   } catch {
     return Response.json({ error: 'Service temporairement indisponible', code: 'origin_unreachable' }, { status: 502, headers: { 'cache-control': 'no-store' } })
   }

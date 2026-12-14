@@ -45,10 +45,23 @@ export async function proxyApi(request: Request, env: Env): Promise<Response> {
   }
 }
 
+/** Environnement de test (app.zurisell.dev) : jamais indexé. Reconnu à l'adresse, donc inactif en prod. */
+export const isDevHost = (host: string) => /(^|\.)zurisell\.dev$/.test(host)
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  if (pathname === '/api' || pathname.startsWith('/api/')) return proxyApi(request, env)
+  return env.ASSETS.fetch(request)
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
-    const { pathname } = new URL(request.url)
-    if (pathname === '/api' || pathname.startsWith('/api/')) return proxyApi(request, env)
-    return env.ASSETS.fetch(request)
+    const url = new URL(request.url)
+    if (!isDevHost(url.hostname)) return route(request, env)
+    if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+    const res = await route(request, env)
+    const out = new Response(res.body, res)
+    out.headers.set('x-robots-tag', 'noindex, nofollow')
+    return out
   },
 } satisfies ExportedHandler<Env>

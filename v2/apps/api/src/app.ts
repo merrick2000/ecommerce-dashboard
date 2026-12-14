@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
+import { IS_DEV_ENV } from './lib/dev-env'
 import { authRoutes } from './routes/auth'
 import { integrationRoutes } from './routes/integrations'
 import { invitationRoutes } from './routes/invitations'
@@ -25,24 +26,50 @@ import { issuesToEnglish, toEnglish, wantsEnglish } from './lib/error-messages'
 import { env, isProd } from './lib/env'
 import { safeEqual } from './lib/crypto'
 import { sql } from './db/client'
+import { recordRequest, SLOW_MS } from './lib/metrics'
 
 export const app = new Hono<AppEnv>()
 
 if (!isProd && process.env.NODE_ENV !== 'test') app.use(logger())
 
-/** Production : journal des écritures, des erreurs et des requêtes lentes (visible dans les logs Dokploy). */
-if (isProd) {
+/**
+ * Metrics per route (super admin System page) and, in production, a log of writes, errors and slow requests
+ * (visible in the Dokploy logs).
+ */
+const QUIET_WRITES = new Set(['/api/v1/track', '/api/v1/capi/checkout'])
+const refusals = new Map<string, number>()
+function countRefusal(route: string) {
+  refusals.set(route, (refusals.get(route) ?? 0) + 1)
+}
+setInterval(() => {
+  if (!refusals.size) return
+  console.log(`[http] refusés par la limite anti-abus (dernière minute) : ${[...refusals].map(([r, n]) => `${r} ${n}`).join(', ')}`)
+  refusals.clear()
+}, 60_000).unref?.()
+
+if (process.env.NODE_ENV !== 'test') {
   app.use('/api/*', async (c, next) => {
     const start = performance.now()
     await next()
     const ms = Math.round(performance.now() - start)
     const status = c.res.status
-    if (status >= 500 || ms > 2000 || (c.req.method !== 'GET' && c.req.method !== 'HEAD')) {
-      console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
-    }
+    recordRequest(`${c.req.method} ${c.req.routePath}`, ms, status)
+    if (!isProd) return
+    // Errors and slow requests: always, one line each.
+    if (status >= 500 || ms >= SLOW_MS) return void console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
+    // Refusals by the rate limiter: counted, one summary line per minute (a flood must not drown the logs).
+    if (status === 429) return void countRefusal(`${c.req.method} ${c.req.routePath}`)
+    // Writes are logged, except high-volume beacons (visit tracking, Meta checkout): those are in the System page.
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && !QUIET_WRITES.has(c.req.routePath)) console.log(`[http] ${c.req.method} ${c.req.path} ${status} ${ms}ms`)
   })
 }
 app.use(secureHeaders())
+// Environnement de test (zurisell.dev) : rien n'est indexé. Reconnu à l'adresse, donc inactif en prod.
+if (IS_DEV_ENV)
+  app.use(async (c, next) => {
+    await next()
+    c.header('X-Robots-Tag', 'noindex, nofollow')
+  })
 
 // Derrière le Worker : seules les requêtes portant le secret partagé sont acceptées.
 if (env.EDGE_SECRET) {

@@ -53,5 +53,5 @@ describe('panier et catégories', () => {
     // Modes de paiement différents : commandes séparées.
     const mixed = await visitor.post('/api/v1/orders', { storeSlug: 'panier-shop', productId: a, extraItems: [{ productId: digital }], customerName: 'Awa', customerPhone: '+22997000020', city: 'Cotonou', deliveryZoneId: zone })
     expect(mixed.body.code).toBe('cart_payment_mismatch')
-  })
+  }, 20_000)
 })

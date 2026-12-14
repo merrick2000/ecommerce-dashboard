@@ -16,9 +16,8 @@ import { clientIp, rateLimit } from '../lib/rate-limit'
 import { escapeHtml } from '../lib/sanitize'
 import { v } from '../lib/validate'
 import { layout } from '../services/emails'
-import { sendEmail } from '../services/notify'
 import { checkUnsubscribe, optOut } from '../services/onboarding'
-import { enqueue } from '../jobs/queue'
+import { enqueue, enqueueEmail } from '../jobs/queue'
 import { getSetting, launchCalendar } from '../services/platform'
 
 /** Email transmis par le worker apps/mail (déjà décodé : texte, HTML, pièces jointes en base64). */
@@ -76,6 +75,7 @@ export const siteRoutes = new Hono<AppEnv>()
         email: z.string().trim().toLowerCase().email('Email invalide').max(255),
         phone: z.string().trim().max(40).optional(),
         message: z.string().trim().min(10, 'Votre message est trop court').max(5000),
+        subject: z.enum(['general', 'events', 'other']).optional(),
         page: z.string().max(200).optional(),
         lang: z.enum(['fr', 'en']).optional(),
         /** Champ piège invisible : rempli seulement par les robots. */
@@ -87,22 +87,22 @@ export const siteRoutes = new Hono<AppEnv>()
       if (b.website) return c.json({ ok: true })
       // Bot offers (Google listing, SEO, crypto...): kept in the Junk box, no email, same answer for the sender.
       const spam = isContactSpam(b)
-      await db.insert(contactMessages).values({ name: b.name, email: b.email, phone: b.phone || null, message: b.message, page: b.page ?? null, lang: b.lang ?? 'fr', ip: clientIp((n) => c.req.header(n)).slice(0, 64), ...(spam ? { status: 'spam', handledAt: new Date() } : {}) })
+      await db.insert(contactMessages).values({ name: b.name, email: b.email, phone: b.phone || null, message: b.message, subject: b.subject ? CONTACT_SUBJECTS[b.subject] : null, page: b.page ?? null, lang: b.lang ?? 'fr', ip: clientIp((n) => c.req.header(n)).slice(0, 64), ...(spam ? { status: 'spam', handledAt: new Date() } : {}) })
       if (spam) return c.json({ ok: true })
       const { email } = await contactInfo()
       const admin = `${env.APP_URL.replace(/\/$/, '')}/admin/messages`
-      await sendEmail(
+      await enqueueEmail(
         email,
-        `Nouveau message de ${b.name}`,
+        `${b.subject === 'events' ? '[Billetterie] ' : ''}Nouveau message de ${b.name}`,
         layout(
           'Zuri',
-          `<p><strong>${escapeHtml(b.name)}</strong> (${escapeHtml(b.email)}${b.phone ? `, ${escapeHtml(b.phone)}` : ''}) a écrit depuis ${escapeHtml(b.page ?? 'le site')} :</p>
+          `<p><strong>${escapeHtml(b.name)}</strong> (${escapeHtml(b.email)}${b.phone ? `, ${escapeHtml(b.phone)}` : ''}) a écrit depuis ${escapeHtml(b.page ?? 'le site')}${b.subject ? ` (sujet : ${CONTACT_SUBJECTS[b.subject]})` : ''} :</p>
 <p style="white-space:pre-wrap;background:#f4f4f5;border-radius:8px;padding:12px 16px">${escapeHtml(b.message)}</p>
 <p>Répondez directement à cet email, ou retrouvez le message dans le <a href="${escapeHtml(admin)}">super admin</a>.</p>`,
         ),
         { fromName: 'Zuri contact', replyTo: b.email },
-      ).catch((e) => console.warn('[contact] email', (e as Error).message))
-      await enqueue('admin.notify', { title: `Nouveau message de ${b.name}`, body: b.message.slice(0, 140), path: '/admin/messages', tag: 'contact' })
+      )
+      await enqueue('admin.notify', { title: `${b.subject === 'events' ? '[Billetterie] ' : ''}Nouveau message de ${b.name}`, body: b.message.slice(0, 140), path: '/admin/messages', tag: 'contact' })
       return c.json({ ok: true }, 201)
     },
   )
@@ -213,3 +213,6 @@ export const siteRoutes = new Hono<AppEnv>()
     if (user) await optOut(u)
     return c.html(page('C’est noté', 'Vous ne recevrez plus nos conseils de démarrage. Les emails liés à votre compte et à vos commandes continuent d’arriver.<br><br>You will no longer receive our getting-started tips.'))
   })
+
+/** Subjects of the contact form, as stored and shown in the super admin inbox. */
+const CONTACT_SUBJECTS = { general: 'Question sur Zuri', events: 'Billetterie, événement', other: 'Autre' } as const

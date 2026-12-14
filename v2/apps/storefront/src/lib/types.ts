@@ -1,3 +1,4 @@
+import type { TicketDesign } from '@zuri/shared/ticket'
 /**
  * Formes des réponses de l'API publique (/api/v1) telles que renvoyées par
  * apps/api/src/routes/public.ts et routes/payments.ts, c'est le code qui fait foi.
@@ -49,6 +50,8 @@ export interface Variant {
   sku?: string
   price: DisplayPrice | null
   inStock: boolean
+  /** Event ticket type with limited seats: seats left. */
+  left?: number
 }
 
 /** Offre du tunnel telle qu'exposée par l'API (prix fixé par le vendeur). */
@@ -110,11 +113,15 @@ export interface CheckoutData {
     allowBackorder?: boolean
     /** Pack : produits inclus. */
     bundle: { productId: string; name: string; quantity: number; image: string | null; price: number }[] | null
+    /** Event ticket: date already formatted in the store's time zone, places left (null = no limit). */
+    event?: PublicEvent | null
   }
   /** Tunnel de vente (order bump, upsells, remerciement). */
   funnel: PublicFunnel | null
   /** Paiement en ligne : Payment Orchestrator (widget) ou direct (réseau par réseau). */
   paymentGateway?: PaymentGateway
+  /** Ways to pay online (payment mention under the button). */
+  payWith?: { mobileMoney: boolean; card: boolean }
   zones: Zone[]
   checkout: CheckoutSettings
   /** Popups marketing qui visent ce produit (codes promo déjà vérifiés par l'API). */
@@ -161,8 +168,32 @@ export interface CatalogData {
   products: { id: string; type: ProductType; name: string; category?: string | null; hasVariants?: boolean; inStock?: boolean; backorder?: boolean; paymentMethod?: 'cod' | 'native' | 'integration' | 'manual'; thumbnail: string | null; price: DisplayPrice }[]
 }
 
+export interface PublicEvent {
+  startsAt: string
+  endsAt: string | null
+  when: string
+  venue: string
+  city: string | null
+  address: string | null
+  mapUrl: string | null
+  info: string | null
+  maxPerOrder: number
+  salesStartAt?: string | null
+  salesEndAt?: string | null
+  namedTickets?: boolean
+  showMap?: boolean
+  calendarButton?: boolean
+  theme?: 'dark' | 'light'
+  sections?: { key: import('@zuri/shared').EventSection; visible: boolean }[]
+  placesLeft: number | null
+  past: boolean
+  /** Date pieces in the store's time zone (event page). */
+  parts?: { day: string; month: string; weekday: string; date: string; endDate: string | null; hours: string; startTime: string; endTime: string | null }
+}
+
 export interface PublicOrder {
   orderNumber: string
+  primaryColor?: string
   /** Paiement sur une plateforme (Selar, Chariow…) pas encore confirmé : lien pour y retourner. */
   externalPayment?: { platform: string | null; url: string | null } | null
   /** WhatsApp à proposer : boutique, sinon produit. */
@@ -173,6 +204,9 @@ export interface PublicOrder {
   store: PublicStore | null
   customerName: string
   items: { name: string; variantName: string | null; quantity: number; total: number; productType: ProductType }[]
+  /** Event tickets (once paid): one code per ticket, and the events they are for. */
+  tickets?: { code: string; typeName: string | null; eventName: string; holderName: string | null; status: 'valid' | 'used' | 'cancelled'; productId?: string | null; price?: number | null }[]
+  events?: { productId: string; name: string; when: string; venue: string; city: string | null; address: string | null; mapUrl: string | null; info: string | null; image?: string | null; design?: Partial<TicketDesign> | null }[]
   subtotal: number
   discount: number
   shippingFee: number

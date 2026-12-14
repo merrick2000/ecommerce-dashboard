@@ -1,6 +1,7 @@
 import { buyerLang, countryOfPhone } from '@zuri/shared/lang'
-import { DIGITAL_ACCESS_MINUTES, manualMethodsFor } from '@zuri/shared'
+import { DIGITAL_ACCESS_MINUTES, formatEventDate, manualMethodsFor } from '@zuri/shared'
 import { digitalItems, EMAIL_LINK_DAYS } from '../services/digital-access'
+import { orderTickets } from '../services/tickets'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql as dsql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { checkoutSettings, deliveryZones, leads, orderEvents, orderItems, orders, products, promoCodes, stores, users } from '../db/schema'
@@ -8,7 +9,7 @@ import { decrypt } from '../lib/crypto'
 import { env } from '../lib/env'
 import { abandonedCartEmail, formatMoney } from '../services/emails'
 import { notifyPlatformAdmins } from '../services/admin-notify'
-import { customerDigitalEmail, customerManualPaymentEmail, customerOrderEmail, customerStatusEmail, type EmailOrder, type SaleEmailData } from '../services/order-emails'
+import { customerDigitalEmail, customerTicketsEmail, customerManualPaymentEmail, customerOrderEmail, customerStatusEmail, type EmailOrder, type SaleEmailData } from '../services/order-emails'
 import { publicUrl } from '../services/storage'
 import { displayPrice } from '../services/pricing'
 import { localMidnight } from '../routes/stats'
@@ -85,7 +86,19 @@ export async function emailOrder(o: Loaded): Promise<EmailOrder> {
 }
 
 /** Email d'accès digital : tout le contenu livré (texte libre, boutons, téléchargements signés). */
-export async function digitalAccessEmail(o: Loaded) {
+export async function digitalAccessEmail(o: Loaded, opts: { reminder?: boolean } = {}) {
+  // Event tickets: the email carries the ticket codes (and the event: date, place).
+  const tks = await orderTickets(o.order.id)
+  if (tks.length) {
+    const eo = await emailOrder(o)
+    const ids = [...new Set(tks.map((x) => x.productId).filter((x): x is string => !!x))]
+    const evs = ids.length ? await db.select({ id: products.id, name: products.name, event: products.event, cover: products.coverImage }).from(products).where(inArray(products.id, ids)) : []
+    const events = evs.flatMap((p) => (p.event ? [{ productId: p.id, name: p.name, when: formatEventDate(p.event, eo.lang, o.store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info, image: publicUrl(p.cover), design: p.event.ticket ?? null }] : []))
+    // Price printed on the ticket (if the organizer shows it): the unit price of its order line.
+    const unit = new Map(o.items.map((i) => [i.id, Number(i.unitPrice)]))
+    const list = tks.filter((x) => x.status !== 'cancelled').map((x) => ({ ...x, price: x.orderItemId != null ? (unit.get(x.orderItemId) ?? null) : null }))
+    return customerTicketsEmail({ ...eo, accessUrl: orderUrl(o.store, o.order.accessToken), tickets: list, events, reminder: opts.reminder })
+  }
   return customerDigitalEmail({ ...(await emailOrder(o)), accessUrl: orderUrl(o.store, o.order.accessToken), delivery: await digitalItems(o.order, 'email'), accessMinutes: DIGITAL_ACCESS_MINUTES, linkDays: EMAIL_LINK_DAYS })
 }
 
@@ -93,6 +106,41 @@ export async function digitalAccessEmail(o: Loaded) {
 async function customerConfirmation(o: Loaded) {
   if (o.order.paymentMethod === 'manual' && o.order.paymentStatus !== 'paid') return customerManualPaymentEmail(await emailOrder(o))
   return o.order.kind === 'digital' && o.order.paymentStatus === 'paid' ? digitalAccessEmail(o) : customerOrderEmail(await emailOrder(o))
+}
+
+/**
+ * Events starting in 20 to 30 hours: one reminder email per paid order with valid tickets (codes, date, place).
+ * Runs every hour; the claim on the order (metadata.ticketReminder) makes it once per order.
+ */
+export async function handleTicketReminders() {
+  const due = await db.execute<{ order_id: string }>(dsql`
+    select distinct t.order_id
+    from tickets t
+    join products p on p.id = t.product_id
+    join orders o on o.id = t.order_id
+    where t.status = 'valid'
+      and o.payment_status = 'paid'
+      and o.customer_email is not null
+      and coalesce((p.event->>'reminder')::boolean, true)
+      and (p.event->>'startsAt')::timestamptz between now() + interval '20 hours' and now() + interval '30 hours'
+      and coalesce((o.metadata->>'ticketReminder')::boolean, false) = false
+    limit 500`)
+  for (const { order_id } of due) {
+    const [claimed] = await db
+      .update(orders)
+      .set({ metadata: dsql`coalesce(${orders.metadata}, '{}'::jsonb) || '{"ticketReminder": true}'::jsonb` })
+      .where(and(eq(orders.id, order_id), dsql`coalesce((${orders.metadata}->>'ticketReminder')::boolean, false) = false`))
+      .returning({ id: orders.id })
+    if (!claimed) continue
+    const o = await loadOrder(order_id)
+    if (!o?.order.customerEmail) continue
+    try {
+      const mail = await digitalAccessEmail(o, { reminder: true })
+      await sendEmail(o.order.customerEmail, mail.subject, mail.html, customerMailOpts(o))
+    } catch (e) {
+      console.warn(`[tickets.remind] ${order_id}`, e)
+    }
+  }
 }
 
 /** Le client redemande son produit depuis la page de commande (accès expiré) : email à l'adresse de la commande. */

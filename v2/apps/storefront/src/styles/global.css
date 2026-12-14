@@ -622,6 +622,11 @@ p {
   height: 100%;
   border: 0;
 }
+.video.video-vertical:where(:not(.custom-page *)) {
+  aspect-ratio: 9 / 16;
+  max-width: 360px;
+  margin-inline: auto;
+}
 .video-title {
   margin-top: 8px;
   font-weight: 600;
@@ -992,6 +997,32 @@ p {
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+.tk-types {
+  display: grid;
+  gap: 8px;
+}
+.tk-type {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  background: var(--page, #fff);
+}
+.tk-type input { margin: 0; accent-color: var(--accent); }
+.tk-type-name { font-weight: 700; }
+.tk-type-price { font-weight: 800; font-variant-numeric: tabular-nums; }
+.tk-type-left { grid-column: 2 / -1; color: #b45309; font-weight: 600; }
+.tk-type.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.tk-type.off { opacity: 0.5; cursor: not-allowed; }
+.tk-type.off .tk-type-left { color: inherit; }
+.field .guests {
+  display: grid;
+  gap: 6px;
 }
 .field legend,
 .lbl {

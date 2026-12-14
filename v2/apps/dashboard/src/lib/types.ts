@@ -26,6 +26,8 @@ export interface Store {
   name: string
   slug: string
   kind: ProductType
+  /** Events store (ticketing): digital store whose products are events with tickets. */
+  ticketing?: boolean
   status: 'active' | 'paused' | 'closed'
   pauseMessage: string | null
   pausedAt: Iso | null
@@ -60,6 +62,8 @@ export interface CheckoutSettingsResponse {
     tiktokPixelId: string | null
     clarityProjectId?: string | null
     hasFacebookAccessToken: boolean
+    /** Meta refused the token: server sending paused until a working token is saved. */
+    capiPaused?: { at: string; reason: string | null } | null
     codPurchaseOn: 'created' | 'confirmed' | 'delivered'
     capiLog?: { at: string; event: string; ref: string | null; ok: boolean; status: number | null; eventsReceived: number | null; fbtraceId: string | null; error: string | null; test: boolean }[]
   }
@@ -132,6 +136,8 @@ export interface Product {
   weightGrams: number | null
   variantLabel: string | null
   variants: ProductVariant[]
+  /** Event ticket (events store only). */
+  event?: ProductInput['event']
   createdAt: Iso
   updatedAt: Iso
 }

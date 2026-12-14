@@ -3,7 +3,7 @@
  * chaque route ne renvoie que ce qu'un visiteur a le droit de voir.
  */
 import { productSiteHeader, publicSite, sitePagePaths } from '../services/store-site'
-import { COUNTRY_CURRENCY, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
+import { COUNTRY_CURRENCY, formatEventDate, funnelAnswerSchema, manualMethodsFor, NATIVE_PROVIDERS, parseOrderForm, productIdSchema, publicOrderCreateSchema, storeIdSchema } from '@zuri/shared'
 import { countryOfPhone } from '@zuri/shared/lang'
 import { and, asc, desc, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -14,13 +14,15 @@ import type { AppEnv } from '../lib/context'
 import { sha256 } from '../lib/crypto'
 import { env } from '../lib/env'
 import { badRequest, HttpError, notFound } from '../lib/errors'
-import { clientIp, rateLimit } from '../lib/rate-limit'
+import { clientIp, limitOrThrow, perToken, rateLimit } from '../lib/rate-limit'
+import { recordTrack } from '../services/track-buffer'
 import { v } from '../lib/validate'
 import { answerFunnelOffer, createPublicOrder, normalizePhone } from '../services/orders'
 import { arrivalEvent } from '../jobs/handlers'
 import { enqueue } from '../jobs/queue'
 import { poAccount } from '../services/po'
 import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
+import { normalizeTicketCode, orderTickets, placesLeft } from '../services/tickets'
 import { rateBetween, rates } from '../services/fx'
 import { planForStore, storeCartAllowed, storeOwner } from '../services/platform'
 import { hasOnlinePayment } from '../payments/service'
@@ -197,6 +199,14 @@ export const publicRoutes = new Hono<AppEnv>()
   /** Résolution sous-domaine / domaine perso → slug (appelé par le Worker/middleware). */
   // Taux du jour depuis une devise vers celles des pays servis : prix indicatif dans la devise du visiteur
   // sur le formulaire de commande (même source que Payment Orchestrator, qui fixe le montant débité).
+  /** Ticket QR code (PNG, for emails and the order page). Only well-formed ticket codes: not a general QR service. */
+  .get('/qr/:file{[0-9A-Za-z-]{10,11}\\.png}', async (c) => {
+    const code = normalizeTicketCode(c.req.param('file').replace(/\.png$/, ''))
+    if (!code) return c.json({ error: 'Code invalide', code: 'bad_code' }, 404)
+    const QR = await import('qrcode')
+    const png = await QR.toBuffer(code, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 360, color: { dark: '#111827', light: '#ffffff' } })
+    return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' })
+  })
   .get('/fx', v('query', z.object({ from: z.string().regex(/^[A-Z]{3}$/) })), async (c) => {
     const { from } = c.req.valid('query')
     const r = await rates()
@@ -268,7 +278,7 @@ export const publicRoutes = new Hono<AppEnv>()
   /** Panier : lignes recalculées avec les prix et la disponibilité réels (le navigateur ne garde que les identifiants). */
   .post(
     '/cart/lines',
-    rateLimit({ key: 'cart', limit: 60, windowSec: 300 }),
+    rateLimit({ key: 'cart', limit: 600, windowSec: 300 }),
     v('json', z.object({ storeSlug: z.string().max(60), currency: z.string().regex(/^[A-Z]{3}$/).optional(), items: z.array(z.object({ productId: productIdSchema, variantId: z.coerce.number().int().positive().nullable().optional(), quantity: z.coerce.number().int().min(1).max(50).default(1) })).max(20) })),
     async (c) => {
       const { storeSlug, items, currency } = c.req.valid('json')
@@ -323,7 +333,8 @@ export const publicRoutes = new Hono<AppEnv>()
     if (!product) throw notFound('Produit')
     const [cfg, variants, zones, providers] = await Promise.all([
       db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, store.id)).limit(1).then((r) => r[0]),
-      product.type === 'physical' ? db.select().from(productVariants).where(and(eq(productVariants.productId, product.id), eq(productVariants.isActive, true))).orderBy(asc(productVariants.position)) : [],
+      // Variants: physical options, or the ticket types of an event (VIP, Standard...).
+      product.type === 'physical' || product.event ? db.select().from(productVariants).where(and(eq(productVariants.productId, product.id), eq(productVariants.isActive, true))).orderBy(asc(productVariants.position)) : [],
       product.type === 'physical'
         ? db
             .select({ id: deliveryZones.id, name: deliveryZones.name, country: deliveryZones.country, cities: deliveryZones.cities, fee: deliveryZones.fee, freeAbove: deliveryZones.freeAbove, codAllowed: deliveryZones.codAllowed, etaLabel: deliveryZones.etaLabel })
@@ -376,7 +387,7 @@ export const publicRoutes = new Hono<AppEnv>()
           platform: product.payment.method === 'integration' ? (product.payment.integration?.platform ?? null) : null,
         },
         variantLabel: product.variantLabel,
-        variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0 })),
+        variants: variants.map((vr) => ({ id: vr.id, name: vr.name, sku: vr.sku || `${product.sku || product.id}-${vr.id}`, price: vr.price != null ? displayPrice(sold, money.current, convertVariant(vr, money.factor, money.current)) : null, inStock: !product.trackInventory || vr.stock == null || vr.stock > 0, ...(product.event && product.trackInventory && vr.stock != null ? { left: Math.max(vr.stock, 0) } : {}) })),
         inStock: bundle ? bundle.inStock : !product.trackInventory || product.stock == null || product.stock > 0,
         /** Manual payment: every method of the store (the form shows the ones of the customer's phone country). */
         manualPayment: product.payment.method === 'manual' ? { methods: (store.manualPayment?.methods ?? []).map((m) => ({ name: m.name, details: m.details, countries: m.countries })) } : null,
@@ -384,6 +395,10 @@ export const publicRoutes = new Hono<AppEnv>()
         allowBackorder: product.type === 'physical' && product.allowBackorder,
         /** Pack : produits inclus (pour la page de vente). */
         bundle: bundle?.items ?? null,
+        /** Event ticket: date (formatted in the store's time zone), place, places left (null = no limit). */
+        event: product.event
+          ? { ...product.event, when: formatEventDate(product.event, store.locale, store.timezone), parts: eventParts(product.event, store.locale, store.timezone), placesLeft: placesLeft(product, null), past: new Date(product.event.endsAt ?? product.event.startsAt).getTime() < Date.now() }
+          : null,
       },
       /** Tunnel : order bump et offres après commande, avec les infos produit nécessaires à l'affichage. */
       funnel,
@@ -398,11 +413,16 @@ export const publicRoutes = new Hono<AppEnv>()
       orderForm: parseOrderForm(product.content.orderForm ?? cfg?.settings.form),
       tracking: { facebookPixelId: cfg?.facebookPixelId ?? null, tiktokPixelId: cfg?.tiktokPixelId ?? null },
       onlinePaymentEnabled,
+      /** Ways the customer can pay online, for the payment mention under the button (Mobile Money, card). */
+      payWith: {
+        mobileMoney: Boolean(poAcc) || providers.some((p) => ['feexpay', 'fedapay', 'paydunya', 'pawapay'].includes(p.provider)),
+        card: providers.some((p) => ['stripe', 'whop', 'whop_platform'].includes(p.provider)),
+      },
       /** Paiement en ligne : via Payment Orchestrator (widget) ou directement réseau par réseau. Aucun secret ici. */
       paymentGateway: poAcc ? { kind: 'orchestrator' as const, widgetMode: poAcc.settings.widgetMode, locale: poAcc.settings.locale, widgetUrl: `${env.PO_BASE_URL.replace(/\/$/, '')}/widget.js`, test: !poAcc.livemode } : { kind: 'direct' as const },
     })
   })
-  .post('/promo/check', rateLimit({ key: 'promo', limit: 30, windowSec: 300 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, code: z.string().trim().toUpperCase().max(30), subtotal: z.coerce.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/).optional() })), async (c) => {
+  .post('/promo/check', rateLimit({ key: 'promo', limit: 150, windowSec: 300 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, code: z.string().trim().toUpperCase().max(30), subtotal: z.coerce.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/).optional() })), async (c) => {
     const body = c.req.valid('json')
     const store = await storeBySlug(body.storeSlug)
     const [rule] = await db.select().from(promoCodes).where(and(eq(promoCodes.storeId, store.id), eq(promoCodes.code, body.code))).limit(1)
@@ -415,12 +435,15 @@ export const publicRoutes = new Hono<AppEnv>()
     const res = evaluatePromoCode(seen, body.subtotal, [body.productId], cur)
     return c.json(res.ok ? { ...res, code: rule.code, type: rule.type, value: seen.value } : res)
   })
-  .post('/orders', rateLimit({ key: 'order', limit: 15, windowSec: 600 }), v('json', publicOrderCreateSchema), async (c) => {
+  .post('/orders', rateLimit({ key: 'order', limit: 300, windowSec: 600 }), v('json', publicOrderCreateSchema), async (c) => {
+    // Shared mobile IPs: the per-IP limit above is only a safety net, the real one is per phone number.
+    limitOrThrow(c, 'order-phone', c.req.valid('json').customerPhone.replace(/\D/g, ''), 8, 600)
     const { order, promoError } = await createPublicOrder(c.req.valid('json'), {
       ip: clientIp((n) => c.req.header(n)),
       userAgent: c.req.header('user-agent')?.slice(0, 512),
     })
     const [cod] = await db.select({ on: checkoutSettings.codPurchaseOn }).from(checkoutSettings).where(eq(checkoutSettings.storeId, order.storeId)).limit(1)
+    void (await import('../services/sheets/sync')).kickSheet(order.storeId)
     return c.json(
       {
         // pixelEvent : Purchase, ou Lead en paiement à la livraison si l'achat n'est déclaré qu'à la confirmation ou à la livraison.
@@ -431,7 +454,7 @@ export const publicRoutes = new Hono<AppEnv>()
     )
   })
   /** Tunnel : réponse du client à un upsell / downsell (ajout à la même commande). */
-  .post('/orders/:token/funnel', rateLimit({ key: 'funnel', limit: 30, windowSec: 600 }), v('param', z.object({ token: z.string().min(20).max(64) })), v('json', funnelAnswerSchema), async (c) => {
+  .post('/orders/:token/funnel', rateLimit({ key: 'funnel', limit: 30, windowSec: 600, per: perToken, ipLimit: 600 }), v('param', z.object({ token: z.string().min(20).max(64) })), v('json', funnelAnswerSchema), async (c) => {
     return c.json(await answerFunnelOffer(c.req.valid('param').token, c.req.valid('json')))
   })
   /** Vue publique d'une commande, par jeton opaque uniquement (plus d'ID séquentiel). */
@@ -460,8 +483,17 @@ export const publicRoutes = new Hono<AppEnv>()
       order.paymentMethod === 'manual' && order.paymentStatus !== 'paid' && store
         ? manualMethodsFor(store.manualPayment?.methods ?? [], countryOfPhone(order.customerPhone, store.country)).map((m) => ({ name: m.name, details: m.details }))
         : null
+    // Event tickets (issued once paid): codes and event details, always visible on the order page.
+    const tks = order.paymentStatus === 'paid' || order.paymentStatus === 'refunded' ? await orderTickets(order.id) : []
+    const evIds = [...new Set(tks.map((x) => x.productId).filter((x): x is string => !!x))]
+    const evRows = evIds.length ? await db.select({ id: products.id, name: products.name, event: products.event, cover: products.coverImage }).from(products).where(inArray(products.id, evIds)) : []
+    const events = evRows.flatMap((p) => (p.event && store ? [{ productId: p.id, name: p.name, when: formatEventDate(p.event, store.locale, store.timezone), venue: p.event.venue, city: p.event.city, address: p.event.address, mapUrl: p.event.mapUrl, info: p.event.info, image: publicUrl(p.cover), design: p.event.ticket ?? null }] : []))
+    // Unit price of each ticket's order line (printed only if the organizer shows the price).
+    const tkUnit = tks.length ? new Map((await db.select({ id: orderItems.id, unitPrice: orderItems.unitPrice }).from(orderItems).where(eq(orderItems.orderId, order.id))).map((r) => [r.id, Number(r.unitPrice)])) : new Map<number, number>()
     return c.json({
       orderNumber: order.orderNumber,
+      tickets: tks.map((x) => ({ code: x.code, typeName: x.typeName, eventName: x.eventName, holderName: x.holderName, status: x.status, productId: x.productId, price: x.orderItemId != null ? (tkUnit.get(x.orderItemId) ?? null) : null })),
+      events,
       externalPayment,
       manualMethods,
       whatsapp,
@@ -479,9 +511,10 @@ export const publicRoutes = new Hono<AppEnv>()
       fulfillmentStatus: order.fulfillmentStatus,
       eventId: order.eventId,
       pixelEvent: arrivalEvent(order, cfg?.codPurchaseOn),
-      canDownload: order.kind !== 'physical' && order.paymentStatus === 'paid',
+      // Event orders: the tickets are the delivery (shown on the page), no download step.
+      canDownload: order.kind !== 'physical' && order.paymentStatus === 'paid' && !tks.length,
       // Fenêtre d'accès au produit digital (ouverte au premier clic sur « Accéder ») et adresse de l'email, masquée.
-      access: order.kind !== 'physical' && order.paymentStatus === 'paid' ? { ...accessState(order), email: maskEmail(order.customerEmail) } : null,
+      access: order.kind !== 'physical' && order.paymentStatus === 'paid' && !tks.length ? { ...accessState(order), email: maskEmail(order.customerEmail) } : null,
       // Thème + pixels : la page commande garde l'apparence de la boutique et peut déclarer l'achat une fois payé.
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       template: cfg?.settings.template ?? DEFAULT_CHECKOUT.template,
@@ -532,7 +565,7 @@ export const publicRoutes = new Hono<AppEnv>()
     return c.redirect(url, 302)
   })
   /** Panier abandonné : coordonnées laissées dans le formulaire. */
-  .post('/leads', rateLimit({ key: 'lead', limit: 20, windowSec: 600 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, email: z.string().trim().toLowerCase().email().optional(), phone: z.string().max(30).optional(), name: z.string().max(120).optional(), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })), async (c) => {
+  .post('/leads', rateLimit({ key: 'lead', limit: 300, windowSec: 600 }), v('json', z.object({ storeSlug: z.string(), productId: productIdSchema, email: z.string().trim().toLowerCase().email().optional(), phone: z.string().max(30).optional(), name: z.string().max(120).optional(), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })), async (c) => {
     const body = c.req.valid('json')
     if (!body.email && !body.phone) throw badRequest('Email ou téléphone requis')
     const store = await storeBySlug(body.storeSlug)
@@ -558,7 +591,7 @@ export const publicRoutes = new Hono<AppEnv>()
   })
   .post(
     '/track',
-    rateLimit({ key: 'track', limit: 240, windowSec: 60 }),
+    rateLimit({ key: 'track', limit: 3000, windowSec: 60 }),
     v('json', z.object({ storeId: storeIdSchema, productId: productIdSchema.nullable().optional(), eventType: z.enum(EVENT_TYPES), sessionId: z.string().min(8).max(64), visitorId: z.string().min(8).max(64).optional(), referrer: z.string().max(2048).optional(), utmSource: z.string().max(255).optional(), utmMedium: z.string().max(255).optional(), utmCampaign: z.string().max(255).optional(), metadata: z.record(z.string(), z.unknown()).optional() })),
     async (c) => {
       const b = c.req.valid('json')
@@ -568,12 +601,27 @@ export const publicRoutes = new Hono<AppEnv>()
       const device = /tablet|ipad/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop'
       const metadata = b.metadata && JSON.stringify(b.metadata).length <= 4000 ? b.metadata : undefined
       const geo = geoOf((n) => c.req.header(n))
-      // L'insert ignore silencieusement une boutique/produit inexistant (pas de 500 exploitable).
-      await db.execute(dsql`
-        insert into ${pageEvents} (store_id, product_id, event_type, session_id, visitor_id, ip_hash, referrer, utm_source, utm_medium, utm_campaign, device_type, country, city, region, latitude, longitude, metadata)
-        select ${b.storeId}, p.id, ${b.eventType}, ${b.sessionId}, ${b.visitorId ?? null}, ${sha256(clientIp((n) => c.req.header(n)))}, ${b.referrer ?? null}, ${b.utmSource ?? null}, ${b.utmMedium ?? null}, ${b.utmCampaign ?? null}, ${device}, ${c.req.header('cf-ipcountry')?.slice(0, 2) ?? null}, ${geo.city}, ${geo.region}, ${geo.lat}, ${geo.lon}, ${metadata ? JSON.stringify(metadata) : null}::jsonb
-        from ${stores} s left join ${products} p on p.id = ${b.productId ?? null} and p.store_id = s.id
-        where s.id = ${b.storeId}`)
+      // Written in batches (see track-buffer): an unknown store or product is skipped silently, never a 500.
+      await recordTrack({
+        store_id: b.storeId,
+        product_id: b.productId ?? null,
+        event_type: b.eventType,
+        session_id: b.sessionId,
+        visitor_id: b.visitorId ?? null,
+        ip_hash: sha256(clientIp((n) => c.req.header(n))),
+        referrer: b.referrer ?? null,
+        utm_source: b.utmSource ?? null,
+        utm_medium: b.utmMedium ?? null,
+        utm_campaign: b.utmCampaign ?? null,
+        device_type: device,
+        country: c.req.header('cf-ipcountry')?.slice(0, 2) ?? null,
+        city: geo.city,
+        region: geo.region,
+        latitude: geo.lat,
+        longitude: geo.lon,
+        metadata: metadata ?? null,
+        created_at: new Date().toISOString(),
+      })
       return c.body(null, 204)
     },
   )
@@ -583,35 +631,14 @@ export const publicRoutes = new Hono<AppEnv>()
    */
   .post(
     '/capi/checkout',
-    rateLimit({ key: 'capi-checkout', limit: 30, windowSec: 600 }),
+    rateLimit({ key: 'capi-checkout', limit: 300, windowSec: 600 }),
     v('json', z.object({ storeId: storeIdSchema, productId: productIdSchema, eventId: z.string().regex(/^[\w-]{8,80}$/), fbp: z.string().max(200).optional(), fbc: z.string().max(200).optional(), url: z.string().url().max(2000).optional() })),
     async (c) => {
       const b = c.req.valid('json')
       const ua = c.req.header('user-agent') ?? ''
       if (!ua || BOT_UA.test(ua)) return c.body(null, 204)
-      const [cfg] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, b.storeId)).limit(1)
-      if (!cfg?.facebookPixelId || !cfg.facebookAccessTokenEnc) return c.body(null, 204)
-      const [row] = await db.select({ p: products, s: stores }).from(products).innerJoin(stores, eq(stores.id, products.storeId)).where(and(eq(products.id, b.productId), eq(products.storeId, b.storeId))).limit(1)
-      if (!row) return c.body(null, 204)
-      const price = displayPrice(row.p, row.s.currency)
-      const { sendCapiEvent } = await import('../services/notify')
-      const { decrypt } = await import('../lib/crypto')
-      void sendCapiEvent({
-        storeId: b.storeId,
-        logMode: 'errors',
-        pixelId: cfg.facebookPixelId,
-        accessToken: decrypt(cfg.facebookAccessTokenEnc),
-        testEventCode: cfg.facebookTestEventCode,
-        eventName: 'InitiateCheckout',
-        eventId: b.eventId,
-        eventTime: new Date(),
-        sourceUrl: b.url,
-        value: price.effective,
-        currency: price.currency,
-        user: { country: row.s.country, ip: clientIp((n) => c.req.header(n)), userAgent: ua.slice(0, 512), fbp: b.fbp, fbc: b.fbc },
-        contentIds: [row.p.id],
-        contentName: row.p.name,
-      }).catch(() => undefined)
+      // Sent by the worker (store settings, product and Meta call there): the visitor never waits for Meta.
+      await enqueue('capi.checkout', { storeId: b.storeId, productId: b.productId, eventId: b.eventId, url: b.url, ip: clientIp((n) => c.req.header(n)), userAgent: ua.slice(0, 512), fbp: b.fbp, fbc: b.fbc, at: new Date().toISOString() }, { singletonKey: `capi.checkout:${b.eventId}` })
       return c.body(null, 204)
     },
   )
@@ -641,3 +668,28 @@ export const publicRoutes = new Hono<AppEnv>()
     c.header('Cache-Control', 'public, max-age=120')
     return c.json(all.map(({ productId, ...x }) => ({ ...x, image: productId ? (image.get(productId) ?? null) : null })))
   })
+
+/** Date pieces for the event page (badge, date line, hours), in the store's time zone. */
+function eventParts(ev: { startsAt: string; endsAt: string | null }, locale: string, timeZone: string) {
+  const lc = locale === 'en' ? 'en-GB' : 'fr-FR'
+  const at = (iso: string, o: Intl.DateTimeFormatOptions) => {
+    try {
+      return new Intl.DateTimeFormat(lc, { ...o, timeZone }).format(new Date(iso))
+    } catch {
+      return new Intl.DateTimeFormat(lc, o).format(new Date(iso))
+    }
+  }
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+  const sameDay = ev.endsAt && at(ev.startsAt, { year: 'numeric', month: '2-digit', day: '2-digit' }) === at(ev.endsAt, { year: 'numeric', month: '2-digit', day: '2-digit' })
+  const time = (iso: string) => at(iso, { hour: '2-digit', minute: '2-digit' })
+  return {
+    day: at(ev.startsAt, { day: 'numeric' }),
+    month: at(ev.startsAt, { month: 'short' }).replace('.', ''),
+    weekday: cap(at(ev.startsAt, { weekday: 'short' }).replace('.', '')),
+    date: cap(at(ev.startsAt, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
+    endDate: ev.endsAt && !sameDay ? cap(at(ev.endsAt, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) : null,
+    hours: ev.endsAt ? `${time(ev.startsAt)} - ${time(ev.endsAt)}` : time(ev.startsAt),
+    startTime: time(ev.startsAt),
+    endTime: ev.endsAt ? time(ev.endsAt) : null,
+  }
+}

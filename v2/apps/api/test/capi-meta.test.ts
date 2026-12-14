@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
 import { checkoutSettings, users } from '../src/db/schema'
 import { capiPayload, phoneForMeta, sendCapiEvent, splitName } from '../src/services/notify'
+import { capiLog } from '../src/services/capi-log'
 import { Client } from './helpers'
 
 /** API Conversions de Meta : données au bon format, journal visible, nouvelles tentatives. */
@@ -83,15 +84,6 @@ describe('API Conversions de Meta', () => {
     const ok = await sendCapiEvent({ ...base, storeId: s })
     expect(ok).toMatchObject({ ok: true, eventsReceived: 1, fbtraceId: 'AbC123' })
 
-    mockFetch(() => {
-      calls++
-      return Response.json({ error: { message: 'Invalid OAuth access token', fbtrace_id: 'Err9' } }, { status: 400 })
-    })
-    calls = 0
-    const refused = await sendCapiEvent({ ...base, storeId: s })
-    expect(refused).toMatchObject({ ok: false, status: 400, error: 'Invalid OAuth access token' })
-    expect(calls).toBe(1)
-
     calls = 0
     mockFetch(() => {
       calls++
@@ -100,13 +92,32 @@ describe('API Conversions de Meta', () => {
     await expect(sendCapiEvent({ ...base, storeId: s })).rejects.toThrow()
     expect(calls).toBe(3)
 
-    const [row] = await db.select({ log: checkoutSettings.capiLog }).from(checkoutSettings).where(eq(checkoutSettings.storeId, s))
-    expect(row!.log.map((l) => [l.ok, l.status])).toEqual([
-      [false, 503],
+    // Token refused: sending paused, the next events are not even sent.
+    mockFetch(() => {
+      calls++
+      return Response.json({ error: { message: 'Invalid OAuth access token - Cannot parse access token', code: 190, fbtrace_id: 'Err9' } }, { status: 400 })
+    })
+    calls = 0
+    const refused = await sendCapiEvent({ ...base, storeId: s })
+    expect(refused).toMatchObject({ ok: false, status: 400 })
+    expect(calls).toBe(1)
+    const [paused] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, s))
+    expect(paused?.capiPausedAt).toBeTruthy()
+    calls = 0
+    expect(await sendCapiEvent({ ...base, storeId: s })).toMatchObject({ ok: false, error: 'paused' })
+    expect(calls).toBe(0)
+    // A new token saved: the pause ends.
+    await owner.put(`/api/stores/${s}/tracking`, { facebookPixelId: '472781488939349', facebookAccessToken: TOKEN })
+    const [resumed] = await db.select().from(checkoutSettings).where(eq(checkoutSettings.storeId, s))
+    expect(resumed?.capiPausedAt).toBeNull()
+
+    const log = await capiLog(s)
+    expect(log.map((l) => [l.ok, l.status])).toEqual([
       [false, 400],
+      [false, 503],
       [true, 200],
     ])
-    expect(row!.log[2]).toMatchObject({ event: 'Purchase', ref: 'ZR-1001', eventsReceived: 1, fbtraceId: 'AbC123' })
+    expect(log[2]).toMatchObject({ event: 'Purchase', ref: 'ZR-1001', eventsReceived: 1, fbtraceId: 'AbC123' })
   }, 20_000)
 
   test('bouton de test et InitiateCheckout côté serveur (même event_id que le navigateur)', async () => {
@@ -136,7 +147,8 @@ describe('API Conversions de Meta', () => {
     visitor.headers = { 'user-agent': 'Mozilla/5.0 (iPhone)' }
     const ic = await visitor.post('/api/v1/capi/checkout', { storeId: s, productId: prd, eventId: 'ic_abc12345', fbp: 'fb.1.1.9', url: 'https://capi-test-shop.zurisell.store/p/x' })
     expect(ic.status).toBe(204)
-    await Bun.sleep(50)
+    // Sent in the background: wait for it (slow machines), at most 3 s.
+    for (let i = 0; i < 60 && sent.at(-1)!.body.data[0].event_name !== 'InitiateCheckout'; i++) await Bun.sleep(50)
     const last = sent.at(-1)!.body
     expect(last.data[0]).toMatchObject({ event_name: 'InitiateCheckout', event_id: 'ic_abc12345', custom_data: { value: 7500, currency: 'XOF', content_ids: [prd] }, user_data: { fbp: 'fb.1.1.9', client_user_agent: 'Mozilla/5.0 (iPhone)' } })
   }, 20_000)

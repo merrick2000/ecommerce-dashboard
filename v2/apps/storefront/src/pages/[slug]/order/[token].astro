@@ -9,6 +9,7 @@ import { money } from '../../../lib/format'
 import { dict } from '../../../lib/i18n'
 import type { PublicOrder } from '../../../lib/types'
 import { storeUrl } from '../../../lib/urls'
+import { renderTicket } from '@zuri/shared/ticket'
 
 export const prerender = false
 
@@ -37,6 +38,26 @@ const fs = o?.fulfillmentStatus
 const stepIndex = fs === 'delivered' ? 3 : fs === 'shipped' ? 2 : fs === 'confirmed' ? 1 : 0
 const statusLabel = o ? (isCod && o.paymentStatus === 'pending' ? t.cod : o.paymentMethod === 'manual' && o.paymentStatus === 'pending' ? T.manual.pending : t[o.paymentStatus as 'paid' | 'pending' | 'failed' | 'refunded']) : ''
 const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
+// Event tickets: shown on this page for good (no access window), with the event's date and place.
+const tickets = o?.tickets ?? []
+// One QR per valid ticket (the ticket code), drawn as inline SVG: scanned at the door, sharp in the PDF, no image to load.
+const QR = tickets.length ? await import('qrcode') : null
+const ticketHtml: string[] = []
+if (QR && o && store) {
+  for (const [i, tk] of tickets.entries()) {
+    const ev = (o.events ?? []).find((x) => x.productId === tk.productId) ?? (o.events ?? []).find((x) => x.name === tk.eventName) ?? o.events?.[0]
+    const svg = tk.status === 'valid' ? await QR.toString(tk.code, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, width: 150, color: { dark: '#111827', light: '#ffffff' } }) : ''
+    ticketHtml.push(
+      renderTicket(
+        { code: tk.code, eventName: tk.eventName, typeName: tk.typeName, holderName: tk.holderName, when: ev?.when ?? '', venue: ev?.venue ?? null, city: ev?.city ?? null, price: tk.price != null ? m(tk.price) : null, orderNumber: o.orderNumber, index: i + 1, total: tickets.length, image: ev?.image ?? null, storeName: store.name, status: tk.status },
+        ev?.design,
+        { accent: o.primaryColor ?? '#f59e0b', qr: svg ? `<span style="display:block;width:150px;height:150px">${svg}</span>` : '<span style="display:block;width:150px;height:150px"></span>', lang: store.locale === 'en' ? 'en' : 'fr', page: 'var(--tk-page, #ffffff)' },
+      ),
+    )
+  }
+}
+const en = store?.locale === 'en'
+const TS: Record<string, string> = en ? { valid: 'Valid', used: 'Used', cancelled: 'Cancelled' } : { valid: 'Valable', used: 'Utilisé', cancelled: 'Annulé' }
 ---
 
 {
@@ -94,6 +115,49 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
           />
         </section>
 
+        {tickets.length > 0 && (
+          <section class="panel">
+            <h2 class="section-title">{tickets.length > 1 ? (en ? 'Your tickets' : 'Vos billets') : en ? 'Your ticket' : 'Votre billet'}</h2>
+            {(o.events ?? []).map((ev) => (
+              <div class="ev">
+                <strong>{ev.name}</strong>
+                <span>{ev.when}</span>
+                <span>
+                  {[ev.venue, ev.address, ev.city].filter(Boolean).join(', ')}
+                  {ev.mapUrl && (
+                    <>
+                      {' · '}
+                      <a href={ev.mapUrl} target="_blank" rel="noopener">
+                        {en ? 'Map' : 'Carte'}
+                      </a>
+                    </>
+                  )}
+                </span>
+                {ev.info && <span class="muted ev-info">{ev.info}</span>}
+              </div>
+            ))}
+            <div class="tk-actions">
+              <button type="button" class="btn" data-tk-dl="all" data-label={tickets.length > 1 ? (en ? `Download my ${tickets.length} tickets` : `Télécharger mes ${tickets.length} billets`) : en ? 'Download my ticket' : 'Télécharger mon billet'}>
+                {tickets.length > 1 ? (en ? `Download my ${tickets.length} tickets` : `Télécharger mes ${tickets.length} billets`) : en ? 'Download my ticket' : 'Télécharger mon billet'}
+              </button>
+              <span class="muted small">{en ? 'A PDF file, one ticket per page, saved on your phone.' : 'Un fichier PDF, un billet par page, enregistré sur votre téléphone.'}</span>
+            </div>
+            <div class="tk-list" id="tk-list" data-order-number={o.orderNumber} data-busy={en ? 'Preparing…' : 'Préparation…'} data-error={en ? 'The download failed. Try again.' : 'Le téléchargement a échoué. Réessayez.'}>
+              {ticketHtml.map((h, i) => (
+                <div class="tk-item">
+                  <div class="tk-page" set:html={h} />
+                  {tickets.length > 1 && (
+                    <button type="button" class="tk-one" data-tk-dl={String(i)} data-label={en ? 'Download this ticket' : 'Télécharger ce billet'}>
+                      {en ? 'Download this ticket' : 'Télécharger ce billet'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p class="muted small" style="margin:10px 0 0">{en ? 'Show the QR code or the code at the entrance. Each ticket works only once: do not share it.' : 'Présentez le QR code ou le code à l’entrée. Chaque billet ne sert qu’une fois : ne le partagez pas.'}</p>
+          </section>
+        )}
+
         <section class="panel">
           <h2 class="section-title">{t.items}</h2>
           <ul class="items">
@@ -140,3 +204,44 @@ const numItems = o?.items.reduce((s, i) => s + i.quantity, 0) ?? 1
     </Layout>
   )
 }
+
+<style>
+  .ev { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+  .ev-info { white-space: pre-line; font-size: 0.92em; }
+  .tk-list { display: grid; gap: 4px; margin-top: 14px; padding: 16px 12px 0; border-radius: 16px; background: #eeedea; --tk-page: #eeedea; }
+  .tk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .tk-page :global(svg) { display: block; width: 100%; height: 100%; }
+  .tk-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 12px; }
+  .tk-item .tk-page { width: 100%; }
+  .tk-one { border: 1px solid #d6d3cd; background: #fff; color: inherit; font: inherit; font-size: 0.88em; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+  .tk-one:hover { border-color: #a8a29e; }
+  .tk-one:disabled, [data-tk-dl]:disabled { opacity: 0.6; cursor: progress; }
+</style>
+
+<script>
+  // "Download my tickets": a PDF made in the browser (one ticket per page), saved straight away. No print step.
+  const list = document.getElementById('tk-list')
+  document.querySelectorAll<HTMLButtonElement>('[data-tk-dl]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      if (!list || btn.disabled) return
+      const pages = [...list.querySelectorAll<HTMLElement>('.tk-page')]
+      const which = btn.dataset.tkDl
+      const nodes = which === 'all' ? pages : [pages[Number(which)]].filter((x): x is HTMLElement => Boolean(x))
+      if (!nodes.length) return
+      const num = list.dataset.orderNumber ?? ''
+      const name = which === 'all' || pages.length === 1 ? `Billets-${num}.pdf` : `Billet-${num}-${Number(which) + 1}.pdf`
+      btn.disabled = true
+      btn.textContent = list.dataset.busy ?? '…'
+      try {
+        const { downloadTickets } = await import('../../../client/ticket-pdf')
+        await downloadTickets(nodes, name)
+        btn.textContent = btn.dataset.label ?? ''
+      } catch {
+        btn.textContent = list.dataset.error ?? ''
+        setTimeout(() => (btn.textContent = btn.dataset.label ?? ''), 4000)
+      } finally {
+        btn.disabled = false
+      }
+    }),
+  )
+</script>

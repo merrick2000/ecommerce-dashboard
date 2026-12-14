@@ -15,6 +15,36 @@ import { pushAnnouncement } from './services/announcements'
 
 const boss = await getBoss()
 
+// Background sends: retried by pg-boss (5 times, growing delay) when the provider fails.
+await boss.work<JobPayloads['mail.send']>('mail.send', { batchSize: 5 }, async (jobs) => {
+  const { sendEmail } = await import('./services/notify')
+  for (const job of jobs) await sendEmail(job.data.to, job.data.subject, job.data.html, job.data.opts ?? {})
+})
+await boss.work<JobPayloads['auth.password-reset']>('auth.password-reset', async ([job]) => {
+  if (!job) return
+  const { db } = await import('./db/client')
+  const { users } = await import('./db/schema')
+  const { eq } = await import('drizzle-orm')
+  const [user] = await db.select().from(users).where(eq(users.id, job.data.userId)).limit(1)
+  if (user) await (await import('./services/account')).sendPasswordReset(user)
+})
+await boss.work<JobPayloads['capi.checkout']>('capi.checkout', { batchSize: 10 }, async (jobs) => {
+  const { sendCheckoutCapi } = await import('./services/capi-checkout')
+  await Promise.all(jobs.map((j) => sendCheckoutCapi(j.data)))
+})
+await boss.work<JobPayloads['po.expire']>('po.expire', async ([job]) => job && (await import('./services/po')).expireOrderSession(job.data.orderId))
+await boss.work('traffic.rollup', async () => (await import('./services/traffic-rollup')).runTrafficRollup())
+await boss.work('tickets.remind', async () => (await import('./jobs/handlers')).handleTicketReminders())
+await boss.work<JobPayloads['sheets.sync']>('sheets.sync', { batchSize: 1, localConcurrency: 4 }, async ([job]) => {
+  if (job) await (await import('./services/sheets/sync')).syncSheet(job.data.storeId, { wait: false })
+})
+await boss.work('sheets.tick', async () => {
+  const [{ db }, { sheetConnections }, { eq }, { enqueue }] = await Promise.all([import('./db/client'), import('./db/schema'), import('drizzle-orm'), import('./jobs/queue')])
+  const rows = await db.select({ id: sheetConnections.storeId }).from(sheetConnections).where(eq(sheetConnections.status, 'active'))
+  for (const r of rows) await enqueue('sheets.sync', { storeId: r.id }, { singletonKey: `sheets.sync:${r.id}` })
+})
+await boss.work('traffic.maintain', async () => (await import('./services/traffic-retention')).maintainTraffic())
+
 await boss.work<JobPayloads['order.paid']>('order.paid', async ([job]) => job && handleOrderPaid(job.data))
 await boss.work<JobPayloads['order.digital_email']>('order.digital_email', async ([job]) => job && handleDigitalEmail(job.data))
 await boss.work<JobPayloads['order.notify-new']>('order.notify-new', async ([job]) => job && handleOrderNotifyNew(job.data))
@@ -92,6 +122,15 @@ await boss.schedule('domains.refresh', '*/5 * * * *')
 await boss.schedule('payments.reconcile', '*/5 * * * *')
 // Toutes les heures (envoi seulement en journée, heure d'Afrique), jamais deux fois le même email.
 await boss.schedule('onboarding.run', '10 * * * *')
+// Visits: closed days summarized every hour; partitions created ahead and old months dropped at night (UTC).
+await boss.schedule('traffic.rollup', '25 * * * *')
+// Events: reminder email to ticket holders about a day before (each order once).
+await boss.schedule('tickets.remind', '40 * * * *')
+// Google Sheets: changes made in the sheet come back within about a minute.
+await boss.schedule('sheets.tick', '* * * * *')
+await boss.schedule('traffic.maintain', '20 3 * * *')
+// Partitions of the coming months also checked at start (a missed night must not send visits to the default one).
+void import('./services/traffic-retention').then((m) => m.ensureTrafficPartitions()).catch((e) => console.warn('[traffic]', (e as Error).message))
 
 console.log('👷 Worker démarré')
 

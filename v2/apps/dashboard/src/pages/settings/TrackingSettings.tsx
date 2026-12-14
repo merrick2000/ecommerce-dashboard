@@ -179,7 +179,7 @@ function CapiPanel({ tracking }: { tracking: CheckoutSettingsResponse['tracking'
   const [result, setResult] = useState<{ ok: boolean; eventsReceived: number | null; fbtraceId: string | null; error: string | null } | null>(null)
   const log = tracking.capiLog ?? []
   // Dernier envoi refusé pour un jeton invalide ou expiré : alerte en tête, avec la marche à suivre.
-  const tokenBad = log[0] && !log[0].ok && /access token|oauth|session has expired|jeton/i.test(log[0].error ?? '')
+  const tokenBad = Boolean(tracking.capiPaused) || (log[0] && !log[0].ok && /access token|oauth|session has expired|jeton/i.test(log[0].error ?? ''))
   const test = async () => {
     setBusy(true)
     setResult(null)
@@ -197,7 +197,12 @@ function CapiPanel({ tracking }: { tracking: CheckoutSettingsResponse['tracking'
       <div className="space-y-4">
         {tokenBad && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-            <p className="font-semibold">{t('Meta refuse votre jeton : vos ventes ne lui sont plus envoyées par le serveur.', 'Meta is rejecting your token: your sales are no longer sent to Meta by the server.')}</p>
+            <p className="font-semibold">
+              {tracking.capiPaused
+                ? t('Envoi vers Meta en pause : Meta refuse votre jeton.', 'Sending to Meta paused: Meta rejects your token.')
+                : t('Meta refuse votre jeton : vos ventes ne lui sont plus envoyées par le serveur.', 'Meta is rejecting your token: your sales are no longer sent to Meta by the server.')}
+            </p>
+            {tracking.capiPaused && <p className="mt-1">{t('Vos ventes et prospects ne sont plus envoyés à Meta par le serveur. Dès qu’un jeton valide est enregistré, l’envoi reprend tout seul.', 'Your sales and leads are no longer sent to Meta by the server. As soon as a valid token is saved, sending resumes on its own.')}</p>}
             <p className="mt-1">{t('Le jeton enregistré est invalide ou expiré. Dans le Gestionnaire d’événements Meta, ouvrez votre pixel, onglet Paramètres, puis « Générer un jeton d’accès ». Collez le nouveau jeton (il commence par « EAA ») dans le champ ci-dessus, enregistrez, puis cliquez sur « Tester l’envoi ».', 'The saved token is invalid or expired. In Meta Events Manager, open your pixel, Settings tab, then "Generate access token". Paste the new token (it starts with "EAA") in the field above, save, then click "Send a test".')}</p>
           </div>
         )}

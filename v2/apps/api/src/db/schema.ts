@@ -28,6 +28,7 @@ import type {
   PaymentProvider,
   PaymentStatus,
   ProductContent,
+  ProductEvent,
   ProductPayment,
   ProductType,
   Promo,
@@ -248,6 +249,11 @@ export const stores = pgTable('stores', {
   selarLastEvent: jsonb('selar_last_event').$type<{ at: string; payload: unknown; result: string; orderId?: string | null } | null>(),
   /** Boutique de produits physiques (livrés, paiement à la livraison possible) OU de produits digitaux : jamais les deux. */
   kind: varchar('kind', { length: 10 }).$type<ProductType>().notNull().default('physical'),
+  /**
+   * Events store (ticketing): a digital store whose products are all events with tickets. Chosen at creation,
+   * only for accounts where the super admin opened ticketing. Own dashboard (events, door check-in, attendees).
+   */
+  ticketing: boolean('ticketing').notNull().default(false),
   /** active | paused (boutique fermée temporairement, aucune commande) | closed (fermée définitivement). */
   status: varchar('status', { length: 10 }).$type<StoreStatus>().notNull().default('active'),
   pausedAt: ts('paused_at'),
@@ -281,7 +287,7 @@ export const storeMembers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     role: varchar('role', { length: 20 }).$type<StoreRole>().notNull().default('owner'),
     /** Options en plus du rôle (voir le CA, exporter). */
-    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false }),
+    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false } as MemberOptions),
     /** false = accès limité aux produits listés dans store_member_products. */
     allProducts: boolean('all_products').notNull().default(true),
     createdAt: createdAt(),
@@ -317,7 +323,7 @@ export const storeInvitations = pgTable(
     email: varchar('email', { length: 255 }).notNull(),
     role: varchar('role', { length: 20 }).$type<StoreRole>().notNull(),
     productIds: jsonb('product_ids').$type<string[] | null>(),
-    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false }),
+    options: jsonb('options').$type<MemberOptions>().notNull().default({ viewRevenue: false, exportData: false } as MemberOptions),
     invitedBy: fk('invited_by').references(() => users.id, { onDelete: 'set null' }),
     expiresAt: ts('expires_at').notNull(),
     acceptedAt: ts('accepted_at'),
@@ -394,9 +400,11 @@ export const checkoutSettings = pgTable('checkout_settings', {
    */
   codPurchaseOn: varchar('cod_purchase_on', { length: 12 }).$type<'created' | 'confirmed' | 'delivered'>().notNull().default('delivered'),
   /** Derniers envois à l'API Conversions de Meta (réponse ou erreur), visibles dans Paramètres, Suivi. */
-  capiLog: jsonb('capi_log').$type<CapiLogEntry[]>().notNull().default([]),
   /** Chiffré (AES-256-GCM, voir lib/crypto.ts). */
   facebookAccessTokenEnc: text('facebook_access_token_enc'),
+  /** Meta refused the token (invalid or expired): sending is paused until a working token is saved. */
+  capiPausedAt: timestamp('capi_paused_at', { withTimezone: true }),
+  capiPauseReason: text('capi_pause_reason'),
   updatedAt: updatedAt(),
 })
 
@@ -500,6 +508,8 @@ export const products = pgTable(
     allowBackorder: boolean('allow_backorder').notNull().default(false),
     weightGrams: integer('weight_grams'),
     variantLabel: varchar('variant_label', { length: 40 }),
+    /** Event ticket: date, venue... Each unit sold becomes a ticket with its own code (see tickets). */
+    event: jsonb('event').$type<ProductEvent | null>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -737,6 +747,42 @@ export const orderItems = pgTable(
   (t) => [index('order_items_order_idx').on(t.orderId), index('order_items_product_idx').on(t.productId)],
 )
 
+/**
+ * Event tickets: one row per unit sold, issued when the order is paid.
+ * `code` is random (31^10 possibilities): it cannot be guessed, and it is what the door staff types or reads.
+ */
+export const tickets = pgTable(
+  'tickets',
+  {
+    id: id(),
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    orderId: ref('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    orderItemId: fk('order_item_id')
+      .notNull()
+      .references(() => orderItems.id, { onDelete: 'cascade' }),
+    /** Position of the ticket in its order line (1..quantity): the same line never gets two sets of tickets. */
+    seq: smallint('seq').notNull(),
+    productId: ref('product_id').references(() => products.id, { onDelete: 'set null' }),
+    variantId: fk('variant_id').references(() => productVariants.id, { onDelete: 'set null' }),
+    /** Snapshot: ticket type and event name at purchase. */
+    typeName: varchar('type_name', { length: 80 }),
+    eventName: varchar('event_name', { length: 255 }).notNull(),
+    holderName: varchar('holder_name', { length: 120 }),
+    code: varchar('code', { length: 16 }).notNull().unique(),
+    /** valid | used | cancelled */
+    status: varchar('status', { length: 10 }).$type<'valid' | 'used' | 'cancelled'>().notNull().default('valid'),
+    usedAt: ts('used_at'),
+    usedBy: fk('used_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('tickets_item_seq_uq').on(t.orderItemId, t.seq), index('tickets_product_idx').on(t.productId, t.status), index('tickets_order_idx').on(t.orderId)],
+)
+export type Ticket = typeof tickets.$inferSelect
+
 /** Événements webhook Payment Orchestrator déjà traités (un même événement peut arriver plusieurs fois). */
 export const poWebhookEvents = pgTable('po_webhook_events', {
   eventId: varchar('event_id', { length: 80 }).primaryKey(),
@@ -897,10 +943,16 @@ export const leads = pgTable(
   ],
 )
 
+/**
+ * Raw visit events. Partitioned by month on created_at (migration 0047, partitions managed by
+ * services/traffic-partitions.ts): queries on a period only read the months concerned, and an old month
+ * is dropped at once instead of deleted row by row. Hence the primary key (id, created_at).
+ * Closed days are summarized in traffic_daily* (kept forever).
+ */
 export const pageEvents = pgTable(
   'page_events',
   {
-    id: id(),
+    id: bigserial('id', { mode: 'number' }).notNull(),
     storeId: ref('store_id')
       .notNull()
       .references(() => stores.id, { onDelete: 'cascade' }),
@@ -925,12 +977,96 @@ export const pageEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    primaryKey({ name: 'page_events_pkey', columns: [t.id, t.createdAt] }),
     index('page_events_store_created_idx').on(t.storeId, t.createdAt),
     index('page_events_store_type_idx').on(t.storeId, t.eventType, t.createdAt),
     // Parcours d'un acheteur : toutes ses visites (attribution premier / dernier clic).
     index('page_events_store_visitor_idx').on(t.storeId, t.visitorId),
     index('page_events_store_session_idx').on(t.storeId, t.sessionId),
   ],
+)
+
+/**
+ * Visit summary of one closed day (store timezone), exact, kept forever. productId '' = the whole store.
+ * Written by services/traffic-rollup.ts, never by requests.
+ */
+export const trafficDaily = pgTable(
+  'traffic_daily',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    productId: varchar('product_id', { length: 40 }).notNull().default(''),
+    visitors: integer('visitors').notNull().default(0),
+    newVisitors: integer('new_visitors').notNull().default(0),
+    sessions: integer('sessions').notNull().default(0),
+    views: integer('views').notNull().default(0),
+    /** Sessions that scrolled, clicked or started the form (same definitions as the traffic page). */
+    engaged: integer('engaged').notNull().default(0),
+    scrolled: integer('scrolled').notNull().default(0),
+    clicked: integer('clicked').notNull().default(0),
+    started: integer('started').notNull().default(0),
+    checkouts: integer('checkouts').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.day, t.productId] })],
+)
+
+/** Same day, broken down by one dimension (channel, device, country, campaign, referrer, hour) for the whole store. */
+export const trafficDailyDims = pgTable(
+  'traffic_daily_dims',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    dim: varchar('dim', { length: 12 }).notNull(),
+    key: varchar('key', { length: 255 }).notNull(),
+    visitors: integer('visitors').notNull().default(0),
+    sessions: integer('sessions').notNull().default(0),
+    paidVisitors: integer('paid_visitors').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.day, t.dim, t.key] })],
+)
+
+/** Exact unique visitors of a closed month (unique visitors cannot be added up day by day). */
+export const trafficMonthly = pgTable(
+  'traffic_monthly',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    month: date('month', { mode: 'string' }).notNull(),
+    productId: varchar('product_id', { length: 40 }).notNull().default(''),
+    visitors: integer('visitors').notNull().default(0),
+    sessions: integer('sessions').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.month, t.productId] })],
+)
+
+/**
+ * Server sends to Meta's Conversions API, one row per send (response or error, never the token).
+ * Was a 20-entry array inside checkout_settings, rewritten on every send. Kept 30 days (nightly purge).
+ */
+export const capiEvents = pgTable(
+  'capi_events',
+  {
+    id: id(),
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    at: ts('at').notNull().defaultNow(),
+    event: varchar('event', { length: 40 }).notNull(),
+    /** Order number, or « test ». */
+    ref: varchar('ref', { length: 60 }),
+    ok: boolean('ok').notNull(),
+    status: integer('status'),
+    eventsReceived: integer('events_received'),
+    fbtraceId: varchar('fbtrace_id', { length: 100 }),
+    error: text('error'),
+    test: boolean('test').notNull().default(false),
+  },
+  (t) => [index('capi_events_store_at_idx').on(t.storeId, t.at)],
 )
 
 export type User = typeof users.$inferSelect
@@ -1259,4 +1395,51 @@ export const emailDeliveries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('email_deliveries_created_idx').on(t.createdAt), index('email_deliveries_to_idx').on(t.toEmail)],
+)
+
+/**
+ * Google Sheets sync of a store's orders (one sheet per store). The Google refresh token is encrypted
+ * (lib/crypto.ts) and only grants access to the files Zuri created or the seller picked (drive.file).
+ */
+export const sheetConnections = pgTable('sheet_connections', {
+  storeId: ref('store_id')
+    .primaryKey()
+    .references(() => stores.id, { onDelete: 'cascade' }),
+  googleEmail: varchar('google_email', { length: 255 }),
+  refreshTokenEnc: text('refresh_token_enc').notNull(),
+  spreadsheetId: varchar('spreadsheet_id', { length: 120 }),
+  spreadsheetName: varchar('spreadsheet_name', { length: 300 }),
+  tab: varchar('tab', { length: 100 }).notNull().default('Commandes Zuri'),
+  settings: jsonb('settings').$type<import('@zuri/shared/sheets').SheetSettings>(),
+  /** active | paused (access lost, the seller is told) */
+  status: varchar('status', { length: 12 }).$type<'active' | 'paused' | 'setup'>().notNull().default('active'),
+  pauseReason: text('pause_reason'),
+  /** Orders changed after this time are written to the sheet at the next sync. */
+  pushedAt: ts('pushed_at'),
+  /** Drive modification time last read: the sheet is read again only when it changed. */
+  sheetModifiedAt: varchar('sheet_modified_at', { length: 40 }),
+  lastSyncAt: ts('last_sync_at'),
+  /** Latest problems (row, message), shown in the dashboard. */
+  lastErrors: jsonb('last_errors').$type<{ row: number | null; order: string | null; message: string; at: string }[]>(),
+  createdBy: fk('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+/** Last values exchanged with the sheet for each order: a cell differing from it was changed in the sheet. */
+export const sheetRows = pgTable(
+  'sheet_rows',
+  {
+    storeId: ref('store_id')
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    orderId: ref('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    values: jsonb('values').$type<Record<string, string>>().notNull(),
+    /** Problem shown in the sync column of the row (unknown status, impossible change...). */
+    error: text('error'),
+    syncedAt: ts('synced_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.orderId] })],
 )

@@ -6,6 +6,17 @@ const schema = z.object({
   ZURI_PLAN_NOW: z.string().datetime({ offset: true }).optional(),
   PORT: z.coerce.number().default(8787),
   DATABASE_URL: z.string().url(),
+  /**
+   * Connections per process (API and worker each have their own pool). Sum over every process, plus pg-boss,
+   * must stay under Postgres max_connections (100 by default): API 20 + worker 20 + 2 x pg-boss 6 = 52.
+   */
+  /**
+   * DEV ONLY (ignored unless APP_URL is on zurisell.dev): requests carrying this key in x-loadtest-key skip the
+   * anti-flood limits, so a load test from a few machines can find the real ceiling. Never set in production.
+   */
+  LOADTEST_KEY: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(32).optional()),
+  DB_POOL_MAX: z.coerce.number().int().min(2).max(200).default(20),
+  PGBOSS_POOL_MAX: z.coerce.number().int().min(2).max(50).default(6),
   APP_KEY: z.string().refine((k) => Buffer.from(k, 'base64').length === 32, 'APP_KEY doit faire 32 octets en base64'),
   APP_URL: z.string().url().default('http://localhost:5173'),
   STOREFRONT_URL: z.string().url().default('http://localhost:3000'),
@@ -27,6 +38,8 @@ const schema = z.object({
   /** Connexion Google (Google Cloud Console → Identifiants → ID client OAuth « Application Web »). */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Google Picker (choose an existing sheet for the orders sync): browser API key of the same Google project. Absent: "create a sheet" only. */
+  GOOGLE_PICKER_API_KEY: z.string().optional(),
   /** Suggestions IA de l'import de produits (kie.ai, API compatible Messages). Absente : fonction masquée. */
   KIE_API_KEY: z.string().optional(),
   KIE_MODEL: z.string().optional(),

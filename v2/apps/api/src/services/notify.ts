@@ -44,13 +44,8 @@ export function buildFrom(mailFrom: string, fromName?: string | null, localPart?
 export const ZURI_FROM = { fromName: 'Zuri', localPart: 'info' } as const
 
 /** Environnement de test (zurisell.dev) : reconnu à l'adresse de l'application, sans réglage en plus. */
-export const IS_DEV_ENV = (() => {
-  try {
-    return /(^|\.)zurisell\.dev$/.test(new URL(env.APP_URL).hostname)
-  } catch {
-    return false
-  }
-})()
+export { IS_DEV_ENV } from '../lib/dev-env'
+import { IS_DEV_ENV } from '../lib/dev-env'
 
 const DEV_BANNER = '<div style="background:#7c3aed;color:#fff;font:700 13px/1.4 -apple-system,Segoe UI,Roboto,Arial,sans-serif;text-align:center;padding:10px 12px;letter-spacing:.3px">ENVIRONNEMENT DE TEST (DEV) · cet email ne vient pas de la prod</div>'
 
@@ -233,6 +228,8 @@ export async function sendEmail(to: string, subject0: string, html0: string, opt
 export interface CapiEvent {
   /** Boutique : sert à journaliser la réponse de Meta (Paramètres, Suivi). */
   storeId?: string
+  /** Test button: sent even while sending is paused (a success lifts the pause). */
+  force?: boolean
   /** errors : ne journaliser que les échecs (événements fréquents comme InitiateCheckout). */
   logMode?: 'all' | 'errors'
   pixelId: string
@@ -359,8 +356,11 @@ export function capiPayload(e: CapiEvent) {
  * Refus de Meta (4xx : jeton invalide…) : journalisé avec son message, pas de nouvel essai.
  */
 export async function sendCapiEvent(e: CapiEvent): Promise<CapiResult> {
+  // Token refused earlier: nothing is sent until the seller saves a working one (no useless calls, no log noise).
+  if (e.storeId && !e.force && (await (await import('./capi-pause')).capiPaused(e.storeId))) return { ok: false, status: null, eventsReceived: null, fbtraceId: null, error: 'paused' }
   const body = JSON.stringify(capiPayload(e))
   let last: CapiResult = { ok: false, status: null, eventsReceived: null, fbtraceId: null, error: 'Envoi impossible' }
+  let tokenRefused = false
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await Bun.sleep(attempt * 1500)
     try {
@@ -370,7 +370,8 @@ export async function sendCapiEvent(e: CapiEvent): Promise<CapiResult> {
         body,
         signal: AbortSignal.timeout(10_000),
       })
-      const json = (await res.json().catch(() => ({}))) as { events_received?: number; fbtrace_id?: string; error?: { message?: string; fbtrace_id?: string; error_user_msg?: string } }
+      const json = (await res.json().catch(() => ({}))) as { events_received?: number; fbtrace_id?: string; error?: { message?: string; fbtrace_id?: string; error_user_msg?: string; code?: number } }
+      tokenRefused = !res.ok && (json.error?.code === 190 || /access token/i.test(json.error?.message ?? ''))
       last = {
         ok: res.ok,
         status: res.status,
@@ -384,6 +385,15 @@ export async function sendCapiEvent(e: CapiEvent): Promise<CapiResult> {
     }
   }
   if (e.storeId && (e.logMode !== 'errors' || !last.ok)) await (await import('./capi-log')).recordCapi(e.storeId, { event: e.eventName, ref: e.orderId ?? null, test: Boolean(e.testEventCode), ...last })
+  if (e.storeId) {
+    const pause = await import('./capi-pause')
+    // Invalid token: pause and tell the seller once. A success (test button or new token) lifts the pause.
+    if (tokenRefused) {
+      await pause.pauseCapi(e.storeId, last.error ?? 'Jeton refusé')
+      return last
+    }
+    if (last.ok) await pause.resumeCapi(e.storeId)
+  }
   if (!last.ok) {
     console.warn(`[capi] ${e.eventName} ${e.orderId || 'panier abandonné'} (boutique ${e.storeId ?? '?'}) refusé : ${last.error} (fbtrace ${last.fbtraceId ?? '-'})`)
     if (last.status === null || last.status >= 500 || last.status === 429) throw new Error(`CAPI ${last.status ?? 'réseau'} : ${last.error}`)

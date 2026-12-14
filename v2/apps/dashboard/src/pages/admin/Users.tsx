@@ -84,6 +84,7 @@ export default function AdminUsers() {
                       {u.disabled && <Badge tone="red">{t('Suspendu', 'Suspended')}</Badge>}
                       {u.features.onlinePayments && <Badge tone="blue">{t('Paiements', 'Payments')}</Badge>}
                       {u.features.urlImport && <Badge tone="blue">{t('Import lien', 'Link import')}</Badge>}
+                      {u.features.ticketing && <Badge tone="blue">{t('Billetterie', 'Ticketing')}</Badge>}
                     </div>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{fdate(u.createdAt, true)}</td>

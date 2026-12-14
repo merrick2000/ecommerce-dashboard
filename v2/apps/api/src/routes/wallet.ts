@@ -6,12 +6,11 @@ import { and, desc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { db } from '../db/client'
 import { contactMessages } from '../db/schema'
-import { enqueue } from '../jobs/queue'
+import { enqueue, enqueueEmail } from '../jobs/queue'
 import { env } from '../lib/env'
 import { rateLimit } from '../lib/rate-limit'
 import { escapeHtml } from '../lib/sanitize'
 import { layout } from '../services/emails'
-import { sendEmail } from '../services/notify'
 import { contactInfo } from './site'
 import { z } from 'zod'
 import { requirePermission } from '../lib/auth'
@@ -62,12 +61,12 @@ export const walletRoutes = new Hono<AppEnv>()
     const message = `Demande d’activation du portefeuille Zuri.\nBoutique : ${store.name} (${store.slug}, ${store.id}), ${store.kind === 'digital' ? 'produits digitaux' : 'produits physiques'}, pays ${store.country}.${note ? `\n\nMessage du vendeur :\n${note}` : ''}\n\nPour l’ouvrir : Super admin, Boutiques, colonne Portefeuille.`
     await db.insert(contactMessages).values({ name: user.name || store.name, email: user.email, message, page: key, lang: store.locale === 'en' ? 'en' : 'fr' })
     const { email } = await contactInfo()
-    await sendEmail(
+    await enqueueEmail(
       email,
       `Portefeuille : demande d’activation de ${store.name}`,
       layout('Zuri', `<p><strong>${escapeHtml(user.name || user.email)}</strong> (${escapeHtml(user.email)}) demande l’activation du portefeuille pour <strong>${escapeHtml(store.name)}</strong>.</p>${note ? `<p style="white-space:pre-wrap;background:#f4f4f5;border-radius:8px;padding:12px 16px">${escapeHtml(note)}</p>` : ''}<p><a href="${escapeHtml(admin)}">Ouvrir le portefeuille dans le super admin</a></p>`),
       { fromName: 'Zuri', replyTo: user.email },
-    ).catch((e) => console.warn('[wallet] email', (e as Error).message))
+    )
     await enqueue('admin.notify', { title: `Portefeuille : ${store.name}`, body: 'Demande d’activation du portefeuille', path: '/admin/messages', tag: `wallet-${store.id}` })
     return c.json({ ok: true, already: false }, 201)
   })

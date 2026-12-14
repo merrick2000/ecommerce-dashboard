@@ -9,8 +9,9 @@ import {
   type PaymentStatus,
   type PublicOrderCreate,
 } from '@zuri/shared'
+import { cancelOrderTickets, checkPerPerson, checkPlaces, issueTickets } from './tickets'
 import { HttpError } from '../lib/errors'
-import { and, eq, inArray, isNull, sql as dsql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, sql as dsql } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
 import {
   checkoutSettings,
@@ -54,7 +55,7 @@ export interface CreatedOrder {
 
 /**
  * Création d'une commande depuis le storefront.
- * Tout se fait dans une transaction : verrou sur le produit (stock), client,
+ * Tout se fait dans une transaction : stock pris atomiquement (reserveLine), client,
  * commande, ligne, utilisation du code promo, historique.
  */
 type ProductRow = typeof products.$inferSelect
@@ -111,21 +112,44 @@ export async function reserveLine(
     }
     return { unitCost: product.costPrice ?? cost, bundle: snapshot, backorder: Boolean(short) }
   }
+  // Event tickets: places are only checked here, and taken once the order is paid (see services/tickets).
+  if (product.event) {
+    checkPlaces(product, variant, quantity)
+    return { unitCost: variant?.costPrice ?? product.costPrice ?? 0, bundle: null, backorder: false }
+  }
   if (product.type === 'physical' && product.trackInventory) {
-    const available = variant ? variant.stock : product.stock
-    if (available != null && available < quantity) {
+    // The product row is read without a lock: the stock is taken in ONE conditional statement ("only if enough is
+    // left"), so two buyers can never get the same last unit, and the row is locked only from here to the commit.
+    // Products without stock tracking take no lock at all: their orders run in parallel.
+    const shortage = () => {
       if (!opts.backorder) throw conflict('Stock insuffisant', 'out_of_stock')
       return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null, backorder: true }
     }
-    if (variant && variant.stock != null) await tx.update(productVariants).set({ stock: dsql`${productVariants.stock} - ${quantity}` }).where(eq(productVariants.id, variant.id))
-    else if (product.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${quantity}` }).where(eq(products.id, product.id))
+    if (variant && variant.stock != null) {
+      const [taken] = await tx
+        .update(productVariants)
+        .set({ stock: dsql`${productVariants.stock} - ${quantity}` })
+        .where(and(eq(productVariants.id, variant.id), gte(productVariants.stock, quantity)))
+        .returning({ id: productVariants.id })
+      if (!taken) return shortage()
+    } else if (variant) {
+      // Variant without its own stock: the product's stock goes down (as before, not checked against the variant).
+      if (product.stock != null) await tx.update(products).set({ stock: dsql`${products.stock} - ${quantity}` }).where(eq(products.id, product.id))
+    } else if (product.stock != null) {
+      const [taken] = await tx
+        .update(products)
+        .set({ stock: dsql`${products.stock} - ${quantity}` })
+        .where(and(eq(products.id, product.id), gte(products.stock, quantity)))
+        .returning({ id: products.id })
+      if (!taken) return shortage()
+    }
   }
   return { unitCost: variant?.costPrice ?? product.costPrice ?? null, bundle: null, backorder: false }
 }
 
-/** Charge (et verrouille) le produit d'une offre du tunnel. Les produits inactifs sont permis : un produit peut n'exister que comme offre. */
+/** Loads the product of a funnel offer (no lock: reserveLine takes the stock atomically). Inactive products are allowed: a product can exist only as an offer. */
 export async function loadOfferProduct(tx: Tx, storeId: string, offer: { productId: string; variantId: number | null }) {
-  const [p] = await tx.select().from(products).where(and(eq(products.id, offer.productId), eq(products.storeId, storeId))).for('update').limit(1)
+  const [p] = await tx.select().from(products).where(and(eq(products.id, offer.productId), eq(products.storeId, storeId))).limit(1)
   if (!p) throw conflict('Cette offre n’est plus disponible', 'offer_unavailable')
   const v = offer.variantId ? ((await tx.select().from(productVariants).where(and(eq(productVariants.id, offer.variantId), eq(productVariants.productId, p.id))).limit(1))[0] ?? null) : null
   return { product: p, variant: v }
@@ -137,21 +161,23 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     if (!store || store.closedAt) throw notFound('Boutique')
     if (store.status === 'paused') throw new HttpError(409, 'Cette boutique est en pause : les commandes reprendront bientôt.', 'store_paused')
 
-    // FOR UPDATE : deux commandes simultanées ne peuvent pas vendre le même dernier article.
+    // No lock here: holding the product row for the whole order made every order of a product wait in line.
+    // Overselling is prevented by reserveLine (atomic "take only if enough is left").
     const [product] = await tx
       .select()
       .from(products)
       .where(and(eq(products.id, input.productId), eq(products.storeId, store.id)))
-      .for('update')
       .limit(1)
     if (!product || !product.isActive) throw notFound('Produit')
 
     const variant = input.variantId
-      ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, input.variantId), eq(productVariants.productId, product.id))).for('update').limit(1))[0]
+      ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, input.variantId), eq(productVariants.productId, product.id))).limit(1))[0]
       : undefined
     if (input.variantId && (!variant || !variant.isActive)) throw badRequest('Variante indisponible')
 
     const isPhysical = product.type === 'physical'
+    // Event tickets are digital but sold by quantity (one ticket per unit, ticket types = variants).
+    const multiUnit = isPhysical || Boolean(product.event)
     const choice = product.payment.method
     if (choice === 'cod' && !isPhysical) throw badRequest('Paiement à la livraison indisponible pour ce produit')
     if (choice === 'native') {
@@ -178,7 +204,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
 
     // Formulaire effectif (produit, sinon boutique) : le serveur revérifie ce que le storefront a validé.
     const [cfg] = await tx.select({ settings: checkoutSettings.settings }).from(checkoutSettings).where(eq(checkoutSettings.storeId, store.id)).limit(1)
-    const formFields = resolveFormFields(parseOrderForm(product.content.orderForm ?? cfg?.settings.form), product.type)
+    const formFields = resolveFormFields(parseOrderForm(product.content.orderForm ?? cfg?.settings.form), product.type, { event: Boolean(product.event) })
     const required = (key: string) => formFields.some((f) => f.key === key && f.visible && f.required)
     if (required('email') && !input.customerEmail) throw badRequest('Email requis', 'email_required')
     const custom = checkCustomFields(formFields, input.customFields)
@@ -204,7 +230,6 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         .select()
         .from(promoCodes)
         .where(and(eq(promoCodes.storeId, store.id), eq(promoCodes.code, input.promoCode)))
-        .for('update')
         .limit(1)
     }
 
@@ -214,7 +239,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       product: sold,
       variant: convertVariant(variant, money.factor, money.current),
       storeCurrency: money.current,
-      quantity: isPhysical ? input.quantity : 1,
+      quantity: multiUnit ? input.quantity : 1,
       offerId: input.offerId,
       promoCode: convertPromoRule(promo, money.fx, money.current),
       productId: product.id,
@@ -224,6 +249,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     // Stock : réservé à la commande, rendu en cas d'annulation/retour (pack : chaque produit inclus).
     // Out of stock: a reservation if the seller allows it (the product page says so before ordering).
     const mainLine = await reserveLine(tx, store.id, product, variant ?? null, q.quantity, { backorder: product.allowBackorder })
+    // Event tickets: the max applies per person (same phone or email), all their paid orders together.
+    if (product.event) await checkPerPerson(tx, product, q.quantity, normalizePhone(input.customerPhone), input.customerEmail ?? null)
     // A reservation is a single-product order: no cart items alongside it.
     if (mainLine.backorder && input.extraItems?.length) throw conflict('Ce produit est en rupture de stock : réservez-le seul, sans le panier.', 'backorder_alone')
 
@@ -242,16 +269,16 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     if (input.extraItems?.length && !(await (await import('./platform')).storeCartAllowed(store.id))) throw badRequest('Le panier n’est pas disponible pour cette boutique', 'cart_disabled')
     for (const it of input.extraItems ?? []) {
       if (it.productId === product.id && (it.variantId ?? null) === (variant?.id ?? null)) continue
-      const [p2] = await tx.select().from(products).where(and(eq(products.id, it.productId), eq(products.storeId, store.id))).for('update').limit(1)
+      const [p2] = await tx.select().from(products).where(and(eq(products.id, it.productId), eq(products.storeId, store.id))).limit(1)
       if (!p2 || !p2.isActive) throw badRequest('Un produit du panier n’est plus disponible', 'cart_item_unavailable')
       if (p2.type !== product.type) throw badRequest('Produits physiques et digitaux se commandent séparément', 'cart_mixed')
       if (p2.payment.method !== product.payment.method) throw badRequest('Ces produits ne se paient pas de la même façon : commandez-les séparément', 'cart_payment_mismatch')
-      const v2 = it.variantId ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, it.variantId), eq(productVariants.productId, p2.id))).for('update').limit(1))[0] : undefined
+      const v2 = it.variantId ? (await tx.select().from(productVariants).where(and(eq(productVariants.id, it.variantId), eq(productVariants.productId, p2.id))).limit(1))[0] : undefined
       if (it.variantId && (!v2 || !v2.isActive)) throw badRequest('Une variante du panier est indisponible', 'cart_item_unavailable')
       const m2 = await orderCurrency(store, p2, money.current, hasOrchestrator)
       const unit = displayPrice(convertProduct(p2, m2.factor, m2.current), m2.current, convertVariant(v2, m2.factor, m2.current))
       if (unit.currency !== q.currency) throw badRequest('Produits dans des devises différentes : commandez-les séparément', 'cart_currency')
-      const quantity = isPhysical ? it.quantity : 1
+      const quantity = p2.type === 'physical' || p2.event ? it.quantity : 1
       const line = await reserveLine(tx, store.id, p2, v2 ?? null, quantity)
       const unitPrice = roundMoney(unit.effective, q.currency)
       extras.push({ product: p2, variant: v2 ?? null, quantity, unitPrice, total: roundMoney(unitPrice * quantity, q.currency), line })
@@ -261,6 +288,8 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     const shipping = extras.length && zoneRule ? shippingFee(zoneRule, q.subtotal - q.discount + extraAmount + bumpAmount) : q.shippingFee
 
     const phone = normalizePhone(input.customerPhone)
+    // Event with one name per ticket: the names typed at checkout, in ticket order.
+    const attendees = product.event?.namedTickets ? (input.attendees ?? []).map((n) => n.trim()).filter(Boolean).slice(0, q.quantity) : []
     const customer = await upsertCustomer(tx, store.id, {
       phone,
       name: input.customerName,
@@ -307,8 +336,9 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
         eventId: input.eventId ?? randomToken(16),
         trackingContext: { ip: ctx.ip, userAgent: ctx.userAgent, fbp: input.fbp, fbc: input.fbc },
         metadata:
-          customer.isBlocked || custom.answers.length || product.funnel || mainLine.backorder
+          customer.isBlocked || custom.answers.length || product.funnel || mainLine.backorder || attendees.length
             ? {
+                ...(attendees.length ? { attendees } : {}),
                 ...(customer.isBlocked ? { flagged: 'blocked_customer' } : {}),
                 // Reserved while out of stock: the seller contacts the customer once it is back.
                 ...(mainLine.backorder ? { backorder: true } : {}),
@@ -369,7 +399,14 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
     }
 
     if (order.promoCodeId) {
-      await tx.update(promoCodes).set({ usedCount: dsql`${promoCodes.usedCount} + 1` }).where(eq(promoCodes.id, order.promoCodeId))
+      // No lock while the order is built (a campaign code would make every order wait in line): the use is counted
+      // atomically here, and a code that ran out in the meantime refuses the order instead of going over its limit.
+      const [counted] = await tx
+        .update(promoCodes)
+        .set({ usedCount: dsql`${promoCodes.usedCount} + 1` })
+        .where(and(eq(promoCodes.id, order.promoCodeId), dsql`(${promoCodes.maxUses} is null or ${promoCodes.usedCount} < ${promoCodes.maxUses})`))
+        .returning({ id: promoCodes.id })
+      if (!counted) throw conflict('Ce code promo vient d’être épuisé. Réessayez sans le code.', 'promo_exhausted')
     }
 
     await tx.insert(orderEvents).values({
@@ -379,19 +416,20 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
       data: { quantity: q.quantity, offerId: q.offerId, total: q.total, ...(extras.length ? { cartItems: extras.length + 1 } : {}) },
     })
 
+    // Seller notification / Meta lead written in the same transaction as the order: both or neither.
+    if (paymentMethod === 'cod' || paymentMethod === 'manual') {
+      // Une commande COD est une vente (à confirmer) : on notifie tout de suite.
+      // Manual payment too: the seller has to check the customer's payment.
+      // Avec des upsells, on attend la fin du tunnel (total final) ; filet de sécurité à 5 min si le client part.
+      const hasUpsells = Boolean((await tx.select({ funnel: products.funnel }).from(products).where(eq(products.id, input.productId)).limit(1))[0]?.funnel?.upsells.length)
+      await enqueue('order.notify-new', { orderId: order.id }, hasUpsells ? { startAfter: 300, tx } : { tx })
+    } else if (paymentMethod !== 'external') {
+      // Paiement en ligne : si toujours impayé 10 min plus tard, prospect (Lead) pour Meta ; payé avant, seul l'achat part.
+      await enqueue('order.capi-lead', { orderId: order.id }, { startAfter: 600, singletonKey: `order.capi-lead:${order.id}`, tx })
+    }
+
     return { order, promoError: q.promoError, store }
   })
-
-  if (result.order.paymentMethod === 'cod' || result.order.paymentMethod === 'manual') {
-    // Une commande COD est une vente (à confirmer) : on notifie tout de suite.
-    // Manual payment too: the seller has to check the customer's payment.
-    // Avec des upsells, on attend la fin du tunnel (total final) ; filet de sécurité à 5 min si le client part.
-    const hasUpsells = Boolean((await db.select({ funnel: products.funnel }).from(products).where(eq(products.id, input.productId)).limit(1))[0]?.funnel?.upsells.length)
-    await enqueue('order.notify-new', { orderId: result.order.id }, hasUpsells ? { startAfter: 300 } : {})
-  } else if (result.order.paymentMethod !== 'external') {
-    // Paiement en ligne : si toujours impayé 10 min plus tard, prospect (Lead) pour Meta ; payé avant, seul l'achat part.
-    await enqueue('order.capi-lead', { orderId: result.order.id }, { startAfter: 600, singletonKey: `order.capi-lead:${result.order.id}` })
-  }
   return { order: result.order, promoError: result.promoError }
 }
 
@@ -444,15 +482,16 @@ export async function markOrderPaid(orderId: string, info: { provider?: string |
       userId: info.userId ?? null,
     })
     await convertLeads(tx, order)
+    // Event tickets of the order: issued with the payment, both or neither.
+    await issueTickets(tx, order)
     // Paiement encaissé par Zuri (portefeuille) et confirmé par le serveur de paiement : crédit de la boutique.
     if (order.walletCollected && info.userId == null && info.provider === 'orchestrator') await (await import('./wallet')).creditSale(tx, order)
+    // Delivery and referral jobs written in the same transaction as the payment: both or neither.
+    await enqueue('order.paid', { orderId }, { tx })
+    // Parrainage : la première vente d'un filleul récompense le filleul et son parrain.
+    await enqueue('referral.check', { storeId: order.storeId }, { singletonKey: `referral.check:${order.storeId}`, tx })
     return order
   })
-  if (changed) {
-    await enqueue('order.paid', { orderId })
-    // Parrainage : la première vente d'un filleul récompense le filleul et son parrain.
-    await enqueue('referral.check', { storeId: changed.storeId }, { singletonKey: `referral.check:${changed.storeId}` })
-  }
   return changed !== null
 }
 
@@ -489,7 +528,7 @@ export async function transitionFulfillment(
   store: Store,
   orderId: string,
   to: FulfillmentStatus,
-  opts: { userId: number; note?: string; courier?: string; trackingNumber?: string },
+  opts: { userId: number | null; note?: string; courier?: string; trackingNumber?: string },
 ) {
   const result = await db.transaction(async (tx) => {
     const [order] = await tx
@@ -544,19 +583,21 @@ export async function transitionFulfillment(
       userId: opts.userId,
     })
     if (becamePaid) await convertLeads(tx, order)
+    // Follow-up jobs written in the same transaction as the status: both or neither.
+    if (becamePaid) await enqueue('order.paid', { orderId }, { tx })
+    if (to === 'delivered') await enqueue('referral.check', { storeId: store.id }, { singletonKey: `referral.check:${store.id}`, tx })
+    // Paiement à la livraison : achat déclaré à Meta à la confirmation ou à la livraison si le vendeur l'a choisi
+    // (la tâche vérifie le réglage, l'envoi n'a lieu qu'une fois).
+    if (to === 'confirmed' || to === 'delivered') await enqueue('order.capi-purchase', { orderId, stage: to }, { singletonKey: `order.capi-purchase:${orderId}:${to}`, tx })
+    // Email de suivi au client : commande confirmée, colis en route.
+    if (to === 'confirmed' || to === 'shipped') await enqueue('order.customer-status', { orderId, status: to }, { singletonKey: `order.customer-status:${orderId}:${to}`, tx })
+    // Commande annulée avant paiement : la session Payment Orchestrator ne doit plus être payable.
+    if (to === 'cancelled') await enqueue('po.expire', { orderId }, { tx })
     return { becamePaid }
   })
-  if (result.becamePaid) await enqueue('order.paid', { orderId })
-  if (to === 'delivered') await enqueue('referral.check', { storeId: store.id }, { singletonKey: `referral.check:${store.id}` })
-  // Paiement à la livraison : achat déclaré à Meta à la confirmation ou à la livraison si le vendeur l'a choisi
-  // (la tâche vérifie le réglage, l'envoi n'a lieu qu'une fois).
-  if (to === 'confirmed' || to === 'delivered') await enqueue('order.capi-purchase', { orderId, stage: to }, { singletonKey: `order.capi-purchase:${orderId}:${to}` })
-  // Email de suivi au client : commande confirmée, colis en route.
-  if (to === 'confirmed' || to === 'shipped') await enqueue('order.customer-status', { orderId, status: to }, { singletonKey: `order.customer-status:${orderId}:${to}` })
-  // Commande annulée avant paiement : la session Payment Orchestrator ne doit plus être payable.
-  if (to === 'cancelled') {
-    void (await import('./po')).expireOrderSession(orderId).catch((e) => console.warn('[po] expiration', (e as Error).message))
-  }
+  // Google Sheets of the store (if any) updated within seconds.
+  void import('./sheets/sync').then((m) => m.kickSheet(store.id))
+  return result
 }
 
 async function restock(tx: Tx, orderId: string, sign: 1 | -1 = 1) {
@@ -599,6 +640,7 @@ export async function markOrderRefunded(orderId: string, info: { provider: strin
     if (!order || order.paymentStatus !== 'paid') return false
     await tx.update(orders).set({ paymentStatus: 'refunded' }).where(eq(orders.id, orderId))
     await tx.insert(orderEvents).values({ orderId, type: 'payment_refunded', message: info.note, data: { provider: info.provider, ref: info.ref } })
+    await cancelOrderTickets(tx, orderId)
     if (order.walletCollected) await (await import('./wallet')).debitRefund(tx, order)
     return true
   })
@@ -611,6 +653,7 @@ export async function setPaymentStatus(store: Store, orderId: string, status: Pa
   await db.transaction(async (tx) => {
     await tx.update(orders).set({ paymentStatus: status }).where(eq(orders.id, orderId))
     await tx.insert(orderEvents).values({ orderId, type: `payment_${status}`, message: note ?? `Paiement : ${status}`, userId })
+    if (status === 'refunded') await cancelOrderTickets(tx, orderId)
     // Vente remboursée qui avait crédité le portefeuille : le net est retiré.
     if (status === 'refunded' && order.walletCollected) await (await import('./wallet')).debitRefund(tx, order)
   })

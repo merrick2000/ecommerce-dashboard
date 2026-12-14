@@ -5,6 +5,7 @@
  * Langue : celle de la boutique (réglage Paramètres, Langue), en français ou en anglais.
  */
 import { escapeHtml } from '../lib/sanitize'
+import { renderTicket, ticketQrImg, type TicketDesign } from '@zuri/shared/ticket'
 
 export interface EmailItem {
   name: string
@@ -72,7 +73,7 @@ function onColor(hex: string) {
 function layout(o: { storeName: string; color: string; preheader: string; inner: string; footer?: string; lang?: Lang }) {
   const c = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f59e0b'
   return `<!doctype html><html lang="${L(o)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><title>${e(o.storeName)}</title>
-<style>a{word-break:break-word}img{max-width:100%}@media (max-width:560px){.zo{padding:12px 6px!important}.zc{padding-left:16px!important;padding-right:16px!important}.zb{display:block!important;margin:6px 0!important;text-align:center!important}}</style></head>
+<style>a{word-break:break-word}img{max-width:100%}@media (max-width:560px){.ztl-col{display:block!important;width:100%!important}.ztl-v{display:none!important}.ztl-h{display:block!important}.zo{padding:12px 6px!important}.zc{padding-left:16px!important;padding-right:16px!important}.zb{display:block!important;margin:6px 0!important;text-align:center!important}}</style></head>
 <body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;-webkit-font-smoothing:antialiased">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${e(o.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="zo" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">
@@ -451,6 +452,85 @@ export function customerPaymentReminderEmail(o: EmailOrder & { payUrl: string; p
 <p style="margin:0 0 20px;font-size:13px;color:#6b7280">${next}</p>
 ${itemsTable(o, true)}
 ${totals(o, t(o, 'À payer', 'To pay'))}`,
+      footer: supportFooter(o),
+    }),
+  }
+}
+
+export interface EmailTicket {
+  code: string
+  typeName: string | null
+  eventName: string
+  holderName: string | null
+  productId?: string | null
+  price?: number | null
+}
+export interface EmailEvent {
+  productId?: string
+  name: string
+  when: string
+  venue: string
+  city: string | null
+  address: string | null
+  mapUrl: string | null
+  info: string | null
+  image?: string | null
+  design?: Partial<TicketDesign> | null
+}
+
+/**
+ * Event tickets: a short message, then each ticket as a real ticket (organizer's design, QR, code),
+ * the same one the buyer sees on the order page and prints. One column, readable on a phone.
+ */
+export function customerTicketsEmail(o: EmailOrder & { accessUrl: string; tickets: EmailTicket[]; events: EmailEvent[]; reminder?: boolean }) {
+  const name = first(o.customerName)
+  const many = o.tickets.length > 1
+  const c = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f59e0b'
+  const lang = L(o)
+  // QR images served through the store's own domain (relay to the API), like the order page link.
+  const qrBase = (() => {
+    try {
+      return new URL(o.accessUrl).origin
+    } catch {
+      return ''
+    }
+  })()
+  const evOf = (tk: EmailTicket) => o.events.find((ev) => ev.productId && ev.productId === tk.productId) ?? o.events.find((ev) => ev.name === tk.eventName) ?? o.events[0]
+  const tickets = o.tickets
+    .map((tk, i) => {
+      const ev = evOf(tk)
+      return renderTicket(
+        { code: tk.code, eventName: tk.eventName, typeName: tk.typeName, holderName: tk.holderName, when: ev?.when ?? '', venue: ev?.venue ?? null, city: ev?.city ?? null, price: tk.price != null ? money(tk.price, o.currency, lang) : null, orderNumber: o.orderNumber, index: i + 1, total: o.tickets.length, image: ev?.image ?? null, storeName: o.storeName },
+        ev?.design,
+        { accent: c, qr: ticketQrImg(qrBase, tk.code, 150), lang, page: '#eeedea' },
+      )
+    })
+    .join('')
+  // Practical info (map link, details) once per event, under the tickets.
+  const info = o.events
+    .filter((ev) => ev.mapUrl || ev.info || ev.address)
+    .map((ev) => {
+      const place = [ev.venue, ev.address, ev.city].filter(Boolean).map((x) => e(x!)).join(', ')
+      return box(`<strong style="color:#111827">${e(ev.name)}</strong><br>${place}${ev.mapUrl ? `<br><a href="${e(ev.mapUrl)}" style="color:${c};font-weight:700">${t(o, 'Voir sur la carte', 'See on the map')}</a>` : ''}${ev.info ? `<br><span style="color:#4b5563">${e(ev.info).replace(/\n/g, '<br>')}</span>` : ''}`)
+    })
+    .join('')
+  const evName = o.events[0]?.name ?? o.items[0]?.name ?? o.orderNumber
+  return {
+    subject: o.reminder ? `${t(o, 'C’est demain', 'It’s tomorrow')} · ${evName}` : `${many ? t(o, 'Vos billets', 'Your tickets') : t(o, 'Votre billet', 'Your ticket')} · ${evName}`,
+    html: layout({
+      lang,
+      storeName: o.storeName,
+      color: o.color,
+      preheader: t(o, `${many ? 'Vos billets sont' : 'Votre billet est'} dans cet email. Présentez le QR code à l'entrée.`, `Your ${many ? 'tickets are' : 'ticket is'} in this email. Show the QR code at the entrance.`),
+      inner: `${
+        o.reminder
+          ? hero(t(o, `${name}, on vous attend demain`, `${name}, see you tomorrow`), t(o, `Présentez ${many ? 'vos billets' : 'votre billet'} à l'entrée : le QR code suffit.`, `Show your ${many ? 'tickets' : 'ticket'} at the entrance: the QR code is enough.`))
+          : hero(t(o, `Merci ${name} !`, `Thank you ${name}!`), t(o, `Paiement de <strong>${money(o.total, o.currency, lang)}</strong> confirmé. ${many ? 'Vos billets' : 'Votre billet'} ci-dessous : présentez le QR code à l'entrée.`, `Payment of <strong>${money(o.total, o.currency, lang)}</strong> confirmed. Your ${many ? 'tickets' : 'ticket'} below: show the QR code at the entrance.`))
+      }
+<div style="background:#eeedea;border-radius:16px;padding:16px 10px 1px;margin:0 0 16px">${tickets}</div>
+<div style="margin:4px 0 18px;text-align:center">${btn(o.accessUrl, t(o, 'Ouvrir et télécharger en PDF', 'Open and download as PDF'), o.color)}</div>
+${info}
+${box(t(o, `Chaque billet ne sert qu'une fois : ne le partagez pas.<br><span style="color:#6b7280">Paiement : ${e(o.paymentLabel)} · Commande ${e(o.orderNumber)}</span>`, `Each ticket works only once: do not share it.<br><span style="color:#6b7280">Payment: ${e(o.paymentLabel)} · Order ${e(o.orderNumber)}</span>`))}`,
       footer: supportFooter(o),
     }),
   }

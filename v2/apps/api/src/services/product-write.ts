@@ -73,6 +73,12 @@ export function assertStoreKind(store: { kind?: string | null }, type: string) {
   }
 }
 
+/** Events store: every product is an event; elsewhere, no event (ticketing is its own store type). */
+export function assertEventRule(store: { ticketing?: boolean | null }, input: Pick<ProductInput, 'event'>) {
+  if (store.ticketing && !input.event) throw new HttpError(422, 'Dans une boutique Événements, chaque produit est un événement : indique la date et le lieu.', 'event_required')
+  if (!store.ticketing && input.event) throw new HttpError(422, 'Les billets se vendent dans une boutique Événements.', 'event_not_allowed')
+}
+
 /**
  * Liens d'un produit vers d'autres produits (contenu d'un pack, offres du tunnel) :
  * même boutique, même type ; un pack ne contient ni lui-même ni un autre pack.
@@ -104,8 +110,9 @@ export async function assertProductLinks(storeId: string, selfId: string | null,
 }
 
 /** Crée un produit (déjà validé par productInputSchema) et l'ajoute au périmètre du membre. */
-export async function createProduct(access: StoreAccess, store: { id: string; currency: string; kind?: string | null }, input: ProductInput): Promise<string> {
+export async function createProduct(access: StoreAccess, store: { id: string; currency: string; kind?: string | null; ticketing?: boolean | null }, input: ProductInput): Promise<string> {
   assertStoreKind(store, input.type)
+  assertEventRule(store, input)
   await assertProductLinks(store.id, null, input)
   const id = await db.transaction(async (tx) => {
     const [row] = await tx.insert(products).values(toRow(input, store.id, store.currency)).returning({ id: products.id })
