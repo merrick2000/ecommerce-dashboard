@@ -147,7 +147,8 @@ describe('API Conversions de Meta', () => {
     visitor.headers = { 'user-agent': 'Mozilla/5.0 (iPhone)' }
     const ic = await visitor.post('/api/v1/capi/checkout', { storeId: s, productId: prd, eventId: 'ic_abc12345', fbp: 'fb.1.1.9', url: 'https://capi-test-shop.zurisell.store/p/x' })
     expect(ic.status).toBe(204)
-    await Bun.sleep(50)
+    // Sent in the background: wait for it (slow machines), at most 3 s.
+    for (let i = 0; i < 60 && sent.at(-1)!.body.data[0].event_name !== 'InitiateCheckout'; i++) await Bun.sleep(50)
     const last = sent.at(-1)!.body
     expect(last.data[0]).toMatchObject({ event_name: 'InitiateCheckout', event_id: 'ic_abc12345', custom_data: { value: 7500, currency: 'XOF', content_ids: [prd] }, user_data: { fbp: 'fb.1.1.9', client_user_agent: 'Mozilla/5.0 (iPhone)' } })
   }, 20_000)
