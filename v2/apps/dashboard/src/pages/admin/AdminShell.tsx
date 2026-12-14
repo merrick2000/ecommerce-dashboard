@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, ArrowLeft, BarChart3, CreditCard, Crown, Mail, Megaphone, Menu, MessageSquareQuote, PanelLeftClose, PanelLeftOpen, Rocket, Send, Settings, Shield, Store, Users, Wallet, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, BarChart3, Filter, LayoutGrid, CreditCard, Crown, Mail, Megaphone, Menu, MessageSquareQuote, PanelLeftClose, PanelLeftOpen, Rocket, Send, Settings, Shield, Store, Users, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Logo } from '@/components/layout/Guards'
@@ -21,6 +21,8 @@ const groups = (): Group[] => [
     items: [
       { to: '/admin', label: t('Vue d’ensemble', 'Overview'), icon: BarChart3, end: true },
       { to: '/admin/activation', label: t('Démarrage', 'Activation'), icon: Rocket },
+      { to: '/admin/adoption', label: t('Adoption des fonctions', 'Feature adoption'), icon: LayoutGrid },
+      { to: '/admin/funnel', label: t('Parcours d’activation', 'Activation funnel'), icon: Filter },
     ],
   },
   {

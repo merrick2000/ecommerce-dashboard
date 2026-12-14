@@ -62,6 +62,8 @@ export const router = createBrowserRouter([
               { path: 'emails', lazy: page(() => import('@/pages/admin/Emails')) },
               { path: 'system', lazy: page(() => import('@/pages/admin/System')) },
               { path: 'activation', lazy: page(() => import('@/pages/admin/Activation')) },
+              { path: 'adoption', lazy: page(() => import('@/pages/admin/Adoption')) },
+              { path: 'funnel', lazy: page(() => import('@/pages/admin/Funnel')) },
               { path: 'settings', lazy: page(() => import('@/pages/admin/Settings')) },
             ] },
             ],

@@ -22,6 +22,7 @@ import { resetAccount, resetPreview } from '../services/account-reset'
 import { aiAvailable } from '../services/ai-suggest'
 import { sendBillingRetry } from '../services/billing-recovery'
 import { activationReport } from '../services/activation'
+import { accountCountries, accountFeatures, accountFilterSchema, adoption, expiredFor, funnel, funnelSchema, listAccounts, storeFeatureConds, subState } from '../services/admin-insights'
 import { cancelLastDay, lastDayStatus, scheduleLastDay, sendLastDayTest } from '../services/campaigns'
 import { cancelWave, scheduleWave, sendWaveTest, waveStatus } from '../services/wave-notice'
 import { proofUrl, recordManualPayment, sendInvoice } from '../services/billing-manual'
@@ -147,53 +148,74 @@ export const adminRoutes = new Hono<AppEnv>()
       pendingReviews: rev?.n ?? 0,
     })
   })
-  .get('/users', v('query', page), async (c) => {
-    const q = c.req.valid('query')
-    const where: SQL | undefined = q.q ? or(ilike(users.email, like(q.q)), ilike(users.name, like(q.q)), ilike(users.phone, like(q.q))) : undefined
-    const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(users).where(where)
-    const rows = await db
-      .select({
-        user: users,
-        stores: dsql<number>`(select count(*)::int from ${storeMembers} m join ${stores} s on s.id = m.store_id where m.user_id = "users"."id" and m.role = 'owner')`,
-        orders: dsql<number>`(select count(*)::int from ${orders} o join ${storeMembers} m on m.store_id = o.store_id where m.user_id = "users"."id" and m.role = 'owner')`,
-        subPlan: subscriptions.plan,
-        subEnd: subscriptions.currentPeriodEnd,
-        stage: STAGE,
-        nudges: dsql<number>`(select count(*)::int from ${onboardingEmails} e where e.user_id = "users"."id")`,
-      })
-      .from(users)
-      .leftJoin(subscriptions, eq(subscriptions.userId, users.id))
-      .where(where)
-      .orderBy(desc(users.createdAt))
-      .limit(q.pageSize)
-      .offset((q.page - 1) * q.pageSize)
+  /** Accounts, with combinable filters (subscription, activity, orders, features...), sorting and pagination. */
+  .get('/users', v('query', accountFilterSchema), async (c) => {
+    const f = c.req.valid('query')
+    const { rows, total } = await listAccounts(f)
+    const ids = rows.map((r) => r.id)
+    const feats = await accountFeatures(ids)
+    const nudges = ids.length ? await db.select({ id: onboardingEmails.userId, n: dsql<number>`count(*)::int` }).from(onboardingEmails).where(inArray(onboardingEmails.userId, ids)).groupBy(onboardingEmails.userId) : []
+    const nudgeBy = new Map(nudges.map((r) => [r.id, r.n]))
     const launch = await launchCalendar()
-    return c.json({
-      total,
-      page: q.page,
-      pageSize: q.pageSize,
-      data: rows.map(({ user: x, stores: st, orders: od, subPlan, subEnd, stage, nudges }) => ({
+    const data = await Promise.all(
+      rows.map(async (x) => ({
         id: x.id,
         email: x.email,
         name: x.name,
         phone: x.phone,
         country: x.country,
-        isPlatformAdmin: x.isPlatformAdmin,
-        createdAt: x.createdAt,
-        lastLoginAt: x.lastLoginAt,
-        disabled: Boolean(x.disabledAt),
+        isPlatformAdmin: x.is_platform_admin,
+        createdAt: x.created_at,
+        lastLoginAt: x.last_login_at,
+        disabled: Boolean(x.disabled_at),
         features: x.features ?? {},
-        signupSource: x.signupSource,
-        sourceLabel: sourceLabel(x.signupSource as never),
-        stores: st,
-        orders: od,
-        stage,
-        nudges,
-        emailOptOut: Boolean(x.emailOptOutAt),
-        plan: effectivePlan({ createdAt: x.createdAt, subscription: subPlan && subEnd ? { plan: subPlan, currentPeriodEnd: subEnd } : null, now: planNow(), launch }),
+        signupSource: x.signup_source,
+        sourceLabel: sourceLabel(x.signup_source as never),
+        stores: x.stores,
+        products: x.products,
+        orders: x.orders,
+        orders30: x.orders30,
+        revenue: Math.round(x.revenue),
+        lastOrderAt: x.last_order_at,
+        stage: x.stage,
+        nudges: nudgeBy.get(x.id) ?? 0,
+        emailOptOut: Boolean(x.email_opt_out_at),
+        subState: subState(x, await expiredFor(x.created_at)),
+        uses: feats.get(x.id)?.features ?? [],
+        providers: feats.get(x.id)?.providers ?? [],
+        plan: effectivePlan({ createdAt: x.created_at, subscription: x.sub_plan && x.sub_end ? { plan: x.sub_plan as PlanId, currentPeriodEnd: x.sub_end } : null, now: planNow(), launch }),
       })),
-    })
+    )
+    return c.json({ total, page: f.page, pageSize: f.pageSize, data })
   })
+  /** Same filters, as a spreadsheet (up to 10,000 accounts). */
+  .get('/users/export.csv', v('query', accountFilterSchema), async (c) => {
+    const f = c.req.valid('query')
+    const { rows } = await listAccounts(f, { limit: 10_000, offset: 0 })
+    const feats = await accountFeatures(rows.map((r) => r.id))
+    const esc = (v: unknown) => {
+      const s = v == null ? '' : String(v)
+      const safe = /^[=+\-@]/.test(s) ? `'${s}` : s
+      return /[",;\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+    }
+    const d = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 10) : '')
+    const header = ['id', 'name', 'email', 'phone', 'country', 'signed_up', 'last_login', 'subscription', 'plan', 'plan_end', 'stage', 'stores', 'products', 'orders', 'orders_30d', 'delivered_revenue_xof', 'last_order', 'payment_providers', 'features', 'source']
+    const lines = await Promise.all(
+      rows.map(async (r) =>
+        [r.id, r.name, r.email, r.phone, r.country, d(r.created_at), d(r.last_login_at), subState(r, await expiredFor(r.created_at)), r.sub_plan ?? '', d(r.sub_end), r.stage, r.stores, r.products, r.orders, r.orders30, Math.round(r.revenue), d(r.last_order_at), (feats.get(r.id)?.providers ?? []).join(' '), (feats.get(r.id)?.features ?? []).join(' '), sourceLabel(r.signup_source as never)]
+          .map(esc)
+          .join(';'),
+      ),
+    )
+    c.header('Content-Type', 'text/csv; charset=utf-8')
+    c.header('Content-Disposition', `attachment; filename="zuri-accounts-${new Date().toISOString().slice(0, 10)}.csv"`)
+    return c.body(`\ufeff${[header.join(';'), ...lines].join('\n')}`)
+  })
+  /** Feature adoption: stores and accounts using each feature, and account segments (paying, at risk...). */
+  .get('/insights/adoption', async (c) => c.json(await adoption()))
+  /** Activation funnel of the accounts that signed up in a period. */
+  .get('/insights/funnel', v('query', funnelSchema), async (c) => c.json(await funnel(c.req.valid('query'))))
+  .get('/insights/countries', async (c) => c.json(await accountCountries()))
   .get('/users/:id', v('param', z.object({ id: z.coerce.number().int() })), async (c) => {
     const id = c.req.valid('param').id
     const [x] = await db.select().from(users).where(eq(users.id, id)).limit(1)
@@ -317,12 +339,13 @@ export const adminRoutes = new Hono<AppEnv>()
     await db.delete(subscriptions).where(eq(subscriptions.userId, c.req.valid('param').id))
     return c.json({ ok: true })
   })
-  .get('/stores', v('query', page.extend({ status: z.enum(['active', 'paused', 'closed']).optional() })), async (c) => {
+  .get('/stores', v('query', page.extend({ status: z.enum(['active', 'paused', 'closed', 'open']).optional(), has: accountFilterSchema.shape.has, lacks: accountFilterSchema.shape.lacks })), async (c) => {
     const fxr = await rates()
     const q = c.req.valid('query')
     const conds: SQL[] = []
     if (q.q) conds.push(or(ilike(stores.name, like(q.q)), ilike(stores.slug, like(q.q)))!)
-    if (q.status) conds.push(eq(stores.status, q.status))
+    if (q.status) conds.push(q.status === 'open' ? ne(stores.status, 'closed') : eq(stores.status, q.status))
+    conds.push(...storeFeatureConds(q.has, q.lacks, '"stores"'))
     const where = conds.length ? and(...conds) : undefined
     const [{ total } = { total: 0 }] = await db.select({ total: dsql<number>`count(*)::int` }).from(stores).where(where)
     const rows = await db
