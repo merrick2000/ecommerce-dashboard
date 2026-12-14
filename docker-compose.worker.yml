@@ -1,0 +1,64 @@
+# Zuri: background worker alone (Dokploy, "Compose" application).
+#
+# The API runs as a Dokploy "Application" (zero-downtime: the new API starts and answers its health check before
+# the old one stops). This file keeps only the worker, which serves no traffic.
+# Dokploy: Compose Path = ./docker-compose.worker.yml. Same environment variables as before (see docker-compose.yml).
+#
+# The worker waits until the API has applied the migrations of this image (src/db/wait-migrations.ts).
+
+services:
+  worker:
+    build:
+      context: ./v2
+      dockerfile: Dockerfile.api
+    image: zuri-api:${IMAGE_TAG:-latest}-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      DB_POOL_MAX: ${DB_POOL_MAX:-20}
+      PGBOSS_POOL_MAX: ${PGBOSS_POOL_MAX:-6}
+      LOADTEST_KEY: ${LOADTEST_KEY:-}
+      APP_KEY: ${APP_KEY}
+      APP_URL: ${APP_URL:-https://app.zurisell.store}
+      STOREFRONT_URL: ${STOREFRONT_URL:-https://zurisell.store}
+      BASE_DOMAIN: ${BASE_DOMAIN:-zurisell.store}
+      EDGE_SECRET: ${EDGE_SECRET}
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-true}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Zuri <noreply@zurisell.store>}
+      GENTLEMAIL_URL: ${GENTLEMAIL_URL:-}
+      GENTLEMAIL_API_URL: ${GENTLEMAIL_API_URL:-}
+      GENTLEMAIL_API_KEY: ${GENTLEMAIL_API_KEY:-}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      LEGACY_DATABASE_URL: ${LEGACY_DATABASE_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
+      KIE_API_KEY: ${KIE_API_KEY:-}
+      KIE_MODEL: ${KIE_MODEL:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+      CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-domaines.zurisell.store}
+      STOREFRONT_WORKER: ${STOREFRONT_WORKER:-zuri-storefront}
+    command: ['sh', '-c', 'bun src/db/wait-migrations.ts && exec bun src/worker.ts']
+    networks:
+      - default
+      - dokploy-network
+    stop_grace_period: 30s
+    # No HTTP server in the worker: the image health check does not apply.
+    healthcheck:
+      disable: true
+
+networks:
+  dokploy-network:
+    external: true
