@@ -8,8 +8,9 @@
     "build": "astro build",
     "preview": "astro build && wrangler dev",
     "typecheck": "astro check",
-    "deploy": "astro build && wrangler deploy",
-    "deploy:dev": "CLOUDFLARE_ENV=dev astro build && wrangler deploy",
+    "deploy": "astro build && bun scripts/deploy.ts",
+    "deploy:full": "astro build && bun scripts/deploy.ts --full",
+    "deploy:dev": "CLOUDFLARE_ENV=dev astro build && CLOUDFLARE_ENV=dev bun scripts/deploy.ts",
     "indexnow": "bun scripts/indexnow.ts"
   },
   "dependencies": {
