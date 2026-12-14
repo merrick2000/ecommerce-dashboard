@@ -10,7 +10,8 @@ const visitor = new Client()
 let storeId = ''
 let productId = ''
 const ids: Record<string, string> = {}
-const today = new Date().toISOString().slice(0, 10)
+// The store's own today (default timezone Africa/Lagos): stats days are local, the UTC date lags around midnight.
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
 
 describe('vue digitale', () => {
   test('mise en place : 3 commandes payée, en attente, refusée', async () => {
