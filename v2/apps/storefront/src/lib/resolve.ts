@@ -8,7 +8,13 @@ import { ApiError, apiGet } from './api'
 const TTL_OK = 5 * 60_000
 const TTL_MISS = 60_000
 const cache = new Map<string, { slug: string | null; exp: number }>()
-const inflight = new Map<string, Promise<string | null>>()
+/**
+ * Lookups shared by requests arriving together. Each entry is dated: a lookup started by a request that was then
+ * cancelled (API down, visitor gone) may never settle, and awaiting it from another request fails at once. Old
+ * entries are ignored and a failed shared lookup is redone by the request itself, so an isolate never stays stuck.
+ */
+const inflight = new Map<string, { p: Promise<string | null>; at: number }>()
+const SHARE_MS = 3000
 
 export function normalizeHost(host: string): string {
   return host.toLowerCase().split(':')[0]!.replace(/\.$/, '')
@@ -30,8 +36,16 @@ export async function resolveHost(host: string): Promise<string | null> {
   const hit = cache.get(h)
   if (hit && hit.exp > now) return hit.slug
   const pending = inflight.get(h)
-  if (pending) return pending
-  const p = (async () => {
+  if (pending && now - pending.at < SHARE_MS) {
+    try {
+      return await pending.p
+    } catch {
+      // Shared lookup failed or belongs to a finished request: do our own below.
+    }
+  }
+  // Declared first: the cleanup below compares against it.
+  let p!: Promise<string | null>
+  p = (async () => {
     try {
       const r = await apiGet<{ slug: string | null }>(`/stores/resolve?host=${encodeURIComponent(h)}`, { timeoutMs: 2500 })
       cache.set(h, { slug: r.slug, exp: now + (r.slug ? TTL_OK : TTL_MISS) })
@@ -45,10 +59,10 @@ export async function resolveHost(host: string): Promise<string | null> {
       if (hit) return hit.slug
       throw e
     } finally {
-      inflight.delete(h)
+      if (inflight.get(h)?.p === p) inflight.delete(h)
     }
   })()
-  inflight.set(h, p)
+  inflight.set(h, { p, at: now })
   if (cache.size > 5000) cache.clear()
   return p
 }
