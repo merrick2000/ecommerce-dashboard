@@ -89,11 +89,27 @@ export function excerpt(html: string, max = 160): string {
   return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text
 }
 
-export type VideoEmbed = { kind: 'youtube' | 'vimeo'; id: string; embed: string; thumb: string | null } | { kind: 'file'; src: string }
+/** `vertical`: a phone video (TikTok, Reels), shown upright instead of 16:9. */
+export type VideoEmbed = { kind: 'youtube' | 'vimeo' | 'tiktok' | 'facebook' | 'instagram'; id: string; embed: string; thumb: string | null; vertical?: boolean } | { kind: 'file'; src: string }
+
+/** Share links (vm.tiktok.com, tiktok.com/t/..., fb.watch) hide the video address: follow the redirect once. */
+export async function resolveVideoUrl(url: string): Promise<string> {
+  try {
+    const u = new URL(url)
+    const host = u.hostname.replace(/^www\.|^m\./, '')
+    const short = host === 'vm.tiktok.com' || host === 'vt.tiktok.com' || (host === 'tiktok.com' && u.pathname.startsWith('/t/')) || host === 'fb.watch'
+    if (!short) return url
+    const r = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(3000) })
+    const to = r.headers.get('location')
+    return to ? new URL(to, url).toString() : url
+  } catch {
+    return url
+  }
+}
 
 export function parseVideo(url: string): VideoEmbed | null {
   try {
-    const u = new URL(url)
+    const u = new URL(url.trim())
     const host = u.hostname.replace(/^www\.|^m\./, '')
     let yt: string | null = null
     if (host === 'youtu.be') yt = u.pathname.slice(1)
@@ -106,6 +122,22 @@ export function parseVideo(url: string): VideoEmbed | null {
     if (host.endsWith('vimeo.com')) {
       const id = u.pathname.match(/(\d{5,})/)?.[1]
       if (id) return { kind: 'vimeo', id, embed: `https://player.vimeo.com/video/${id}?autoplay=1`, thumb: null }
+    }
+    if (host.endsWith('tiktok.com')) {
+      const id = u.pathname.match(/\/(?:video|embed\/v2|embed|player\/v1)\/(\d{8,25})/)?.[1]
+      if (id) return { kind: 'tiktok', id, embed: `https://www.tiktok.com/player/v1/${id}?embed_from=oembed&autoplay=1&rel=0&description=0&music_info=0`, thumb: null, vertical: true }
+    }
+    if (host.endsWith('instagram.com')) {
+      const code = u.pathname.match(/\/(?:reel|reels|p|tv)\/([\w-]{5,40})/)?.[1]
+      if (code) return { kind: 'instagram', id: code, embed: `https://www.instagram.com/reel/${code}/embed/`, thumb: null, vertical: true }
+    }
+    if (host.endsWith('facebook.com') || host === 'fb.watch') {
+      const reel = /\/reels?\//.test(u.pathname)
+      const id = u.searchParams.get('v') ?? u.pathname.match(/\/(?:videos|reels?)\/(?:[^/]+\/)?(\d{6,25})/)?.[1] ?? null
+      if (id || host === 'fb.watch') {
+        const href = `${u.origin}${u.pathname}${u.searchParams.get('v') ? `?v=${u.searchParams.get('v')}` : ''}`
+        return { kind: 'facebook', id: id ?? u.pathname, embed: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(href)}&show_text=false&autoplay=true`, thumb: null, vertical: reel }
+      }
     }
     if (/\.(mp4|webm|mov)(\?|$)/i.test(u.pathname)) return { kind: 'file', src: url }
   } catch {

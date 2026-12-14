@@ -3,7 +3,7 @@
  * Un bloc de la page de vente. Même arbre pour les 3 modèles : seul le thème (CSS) change,
  * donc chaque modèle supporte chaque bloc, dans l'ordre de checkout.pageLayout.
  */
-import { breakableSpaces, descriptionWithCtas, lazyImages, parseVideo } from '../../lib/content'
+import { breakableSpaces, descriptionWithCtas, lazyImages, parseVideo, resolveVideoUrl } from '../../lib/content'
 import { money } from '../../lib/format'
 import { dict } from '../../lib/i18n'
 import type { CheckoutData } from '../../lib/types'
@@ -33,7 +33,7 @@ const compareAt = !showStrike && product.compareAtPrice && product.compareAtPric
 const pct = price.promoPercent ?? (compareAt ? Math.round((1 - price.effective / compareAt) * 100) : null)
 const promoText = promo.label && promo.display !== 'strikethrough' ? promo.label : null
 
-const video = block === 'video' && content.video ? parseVideo(content.video.url) : null
+const video = block === 'video' && content.video ? parseVideo(await resolveVideoUrl(content.video.url)) : null
 const badges = checkout.trustBadges.length ? checkout.trustBadges : isCod ? t.badgesCod : product.type === 'physical' ? t.badgesPhysical : product.event ? t.badgesEvent : t.badgesDigital
 const LOGO: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', orange: 'Orange Money', wave: 'Wave', free: 'Free Money', airtel: 'Airtel Money', mpesa: 'M-Pesa', visa: 'VISA', mastercard: 'Mastercard', paypal: 'PayPal', celtiis: 'Celtiis', togocom: 'T-Money' }
 ---
@@ -125,7 +125,7 @@ const LOGO: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', oran
           <video src={video.src} controls preload="none" playsinline />
         </div>
       ) : (
-        <div class="video" data-video={video.embed}>
+        <div class={video.vertical ? 'video video-vertical' : 'video'} data-video={video.embed}>
           <button type="button" aria-label={t.playVideo}>
             {video.thumb && <img src={video.thumb} alt="" loading="lazy" decoding="async" width="480" height="360" />}
             <span class="play" aria-hidden="true">

@@ -181,6 +181,11 @@
   overflow: hidden;
   background: #000;
 }
+.sx-player-vertical {
+  aspect-ratio: 9 / 16;
+  max-width: 380px;
+  margin-inline: auto;
+}
 .sx-player iframe,
 .sx-player video,
 .sx-play,
