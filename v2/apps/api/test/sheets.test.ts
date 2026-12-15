@@ -13,7 +13,7 @@ import { Client } from './helpers'
 const realFetch = globalThis.fetch
 const google = {
   version: 1,
-  files: new Map<string, { title: string; tabs: Map<string, string[][]> }>(),
+  files: new Map<string, { title: string; tabs: Map<string, any[][]> }>(),
   revoked: 0,
   batches: [] as Record<string, any>[][],
   shares: new Map<string, { id: string; emailAddress: string; role: string; type: string }[]>(),
@@ -367,7 +367,7 @@ describe('Google Sheets : apparence, devises, WhatsApp, partage, suivi', () => {
     // Coloured rows by status (none for new orders), filter buttons, tall header.
     const rules = sent.filter((r) => r.addConditionalFormatRule)
     expect(rules).toHaveLength(6)
-    expect(rules[0].addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=TRIM(""&$C2)="Confirmée"')
+    expect(rules[0]!.addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=TRIM(""&$C2)="Confirmée"')
     expect(sent.some((r) => r.setBasicFilter)).toBe(true)
 
     // Name shown in the sheet for the product, and its ID column.
@@ -390,9 +390,9 @@ describe('Google Sheets : apparence, devises, WhatsApp, partage, suivi', () => {
     expect(typeof row[header.indexOf('Date')]).toBe('number')
     const after = google.batches.slice(mark).flat()
     const link = after.find((r) => r.updateCells?.fields === 'userEnteredFormat.textFormat.link')
-    expect(link.updateCells.rows[0].values[0].userEnteredFormat.textFormat.link.uri).toBe('https://wa.me/22997000077')
+    expect(link!.updateCells.rows[0].values[0].userEnteredFormat.textFormat.link.uri).toBe('https://wa.me/22997000077')
     const money = after.find((r) => r.updateCells?.fields === 'userEnteredFormat.numberFormat')
-    expect(money.updateCells.rows[0].values[0].userEnteredFormat.numberFormat.pattern).toBe('#,##0 "FCFA"')
+    expect(money!.updateCells.rows[0].values[0].userEnteredFormat.numberFormat.pattern).toBe('#,##0 "FCFA"')
 
     // Delivered in the sheet: the order moves in Zuri, the team is told, the change shows in the activity.
     const queued = enqueued.length
