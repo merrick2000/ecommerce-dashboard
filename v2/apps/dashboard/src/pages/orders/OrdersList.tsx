@@ -1,6 +1,6 @@
 import { FULFILLMENT_STATUSES, FULFILLMENT_TRANSITIONS, PAYMENT_STATUSES, type FulfillmentStatus } from '@zuri/shared'
 import { FxHint } from '@/components/FxHint'
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Download, Filter, Plus, Search, ShoppingBag, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, ClipboardCopy, Download, Filter, Plus, Search, ShoppingBag, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ConfirmDialog, Dialog } from '@/components/Dialog'
@@ -22,6 +22,7 @@ import { OrdersTable } from './views/OrdersTable'
 import { DEFAULT_PREFS, useMediaQuery, usePref, type OrdersPrefs } from './views/prefs'
 import { ViewToolbar } from './views/ViewToolbar'
 import DigitalOrders from './DigitalOrders'
+import { AgencyCopyButton, useAgencyCopy } from './agency-copy'
 
 const TABS: FulfillmentStatus[] = ['new', 'unreachable', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled']
 
@@ -74,6 +75,7 @@ function OrderCard({ order, selected, onSelect, storeName, canUpdate }: { order:
           {cod && ['new', 'unreachable', 'confirmed'].includes(order.fulfillmentStatus) && (
             <ContactButtons orderId={order.id} phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, storeName)} size="sm" className="[&>a]:flex-1" />
           )}
+          {cod && ['confirmed', 'shipped'].includes(order.fulfillmentStatus) && <AgencyCopyButton orders={[order]} className="w-full" />}
           {canUpdate && !takenByOther && <StatusActions order={order} size="sm" className="[&>button]:flex-1" />}
           {canUpdate && takenByOther && <p className="w-full text-[13px] text-muted">{t(`Prise par ${order.assigneeName ?? 'un autre membre'}`, `Taken by ${order.assigneeName ?? 'another member'}`)}</p>}
         </div>
@@ -128,6 +130,7 @@ function BulkBar({ ids, orders, onDone, archivedView }: { ids: string[]; orders:
   const toast = useToast()
   const [ship, setShip] = useState(false)
   const [confirm, setConfirm] = useState<FulfillmentStatus | null>(null)
+  const copyAgency = useAgencyCopy()
   // Actions communes à toute la sélection.
   const common = useMemo(() => {
     const sel = orders.filter((o) => ids.includes(o.id))
@@ -159,6 +162,9 @@ function BulkBar({ ids, orders, onDone, archivedView }: { ids: string[]; orders:
       <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-surface p-2.5 shadow-xl">
         <span className="px-1.5 text-sm font-medium">{t(`${ids.length} sélectionnée(s)`, `${ids.length} selected`)}</span>
         <div className="flex flex-1 flex-wrap justify-end gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => void copyAgency(orders.filter((o) => ids.includes(o.id) && o.kind !== 'digital'))}>
+            <ClipboardCopy className="size-4" /> {t('Copier pour l’agence', 'Copy for the agency')}
+          </Button>
           {common.length === 0 && <span className="text-[13px] text-muted">{t('Aucune action commune', 'No shared action')}</span>}
           {common.map((to) => (
             <Button
