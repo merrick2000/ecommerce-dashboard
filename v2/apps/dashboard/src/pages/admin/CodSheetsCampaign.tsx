@@ -14,20 +14,22 @@ interface Promo {
   endsAt: string
 }
 interface Status {
-  audience: { sellers: number; cod: number; nonSubscribers: number; codWithOffer: number }
+  audience: { sellers: number; linked: number; recipients: number; cod: number; general: number; withOffer: number }
   promo: Promo | null
   pending: number
   sent: number
   scheduled: { at: string; runAt: string; done?: boolean; sentAt?: string; paused?: string | null } | null
 }
 type Variant = 'offer' | 'plain'
+type Kind = 'cod' | 'general'
 
 const key = ['admin', 'campaign', 'cod-sheets']
 const hour = (iso: string) => new Date(iso).toLocaleString(t('fr-FR', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 /**
- * Google Sheets announcement for cash on delivery sellers, with the current subscription offer for those without
- * a paid plan. Audience counts, preview of each variant, test, send to all (once per account, resumes after a pause).
+ * Google Sheets announcement for every seller without a linked sheet: delivery version for cash on delivery sellers,
+ * general version for the others, with the current subscription offer for those without a paid plan.
+ * Audience counts, preview of each version, test, send to all (once per account, resumes after a pause).
  */
 export function CodSheetsCampaign() {
   const qc = useQueryClient()
@@ -35,15 +37,16 @@ export function CodSheetsCampaign() {
   const { data: me } = useMe()
   const { data } = useQuery({ queryKey: key, queryFn: () => api.get<Status>('/admin/campaigns/cod-sheets'), refetchInterval: 30_000 })
   const [variant, setVariant] = useState<Variant>('offer')
+  const [kind, setKind] = useState<Kind>('cod')
   const [lang, setLang] = useState<'fr' | 'en'>(() => t('fr', 'en') as 'fr' | 'en')
   const [testTo, setTestTo] = useState('')
   const [confirm, setConfirm] = useState(false)
   const preview = useQuery({
-    queryKey: [...key, 'preview', variant, lang],
-    queryFn: () => api.get<{ subject: string; html: string; withOffer: boolean }>(`/admin/campaigns/cod-sheets/preview?variant=${variant}&lang=${lang}`),
+    queryKey: [...key, 'preview', variant, lang, kind],
+    queryFn: () => api.get<{ subject: string; html: string; withOffer: boolean }>(`/admin/campaigns/cod-sheets/preview?variant=${variant}&lang=${lang}&kind=${kind}`),
   })
   const refresh = () => void qc.invalidateQueries({ queryKey: key })
-  const test = useMutation({ mutationFn: (email: string) => api.post<{ email: string }>('/admin/campaigns/cod-sheets/test', { email, variant }) })
+  const test = useMutation({ mutationFn: (email: string) => api.post<{ email: string }>('/admin/campaigns/cod-sheets/test', { email, variant, kind }) })
   const send = useMutation({ mutationFn: () => api.post<{ runAt: string }>('/admin/campaigns/cod-sheets/send') })
 
   if (!data) return null
@@ -77,25 +80,25 @@ export function CodSheetsCampaign() {
       id="admin-campaign-cod-sheets"
       title={
         <span className="inline-flex items-center gap-2">
-          <FileSpreadsheet className="size-4 text-accent-strong" /> {t('Annonce : Google Sheets pour la livraison', 'Announcement: Google Sheets for cash on delivery')}
+          <FileSpreadsheet className="size-4 text-accent-strong" /> {t('Annonce : Google Sheets', 'Announcement: Google Sheets')}
         </span>
       }
       description={t(
-        'Email aux vendeurs qui vendent avec le paiement à la livraison, dans leur langue : relier un Google Sheets et le partager avec leur agence. Ceux sans abonnement payé voient aussi l’offre en cours. Chacun ne le reçoit qu’une fois, les désinscrits sont exclus.',
-        'Email to sellers who sell with cash on delivery, in their language: link a Google Sheet and share it with their agency. Those without a paid plan also see the current offer. Each one gets it only once, unsubscribed accounts are left out.',
+        'Email à tous les vendeurs actifs, dans leur langue : relier un Google Sheets à leur boutique. Ceux qui vendent à la livraison reçoivent la version livraison (agence, closers), les autres une version générale. Ceux sans abonnement payé voient aussi l’offre en cours. Chacun ne le reçoit qu’une fois, les désinscrits sont exclus.',
+        'Email to every active seller, in their language: link a Google Sheet to their store. Cash on delivery sellers get the delivery version (agency, closers), the others a general version. Those without a paid plan also see the current offer. Each one gets it only once, unsubscribed accounts are left out.',
       )}
       summary={summary}
     >
       <div className="grid grid-cols-2 gap-2 text-center text-[12.5px] sm:grid-cols-4">
-        {stat(t('Vendeurs actifs', 'Active sellers'), a.sellers)}
-        {stat(t('Vendent à la livraison', 'Sell cash on delivery'), a.cod, t('reçoivent l’email', 'get the email'))}
-        {stat(t('Sans abonnement payé', 'Without a paid plan'), a.nonSubscribers, t('tous vendeurs', 'all sellers'))}
-        {stat(t('Livraison et sans abonnement', 'Cash on delivery, no plan'), a.codWithOffer, t('avec le bloc offre', 'with the offer block'))}
+        {stat(t('Vendeurs actifs', 'Active sellers'), a.sellers, t(`${a.linked} ont déjà un sheet`, `${a.linked} already have a sheet`))}
+        {stat(t('Version livraison', 'Delivery version'), a.cod, t('vendent à la livraison', 'sell cash on delivery'))}
+        {stat(t('Version générale', 'General version'), a.general, t('les autres vendeurs', 'the other sellers'))}
+        {stat(t('Avec le bloc offre', 'With the offer block'), a.withOffer, t('sans abonnement payé', 'without a paid plan'))}
       </div>
       <p className="mt-3 text-[13px] text-muted">
         {t(
-          'Vendeur à la livraison : boutique physique non fermée avec au moins un produit ou une commande en paiement à la livraison, sans Google Sheets déjà relié. Les vendeurs qui ne font pas de livraison ne reçoivent rien, même sans abonnement.',
-          'Cash on delivery seller: physical store, not closed, with at least one cash on delivery product or order, and no Google Sheet linked yet. Sellers who do not use cash on delivery get nothing, even without a plan.',
+          'Version livraison : boutique physique non fermée avec au moins un produit ou une commande en paiement à la livraison. Version générale : tous les autres vendeurs actifs (produits digitaux, billetterie, paiement en ligne). Ceux qui ont déjà relié un Google Sheets ne reçoivent rien.',
+          'Delivery version: physical store, not closed, with at least one cash on delivery product or order. General version: every other active seller (digital products, tickets, online payment). Those who already linked a Google Sheet get nothing.',
         )}
       </p>
       <p className={`mt-2 rounded-lg px-3 py-2 text-[13px] ${data.promo ? 'bg-accent-soft text-fg' : 'bg-surface-2 text-muted'}`}>{promoText}</p>
@@ -128,6 +131,15 @@ export function CodSheetsCampaign() {
 
       <div className="mt-5 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            label={t('Vendeurs', 'Sellers')}
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'cod', label: t('À la livraison', 'Cash on delivery') },
+              { value: 'general', label: t('Les autres', 'The others') },
+            ]}
+          />
           <Segmented
             label={t('Version de l’email', 'Email version')}
             value={variant}

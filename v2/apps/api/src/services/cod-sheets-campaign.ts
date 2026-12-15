@@ -1,17 +1,15 @@
 /**
- * One-off campaign launched by the super admin: cash on delivery sellers can now link a Google Sheet to Zuri
- * and share it with their partner agency (delivery, confirmation calls). Never sent automatically.
+ * One-off campaign launched by the super admin: every seller can now link a Google Sheet to Zuri. Never sent
+ * automatically.
  *
- * Who receives it (see `recipients`):
- *  - "COD sellers" only: active, not unsubscribed, not super admin accounts that own a store that is not closed,
- *    is a physical store, and sells with cash on delivery, i.e. it has at least one product whose payment method
- *    is cash on delivery OR at least one cash on delivery order. Stores that already have a Google Sheet linked
- *    do not count (the seller already uses the feature).
- *  - Among them, accounts without a running PAID subscription (offered plans included, as in the « last day »
- *    campaign) also get a block about the current subscription offer, only while one is active (setting
- *    billing.promo, see billingPromo()). No active offer: the block is simply not there.
- *  - Sellers who do not sell with cash on delivery are left out, even without a subscription: this campaign is
- *    about Google Sheets, and promo-only emails already have their own campaign (campaigns.ts).
+ * Who receives it (see `codSheetsRecipients`): every active seller (not disabled, not unsubscribed, not super admin,
+ * owner of a store that is not closed) who has not linked a Google Sheet to any of their stores yet.
+ *  - Cash on delivery sellers (a physical store with at least one cash on delivery product or order) get the
+ *    delivery version: share the file with the delivery or confirmation agency, closers, statuses.
+ *  - The others get the general version: all their orders in a file kept up to date, shared with their team.
+ *  - Accounts without a running PAID subscription (offered plans included, as in the « last day » campaign) also
+ *    get a block about the current subscription offer, only while one is active (setting billing.promo, see
+ *    billingPromo()). No active offer: the block is simply not there.
  *
  * Pure rendering (testable, previewable) is separate from sending. Sending runs in the worker (pg-boss job
  * campaign.codSheets), once per account (onboarding_emails kind cod_sheets), and pauses on the mail quota.
@@ -43,6 +41,8 @@ export interface CodSheetsContext {
   /** Integrations tab of the seller's cash on delivery store (where Google Sheets is linked). */
   sheetsUrl: string
   unsubscribe: string
+  /** Sells with cash on delivery: delivery version (agency, closers). Otherwise the general version. */
+  cod: boolean
   /** Current subscription offer, only for accounts without a paid subscription and while it is active. */
   offer: { promo: BillingPromo; cur: BillingCurrency } | null
 }
@@ -58,10 +58,21 @@ export function codSheetsEmail(c: CodSheetsContext, now = Date.now()) {
   const en = c.lang === 'en'
   const first = escapeHtml(c.name.trim().split(/\s+/)[0] ?? '')
   const offer = c.offer && promoActive(c.offer.promo, now) ? c.offer : null
-  const subject = en ? 'Your cash on delivery orders, straight into Google Sheets' : 'Vos commandes à la livraison, directement dans Google Sheets'
-  const preheader = en
-    ? 'Link a Google Sheet to Zuri and share it with your agency: new orders land in it, statuses come back.'
-    : 'Reliez un Google Sheets à Zuri et partagez-le avec votre agence : les nouvelles commandes y arrivent, les statuts reviennent.'
+  const cod = c.cod
+  const subject = cod
+    ? en
+      ? 'Your cash on delivery orders, straight into Google Sheets'
+      : 'Vos commandes à la livraison, directement dans Google Sheets'
+    : en
+      ? 'Your orders, straight into Google Sheets'
+      : 'Vos commandes, directement dans Google Sheets'
+  const preheader = cod
+    ? en
+      ? 'Link a Google Sheet to Zuri and share it with your agency: new orders land in it, statuses come back.'
+      : 'Reliez un Google Sheets à Zuri et partagez-le avec votre agence : les nouvelles commandes y arrivent, les statuts reviennent.'
+    : en
+      ? 'Link a Google Sheet to Zuri: new orders land in it by themselves, and what your team changes there comes back.'
+      : 'Reliez un Google Sheets à Zuri : les nouvelles commandes y arrivent toutes seules, et ce que votre équipe y change revient.'
   const X = 'padding-left:36px;padding-right:36px'
   const p = (html: string, extra = '') => `<p style="margin:14px 0 0;font-size:16px;line-height:1.65;color:#292524${extra}">${html}</p>`
   const step = (n: number, html: string) =>
@@ -124,18 +135,34 @@ body{margin:0;padding:0;-webkit-text-size-adjust:100%}
 <td align="right"><span style="display:inline-block;padding:5px 12px;border-radius:999px;background:${AMBER};font-size:12px;font-weight:800;color:${INK}">${en ? 'New' : 'Nouveau'}</span></td>
 </tr></table>
 <p class="zh1" style="margin:30px 0 0;max-width:480px;font-size:30px;line-height:1.12;font-weight:900;letter-spacing:-.7px;color:${PAPER}">${en ? 'Your orders in Google Sheets, with no copy and paste.' : 'Vos commandes dans Google Sheets, sans copier-coller.'}</p>
-<p style="margin:12px 0 0;max-width:460px;font-size:16px;line-height:1.55;color:#d6d3d1">${en ? 'Share the file with your delivery or confirmation agency. Zuri keeps it up to date.' : 'Partagez le fichier avec votre agence de livraison ou de confirmation. Zuri le tient à jour.'}</p>
+<p style="margin:12px 0 0;max-width:460px;font-size:16px;line-height:1.55;color:#d6d3d1">${cod ? (en ? 'Share the file with your delivery or confirmation agency. Zuri keeps it up to date.' : 'Partagez le fichier avec votre agence de livraison ou de confirmation. Zuri le tient à jour.') : en ? 'Share the file with your team or your accountant. Zuri keeps it up to date.' : 'Partagez le fichier avec votre équipe ou votre comptable. Zuri le tient à jour.'}</p>
 </td></tr>
 
 <tr><td class="zp" style="${X};padding-top:34px">
 <p style="margin:0;font-size:16px;line-height:1.65">${en ? 'Hi' : 'Bonjour'} ${first},</p>
-${p(en ? 'You sell with cash on delivery and work with an agency for delivery or confirmation calls? <strong>You can now link a Google Sheet to your Zuri store</strong>, right from your dashboard. Zuri can also create the file for you.' : 'Vous vendez avec le paiement à la livraison et vous travaillez avec une agence pour la livraison ou les appels de confirmation ? <strong>Vous pouvez maintenant relier un Google Sheets à votre boutique Zuri</strong>, directement depuis votre tableau de bord. Zuri peut aussi créer le fichier pour vous.')}
+${p(
+  cod
+    ? en
+      ? 'You sell with cash on delivery and work with an agency for delivery or confirmation calls? <strong>You can now link a Google Sheet to your Zuri store</strong>, right from your dashboard. Zuri can also create the file for you.'
+      : 'Vous vendez avec le paiement à la livraison et vous travaillez avec une agence pour la livraison ou les appels de confirmation ? <strong>Vous pouvez maintenant relier un Google Sheets à votre boutique Zuri</strong>, directement depuis votre tableau de bord. Zuri peut aussi créer le fichier pour vous.'
+    : en
+      ? 'You follow your orders in a spreadsheet, or you would like to? <strong>You can now link a Google Sheet to your Zuri store</strong>, right from your dashboard. Zuri can also create the file for you.'
+      : 'Vous suivez vos commandes dans un tableau, ou vous aimeriez le faire ? <strong>Vous pouvez maintenant relier un Google Sheets à votre boutique Zuri</strong>, directement depuis votre tableau de bord. Zuri peut aussi créer le fichier pour vous.',
+)}
 </td></tr>
 
 <tr><td class="zp" style="${X};padding-top:22px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 ${check(en ? '<strong>No more copy and paste:</strong> your orders are written in the file for you, with the customer, phone, address and products.' : '<strong>Fini le copier-coller :</strong> vos commandes s’écrivent dans le fichier pour vous, avec le client, le téléphone, l’adresse et les produits.')}
-${check(en ? '<strong>Statuses come back to Zuri:</strong> when a closer picks Confirmed or Delivered in the file, the order changes in Zuri too, with the customer emails and the sale reported to Facebook. Your team is notified.' : '<strong>Les statuts reviennent dans Zuri :</strong> quand un closer choisit Confirmée ou Livrée dans le fichier, la commande change aussi dans Zuri, avec les emails au client et la vente déclarée à Facebook. Votre équipe est prévenue.')}
+${check(
+  cod
+    ? en
+      ? '<strong>Statuses come back to Zuri:</strong> when a closer picks Confirmed or Delivered in the file, the order changes in Zuri too, with the customer emails and the sale reported to Facebook. Your team is notified.'
+      : '<strong>Les statuts reviennent dans Zuri :</strong> quand un closer choisit Confirmée ou Livrée dans le fichier, la commande change aussi dans Zuri, avec les emails au client et la vente déclarée à Facebook. Votre équipe est prévenue.'
+    : en
+      ? '<strong>Changes come back to Zuri:</strong> when someone in your team changes a status or adds a note in the file, the order changes in Zuri too, with the customer emails. Your team is notified.'
+      : '<strong>Les changements reviennent dans Zuri :</strong> quand quelqu’un de votre équipe change un statut ou ajoute une note dans le fichier, la commande change aussi dans Zuri, avec les emails au client. Votre équipe est prévenue.',
+)}
 ${check(en ? '<strong>A file that is easy to work in:</strong> each row takes the colour of its status, filters on every column, amounts in the order’s currency, and one click on the phone number opens WhatsApp.' : '<strong>Un fichier agréable à traiter :</strong> chaque ligne prend la couleur de son statut, des filtres sur chaque colonne, les montants dans la devise de la commande, et un clic sur le téléphone ouvre WhatsApp.')}
 ${check(en ? '<strong>Automatic on Pro and Business:</strong> new orders arrive by themselves and changes come back within about a minute. On Free and Starter, a <strong>Sync</strong> button sends and fetches everything when you want.' : '<strong>Automatique avec Pro et Business :</strong> les nouvelles commandes arrivent toutes seules et les changements reviennent en une minute environ. Avec Gratuit et Starter, un bouton <strong>Synchroniser</strong> envoie et récupère tout quand vous le voulez.')}
 ${check(en ? '<strong>Keep your own file:</strong> your current sheet and its column names stay. You just tell Zuri which column is which.' : '<strong>Gardez votre fichier :</strong> votre sheet actuel et ses noms de colonnes restent. Vous indiquez simplement à Zuri quelle colonne correspond à quoi.')}
@@ -148,7 +175,16 @@ ${check(en ? '<strong>Your own status words:</strong> if your team writes “OK�
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px">
 ${step(1, en ? 'In Zuri, open <strong>Settings, then Connections</strong>, <strong>Integrations</strong> tab, and click <strong>Connect my Google account</strong>.' : 'Dans Zuri, ouvrez <strong>Réglages, puis Connexions</strong>, onglet <strong>Intégrations</strong>, et cliquez sur <strong>Connecter mon compte Google</strong>.')}
 ${step(2, en ? 'Click <strong>Create the sheet</strong> and Zuri prepares the file, or <strong>Use an existing sheet</strong> to keep yours and match its columns.' : 'Cliquez sur <strong>Créer le sheet</strong> et Zuri prépare le fichier, ou sur <strong>Utiliser un sheet existant</strong> pour garder le vôtre et associer ses colonnes.')}
-${step(3, en ? 'Still in Zuri, under <strong>People with access</strong>, add the email address of your agency: Google sends them the link. That is all.' : 'Toujours dans Zuri, dans <strong>Personnes qui ont accès</strong>, ajoutez l’adresse email de votre agence : Google lui envoie le lien. C’est tout.')}
+${step(
+  3,
+  cod
+    ? en
+      ? 'Still in Zuri, under <strong>People with access</strong>, add the email address of your agency: Google sends them the link. That is all.'
+      : 'Toujours dans Zuri, dans <strong>Personnes qui ont accès</strong>, ajoutez l’adresse email de votre agence : Google lui envoie le lien. C’est tout.'
+    : en
+      ? 'Still in Zuri, under <strong>People with access</strong>, add the email address of the people who work with you: Google sends them the link. That is all.'
+      : 'Toujours dans Zuri, dans <strong>Personnes qui ont accès</strong>, ajoutez l’adresse email des personnes qui travaillent avec vous : Google leur envoie le lien. C’est tout.',
+)}
 </table>
 </td></tr>
 
@@ -183,6 +219,10 @@ type Recipient = {
   store_locale: string | null
   /** First cash on delivery store without a linked sheet (null when the seller is not a COD seller). */
   cod_store: string | null
+  /** First store without a linked sheet, any kind (where a non COD seller links one). */
+  sheet_store: string | null
+  /** A Google Sheet is already linked to one of the seller's stores: they know the feature, no email. */
+  has_sheet: boolean
   /** No running paid subscription (offered plans count as not paid). */
   non_subscriber: boolean
 }
@@ -203,6 +243,12 @@ function audience(where: SQL, pending: boolean) {
             and (exists (select 1 from products pr where pr.store_id = x.id and pr.type = 'physical' and pr.payment->>'method' = 'cod')
               or exists (select 1 from orders o where o.store_id = x.id and o.payment_method = 'cod'))
           order by x.created_at limit 1) as cod_store,
+        (select x.id from stores x join store_members m on m.store_id = x.id and m.role = 'owner'
+          where m.user_id = u.id and x.status <> 'closed'
+            and not exists (select 1 from sheet_connections sc where sc.store_id = x.id and sc.spreadsheet_id is not null)
+          order by x.created_at limit 1) as sheet_store,
+        exists (select 1 from sheet_connections sc join store_members m on m.store_id = sc.store_id and m.role = 'owner'
+          where m.user_id = u.id and sc.spreadsheet_id is not null) as has_sheet,
         not exists (select 1 from subscriptions s where s.user_id = u.id and s.source = 'paid' and s.current_period_end > now()) as non_subscriber
       from users u
       left join lateral (select x.country, x.locale from stores x join store_members m on m.store_id = x.id and m.role = 'owner' where m.user_id = u.id order by x.created_at limit 1) st on true
@@ -212,9 +258,9 @@ function audience(where: SQL, pending: boolean) {
     order by a.id`)
 }
 
-/** Who gets the campaign: COD sellers only (see the file header). pending: not received yet. */
+/** Who gets the campaign: every active seller without a linked sheet (see the file header). pending: not received yet. */
 export async function codSheetsRecipients(opts: { pending?: boolean } = {}) {
-  return (await audience(SELLER, Boolean(opts.pending))).filter((r) => r.cod_store)
+  return (await audience(SELLER, Boolean(opts.pending))).filter((r) => !r.has_sheet && (r.cod_store || r.sheet_store))
 }
 
 async function activePromo() {
@@ -231,8 +277,9 @@ async function contextFor(r: Recipient, promo: BillingPromo | null, force?: { of
     lang: langOf(r.signup_source, r.store_locale, r.ui_locale),
     name: r.name,
     appUrl: appUrl(),
-    sheetsUrl: r.cod_store ? `${appUrl()}/stores/${r.cod_store}/api?tab=integrations` : `${appUrl()}/`,
+    sheetsUrl: (r.cod_store ?? r.sheet_store) ? `${appUrl()}/stores/${r.cod_store ?? r.sheet_store}/api?tab=integrations` : `${appUrl()}/`,
     unsubscribe: unsubscribeUrl(r.id),
+    cod: Boolean(r.cod_store),
     offer: withOffer && promo ? { promo, cur: billingCurrencyFor(r.country ?? r.store_country) } : null,
   }
 }
@@ -243,16 +290,20 @@ const getSched = async () => (await import('./platform')).getSetting<Sched>(SETT
 /** Summary for the super admin: audience sizes, current offer, progress. */
 export async function codSheetsStatus() {
   const all = await audience(SELLER, false)
-  const cod = all.filter((r) => r.cod_store)
+  const recipients = all.filter((r) => !r.has_sheet && (r.cod_store || r.sheet_store))
+  const cod = recipients.filter((r) => r.cod_store)
   const pending = (await codSheetsRecipients({ pending: true })).length
   const promo = await activePromo()
   const [{ n } = { n: 0 }] = await db.execute<{ n: number }>(dsql`select count(*)::int as n from onboarding_emails where kind = ${COD_SHEETS_KIND}`)
   return {
     audience: {
       sellers: all.length,
+      /** Already a Google Sheet linked: no email. */
+      linked: all.filter((r) => r.has_sheet).length,
+      recipients: recipients.length,
       cod: cod.length,
-      nonSubscribers: all.filter((r) => r.non_subscriber).length,
-      codWithOffer: promo ? cod.filter((r) => r.non_subscriber).length : 0,
+      general: recipients.length - cod.length,
+      withOffer: promo ? recipients.filter((r) => r.non_subscriber).length : 0,
     },
     promo,
     pending,
@@ -262,9 +313,11 @@ export async function codSheetsStatus() {
 }
 
 export type CodSheetsVariant = 'offer' | 'plain'
+/** Delivery version (cash on delivery sellers) or general version (the others). */
+export type CodSheetsKind = 'cod' | 'general'
 
 /** Preview of a variant with a sample seller (offer variant without active offer: no block, and the page says so). */
-export async function codSheetsPreview(variant: CodSheetsVariant, lang: 'fr' | 'en', userId: number) {
+export async function codSheetsPreview(variant: CodSheetsVariant, lang: 'fr' | 'en', userId: number, kind: CodSheetsKind = 'cod') {
   const promo = await activePromo()
   const { unsubscribeUrl } = await import('./onboarding')
   const [me] = await db.execute<{ country: string | null; store: string | null }>(dsql`
@@ -276,6 +329,7 @@ export async function codSheetsPreview(variant: CodSheetsVariant, lang: 'fr' | '
     appUrl: appUrl(),
     sheetsUrl: me?.store ? `${appUrl()}/stores/${me.store}/api?tab=integrations` : `${appUrl()}/`,
     unsubscribe: unsubscribeUrl(userId),
+    cod: kind === 'cod',
     offer: variant === 'offer' && promo ? { promo, cur: billingCurrencyFor(me?.country ?? null) } : null,
   }
   const mail = codSheetsEmail(ctx)
@@ -283,11 +337,11 @@ export async function codSheetsPreview(variant: CodSheetsVariant, lang: 'fr' | '
 }
 
 /** Test copy to the chosen address, with the admin's own account (language, currency) and the chosen variant. */
-export async function sendCodSheetsTest(userId: number, to: string, variant: CodSheetsVariant = 'offer') {
+export async function sendCodSheetsTest(userId: number, to: string, variant: CodSheetsVariant = 'offer', kind: CodSheetsKind = 'cod') {
   const { sendEmail, ZURI_FROM } = await import('./notify')
   const [r] = await audience(dsql`u.id = ${userId}`, false)
   if (!r) throw new HttpError(404, 'Compte introuvable', 'not_found')
-  const mail = codSheetsEmail(await contextFor(r, await activePromo(), { offer: variant === 'offer' }))
+  const mail = codSheetsEmail({ ...(await contextFor(r, await activePromo(), { offer: variant === 'offer' })), cod: kind === 'cod' })
   await sendEmail(to, `[Test] ${mail.subject}`, mail.html, { ...ZURI_FROM, replyTo: COD_SHEETS_CONTACT })
   return { email: to, subject: mail.subject, withOffer: mail.withOffer }
 }
