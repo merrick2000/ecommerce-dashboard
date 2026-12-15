@@ -395,7 +395,7 @@ export function SheetsSettings() {
           <div>
             <p className="text-sm font-medium">{t('Colonnes du sheet', 'Sheet columns')}</p>
             <p className="mt-0.5 text-[12.5px] text-muted">{t('Glissez pour changer l’ordre, renommez l’en-tête, et choisissez ce que les closers peuvent modifier. Les colonnes non modifiables affichent un avertissement dans Google Sheets.', 'Drag to reorder, rename the header, and choose what closers may change. Non-editable columns show a warning in Google Sheets.')}</p>
-            <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+            <ul ref={sort.listRef} className="mt-2 divide-y divide-line rounded-lg border border-line">
               {(cols ?? []).map((c, i) => {
                 const required = SHEET_REQUIRED.includes(c.key)
                 const canEdit = SHEET_EDITABLE.includes(c.key)
