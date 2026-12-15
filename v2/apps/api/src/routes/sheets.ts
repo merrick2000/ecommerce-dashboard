@@ -2,12 +2,12 @@
  * Google Sheets sync of a store's orders: connect a Google account, create or pick a sheet,
  * choose the columns, sync now, disconnect. Owner (integrations.manage) only.
  */
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, like, or, sql as dsql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { guessSheetField, sheetColumns, sheetSettingsSchema, type SheetColumn } from '@zuri/shared/sheets'
 import { db } from '../db/client'
-import { sheetConnections, sheetRows } from '../db/schema'
+import { orderEvents, orders, sheetConnections, sheetRows } from '../db/schema'
 import { requirePermission } from '../lib/auth'
 import type { AppEnv } from '../lib/context'
 import { decrypt } from '../lib/crypto'
@@ -16,7 +16,7 @@ import { HttpError } from '../lib/errors'
 import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { googleEnabled, sheetsConnectUrl } from './google'
-import { GoogleAccessLost, GoogleApiError, accessToken, createSpreadsheet, readValues, spreadsheetInfo } from '../services/sheets/google'
+import { GoogleAccessLost, GoogleApiError, accessToken, addShare, createSpreadsheet, listShares, readValues, removeShare, spreadsheetInfo } from '../services/sheets/google'
 import { forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
 
 const tabSchema = z.string().trim().min(1).max(100).regex(/^[^'[\]*?/\\:]+$/, 'Nom d’onglet invalide')
@@ -65,7 +65,15 @@ export const sheetRoutes = new Hono<AppEnv>()
       spreadsheetName: conn?.spreadsheetName ?? null,
       spreadsheetUrl: conn?.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${conn.spreadsheetId}/edit` : null,
       tab: conn?.tab ?? 'Commandes Zuri',
-      settings: { codOnly: conn?.settings?.codOnly ?? true, since: conn?.settings?.since ?? null, layout: conn?.settings?.layout ?? 'zuri', statusLabels: conn?.settings?.statusLabels ?? {}, columns: sheetColumns(conn?.settings?.columns, lang, conn?.settings?.layout) },
+      settings: {
+        codOnly: conn?.settings?.codOnly ?? true,
+        since: conn?.settings?.since ?? null,
+        layout: conn?.settings?.layout ?? 'zuri',
+        statusLabels: conn?.settings?.statusLabels ?? {},
+        productNames: conn?.settings?.productNames ?? {},
+        styled: conn?.settings?.styled ?? false,
+        columns: sheetColumns(conn?.settings?.columns, lang, conn?.settings?.layout),
+      },
       lastSyncAt: conn?.lastSyncAt?.toISOString() ?? null,
       lastErrors: conn?.lastErrors ?? [],
     })
@@ -141,7 +149,9 @@ export const sheetRoutes = new Hono<AppEnv>()
     const store = c.get('store')
     const conn = await connection(store.id)
     if (!conn) throw new HttpError(409, 'Connectez d’abord votre compte Google', 'sheets_not_connected')
-    const { tab, ...body } = c.req.valid('json')
+    // The look version is Zuri's own: never taken from the dashboard (the layout below applies the look again).
+    const { tab, styleVersion: _version, ...body } = c.req.valid('json')
+    void _version
     const lang = store.locale === 'en' ? 'en' : 'fr'
     const columns = sheetColumns(body.columns, lang, body.layout)
     const headers = columns.filter((x) => x.on).map((x) => x.header.trim().toLowerCase())
@@ -184,6 +194,81 @@ export const sheetRoutes = new Hono<AppEnv>()
       return syncSheet(store.id)
     })
     return c.json({ ok: true, result: r })
+  })
+  /** People the sheet is shared with (owner first). */
+  .get('/shares', async (c) => {
+    const store = c.get('store')
+    const conn = await connection(store.id)
+    if (!conn?.spreadsheetId) return c.json({ shares: [] })
+    const shares = await google(store.id, async () => listShares(await accessToken(decrypt(conn.refreshTokenEnc)), conn.spreadsheetId!))
+    const rank = (r: string) => (r === 'owner' ? 0 : r === 'writer' ? 1 : 2)
+    return c.json({ shares: shares.filter((x) => x.type === 'user' || x.type === 'group').sort((a, b) => rank(a.role) - rank(b.role)) })
+  })
+  /** Shares the sheet with someone: Google emails them the link. */
+  .post(
+    '/shares',
+    rateLimit({ key: 'sheets-share', limit: 30, windowSec: 600 }),
+    v('json', z.object({ email: z.string().trim().toLowerCase().email().max(200), role: z.enum(['writer', 'reader']).default('writer'), message: z.string().trim().max(500).optional() })),
+    async (c) => {
+      const store = c.get('store')
+      const body = c.req.valid('json')
+      const conn = await connection(store.id)
+      if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
+      const lang = store.locale === 'en' ? 'en' : 'fr'
+      const message =
+        body.message ||
+        (lang === 'en'
+          ? `${store.name} shares its orders sheet with you. Orders arrive on their own; change the status in the Status column and Zuri updates the order.`
+          : `${store.name} partage avec vous son fichier de commandes. Les commandes arrivent toutes seules ; changez le statut dans la colonne Statut et Zuri met la commande à jour.`)
+      try {
+        await google(store.id, async () => addShare(await accessToken(decrypt(conn.refreshTokenEnc)), conn.spreadsheetId!, body.email, body.role, message))
+      } catch (e) {
+        if (e instanceof HttpError && /invalid|not.*found|no.*account/i.test(e.message)) throw new HttpError(422, 'Google n’a pas accepté cette adresse : vérifiez-la.', 'sheets_share_invalid')
+        throw e
+      }
+      return c.json({ ok: true })
+    },
+  )
+  .delete('/shares/:id', v('param', z.object({ id: z.string().max(100) })), async (c) => {
+    const store = c.get('store')
+    const conn = await connection(store.id)
+    if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
+    const { id } = c.req.valid('param')
+    const token = await google(store.id, () => accessToken(decrypt(conn.refreshTokenEnc)))
+    const shares = await google(store.id, () => listShares(token, conn.spreadsheetId!))
+    const target = shares.find((x) => x.id === id)
+    if (!target) return c.json({ ok: true })
+    if (target.role === 'owner') throw new HttpError(422, 'Le propriétaire du fichier ne peut pas être retiré.', 'sheets_share_owner')
+    await google(store.id, () => removeShare(token, conn.spreadsheetId!, id))
+    return c.json({ ok: true })
+  })
+  /** Last changes received from the sheet: statuses, edits and notes, newest first. */
+  .get('/activity', async (c) => {
+    const store = c.get('store')
+    const rows = await db
+      .select({ id: orderEvents.id, at: orderEvents.createdAt, type: orderEvents.type, message: orderEvents.message, data: orderEvents.data, orderId: orders.id, orderNumber: orders.orderNumber, customerName: orders.customerName })
+      .from(orderEvents)
+      .innerJoin(orders, eq(orders.id, orderEvents.orderId))
+      .where(and(eq(orders.storeId, store.id), or(dsql`${orderEvents.data}->>'source' = 'sheets'`, and(eq(orderEvents.type, 'status'), like(orderEvents.message, 'Google Sheets%')))))
+      .orderBy(desc(orderEvents.id))
+      .limit(40)
+    return c.json({
+      items: rows.map((r) => ({ id: r.id, at: r.at.toISOString(), type: r.type, message: r.message, by: (r.data as { by?: string } | null)?.by ?? null, data: r.type === 'edited' ? r.data : null, orderId: r.orderId, orderNumber: r.orderNumber, customerName: r.customerName })),
+    })
+  })
+  /** Seller's own sheet: Zuri's look applied on request (or removed from the next layouts when turned off). */
+  .post('/style', v('json', z.object({ on: z.boolean() })), async (c) => {
+    const store = c.get('store')
+    const { on } = c.req.valid('json')
+    const conn = await connection(store.id)
+    if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
+    if (conn.status !== 'active') throw new HttpError(409, 'Synchro en pause : reconnectez votre compte Google', 'sheets_paused')
+    const lang = store.locale === 'en' ? 'en' : 'fr'
+    const settings = conn.settings ?? { columns: sheetColumns(undefined, lang), codOnly: true, since: null, layout: 'zuri' as const, styled: false }
+    await google(store.id, () => syncSheet(store.id))
+    await db.update(sheetConnections).set({ settings: { ...settings, styled: on, styleVersion: undefined } }).where(eq(sheetConnections.storeId, store.id))
+    if (on) await google(store.id, () => applyLayout(store.id, { pullFirst: false }))
+    return c.json({ ok: true })
   })
   .delete('/', async (c) => {
     const store = c.get('store')

@@ -16,6 +16,7 @@ export const SHEET_FIELDS = [
   'city',
   'address',
   'products',
+  'productId',
   'quantity',
   'total',
   'currency',
@@ -49,6 +50,7 @@ export const SHEET_FIELD_LABEL: Record<SheetField, { fr: string; en: string }> =
   city: { fr: 'Ville', en: 'City' },
   address: { fr: 'Adresse', en: 'Address' },
   products: { fr: 'Produits', en: 'Products' },
+  productId: { fr: 'ID produit', en: 'Product ID' },
   quantity: { fr: 'Quantité', en: 'Quantity' },
   total: { fr: 'Total', en: 'Total' },
   currency: { fr: 'Devise', en: 'Currency' },
@@ -90,6 +92,12 @@ export const sheetSettingsSchema = z.object({
   layout: z.enum(['zuri', 'sheet']).default('zuri'),
   /** Words the seller's team uses for each status (written in the sheet, read back with ours). */
   statusLabels: z.partialRecord(z.enum(FULFILLMENT_STATUSES), z.string().trim().min(1).max(40)).optional(),
+  /** Name written in the sheet for a product (productId → name), instead of its name on the store. */
+  productNames: z.record(z.string().max(40), z.string().trim().max(120)).optional(),
+  /** Seller's own sheet: Zuri's look applied anyway (colours, sizes, formats), at the seller's request. */
+  styled: z.boolean().default(false),
+  /** Version of Zuri's look last applied to the sheet (set by Zuri: a newer look is applied once). */
+  styleVersion: z.number().int().optional(),
 })
 export type SheetSettings = z.infer<typeof sheetSettingsSchema>
 
@@ -121,6 +129,17 @@ export const SHEET_STATUS_LABEL: Record<FulfillmentStatus, { fr: string; en: str
   delivered: { fr: 'Livrée', en: 'Delivered' },
   returned: { fr: 'Retournée', en: 'Returned' },
   cancelled: { fr: 'Annulée', en: 'Cancelled' },
+}
+
+/** Background (and text) of a whole row in the sheet, by status. New orders stay white: they are the ones to handle. */
+export const SHEET_STATUS_COLOR: Record<FulfillmentStatus, { bg: string; text?: string } | null> = {
+  new: null,
+  confirmed: { bg: '#dbeafe' },
+  unreachable: { bg: '#ffedd5' },
+  shipped: { bg: '#ede9fe' },
+  delivered: { bg: '#dcfce7' },
+  returned: { bg: '#fce7f3' },
+  cancelled: { bg: '#f1f5f9', text: '#94a3b8' },
 }
 
 const fold = (s: string) =>
@@ -158,6 +177,7 @@ const GUESS: [SheetField, RegExp][] = [
   ['city', /^(ville|city|commune|localite|zone|quartier)$/],
   ['address', /(adresse|address|lieu|localisation|location)/],
   ['products', /^(produit|produits|product|products|article|articles|item|items|designation)$/],
+  ['productId', /^(id|ref|reference|code) (du )?(produit|product|article)$|^(product id|sku)$/],
   ['quantity', /^(qte|qty|quantite|quantity|nombre|nb)$/],
   ['total', /^(total|prix|price|montant|amount|prix total|cod|a encaisser)$/],
   ['currency', /^(devise|currency|monnaie)$/],

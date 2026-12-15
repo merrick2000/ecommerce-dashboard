@@ -1,4 +1,3 @@
-import type { FulfillmentStatus } from '@zuri/shared'
 import { SHEET_EDITABLE, SHEET_FIELD_LABEL, SHEET_REQUIRED, type SheetColumn } from '@zuri/shared/sheets'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, FilePlus2, FolderOpen, Pencil, RefreshCw, Unplug } from 'lucide-react'
@@ -12,6 +11,7 @@ import { useStoreId } from '@/hooks/auth'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { fdate } from '../admin/shared'
+import { SheetExtras, type SheetSettingsView } from './SheetExtras'
 import { SheetMapping, type MappingResult } from './SheetMapping'
 
 interface SheetsInfo {
@@ -25,7 +25,7 @@ interface SheetsInfo {
   spreadsheetName: string | null
   spreadsheetUrl: string | null
   tab: string
-  settings: { codOnly: boolean; since: string | null; layout: 'zuri' | 'sheet'; statusLabels: Partial<Record<FulfillmentStatus, string>>; columns: SheetColumn[] }
+  settings: SheetSettingsView
   lastSyncAt: string | null
   lastErrors: { row: number | null; order: string | null; message: string; at: string }[]
 }
@@ -140,7 +140,7 @@ export function SheetsSettings() {
     },
   })
   const save = useMutation({
-    mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { columns: cols, codOnly, since: since || null, layout: data!.settings.layout, statusLabels: data!.settings.statusLabels }),
+    mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { ...data!.settings, columns: cols, codOnly, since: since || null }),
     onSuccess: () => {
       toast.success(t('Colonnes enregistrées, le sheet est à jour', 'Columns saved, the sheet is up to date'))
       done()
@@ -151,7 +151,7 @@ export function SheetsSettings() {
     },
   })
   const applyMap = useMutation({
-    mutationFn: (m: MappingResult) => api.put(`/stores/${storeId}/sheets/settings`, { ...m, codOnly, since: since || null }),
+    mutationFn: (m: MappingResult) => api.put(`/stores/${storeId}/sheets/settings`, { productNames: data!.settings.productNames, styled: data!.settings.styled, ...m, codOnly, since: since || null }),
     onSuccess: () => {
       setMapping(false)
       toast.success(t('C’est parti : vos commandes s’écrivent dans le sheet', 'Done: your orders are being written to the sheet'))
@@ -273,7 +273,7 @@ export function SheetsSettings() {
             </div>
           </div>
           <p className="text-[12.5px] text-muted">
-            {t('Partagez ce sheet avec vos closers depuis Google Sheets (bouton Partager). Dans la colonne Statut, ils choisissent dans la liste ; ils peuvent trier, filtrer et ajouter leurs propres colonnes, Zuri retrouve chaque commande par son numéro.', 'Share this sheet with your closers from Google Sheets (Share button). In the Status column they pick from the list; they can sort, filter and add their own columns, Zuri finds each order by its number.')}
+            {t('Partagez ce sheet avec vos closers ci-dessous, dans « Personnes qui ont accès ». Dans la colonne Statut, ils choisissent dans la liste ; ils peuvent trier, filtrer et ajouter leurs propres colonnes, Zuri retrouve chaque commande par son numéro.', 'Share this sheet with your closers below, in “People with access”. In the Status column they pick from the list; they can sort, filter and add their own columns, Zuri finds each order by its number.')}
           </p>
 
           {data.lastErrors.length > 0 && (
@@ -379,6 +379,8 @@ export function SheetsSettings() {
             </div>
           </div>
           )}
+
+          <SheetExtras settings={data.settings} onChanged={done} />
 
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <Button size="sm" variant="ghost" onClick={() => sync.mutate(true)} loading={sync.isPending}>

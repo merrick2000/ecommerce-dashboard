@@ -92,12 +92,27 @@ export async function addTab(token: string, id: string, tab: string): Promise<nu
   return r.replies[0]!.addSheet.properties.sheetId
 }
 
+/** A cell as Google stores it: text, number (amounts, dates as serial numbers) or a checkbox. */
+export type Cell = string | number | boolean
+/** Text of a cell, for comparisons and parsing. */
+export const cellText = (v: Cell | null | undefined) => (v == null ? '' : String(v))
+
+/** Cells as shown in the sheet (formatted text). */
 export async function readValues(token: string, id: string, tab: string): Promise<string[][]> {
   const r = await call<{ values?: unknown[][] }>(token, `${SHEETS}/${encodeURIComponent(id)}/values/${encodeURIComponent(tabRange(tab))}?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS`)
   return (r.values ?? []).map((row) => row.map((v) => (v == null ? '' : String(v))))
 }
 
-export async function writeRanges(token: string, id: string, data: { range: string; values: string[][] }[]) {
+/**
+ * Cells as stored (numbers and dates unformatted, checkboxes as true/false): a formatted amount such as
+ * « 1 500 FCFA » would otherwise read as a change, and cells written back keep their type.
+ */
+export async function readCells(token: string, id: string, tab: string): Promise<Cell[][]> {
+  const r = await call<{ values?: unknown[][] }>(token, `${SHEETS}/${encodeURIComponent(id)}/values/${encodeURIComponent(tabRange(tab))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS`)
+  return (r.values ?? []).map((row) => row.map((v) => (v == null ? '' : typeof v === 'number' || typeof v === 'boolean' ? v : String(v))))
+}
+
+export async function writeRanges(token: string, id: string, data: { range: string; values: Cell[][] }[]) {
   if (!data.length) return
   // Chunks: Google accepts large batches, but a smaller one fails less on slow links.
   for (let i = 0; i < data.length; i += 500) {
@@ -109,7 +124,7 @@ export async function writeRanges(token: string, id: string, data: { range: stri
  * Rows added under the last filled row (in the empty rows already there, so they keep the dropdown and a plain
  * format, instead of rows inserted that copy the header). Returns the rows written (1-based, inclusive).
  */
-export async function appendRows(token: string, id: string, tab: string, rows: string[][]): Promise<{ start: number; end: number }[]> {
+export async function appendRows(token: string, id: string, tab: string, rows: Cell[][]): Promise<{ start: number; end: number }[]> {
   const out: { start: number; end: number }[] = []
   for (let i = 0; i < rows.length; i += 1000) {
     const r = await call<{ updates?: { updatedRange?: string } }>(token, `${SHEETS}/${encodeURIComponent(id)}/values/${encodeURIComponent(tabRange(tab, 'A1'))}:append?valueInputOption=RAW&insertDataOption=OVERWRITE`, { body: { values: rows.slice(i, i + 1000) } })
@@ -120,13 +135,59 @@ export async function appendRows(token: string, id: string, tab: string, rows: s
 }
 
 export async function batchUpdate(token: string, id: string, requests: unknown[]) {
-  if (!requests.length) return
-  await call(token, `${SHEETS}/${encodeURIComponent(id)}:batchUpdate`, { body: { requests } })
+  // Chunks: one request per order row (links, currencies) can make thousands.
+  for (let i = 0; i < requests.length; i += 500) {
+    await call(token, `${SHEETS}/${encodeURIComponent(id)}:batchUpdate`, { body: { requests: requests.slice(i, i + 500) } })
+  }
 }
 
-/** Drive modification time: the sheet is read only when it changed since the last sync. */
-export async function modifiedTime(token: string, id: string): Promise<{ modifiedTime: string; trashed: boolean; name: string }> {
-  return call(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=modifiedTime,trashed,name`)
+/** Size of each tab and its conditional colour rules (Zuri replaces its own). */
+export async function sheetDetails(token: string, id: string) {
+  return call<{ sheets: { properties: { sheetId: number; title: string; gridProperties?: { rowCount?: number; columnCount?: number } }; conditionalFormats?: { ranges?: unknown[]; booleanRule?: { condition?: { type?: string; values?: { userEnteredValue?: string }[] } } }[] }[] }>(
+    token,
+    `${SHEETS}/${encodeURIComponent(id)}?fields=sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),conditionalFormats)`,
+  )
+}
+
+/** Drive modification time: the sheet is read only when it changed since the last sync. Also who changed it last. */
+export async function modifiedTime(token: string, id: string): Promise<{ modifiedTime: string; trashed: boolean; name: string; lastModifyingUser?: { displayName?: string; emailAddress?: string } }> {
+  return call(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=modifiedTime,trashed,name,lastModifyingUser(displayName,emailAddress)`)
+}
+
+export interface SheetShare {
+  id: string
+  email: string | null
+  name: string | null
+  role: string
+  type: string
+}
+
+/** People the file is shared with (drive.file covers the files Zuri created or the seller picked). */
+export async function listShares(token: string, id: string): Promise<SheetShare[]> {
+  const r = await call<{ permissions?: { id: string; emailAddress?: string; displayName?: string; role: string; type: string }[] }>(
+    token,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions?fields=permissions(id,emailAddress,displayName,role,type)&supportsAllDrives=true`,
+  )
+  return (r.permissions ?? []).map((p) => ({ id: p.id, email: p.emailAddress ?? null, name: p.displayName ?? null, role: p.role, type: p.type }))
+}
+
+/** Shares the file with someone (Google emails them the link with the message). */
+export async function addShare(token: string, id: string, email: string, role: 'writer' | 'reader', message?: string) {
+  const q = new URLSearchParams({ sendNotificationEmail: 'true', supportsAllDrives: 'true', fields: 'id' })
+  if (message) q.set('emailMessage', message)
+  return call<{ id: string }>(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions?${q}`, { body: { type: 'user', role, emailAddress: email }, onFile: false })
+}
+
+export async function removeShare(token: string, id: string, permissionId: string) {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/${encodeURIComponent(permissionId)}?supportsAllDrives=true`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!res.ok && res.status !== 404) {
+    const j = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+    throw new GoogleApiError(j.error?.message ?? `Google ${res.status}`, res.status)
+  }
 }
 
 /** Email of the Google account behind the token (shown in the dashboard). */

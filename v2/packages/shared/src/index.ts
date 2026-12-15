@@ -1321,6 +1321,7 @@ export const NOTIFICATION_EVENTS = {
   'order.status': { label: 'Statut modifié', description: 'Un membre confirme, expédie, livre ou annule une commande.', permission: 'orders.view' },
   'lead.abandoned': { label: 'Panier abandonné', description: 'Un client a commencé sa commande sans la terminer.', permission: 'customers.view' },
   'team.activity': { label: 'Équipe', description: 'Un membre rejoint l’équipe ou accepte une invitation.', permission: 'team.manage' },
+  'sheets.issue': { label: 'Problème Google Sheets', description: 'Une modification du fichier n’a pas pu être appliquée, ou la synchronisation s’est arrêtée.', permission: 'integrations.manage' },
 } as const satisfies Record<string, { label: string; description: string; permission: Permission }>
 export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS
 export const NOTIFICATION_EVENT_KEYS = Object.keys(NOTIFICATION_EVENTS) as NotificationEvent[]
@@ -1332,7 +1333,7 @@ export type NotificationPrefs = Partial<Record<NotificationEvent, ChannelPrefs>>
 
 /** Réglages par défaut : push pour tout ce qui concerne le membre ; email pour les ventes côté propriétaire. */
 export function defaultChannelPrefs(event: NotificationEvent, role: StoreRole): ChannelPrefs {
-  const email = (role === 'owner' || role === 'admin') && (event === 'order.new' || event === 'order.paid' || event === 'order.followup')
+  const email = (role === 'owner' || role === 'admin') && (event === 'order.new' || event === 'order.paid' || event === 'order.followup' || event === 'sheets.issue')
   return { push: true, email, telegram: true }
 }
 
