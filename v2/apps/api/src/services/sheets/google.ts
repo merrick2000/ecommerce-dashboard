@@ -6,8 +6,20 @@ import { env } from '../../lib/env'
 
 export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 
-/** Google refused the stored access (revoked, password changed, app removed): the sync pauses. */
-export class GoogleAccessLost extends Error {}
+/**
+ * The sync cannot go on and pauses. `access`: Google refused the stored access (revoked, password changed, app removed),
+ * the seller reconnects Google. `trashed` / `missing`: the account is fine but the file is in the trash, deleted or no longer
+ * shared, the seller restores it, creates a new sheet or picks another one.
+ */
+export type SheetPause = 'access' | 'trashed' | 'missing'
+export class GoogleAccessLost extends Error {
+  constructor(
+    message: string,
+    readonly kind: SheetPause = 'access',
+  ) {
+    super(message)
+  }
+}
 
 export class GoogleApiError extends Error {
   constructor(
@@ -59,8 +71,8 @@ async function call<T>(token: string, url: string, init: { method?: string; body
     if (res.status === 401) throw new GoogleAccessLost(json.error?.message ?? 'Accès Google refusé')
     if (reasons.some((r) => /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(r))) throw new GoogleAccessLost(msg || 'Autorisation Google insuffisante')
     if (init.onFile === false) throw new GoogleApiError(msg || `Google ${res.status}`, res.status)
-    if (res.status === 404) throw new GoogleAccessLost('Le fichier Google Sheets est introuvable (supprimé ou plus partagé avec Zuri)')
-    if (res.status === 403 && /insufficient|permission/i.test(json.error?.message ?? '')) throw new GoogleAccessLost(json.error?.message ?? 'Accès refusé au fichier')
+    if (res.status === 404) throw new GoogleAccessLost('Le fichier Google Sheets est introuvable (supprimé ou plus partagé avec Zuri)', 'missing')
+    if (res.status === 403 && /insufficient|permission/i.test(json.error?.message ?? '')) throw new GoogleAccessLost(json.error?.message ?? 'Accès refusé au fichier', 'missing')
     throw new GoogleApiError(json.error?.message ?? `Google ${res.status}`, res.status)
   }
   return json

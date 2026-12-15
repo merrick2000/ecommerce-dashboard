@@ -17,7 +17,7 @@ import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { googleEnabled, sheetsConnectUrl } from './google'
 import { GoogleAccessLost, GoogleApiError, accessToken, addShare, createSpreadsheet, listShares, readValues, removeShare, spreadsheetInfo } from '../services/sheets/google'
-import { autoSyncAllowed, forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
+import { autoSyncAllowed, checkPaused, forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
 
 const tabSchema = z.string().trim().min(1).max(100).regex(/^[^'[\]*?/\\:]+$/, 'Nom d’onglet invalide')
 
@@ -32,7 +32,9 @@ async function google<T>(storeId: string, fn: () => Promise<T>): Promise<T> {
     return await fn()
   } catch (e) {
     if (e instanceof GoogleAccessLost) {
-      await pauseSheet(storeId, e.message)
+      await pauseSheet(storeId, e.message, e.kind)
+      if (e.kind === 'trashed') throw new HttpError(409, 'Le Google Sheets est dans la corbeille : restaurez-le ou créez un nouveau sheet.', 'sheets_trashed')
+      if (e.kind === 'missing') throw new HttpError(409, 'Le Google Sheets est introuvable : créez un nouveau sheet ou choisissez-en un autre.', 'sheets_missing')
       throw new HttpError(409, `Zuri n’a plus accès à votre compte Google : reconnectez-le. (Google : ${e.message})`, 'sheets_access_lost')
     }
     if (e instanceof GoogleApiError) throw new HttpError(502, `Google Sheets : ${e.message}`, 'sheets_google_error')
@@ -51,8 +53,17 @@ export const sheetRoutes = new Hono<AppEnv>()
   .use(requirePermission('integrations.manage'))
   .get('/', async (c) => {
     const store = c.get('store')
-    const conn = await connection(store.id)
+    let conn = await connection(store.id)
     const lang = store.locale === 'en' ? 'en' : 'fr'
+    // A paused sync: why, checked with Google now (a file restored from the trash resumes the sync here).
+    let pauseKind: Awaited<ReturnType<typeof checkPaused>> = null
+    if (conn?.status === 'paused') {
+      pauseKind = await checkPaused(store.id).catch(() => 'access' as const)
+      if (pauseKind === 'resumed') {
+        conn = await connection(store.id)
+        pauseKind = null
+      }
+    }
     return c.json({
       available: googleEnabled(),
       /** Google Picker (choose an existing sheet): needs a browser API key; without it, only "create a sheet". */
@@ -61,6 +72,8 @@ export const sheetRoutes = new Hono<AppEnv>()
       googleEmail: conn?.googleEmail ?? null,
       status: conn?.status ?? null,
       pauseReason: conn?.pauseReason ?? null,
+      /** access: reconnect Google. trashed: restore the file or start a new sheet. missing: new sheet or another one. */
+      pauseKind,
       spreadsheetId: conn?.spreadsheetId ?? null,
       spreadsheetName: conn?.spreadsheetName ?? null,
       spreadsheetUrl: conn?.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${conn.spreadsheetId}/edit` : null,
@@ -185,7 +198,7 @@ export const sheetRoutes = new Hono<AppEnv>()
     const { full } = c.req.valid('json')
     const conn = await connection(store.id)
     if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
-    if (conn.status !== 'active') throw new HttpError(409, 'Synchro en pause : reconnectez votre compte Google', 'sheets_paused')
+    if (conn.status !== 'active') throw new HttpError(409, 'Synchro Google Sheets en pause : voyez Intégrations pour la relancer', 'sheets_paused')
     const r = await google(store.id, async () => {
       // Full: pending edits of the sheet first, then layout, format and dropdown set again, every order rewritten.
       if (full) {
@@ -264,7 +277,7 @@ export const sheetRoutes = new Hono<AppEnv>()
     const { on } = c.req.valid('json')
     const conn = await connection(store.id)
     if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
-    if (conn.status !== 'active') throw new HttpError(409, 'Synchro en pause : reconnectez votre compte Google', 'sheets_paused')
+    if (conn.status !== 'active') throw new HttpError(409, 'Synchro Google Sheets en pause : voyez Intégrations pour la relancer', 'sheets_paused')
     const lang = store.locale === 'en' ? 'en' : 'fr'
     const settings = conn.settings ?? { columns: sheetColumns(undefined, lang), codOnly: true, since: null, layout: 'zuri' as const, styled: false }
     await google(store.id, () => syncSheet(store.id))
