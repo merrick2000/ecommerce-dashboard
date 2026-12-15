@@ -34,6 +34,7 @@ const OURS = /^=(\$[A-Z]{1,3}2|TRIM\(""&\$[A-Z]{1,3}2\))="/
 const WIDTH: Record<SheetField, number> = {
   orderNumber: 130,
   createdAt: 140,
+  updatedAt: 140,
   status: 130,
   callAttempts: 80,
   note: 240,
@@ -120,7 +121,7 @@ export function columnFormats(sheetId: number, pos: Map<SheetField, number>, sta
       fields: 'userEnteredFormat(verticalAlignment,wrapStrategy,padding)',
     },
   })
-  fmt(col('createdAt'), { numberFormat: { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' } }, 'numberFormat')
+  for (const k of ['createdAt', 'updatedAt'] as const) fmt(col(k), { numberFormat: { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' } }, 'numberFormat')
   for (const k of ['quantity', 'callAttempts'] as const) fmt(col(k), { numberFormat: { type: 'NUMBER', pattern: '0' }, horizontalAlignment: 'CENTER' }, 'numberFormat,horizontalAlignment')
   for (const k of ['total', 'deliveryCost'] as const) fmt(col(k), { numberFormat: currencyFormat(currency), horizontalAlignment: 'RIGHT' }, 'numberFormat,horizontalAlignment')
   fmt(col('status'), { horizontalAlignment: 'CENTER', textFormat: { bold: true } }, 'horizontalAlignment,textFormat.bold')

@@ -8,6 +8,7 @@ import { FULFILLMENT_STATUSES, FULFILLMENT_TRANSITIONS, type FulfillmentStatus }
 export const SHEET_FIELDS = [
   'orderNumber',
   'createdAt',
+  'updatedAt',
   'status',
   'callAttempts',
   'note',
@@ -42,6 +43,7 @@ export const SHEET_REQUIRED: readonly SheetField[] = ['orderNumber', 'sync']
 export const SHEET_FIELD_LABEL: Record<SheetField, { fr: string; en: string }> = {
   orderNumber: { fr: 'N° commande', en: 'Order number' },
   createdAt: { fr: 'Date', en: 'Date' },
+  updatedAt: { fr: 'Mis à jour le', en: 'Updated' },
   status: { fr: 'Statut', en: 'Status' },
   callAttempts: { fr: 'Appels', en: 'Calls' },
   note: { fr: 'Note', en: 'Note' },
@@ -67,7 +69,7 @@ export const SHEET_FIELD_LABEL: Record<SheetField, { fr: string; en: string }> =
   sync: { fr: 'Synchro', en: 'Sync' },
 }
 
-const DEFAULT_ON: readonly SheetField[] = ['orderNumber', 'createdAt', 'customerName', 'customerPhone', 'city', 'address', 'products', 'quantity', 'total', 'status', 'callAttempts', 'note', 'courier', 'sync']
+const DEFAULT_ON: readonly SheetField[] = ['orderNumber', 'createdAt', 'updatedAt', 'customerName', 'customerPhone', 'city', 'address', 'products', 'quantity', 'total', 'status', 'callAttempts', 'note', 'courier', 'sync']
 
 export const sheetColumnSchema = z.object({
   key: z.enum(SHEET_FIELDS),
@@ -168,6 +170,7 @@ export const sheetStatusText = (s: FulfillmentStatus, lang: 'fr' | 'en', custom?
 /** Words a seller's team commonly uses for each field: to suggest the match of an existing sheet's columns. */
 const GUESS: [SheetField, RegExp][] = [
   ['orderNumber', /^((n|no|num|numero|id|ref|reference) )?(de )?(la )?(commande|cmd|order|ordre)( (n|no|id|number|ref|reference))?$|^(id|ref|reference|n|no)$/],
+  ['updatedAt', /(mis|mise) a jour|derniere modif|modifie le|^updated|last update/],
   ['createdAt', /^(date|jour|day|created|cree le|date (de )?commande|order date)$/],
   ['status', /^(statut|status|etat|state|statut (de la )?commande|order status)$/],
   ['callAttempts', /(appel|call|tentative|attempt)/],

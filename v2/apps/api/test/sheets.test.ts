@@ -174,7 +174,7 @@ describe('synchro Google Sheets des commandes', () => {
     const conn = (await db.select().from(sheetConnections).where(eq(sheetConnections.storeId, storeId)))[0]!
     const sheetId = conn.spreadsheetId!
     const grid = () => google.files.get(sheetId)!.tabs.get('Commandes Zuri')!
-    expect(grid()[0]).toEqual(['N° commande', 'Date', 'Statut', 'Appels', 'Note', 'Client', 'Téléphone', 'Ville', 'Adresse', 'Produits', 'Quantité', 'Total', 'Livreur', 'Synchro'])
+    expect(grid()[0]).toEqual(['N° commande', 'Date', 'Mis à jour le', 'Statut', 'Appels', 'Note', 'Client', 'Téléphone', 'Ville', 'Adresse', 'Produits', 'Quantité', 'Total', 'Livreur', 'Synchro'])
 
     // A cash on delivery order arrives: written at the next sync, at the bottom.
     const o = await visitor.post('/api/v1/orders', { storeSlug: 'sheets-shop', productId, customerName: 'Awa', customerPhone: '+22997000001', city: 'Cotonou', quantity: 2 })
@@ -182,15 +182,15 @@ describe('synchro Google Sheets des commandes', () => {
     const number = o.body.order.orderNumber as string
     expect((await syncSheet(storeId))!.appended).toBe(1)
     const row = grid().find((r) => r[0] === number)!
-    expect(row[2]).toBe('Nouvelle')
-    expect(row[5]).toBe('Awa')
-    expect(row[9]).toBe('Sac x2')
-    expect(row[11]).toBe(16000)
-    expect(row[13]).toBe('OK')
+    expect(row[3]).toBe('Nouvelle')
+    expect(row[6]).toBe('Awa')
+    expect(row[10]).toBe('Sac x2')
+    expect(row[12]).toBe(16000)
+    expect(row[14]).toBe('OK')
     // The added row gets a plain format and the status dropdown (not the header's look).
     const fmt = google.batches.at(-1)!
     expect(fmt.some((r) => r.repeatCell?.range.startRowIndex === 1 && r.repeatCell?.range.endRowIndex === 2)).toBe(true)
-    expect(fmt.find((r) => r.setDataValidation)?.setDataValidation.range).toMatchObject({ startRowIndex: 1, endRowIndex: 2, startColumnIndex: 2, endColumnIndex: 3 })
+    expect(fmt.find((r) => r.setDataValidation)?.setDataValidation.range).toMatchObject({ startRowIndex: 1, endRowIndex: 2, startColumnIndex: 3, endColumnIndex: 4 })
 
     // Our own write is read back once (a closer may have typed meanwhile), then nothing changed: not read at all.
     expect((await syncSheet(storeId))!.applied).toBe(0)
@@ -208,12 +208,12 @@ describe('synchro Google Sheets des commandes', () => {
     const events = await db.select().from(orderEvents).where(eq(orderEvents.orderId, after!.id))
     expect(events.filter((e) => e.type === 'status').map((e) => e.message)).toEqual(['Google Sheets : Nouvelle → Confirmée', 'Google Sheets : Confirmée → Expédiée'])
     expect(events.some((e) => e.type === 'note' && e.message === 'Client OK pour demain matin')).toBe(true)
-    expect(grid().find((r) => r[0] === number)![2]).toBe('Expédiée')
+    expect(grid().find((r) => r[0] === number)![3]).toBe('Expédiée')
 
     // Delivered from the dashboard: the sheet follows (cash collected on delivery).
     expect((await owner.post(`/api/stores/${storeId}/orders/${after!.id}/status`, { fulfillmentStatus: 'delivered' })).status).toBe(200)
     await syncSheet(storeId)
-    expect(grid().find((r) => r[0] === number)![2]).toBe('Livrée')
+    expect(grid().find((r) => r[0] === number)![3]).toBe('Livrée')
 
     // Rows sorted by the closers: still found by order number.
     const o2 = await visitor.post('/api/v1/orders', { storeSlug: 'sheets-shop', productId, customerName: 'Koffi', customerPhone: '+22997000002', city: 'Abomey' })
@@ -225,21 +225,21 @@ describe('synchro Google Sheets des commandes', () => {
     await syncSheet(storeId)
     const [k] = await db.select().from(orders).where(eq(orders.orderNumber, o2.body.order.orderNumber))
     expect(k).toMatchObject({ fulfillmentStatus: 'unreachable', callAttempts: 1 })
-    expect(grid().find((r) => r[0] === o2.body.order.orderNumber)![3]).toBe(1)
+    expect(grid().find((r) => r[0] === o2.body.order.orderNumber)![4]).toBe(1)
   }, 30_000)
 
   test('statut inconnu ou passage impossible : rien n’est changé, la ligne le dit', async () => {
     const conn = (await db.select().from(sheetConnections).where(eq(sheetConnections.storeId, storeId)))[0]!
     const grid = () => google.files.get(conn.spreadsheetId!)!.tabs.get('Commandes Zuri')!
-    const delivered = grid().find((r) => r[2] === 'Livrée')!
+    const delivered = grid().find((r) => r[3] === 'Livrée')!
     edit(conn.spreadsheetId!, delivered[0]!, 'Statut', 'Nouvelle')
-    const unreachable = grid().find((r) => r[2] === 'Injoignable')!
+    const unreachable = grid().find((r) => r[3] === 'Injoignable')!
     edit(conn.spreadsheetId!, unreachable[0]!, 'Statut', 'peut-être')
     const r = (await syncSheet(storeId))!
     expect(r.errors).toBe(2)
-    expect(grid().find((x) => x[0] === delivered[0])![13]).toBe('Passage « Livrée » → « Nouvelle » impossible')
-    expect(grid().find((x) => x[0] === delivered[0])![2]).toBe('Livrée')
-    expect(grid().find((x) => x[0] === unreachable[0])![13]).toBe('Statut inconnu « peut-être »')
+    expect(grid().find((x) => x[0] === delivered[0])![14]).toBe('Passage « Livrée » → « Nouvelle » impossible')
+    expect(grid().find((x) => x[0] === delivered[0])![3]).toBe('Livrée')
+    expect(grid().find((x) => x[0] === unreachable[0])![14]).toBe('Statut inconnu « peut-être »')
     const [still] = await db.select().from(orders).where(and(eq(orders.storeId, storeId), eq(orders.orderNumber, unreachable[0]!)))
     expect(still!.fulfillmentStatus).toBe('unreachable')
     const status = (await owner.get(`/api/stores/${storeId}/sheets`)).body
@@ -367,7 +367,7 @@ describe('Google Sheets : apparence, devises, WhatsApp, partage, suivi', () => {
     // Coloured rows by status (none for new orders), filter buttons, tall header.
     const rules = sent.filter((r) => r.addConditionalFormatRule)
     expect(rules).toHaveLength(6)
-    expect(rules[0]!.addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=$C2="Confirmée"')
+    expect(rules[0]!.addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=$D2="Confirmée"')
     expect(sent.some((r) => r.setBasicFilter)).toBe(true)
 
     // Name shown in the sheet for the product, and its ID column.

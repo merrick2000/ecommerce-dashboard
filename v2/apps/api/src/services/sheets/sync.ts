@@ -66,7 +66,7 @@ async function rowValues(store: Store, list: OrderRow[], errors: Map<string, str
   if (!list.length) return out
   const ids = list.map((o) => o.id)
   const lang = store.locale === 'en' ? 'en' : 'fr'
-  const [items, notes, people] = await Promise.all([
+  const [items, notes, people, lastEvents] = await Promise.all([
     db.select({ orderId: orderItems.orderId, productId: orderItems.productId, name: orderItems.name, variantName: orderItems.variantName, quantity: orderItems.quantity }).from(orderItems).where(inArray(orderItems.orderId, ids)).orderBy(asc(orderItems.id)),
     db
       .selectDistinctOn([orderEvents.orderId], { orderId: orderEvents.orderId, message: orderEvents.message })
@@ -77,14 +77,22 @@ async function rowValues(store: Store, list: OrderRow[], errors: Map<string, str
       const uids = [...new Set(list.map((o) => o.assignedTo).filter((x): x is number => x != null))]
       return uids.length ? db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(inArray(users.id, uids)) : []
     })(),
+    // Last thing that happened to each order (status, note, edit...), for the « Updated » column.
+    db.select({ orderId: orderEvents.orderId, at: dsql<Date>`max(${orderEvents.createdAt})`.mapWith(orderEvents.createdAt) }).from(orderEvents).where(inArray(orderEvents.orderId, ids)).groupBy(orderEvents.orderId),
   ])
   const app = env.APP_URL.replace(/\/$/, '')
+  const lastAt = new Map(lastEvents.map((e) => [e.orderId, e.at]))
   for (const o of list) {
     const lines = items.filter((i) => i.orderId === o.id)
     const who = people.find((u) => u.id === o.assignedTo)
     out.set(o.id, {
       orderNumber: o.orderNumber,
       createdAt: typed ? sheetDate(o.createdAt, store.timezone) : formatDate(o.createdAt, lang, store.timezone),
+      updatedAt: (() => {
+        const ev = lastAt.get(o.id)
+        const at = ev && ev > o.updatedAt ? ev : o.updatedAt
+        return typed ? sheetDate(at, store.timezone) : formatDate(at, lang, store.timezone)
+      })(),
       status: sheetStatusText(o.fulfillmentStatus, lang, words),
       callAttempts: typed ? o.callAttempts : String(o.callAttempts),
       note: notes.find((n) => n.orderId === o.id)?.message ?? '',
