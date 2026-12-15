@@ -44,6 +44,13 @@ await boss.work('sheets.tick', async () => {
   const { autoSyncAllowed } = await import('./services/sheets/sync')
   // Automatic sync: Pro and Business plans (the others sync when the seller asks).
   for (const r of rows) if (await autoSyncAllowed(r.id)) await enqueue('sheets.sync', { storeId: r.id }, { singletonKey: `sheets.sync:${r.id}` })
+  // Every 5 minutes, a sheet paused because its file went to the trash or stopped being shared: back in use, the sync resumes.
+  if (new Date().getMinutes() % 5 === 0) {
+    const { and, isNotNull } = await import('drizzle-orm')
+    const { checkPaused } = await import('./services/sheets/sync')
+    const paused = await db.select({ id: sheetConnections.storeId, reason: sheetConnections.pauseReason }).from(sheetConnections).where(and(eq(sheetConnections.status, 'paused'), isNotNull(sheetConnections.spreadsheetId)))
+    for (const p of paused) if (/corbeille|trash|introuvable|partag|shared|fichier/i.test(p.reason ?? '')) await checkPaused(p.id).catch(() => undefined)
+  }
 })
 await boss.work('traffic.maintain', async () => (await import('./services/traffic-retention')).maintainTraffic())
 

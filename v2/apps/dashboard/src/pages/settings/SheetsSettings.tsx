@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ConfirmDialog } from '@/components/Dialog'
 import { DragHandle, draggingClass, useSortable } from '@/components/Sortable'
 import { useToast } from '@/components/Toast'
-import { Badge, Button, Card, cx, Input, Skeleton, Switch } from '@/components/ui'
+import { Badge, Button, buttonClass, Card, cx, Input, Skeleton, Switch } from '@/components/ui'
 import { useStoreId } from '@/hooks/auth'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
@@ -21,6 +21,8 @@ interface SheetsInfo {
   googleEmail: string | null
   status: 'active' | 'paused' | 'setup' | null
   pauseReason: string | null
+  /** Why the sync is paused: access (reconnect Google), trashed (file in the trash), missing (deleted or no longer shared). */
+  pauseKind: 'access' | 'trashed' | 'missing' | null
   spreadsheetId: string | null
   spreadsheetName: string | null
   spreadsheetUrl: string | null
@@ -200,7 +202,11 @@ export function SheetsSettings() {
   const summary = !data.connected
     ? t('Non connecté', 'Not connected')
     : data.status === 'paused'
-      ? t('En pause : reconnectez Google', 'Paused: reconnect Google')
+      ? data.pauseKind === 'trashed'
+        ? t('En pause : fichier dans la corbeille', 'Paused: file in the trash')
+        : data.pauseKind === 'missing'
+          ? t('En pause : fichier introuvable', 'Paused: file not found')
+          : t('En pause : reconnectez Google', 'Paused: reconnect Google')
       : !data.spreadsheetId
         ? t('Compte connecté, choisissez un sheet', 'Account connected, choose a sheet')
         : data.status === 'setup'
@@ -216,13 +222,63 @@ export function SheetsSettings() {
       summary={summary}
       description={t('Vos commandes à la livraison dans un Google Sheets partagé avec vos closers. Ce qu’ils y changent (statut, appels, note, livreur, adresse) revient dans Zuri, et ce que vous changez dans Zuri s’écrit dans le sheet : tout seul chaque minute avec Pro et Business, avec le bouton Synchroniser sur les autres formules.', 'Your cash on delivery orders in a Google Sheet shared with your closers. What they change there (status, calls, note, courier, address) comes back in Zuri, and what you change in Zuri is written to the sheet: on its own every minute on Pro and Business, with the Sync button on the other plans.')}
     >
-      {!data.connected || data.status === 'paused' ? (
+      {data.status === 'paused' && (data.pauseKind === 'trashed' || data.pauseKind === 'missing') ? (
+        <div className="space-y-4">
+          <p className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {data.pauseKind === 'trashed'
+                ? t(
+                    `La synchro est en pause : le fichier « ${data.spreadsheetName ?? 'Google Sheets'} » est dans la corbeille de votre Google Drive. Votre compte Google, lui, est toujours connecté.`,
+                    `Sync is paused: the file “${data.spreadsheetName ?? 'Google Sheets'}” is in your Google Drive trash. Your Google account is still connected.`,
+                  )
+                : t(
+                    `La synchro est en pause : le fichier « ${data.spreadsheetName ?? 'Google Sheets'} » a été supprimé ou n’est plus partagé avec Zuri. Votre compte Google, lui, est toujours connecté.`,
+                    `Sync is paused: the file “${data.spreadsheetName ?? 'Google Sheets'}” was deleted or is no longer shared with Zuri. Your Google account is still connected.`,
+                  )}
+            </span>
+          </p>
+          <div className="space-y-2">
+            <p className="text-[13px] font-medium text-ink">{t('Repartir avec un nouveau sheet', 'Start again with a new sheet')}</p>
+            <p className="text-[13px] text-muted">{t('Zuri crée le fichier et y recopie toutes vos commandes. La synchro repart tout de suite.', 'Zuri creates the file and copies all your orders into it. The sync starts again right away.')}</p>
+            <div className="flex flex-wrap items-end gap-2">
+              <Input label={t('Nom du nouveau sheet', 'New sheet name')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Commandes Zuri', 'Zuri orders')} wrapClass="min-w-56 flex-1" />
+              <Button variant="primary" onClick={() => create.mutate()} loading={create.isPending}>
+                <FilePlus2 className="size-4" /> {t('Créer un nouveau sheet', 'Create a new sheet')}
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            {data.picker && (
+              <Button size="sm" onClick={() => choose.mutate()} loading={choose.isPending}>
+                <FolderOpen className="size-3.5" /> {t('Choisir un autre fichier', 'Pick another file')}
+              </Button>
+            )}
+            {data.pauseKind === 'trashed' && (
+              <a href="https://drive.google.com/drive/trash" target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>
+                <ExternalLink className="size-3.5" /> {t('Restaurer depuis la corbeille', 'Restore from the trash')}
+              </a>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setDisconnect(true)} className="ml-auto text-red-600">
+              <Unplug className="size-3.5" /> {t('Déconnecter', 'Disconnect')}
+            </Button>
+          </div>
+          {data.pauseKind === 'trashed' && (
+            <p className="text-[12.5px] text-muted">
+              {t('Vous avez restauré le fichier ? Zuri le voit dans les 5 minutes et la synchro reprend toute seule.', 'Restored the file? Zuri sees it within 5 minutes and the sync resumes on its own.')}{' '}
+              <button type="button" onClick={() => void refetch()} className="font-medium text-ink underline underline-offset-2" disabled={isFetching}>
+                {isFetching ? t('Vérification…', 'Checking…') : t('Vérifier maintenant', 'Check now')}
+              </button>
+            </p>
+          )}
+        </div>
+      ) : !data.connected || data.status === 'paused' ? (
         <div className="space-y-3">
           {data.status === 'paused' && (
             <p className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <span>
-                {t('La synchro est en pause : Zuri n’a plus accès à votre Google.', 'Sync is paused: Zuri lost access to your Google.')} {data.pauseReason && <span className="text-amber-800/80 dark:text-amber-300/80">({data.pauseReason})</span>} {t('Reconnectez-le : elle reprend là où elle s’était arrêtée.', 'Reconnect it: it resumes where it stopped.')}
+                {t('La synchro est en pause : Zuri n’a plus accès à votre compte Google.', 'Sync is paused: Zuri lost access to your Google account.')} {t('Reconnectez-le : elle reprend là où elle s’était arrêtée.', 'Reconnect it: it resumes where it stopped.')}
               </span>
             </p>
           )}

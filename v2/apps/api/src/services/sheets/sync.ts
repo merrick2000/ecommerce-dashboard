@@ -16,7 +16,7 @@ import { orderEvents, orderItems, orders, sheetConnections, sheetRows, storeMemb
 import { decrypt } from '../../lib/crypto'
 import { env } from '../../lib/env'
 import { normalizePhone, transitionFulfillment } from '../orders'
-import { GoogleAccessLost, accessToken, appendRows, batchUpdate, cellText, colLetter, modifiedTime, readCells, sheetDetails, spreadsheetInfo, tabRange, writeRanges, type Cell } from './google'
+import { GoogleAccessLost, accessToken, type SheetPause, appendRows, batchUpdate, cellText, colLetter, modifiedTime, readCells, sheetDetails, spreadsheetInfo, tabRange, writeRanges, type Cell } from './google'
 import { STYLE_VERSION, columnFormats, rowRequests, sheetDate, styleRequests } from './style'
 
 type Conn = typeof sheetConnections.$inferSelect
@@ -278,7 +278,7 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
   try {
     const token = await accessToken(decrypt(conn.refreshTokenEnc))
     const meta = await modifiedTime(token, conn.spreadsheetId)
-    if (meta.trashed) throw new GoogleAccessLost(lang === 'en' ? 'The Google Sheets file is in the trash' : 'Le fichier Google Sheets est dans la corbeille')
+    if (meta.trashed) throw new GoogleAccessLost(lang === 'en' ? 'The Google Sheets file is in the trash' : 'Le fichier Google Sheets est dans la corbeille', 'trashed')
 
     // Orders changed in Zuri since the last run (or all of them for a full rewrite).
     const scope = orderScope(conn)
@@ -445,7 +445,7 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
     return result
   } catch (e) {
     if (e instanceof GoogleAccessLost) {
-      await pauseSheet(storeId, e.message)
+      await pauseSheet(storeId, e.message, e.kind)
       return null
     }
     // A whole run failed (Google refused a request, network): said in the logs and in the dashboard, not silently.
@@ -605,24 +605,43 @@ export async function prepareSheet(storeId: string, previous?: SheetColumn[]) {
   await db.update(sheetConnections).set({ spreadsheetName: info.properties.title, ...(settings ? { settings } : {}) }).where(eq(sheetConnections.storeId, storeId))
 }
 
-/** Google access lost: the sync stops and the owner is told once. Reconnecting resumes it. */
-export async function pauseSheet(storeId: string, reason: string) {
+/** Words for each reason a sync pauses: notification, email and button. */
+function pauseWords(kind: SheetPause) {
+  if (kind === 'trashed')
+    return {
+      fr: { why: 'Le Google Sheets est dans la corbeille de votre Google Drive.', todo: 'Restaurez-le depuis la corbeille et la synchro reprend toute seule, ou créez un nouveau sheet dans Paramètres, Intégrations : vos commandes y sont recopiées.', button: 'Créer un nouveau sheet' },
+      en: { why: 'The Google Sheet is in your Google Drive trash.', todo: 'Restore it from the trash and the sync resumes on its own, or create a new sheet in Settings, Integrations: your orders are copied into it.' },
+    }
+  if (kind === 'missing')
+    return {
+      fr: { why: 'Le Google Sheets a été supprimé ou n’est plus partagé avec Zuri.', todo: 'Créez un nouveau sheet ou choisissez-en un autre dans Paramètres, Intégrations : vos commandes y sont recopiées.', button: 'Créer un nouveau sheet' },
+      en: { why: 'The Google Sheet was deleted or is no longer shared with Zuri.', todo: 'Create a new sheet or pick another one in Settings, Integrations: your orders are copied into it.' },
+    }
+  return {
+    fr: { why: 'Zuri n’a plus accès à votre compte Google.', todo: 'Reconnectez Google dans Paramètres, Intégrations : la synchro reprend là où elle s’était arrêtée.', button: 'Reconnecter Google Sheets' },
+    en: { why: 'Zuri lost access to your Google account.', todo: 'Reconnect Google in Settings, Integrations: the sync resumes where it stopped.' },
+  }
+}
+
+/** The sync stops and the owner is told once, with what to do for this reason. */
+export async function pauseSheet(storeId: string, reason: string, kind: SheetPause = 'access') {
   const [paused] = await db
     .update(sheetConnections)
     .set({ status: 'paused', pauseReason: reason.slice(0, 300) })
     .where(and(eq(sheetConnections.storeId, storeId), eq(sheetConnections.status, 'active')))
     .returning({ storeId: sheetConnections.storeId })
   if (!paused) return
-  console.warn(`[sheets] boutique ${storeId} : accès Google perdu, synchro en pause (${reason})`)
+  console.warn(`[sheets] boutique ${storeId} : synchro en pause (${kind} : ${reason})`)
+  const w = pauseWords(kind)
   // Push and Telegram too, for the people managing the integration (the owner also gets the email below).
   const { notify } = await import('../notifications')
   await notify(storeId, 'sheets.issue', {
     title: 'Google Sheets : synchronisation en pause',
-    body: `Zuri n’a plus accès au fichier. Reconnectez Google dans Intégrations. (${reason.slice(0, 120)})`,
-    en: { title: 'Google Sheets: sync paused', body: `Zuri lost access to the sheet. Reconnect Google in Integrations. (${reason.slice(0, 120)})` },
+    body: `${w.fr.why} ${w.fr.todo}`,
+    en: { title: 'Google Sheets: sync paused', body: `${w.en.why} ${w.en.todo}` },
     path: `/stores/${storeId}/api?tab=integrations`,
     tag: `sheets-${storeId}`,
-  }).catch((err) => console.warn('[sheets] notify', err))
+  }).catch((err) => console.warn(`[sheets] notify : ${err instanceof Error ? err.message : String(err)}`))
   const [row] = await db
     .select({ name: stores.name, email: users.email, locale: stores.locale })
     .from(stores)
@@ -639,12 +658,40 @@ export async function pauseSheet(storeId: string, reason: string) {
     `${row.name} : la synchro Google Sheets est en pause`,
     `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:520px">
 <p>Bonjour,</p>
-<p>Zuri n’a plus accès au Google Sheets de <strong>${e(row.name)}</strong>. Les commandes ne s’y écrivent plus et les changements faits dans le sheet ne reviennent plus dans Zuri.</p>
-<p style="color:#6b7280;font-size:13px">Raison : ${e(reason)}</p>
-<p>Reconnectez votre compte Google dans Paramètres, Intégrations : la synchro reprend là où elle s’était arrêtée.</p>
-<p><a href="${e(link)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700">Reconnecter Google Sheets</a></p>
+<p>La synchro Google Sheets de <strong>${e(row.name)}</strong> est en pause. ${e(w.fr.why)} Les commandes ne s’y écrivent plus et les changements faits dans le sheet ne reviennent plus dans Zuri.</p>
+<p>${e(w.fr.todo)}</p>
+<p><a href="${e(link)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700">${e(w.fr.button)}</a></p>
 </div>`,
-  ).catch((err) => console.warn('[sheets] alert', err))
+  ).catch((err) => console.warn(`[sheets] alert : ${err instanceof Error ? err.message : String(err)}`))
+}
+
+/**
+ * Why a paused sync is paused, checked with Google now. When the file is usable again (restored from the trash,
+ * shared again) the sync resumes on its own and 'resumed' is returned. null: not paused.
+ */
+export async function checkPaused(storeId: string): Promise<SheetPause | 'resumed' | null> {
+  const [conn] = await db.select().from(sheetConnections).where(eq(sheetConnections.storeId, storeId)).limit(1)
+  if (!conn || conn.status !== 'paused') return null
+  try {
+    const token = await accessToken(decrypt(conn.refreshTokenEnc))
+    if (!conn.spreadsheetId) return 'missing'
+    const meta = await modifiedTime(token, conn.spreadsheetId)
+    if (meta.trashed) return 'trashed'
+  } catch (e) {
+    if (e instanceof GoogleAccessLost) return e.kind
+    throw e
+  }
+  const [resumed] = await db
+    .update(sheetConnections)
+    .set({ status: 'active', pauseReason: null })
+    .where(and(eq(sheetConnections.storeId, storeId), eq(sheetConnections.status, 'paused')))
+    .returning({ storeId: sheetConnections.storeId })
+  if (!resumed) return null
+  forgetActiveSheets()
+  console.log(`[sheets] boutique ${storeId} : fichier de nouveau disponible, synchro reprise`)
+  const { enqueue } = await import('../../jobs/queue')
+  await enqueue('sheets.sync', { storeId }, { singletonKey: `sheets.sync:${storeId}` })
+  return 'resumed'
 }
 
 // ── Quick sync after a change in Zuri ──

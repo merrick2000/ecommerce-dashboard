@@ -206,7 +206,7 @@ export async function dispatchNotification(job: { storeId: string; event: Notifi
           data.sale && (event === 'order.new' || event === 'order.paid')
             ? sellerSaleEmail({ ...data.sale, lang: r.lang }, { event, showAmounts: r.canSeeRevenue })
             : notificationEmail({ title, body, url, storeName: store.name, lang: r.lang, cta: loc.cta })
-        tasks.push(sendEmail(r.email, mail.subject, mail.html, { fromName: `${store.name} via Zuri`, localPart: 'notifications' }).then(() => void sent.email++))
+        tasks.push(sendEmail(r.email, mail.subject, mail.html, { fromName: `${store.name} via Zuri`, localPart: 'notifications' }).then((ok) => void (ok ? sent.email++ : sent.failed++)))
       }
       if (r.channels.telegram && r.telegramChatId && telegramEnabled()) {
         tasks.push(sendTelegramTo(r.telegramChatId, `<b>${escapeHtml(title)}</b>\n${escapeHtml(body)}\n<i>${escapeHtml(store.name)}</i>\n\n<a href="${escapeHtml(url)}">${r.lang === 'en' ? 'Open in Zuri' : 'Ouvrir dans Zuri'}</a>`).then(() => void sent.telegram++))
