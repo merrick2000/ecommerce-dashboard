@@ -604,13 +604,13 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   .get('/campaigns/cod-sheets', async (c) => c.json(await (await import('../services/cod-sheets-campaign')).codSheetsStatus()))
-  .get('/campaigns/cod-sheets/preview', v('query', z.object({ variant: z.enum(['offer', 'plain']).default('offer'), lang: z.enum(['fr', 'en']).default('fr') })), async (c) => {
+  .get('/campaigns/cod-sheets/preview', v('query', z.object({ variant: z.enum(['offer', 'plain']).default('offer'), lang: z.enum(['fr', 'en']).default('fr'), kind: z.enum(['cod', 'general']).default('cod') })), async (c) => {
     const q = c.req.valid('query')
-    return c.json(await (await import('../services/cod-sheets-campaign')).codSheetsPreview(q.variant, q.lang, c.get('user').id))
+    return c.json(await (await import('../services/cod-sheets-campaign')).codSheetsPreview(q.variant, q.lang, c.get('user').id, q.kind))
   })
-  .post('/campaigns/cod-sheets/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255), variant: z.enum(['offer', 'plain']).default('offer') })), async (c) => {
+  .post('/campaigns/cod-sheets/test', v('json', z.object({ email: z.string().trim().toLowerCase().email().max(255), variant: z.enum(['offer', 'plain']).default('offer'), kind: z.enum(['cod', 'general']).default('cod') })), async (c) => {
     const b = c.req.valid('json')
-    return c.json(await (await import('../services/cod-sheets-campaign')).sendCodSheetsTest(c.get('user').id, b.email, b.variant))
+    return c.json(await (await import('../services/cod-sheets-campaign')).sendCodSheetsTest(c.get('user').id, b.email, b.variant, b.kind))
   })
   .post('/campaigns/cod-sheets/send', async (c) => c.json(await (await import('../services/cod-sheets-campaign')).scheduleCodSheets()))
   .get('/campaigns/card-billing', async (c) => c.json(await (await import('../services/card-billing-notice')).cardBillingStatus()))

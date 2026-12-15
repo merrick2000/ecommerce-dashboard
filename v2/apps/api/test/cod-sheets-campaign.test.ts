@@ -55,7 +55,7 @@ const sentRows = (who: number[]) => db.select().from(onboardingEmails).where(and
 const mine = (rows: { id: number }[]) => rows.map((r) => r.id).filter((id) => Object.values(ids).includes(id)).sort((a, b) => a - b)
 
 function ctx(over: Partial<CodSheetsContext> = {}): CodSheetsContext {
-  return { lang: 'fr', name: 'Fatou Ndiaye', appUrl: 'https://app.test', sheetsUrl: 'https://app.test/stores/shp_1/api?tab=integrations', unsubscribe: 'https://app.test/u', offer: null, ...over }
+  return { lang: 'fr', name: 'Fatou Ndiaye', appUrl: 'https://app.test', sheetsUrl: 'https://app.test/stores/shp_1/api?tab=integrations', unsubscribe: 'https://app.test/u', cod: true, offer: null, ...over }
 }
 
 describe('Google Sheets announcement for cash on delivery sellers', () => {
@@ -64,8 +64,8 @@ describe('Google Sheets announcement for cash on delivery sellers', () => {
     await admin.post('/api/auth/login', { email: 'cs-admin@test.dev', password: 'motdepasse-solide' })
     await seller('prod', { cod: 'product', lang: 'fr' }) // COD product, no plan: Sheets + offer
     await seller('order', { cod: 'order', lang: 'en', paid: true }) // COD order only, paid plan: Sheets only
-    await seller('digital', { kind: 'digital' }) // not COD, no plan: left out
-    await seller('online', { cod: null }) // physical store but paid online only: left out
+    await seller('digital', { kind: 'digital' }) // not COD: general version
+    await seller('online', { cod: null }) // physical store but paid online only: general version
     await seller('linked', { cod: 'product', linked: true }) // already uses Google Sheets: left out
     await seller('optout', { cod: 'product', optOut: true }) // unsubscribed: left out
     await seller('closed', { cod: 'product', status: 'closed' }) // closed store: left out
@@ -108,18 +108,27 @@ describe('Google Sheets announcement for cash on delivery sellers', () => {
     expect(en.html).toContain('-20%')
     expect(en.html).toContain('$')
 
-    for (const m of [plain, withOffer, en]) {
+    const general = codSheetsEmail(ctx({ cod: false }), now)
+    expect(general.subject).toBe('Vos commandes, directement dans Google Sheets')
+    expect(general.html).not.toContain('closer')
+    expect(general.html).toContain('personnes qui travaillent avec vous')
+    const generalEn = codSheetsEmail(ctx({ cod: false, lang: 'en' }), now)
+    expect(generalEn.subject).toBe('Your orders, straight into Google Sheets')
+    for (const m of [plain, withOffer, en, general, generalEn]) {
       expect(`${m.subject}${m.html}`).not.toMatch(/[\u2013\u2014]/)
       expect(`${m.subject}${m.html}`).not.toMatch(/\p{Extended_Pictographic}/u)
     }
   })
 
-  test('audience: COD sellers only (COD product or COD order), without unsubscribed, closed, digital or already linked', async () => {
+  test('audience: every active seller without a linked sheet, COD ones flagged, without unsubscribed, closed or already linked', async () => {
     const r = await codSheetsRecipients()
-    expect(mine(r)).toEqual([ids.prod!, ids.order!].sort((a, b) => a - b))
+    expect(mine(r)).toEqual([ids.prod!, ids.order!, ids.digital!, ids.online!].sort((a, b) => a - b))
     const prod = r.find((x) => x.id === ids.prod)!
     const order = r.find((x) => x.id === ids.order)!
     expect(prod.cod_store).toBe(storeOf.prod!)
+    expect(r.find((x) => x.id === ids.digital)!.cod_store).toBeNull()
+    expect(r.find((x) => x.id === ids.digital)!.sheet_store).toBe(storeOf.digital!)
+    expect(r.find((x) => x.id === ids.online)!.cod_store).toBeNull()
     expect(prod.non_subscriber).toBe(true)
     expect(order.non_subscriber).toBe(false)
   })
@@ -130,8 +139,13 @@ describe('Google Sheets announcement for cash on delivery sellers', () => {
     expect(st.status).toBe(200)
     expect(st.body.promo).toBeNull()
     expect(st.body.audience.cod).toBeGreaterThanOrEqual(2)
-    expect(st.body.audience.nonSubscribers).toBeGreaterThanOrEqual(st.body.audience.cod - 1)
-    expect(st.body.audience.codWithOffer).toBe(0)
+    expect(st.body.audience.general).toBeGreaterThanOrEqual(2)
+    expect(st.body.audience.recipients).toBe(st.body.audience.cod + st.body.audience.general)
+    expect(st.body.audience.linked).toBeGreaterThanOrEqual(1)
+    expect(st.body.audience.withOffer).toBe(0)
+    const gen = await admin.get('/api/admin/campaigns/cod-sheets/preview?variant=plain&lang=fr&kind=general')
+    expect(gen.body.subject).toBe('Vos commandes, directement dans Google Sheets')
+    expect(gen.body.html).not.toContain('agence de livraison')
     const pv = await admin.get('/api/admin/campaigns/cod-sheets/preview?variant=offer&lang=fr')
     expect(pv.status).toBe(200)
     expect(pv.body.withOffer).toBe(false)
@@ -143,7 +157,7 @@ describe('Google Sheets announcement for cash on delivery sellers', () => {
     expect(pv2.body.html).toContain('Offre de Noël')
     const plain = await admin.get('/api/admin/campaigns/cod-sheets/preview?variant=plain&lang=fr')
     expect(plain.body.withOffer).toBe(false)
-    expect((await admin.get('/api/admin/campaigns/cod-sheets')).body.audience.codWithOffer).toBeGreaterThanOrEqual(1)
+    expect((await admin.get('/api/admin/campaigns/cod-sheets')).body.audience.withOffer).toBeGreaterThanOrEqual(1)
   })
 
   test('test email goes only to the chosen address', async () => {
@@ -177,8 +191,13 @@ describe('Google Sheets announcement for cash on delivery sellers', () => {
     expect(toProd.subject).toContain('Vos commandes à la livraison')
     expect(toOrder.html).not.toContain('Offre de Noël')
     expect(toOrder.subject).toContain('Your cash on delivery orders')
-    for (const k of ['digital', 'online', 'linked', 'optout', 'closed']) expect(outbox.some((m) => m.to === `cs-${k}@test.dev`)).toBe(false)
-    expect(await sentRows([ids.prod!, ids.order!])).toHaveLength(2)
+    const toDigital = outbox.find((m) => m.to === 'cs-digital@test.dev')!
+    expect(toDigital.subject).toBe('Vos commandes, directement dans Google Sheets')
+    expect(toDigital.html).toContain(`/stores/${storeOf.digital}/api?tab=integrations`)
+    expect(toDigital.html).toContain('Offre de Noël')
+    expect(outbox.find((m) => m.to === 'cs-online@test.dev')!.subject).toBe('Vos commandes, directement dans Google Sheets')
+    for (const k of ['linked', 'optout', 'closed']) expect(outbox.some((m) => m.to === `cs-${k}@test.dev`)).toBe(false)
+    expect(await sentRows([ids.prod!, ids.order!, ids.digital!, ids.online!])).toHaveLength(4)
 
     // Run again (job retried, or a new launch): nobody gets it twice.
     outbox = []

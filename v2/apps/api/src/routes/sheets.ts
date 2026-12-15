@@ -26,6 +26,16 @@ async function connection(storeId: string) {
   return conn ?? null
 }
 
+/**
+ * Whether the sheet holds only cash on delivery orders by default: yes for a store that sells with cash on
+ * delivery (a COD product or order), otherwise all its orders (a sheet would stay empty).
+ */
+async function sellsCod(storeId: string) {
+  const [row] = await db.execute<{ cod: boolean }>(dsql`select (exists (select 1 from products p where p.store_id = ${storeId} and p.payment->>'method' = 'cod')
+    or exists (select 1 from orders o where o.store_id = ${storeId} and o.payment_method = 'cod')) as cod`)
+  return Boolean(row?.cod)
+}
+
 /** Google errors as clear messages; a lost access pauses the sync. */
 async function google<T>(storeId: string, fn: () => Promise<T>): Promise<T> {
   try {
@@ -79,7 +89,7 @@ export const sheetRoutes = new Hono<AppEnv>()
       spreadsheetUrl: conn?.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${conn.spreadsheetId}/edit` : null,
       tab: conn?.tab ?? 'Commandes Zuri',
       settings: {
-        codOnly: conn?.settings?.codOnly ?? true,
+        codOnly: conn?.settings?.codOnly ?? (await sellsCod(store.id)),
         since: conn?.settings?.since ?? null,
         layout: conn?.settings?.layout ?? 'zuri',
         statusLabels: conn?.settings?.statusLabels ?? {},
@@ -111,7 +121,11 @@ export const sheetRoutes = new Hono<AppEnv>()
     if (!conn) throw new HttpError(409, 'Connectez d’abord votre compte Google', 'sheets_not_connected')
     const sheet = await google(store.id, async () => createSpreadsheet(await accessToken(decrypt(conn.refreshTokenEnc)), body.name, body.tab))
     // A new file is laid out by Zuri (the columns matched to a seller's previous sheet no longer apply).
-    const settings = conn.settings?.layout === 'sheet' ? { ...conn.settings, layout: 'zuri' as const, columns: sheetColumns(undefined, store.locale === 'en' ? 'en' : 'fr') } : conn.settings
+    const lang = store.locale === 'en' ? 'en' : 'fr'
+    const settings =
+      conn.settings?.layout === 'sheet'
+        ? { ...conn.settings, layout: 'zuri' as const, columns: sheetColumns(undefined, lang) }
+        : (conn.settings ?? { columns: sheetColumns(undefined, lang), codOnly: await sellsCod(store.id), since: null, layout: 'zuri' as const, styled: false })
     await db.update(sheetConnections).set({ spreadsheetId: sheet.spreadsheetId, spreadsheetName: body.name, tab: body.tab, settings, sheetModifiedAt: null, pushedAt: null, status: 'active', pauseReason: null }).where(eq(sheetConnections.storeId, store.id))
     await db.delete(sheetRows).where(eq(sheetRows.storeId, store.id))
     forgetActiveSheets()
@@ -279,7 +293,7 @@ export const sheetRoutes = new Hono<AppEnv>()
     if (!conn?.spreadsheetId) throw new HttpError(409, 'Aucun sheet relié', 'sheets_no_sheet')
     if (conn.status !== 'active') throw new HttpError(409, 'Synchro Google Sheets en pause : voyez Intégrations pour la relancer', 'sheets_paused')
     const lang = store.locale === 'en' ? 'en' : 'fr'
-    const settings = conn.settings ?? { columns: sheetColumns(undefined, lang), codOnly: true, since: null, layout: 'zuri' as const, styled: false }
+    const settings = conn.settings ?? { columns: sheetColumns(undefined, lang), codOnly: await sellsCod(store.id), since: null, layout: 'zuri' as const, styled: false }
     await google(store.id, () => syncSheet(store.id))
     await db.update(sheetConnections).set({ settings: { ...settings, styled: on, styleVersion: undefined } }).where(eq(sheetConnections.storeId, store.id))
     if (on) await google(store.id, () => applyLayout(store.id, { pullFirst: false }))
