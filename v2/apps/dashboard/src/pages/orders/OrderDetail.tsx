@@ -17,6 +17,7 @@ import { currencyLabel, dateTime, money, prettyPhone } from '@/lib/format'
 import { lmap, t } from '@/lib/i18n'
 import { countryName, FULFILLMENT_LABEL, paymentMethodLabel, PAYMENT_STATUS_LABEL, PROVIDER_LABEL, type Tone } from '@/lib/labels'
 import type { OrderDetail as Order, OrderEvent, PaymentTransaction } from '@/lib/types'
+import { AgencyCopyButton } from './agency-copy'
 import { BackorderBadge, ContactButtons, PaymentBadge, StatusActions, StatusBadge, whatsappUrl } from './shared'
 
 const TX_LABEL: Record<PaymentTransaction['status'], () => string> = {
@@ -510,6 +511,7 @@ export default function OrderDetail() {
             <Card>
               <div className="space-y-3 p-4">
                 {order.customerPhone && <ContactButtons storeId={storeId} orderId={order.id} phone={order.customerPhone} waUrl={whatsappUrl(order, order.items, store?.name)} className="[&>a]:flex-1 sm:[&>a]:flex-none" />}
+                {order.kind !== 'digital' && <AgencyCopyButton orders={[order]} className="w-full sm:w-auto" />}
                 {canUpdate && <StatusActions order={order} transitions={order.allowedTransitions} className="[&>button]:flex-1 sm:[&>button]:flex-none" />}
               </div>
             </Card>
