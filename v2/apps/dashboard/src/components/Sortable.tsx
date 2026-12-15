@@ -8,9 +8,12 @@
  *   <ul ref={sort.listRef}>{items.map((it, i) => <li {...sort.itemProps(i)}><DragHandle {...sort.handleProps(i, 'Nom')} /> …</li>)}</ul>
  *
  * mode « grid » : pour une grille (galerie), la cible est l'élément dont le centre est le plus proche.
+ *
+ * Animation : l'élément tenu suit le pointeur, les autres glissent vers leur nouvelle place (FLIP),
+ * et l'élément lâché revient en douceur à sa place. Rien d'animé si le système demande moins de mouvement.
  */
 import { GripVertical } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { cx } from './ui'
 import { t } from '@/lib/i18n'
 
@@ -22,6 +25,9 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next
 }
 
+const EASE = 'cubic-bezier(.2,.8,.2,1)'
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
 export function useSortable<T>(
   items: T[],
   onChange: (next: T[]) => void,
@@ -31,6 +37,53 @@ export function useSortable<T>(
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const latest = useRef({ items, onChange, dragIndex, moved: false, onEnd: opts.onEnd })
   latest.current = { ...latest.current, items, onChange, dragIndex, onEnd: opts.onEnd }
+  // Element held, where it was grabbed (offset inside it), last pointer position, positions before a reorder.
+  const held = useRef<{ el: HTMLElement; dx: number; dy: number; x: number; y: number } | null>(null)
+  const before = useRef<Map<HTMLElement, DOMRect> | null>(null)
+
+  const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(':scope > [data-sort-index]') ?? [])]
+  /** Positions of the rows just before the list changes order (they glide from there). */
+  const snapshot = () => {
+    if (reducedMotion()) return
+    before.current = new Map(rows().map((el) => [el, el.getBoundingClientRect()]))
+  }
+  /** The held row follows the pointer, from its place in the list. */
+  const follow = () => {
+    const h = held.current
+    if (!h) return
+    const prev = h.el.style.transform
+    h.el.style.transform = ''
+    const r = h.el.getBoundingClientRect()
+    h.el.style.transform = prev
+    const x = opts.mode === 'grid' ? h.x - h.dx - r.left : 0
+    h.el.style.transition = 'none'
+    h.el.style.transform = `translate(${x}px, ${h.y - h.dy - r.top}px)`
+  }
+
+  // Every other row glides from its old position to its new one.
+  useLayoutEffect(() => {
+    const old = before.current
+    before.current = null
+    if (old) {
+      for (const el of rows()) {
+        if (el === held.current?.el) continue
+        const from = old.get(el)
+        if (!from) continue
+        el.style.transition = 'none'
+        el.style.transform = ''
+        const to = el.getBoundingClientRect()
+        const dx = from.left - to.left
+        const dy = from.top - to.top
+        if (!dx && !dy) continue
+        el.style.transform = `translate(${dx}px, ${dy}px)`
+        void el.offsetWidth
+        el.style.transition = `transform 220ms ${EASE}`
+        el.style.transform = ''
+      }
+    }
+    follow()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items])
 
   useEffect(() => {
     if (dragIndex === null) return
@@ -39,6 +92,11 @@ export function useSortable<T>(
       const cur = latest.current
       if (!list || cur.dragIndex === null) return
       e.preventDefault()
+      if (held.current) {
+        held.current.x = e.clientX
+        held.current.y = e.clientY
+        follow()
+      }
       // Défilement automatique près des bords de l'écran.
       if (e.clientY < 70) window.scrollBy(0, -14)
       else if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 14)
@@ -64,6 +122,7 @@ export function useSortable<T>(
       }
       if (target === cur.dragIndex) return
       const next = moveItem(cur.items, cur.dragIndex, target)
+      snapshot()
       cur.onChange(next)
       // Plusieurs mouvements peuvent arriver avant le prochain rendu : on garde la liste à jour ici.
       latest.current.items = next
@@ -72,6 +131,13 @@ export function useSortable<T>(
       setDragIndex(target)
     }
     const end = () => {
+      // The row dropped settles into its place.
+      const h = held.current
+      held.current = null
+      if (h) {
+        h.el.style.transition = reducedMotion() ? 'none' : `transform 220ms ${EASE}`
+        h.el.style.transform = ''
+      }
       setDragIndex(null)
       if (latest.current.moved) latest.current.onEnd?.(latest.current.items)
       latest.current.moved = false
@@ -104,6 +170,13 @@ export function useSortable<T>(
       onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
         if (opts.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return
         e.preventDefault()
+        // Focus kept on the handle, so the arrow keys work right after a click.
+        e.currentTarget.focus({ preventScroll: true })
+        const el = e.currentTarget.closest<HTMLElement>('[data-sort-index]')
+        if (el && !reducedMotion()) {
+          const r = el.getBoundingClientRect()
+          held.current = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY }
+        }
         latest.current.dragIndex = i
         latest.current.moved = false
         setDragIndex(i)
@@ -117,6 +190,7 @@ export function useSortable<T>(
         const to = i + (back ? -1 : 1)
         if (to < 0 || to >= items.length) return
         const next = moveItem(items, i, to)
+        snapshot()
         onChange(next)
         opts.onEnd?.(next)
         requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>(`:scope > [data-sort-index="${to}"] [data-drag-handle]`)?.focus())
