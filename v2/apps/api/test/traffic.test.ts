@@ -146,7 +146,7 @@ describe('MCP, trafic', () => {
   test('get_traffic_stats', async () => {
     const key = (await owner.post('/api/api-keys', { name: 'IA trafic', storeId })).body.key as string
     const { app } = await import('../src/app')
-    const res = await app.request('/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'cf-connecting-ip': '10.9.9.7' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_traffic_stats', arguments: { period: 'today' } } }) })
+    const res = await app.request('/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'cf-connecting-ip': '10.9.9.7' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_traffic_stats', arguments: { period: 'last_7_days' } } }) })
     const b = (await res.json()) as any
     expect(b.result.isError).toBeFalsy()
     expect(b.result.structuredContent.current.visitors).toBe(6)

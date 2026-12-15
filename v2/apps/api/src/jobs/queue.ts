@@ -59,9 +59,11 @@ export interface JobPayloads {
   'campaign.cardBilling': { at: string }
   /** Store site beta opening: email and push to everyone, sign-ups open for 24 hours. */
   'campaign.siteBeta': { at: string }
+  /** Google Sheets announcement for cash on delivery sellers (launched by the super admin). */
+  'campaign.codSheets': { at: string }
 }
 export type JobName = keyof JobPayloads
-export const JOB_NAMES: JobName[] = ['mail.send', 'auth.password-reset', 'capi.checkout', 'po.expire', 'traffic.rollup', 'traffic.maintain', 'tickets.remind', 'sheets.sync', 'sheets.tick', 'order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'payments.webhook', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'campaign.cardBilling', 'campaign.siteBeta', 'order.capi-lead', 'lead.capi', 'domains.refresh']
+export const JOB_NAMES: JobName[] = ['mail.send', 'auth.password-reset', 'capi.checkout', 'po.expire', 'traffic.rollup', 'traffic.maintain', 'tickets.remind', 'sheets.sync', 'sheets.tick', 'order.paid', 'order.digital_email', 'order.notify-new', 'order.cod-followup', 'order.customer-status', 'leads.remind', 'payments.reconcile', 'payments.webhook', 'account.notify', 'notify.dispatch', 'onboarding.run', 'admin.notify', 'order.capi-purchase', 'referral.check', 'announcement.push', 'activation.campaign', 'campaign.lastday', 'campaign.wave', 'campaign.cardBilling', 'campaign.siteBeta', 'campaign.codSheets', 'order.capi-lead', 'lead.capi', 'domains.refresh']
 
 let boss: PgBoss | null = null
 let starting: Promise<PgBoss> | null = null

@@ -11,14 +11,24 @@ import { fxFactor, rates } from '../services/fx'
 import { productProfit, profitSeries, profitTotals, type ProfitContext } from '../services/profit'
 
 const rangeSchema = z.object({
-  from: z.coerce.date().default(() => new Date(Date.now() - 29 * 86400_000)),
-  to: z.coerce.date().default(() => new Date()),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
 })
 
 /** Revenu « encaissé » : payé en ligne, ou COD livré. */
 const collected = dsql`(${orders.paymentStatus} = 'paid')`
 
 const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
+
+/**
+ * Days of a stats range. Without dates, the last 30 days end on the store's own today: between midnight and
+ * 1 am in Cotonou, the UTC date is still yesterday and would leave out today's orders.
+ */
+export function rangeDays(from: Date | undefined, to: Date | undefined, tz: string): { startDay: string; endDay: string } {
+  const endDay = to ? to.toISOString().slice(0, 10) : new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date())
+  const startDay = from ? from.toISOString().slice(0, 10) : addDays(endDay, -29)
+  return { startDay, endDay }
+}
 
 /** Instant UTC correspondant à minuit local dans `tz` (gère les fuseaux à heure d'été). */
 export function localMidnight(ymd: string, tz: string): Date {
@@ -44,8 +54,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
   const { from, to } = c.req.valid('query')
   // Jours LOCAUX de la boutique : une commande à 00h30 heure de Cotonou compte bien pour ce jour-là.
   const tz = store.timezone
-  const startDay = from.toISOString().slice(0, 10)
-  const endDay = to.toISOString().slice(0, 10)
+  const { startDay, endDay } = rangeDays(from, to, tz)
   const start = localMidnight(startDay, tz)
   const end = localMidnight(addDays(endDay, 1), tz)
   const span = end.getTime() - start.getTime()
@@ -181,8 +190,7 @@ export const statsRoutes = new Hono<AppEnv>().get('/overview', requirePermission
       const revenueVisible = can(access, 'stats.revenue')
       const { from, to, groupBy, breakdown, limit } = c.req.valid('query')
       const tz = store.timezone
-      const startDay = from.toISOString().slice(0, 10)
-      const endDay = to.toISOString().slice(0, 10)
+      const { startDay, endDay } = rangeDays(from, to, tz)
       const start = localMidnight(startDay, tz)
       const end = localMidnight(addDays(endDay, 1), tz)
       const where = and(eq(orders.storeId, store.id), gte(orders.createdAt, start), lt(orders.createdAt, end), orderScope(access))
@@ -301,8 +309,7 @@ export const funnelStatsRoute = new Hono<AppEnv>().get(
     const revenueVisible = can(access, 'stats.revenue')
     const { from, to, productId } = c.req.valid('query')
     const tz = store.timezone
-    const startDay = from.toISOString().slice(0, 10)
-    const endDay = to.toISOString().slice(0, 10)
+    const { startDay, endDay } = rangeDays(from, to, tz)
     const start = localMidnight(startDay, tz)
     const end = localMidnight(addDays(endDay, 1), tz)
     const scope = orderScope(access)
@@ -372,8 +379,7 @@ export const digitalStatsRoute = new Hono<AppEnv>().get('/digital', requirePermi
   const revenueVisible = can(access, 'stats.revenue')
   const { from, to } = c.req.valid('query')
   const tz = store.timezone
-  const startDay = from.toISOString().slice(0, 10)
-  const endDay = to.toISOString().slice(0, 10)
+  const { startDay, endDay } = rangeDays(from, to, tz)
   const start = localMidnight(startDay, tz)
   const end = localMidnight(addDays(endDay, 1), tz)
   const scope = orderScope(access)

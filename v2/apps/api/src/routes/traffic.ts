@@ -14,11 +14,11 @@ import { db } from '../db/client'
 import type { AppEnv } from '../lib/context'
 import { can, requirePermission } from '../lib/auth'
 import { v } from '../lib/validate'
-import { localMidnight } from './stats'
+import { localMidnight, rangeDays } from './stats'
 
 const querySchema = z.object({
-  from: z.coerce.date().default(() => new Date(Date.now() - 29 * 86400_000)),
-  to: z.coerce.date().default(() => new Date()),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
   productId: z.string().max(40).optional(),
 })
 
@@ -69,8 +69,7 @@ export const trafficRoute = new Hono<AppEnv>().get('/traffic', requirePermission
   const revenueVisible = can(access, 'stats.revenue')
   const { from, to, productId } = c.req.valid('query')
   const tz = store.timezone
-  const startDay = from.toISOString().slice(0, 10)
-  const endDay = to.toISOString().slice(0, 10)
+  const { startDay, endDay } = rangeDays(from, to, tz)
   const start = localMidnight(startDay, tz)
   const end = localMidnight(addDays(endDay, 1), tz)
   const span = end.getTime() - start.getTime()

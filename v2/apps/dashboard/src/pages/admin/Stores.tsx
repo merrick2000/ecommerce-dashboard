@@ -1,13 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Search, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useToast } from '@/components/Toast'
 import { Button, ErrorState, Input, ListSkeleton, Segmented } from '@/components/ui'
 import { useDebounced } from '@/hooks/useDebounced'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { storefrontUrl } from '@/lib/storefront'
+import { featureLabel } from './insights'
 import { ago, fdate, fmt, StatusBadge } from './shared'
 
 interface AdminStore {
@@ -31,15 +32,32 @@ interface AdminStore {
 }
 
 export default function AdminStores() {
+  // Feature filters come from the adoption page links (?has=domain_active), kept in the URL.
+  const [params, setParams] = useSearchParams()
+  const has = params.get('has') ?? ''
+  const lacks = params.get('lacks') ?? ''
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatusState] = useState(params.get('status') ?? '')
+  const setStatus = (v: string) => {
+    setStatusState(v)
+    const next = new URLSearchParams(params)
+    v ? next.set('status', v) : next.delete('status')
+    setParams(next, { replace: true })
+  }
   const [page, setPage] = useState(1)
+  const dropFeature = (k: 'has' | 'lacks', f: string) => {
+    const next = new URLSearchParams(params)
+    const rest = (params.get(k) ?? '').split(',').filter((x) => x && x !== f)
+    rest.length ? next.set(k, rest.join(',')) : next.delete(k)
+    setParams(next, { replace: true })
+    setPage(1)
+  }
   const dq = useDebounced(q.trim(), 300)
   const qc = useQueryClient()
   const toast = useToast()
   const { data, error, isPending, refetch } = useQuery({
-    queryKey: ['admin', 'stores', dq, status, page],
-    queryFn: () => api.get<{ data: AdminStore[]; total: number; pageSize: number }>('/admin/stores', { q: dq || undefined, status: status || undefined, page }),
+    queryKey: ['admin', 'stores', dq, status, has, lacks, page],
+    queryFn: () => api.get<{ data: AdminStore[]; total: number; pageSize: number }>('/admin/stores', { q: dq || undefined, status: status || undefined, has: has || undefined, lacks: lacks || undefined, page }),
     placeholderData: keepPreviousData,
   })
   const setStoreStatus = useMutation({ mutationFn: (v: { id: string; status: string }) => api.post(`/admin/stores/${v.id}/status`, { status: v.status }) })
@@ -53,13 +71,27 @@ export default function AdminStores() {
           <p className="text-sm text-muted">{data?.total ?? '…'} {t('boutiques', 'stores')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Segmented label={t('Statut', 'Status')} value={status} onChange={(v) => (setStatus(v), setPage(1))} options={[{ value: '', label: t('Toutes', 'All') }, { value: 'active', label: t('En ligne', 'Live') }, { value: 'paused', label: t('En pause', 'Paused') }, { value: 'closed', label: t('Fermées', 'Closed') }]} />
+          <Segmented label={t('Statut', 'Status')} value={status} onChange={(v) => (setStatus(v), setPage(1))} options={[{ value: '', label: t('Toutes', 'All') }, { value: 'open', label: t('Ouvertes', 'Open') }, { value: 'active', label: t('En ligne', 'Live') }, { value: 'paused', label: t('En pause', 'Paused') }, { value: 'closed', label: t('Fermées', 'Closed') }]} />
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
             <Input aria-label={t('Rechercher', 'Search')} placeholder={t('Nom ou lien', 'Name or link')} className="pl-9" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
           </div>
         </div>
       </div>
+      {(has || lacks) && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {(['has', 'lacks'] as const).flatMap((k) =>
+            (params.get(k) ?? '').split(',').filter(Boolean).map((f) => (
+              <span key={`${k}-${f}`} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-1 pl-2.5 text-[12.5px]">
+                <span className="text-muted">{k === 'has' ? t('Utilise :', 'Uses:') : t('N’utilise pas :', 'Does not use:')}</span> <span className="font-medium">{featureLabel(f)}</span>
+                <button type="button" aria-label={`${t('Retirer le filtre', 'Remove filter')} ${featureLabel(f)}`} onClick={() => dropFeature(k, f)} className="rounded-full p-0.5 text-muted hover:text-fg">
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            )),
+          )}
+        </div>
+      )}
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isPending ? (

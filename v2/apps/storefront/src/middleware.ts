@@ -8,6 +8,7 @@
 import { env } from 'cloudflare:workers'
 import { defineMiddleware, sequence } from 'astro:middleware'
 import { isPlatformHost, normalizeHost, resolveHost } from './lib/resolve'
+import { ApiError } from './lib/api'
 import { visitorCurrency } from './lib/visitor-currency'
 
 const PASS_THROUGH = /^\/(api\/|_astro\/|_server-islands\/|favicon|robots\.txt|404$|500$)/
@@ -27,10 +28,10 @@ function withSecurityHeaders(res: Response): Response {
   }
 }
 
-const unavailable = () =>
+const unavailable = (reason = '') =>
   new Response(
     '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Indisponible</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 16px;text-align:center"><h1>Boutique momentanément indisponible</h1><p>Réessayez dans quelques instants.</p><p><a href="">Réessayer</a></p></body></html>',
-    { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30' } },
+    { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30', ...(reason ? { 'x-zuri-reason': reason } : {}) } },
   )
 
 const main = defineMiddleware(async (ctx, next) => {
@@ -59,8 +60,11 @@ const main = defineMiddleware(async (ctx, next) => {
     let slug: string | null
     try {
       slug = await resolveHost(host)
-    } catch {
-      return unavailable()
+    } catch (e) {
+      // Why the shop could not be found (status and code from the API, or the network error): no personal data.
+      const reason = e instanceof ApiError ? `api ${e.status} ${e.code ?? ''}` : String((e as Error)?.message ?? e)
+      console.warn('[resolve]', host, reason)
+      return unavailable(reason.replace(/[^\x20-\x7e]/g, '').slice(0, 120))
     }
     if (!slug) return withSecurityHeaders(await next('/404'))
     ctx.locals.hostSlug = slug
