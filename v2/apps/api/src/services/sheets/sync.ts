@@ -659,10 +659,24 @@ export function forgetActiveSheets() {
   active = null
 }
 
+/**
+ * Automatic sync (every minute, and right after a change in Zuri) is part of the Pro and Business plans. On
+ * Free and Starter the sheet is synced when the seller presses Sync.
+ */
+export async function autoSyncAllowed(storeId: string): Promise<boolean> {
+  try {
+    const { planForStore } = await import('../platform')
+    return (await planForStore(storeId)).features.sheetsAutoSync
+  } catch {
+    return false
+  }
+}
+
 /** An order of this store changed: its sheet is updated within seconds (grouped). */
 export async function kickSheet(storeId: string) {
   try {
     if (!(await activeStores()).has(storeId)) return
+    if (!(await autoSyncAllowed(storeId))) return
     const { enqueue } = await import('../../jobs/queue')
     await enqueue('sheets.sync', { storeId }, { singletonKey: `sheets.sync:${storeId}`, startAfter: 4 })
   } catch (e) {

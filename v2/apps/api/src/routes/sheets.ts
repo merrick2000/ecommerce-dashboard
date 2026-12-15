@@ -17,7 +17,7 @@ import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
 import { googleEnabled, sheetsConnectUrl } from './google'
 import { GoogleAccessLost, GoogleApiError, accessToken, addShare, createSpreadsheet, listShares, readValues, removeShare, spreadsheetInfo } from '../services/sheets/google'
-import { forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
+import { autoSyncAllowed, forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
 
 const tabSchema = z.string().trim().min(1).max(100).regex(/^[^'[\]*?/\\:]+$/, 'Nom d’onglet invalide')
 
@@ -75,6 +75,8 @@ export const sheetRoutes = new Hono<AppEnv>()
         columns: sheetColumns(conn?.settings?.columns, lang, conn?.settings?.layout),
       },
       lastSyncAt: conn?.lastSyncAt?.toISOString() ?? null,
+      /** Pro and Business: kept in sync on its own. Free and Starter: Sync button only. */
+      autoSync: await autoSyncAllowed(store.id),
       lastErrors: conn?.lastErrors ?? [],
     })
   })
