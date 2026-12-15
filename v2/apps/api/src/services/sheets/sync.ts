@@ -622,7 +622,7 @@ export async function pauseSheet(storeId: string, reason: string) {
     en: { title: 'Google Sheets: sync paused', body: `Zuri lost access to the sheet. Reconnect Google in Integrations. (${reason.slice(0, 120)})` },
     path: `/stores/${storeId}/api?tab=integrations`,
     tag: `sheets-${storeId}`,
-  }).catch((err) => console.warn('[sheets] notify', err))
+  }).catch((err) => console.warn(`[sheets] notify : ${err instanceof Error ? err.message : String(err)}`))
   const [row] = await db
     .select({ name: stores.name, email: users.email, locale: stores.locale })
     .from(stores)
@@ -644,7 +644,7 @@ export async function pauseSheet(storeId: string, reason: string) {
 <p>Reconnectez votre compte Google dans Paramètres, Intégrations : la synchro reprend là où elle s’était arrêtée.</p>
 <p><a href="${e(link)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700">Reconnecter Google Sheets</a></p>
 </div>`,
-  ).catch((err) => console.warn('[sheets] alert', err))
+  ).catch((err) => console.warn(`[sheets] alert : ${err instanceof Error ? err.message : String(err)}`))
 }
 
 // ── Quick sync after a change in Zuri ──

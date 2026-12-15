@@ -33,11 +33,19 @@ export interface EmailOptions {
 
 /** « Nom <adresse> » : garde l'adresse de MAIL_FROM, remplace le nom si fourni (nettoyé). */
 export function buildFrom(mailFrom: string, fromName?: string | null, localPart?: string): string {
-  let address = mailFrom.match(/<([^>]+)>/)?.[1] ?? mailFrom.trim()
+  // MAIL_FROM may lose its angle brackets on the way (env file, panel): « Zuri notifications@x » is read as
+  // the name Zuri and the address notifications@x, instead of being sent as is and refused by the providers.
+  const raw = mailFrom.trim()
+  let address = raw.match(/<([^>]+)>/)?.[1]?.trim() ?? raw.match(/[^\s<>"]+@[^\s<>"]+/)?.[0] ?? raw
+  const ownName = raw.replace(/<[^>]*>/, '').replace(address, '').replace(/["<>\r\n\\]/g, '').trim()
   if (localPart && /^[a-z0-9._-]+$/i.test(localPart)) address = `${localPart}@${address.split('@')[1]}`
   const name = (fromName ?? '').replace(/["<>\r\n\\]/g, '').trim().slice(0, 60)
-  if (!name) return localPart ? address : mailFrom
-  return `"${name}" <${address}>`
+  // Quotes only when the name needs them (a dot, a comma...): « Ma Boutique <a@b> », the plain form every provider takes.
+  const display = (n: string) => (/[()[\]:;@,.]/.test(n) ? `"${n}"` : n)
+  if (name) return `${display(name)} <${address}>`
+  if (localPart) return address
+  if (/<[^>]+>/.test(raw)) return raw
+  return ownName ? `${display(ownName.slice(0, 60))} <${address}>` : address
 }
 
 /** Expéditeur des emails de Zuri aux vendeurs (relances, campagnes, reçus d'abonnement, accompagnement) : pas commandes@. */
