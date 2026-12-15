@@ -18,6 +18,7 @@ const EVENT_EN: Record<string, { label: string; description: string }> = {
   'lead.abandoned': { label: 'Abandoned cart', description: 'A customer started an order without finishing it.' },
   'order.followup': { label: 'Order to confirm', description: 'A cash on delivery order has been waiting 10 minutes with no call or confirmation.' },
   'team.activity': { label: 'Team', description: 'A member joins the team or accepts an invitation.' },
+  'sheets.issue': { label: 'Google Sheets problem', description: 'A change in the sheet could not be applied, or the sync stopped.' },
 }
 const eventText = (e: { event: string; label: string; description: string }) => (getLang() === 'en' && EVENT_EN[e.event]) || e
 import { disablePush, enablePush, getPushState, isIOS, type PushState } from '@/lib/push'

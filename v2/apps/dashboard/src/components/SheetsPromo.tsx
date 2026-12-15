@@ -43,8 +43,8 @@ export function SheetsPromo() {
         <p className="text-sm font-semibold">{t('Vos closers travaillent sur Google Sheets ?', 'Do your closers work in Google Sheets?')}</p>
         <p className="mt-0.5 text-[13px] text-muted">
           {t(
-            'Reliez votre sheet : chaque commande à la livraison s’y ajoute toute seule, et ce que vos closers y changent (statut, appels, note, livreur) revient ici en une minute. Votre sheet actuel et ses colonnes peuvent être gardés.',
-            'Link your sheet: every cash on delivery order is added to it automatically, and what your closers change there (status, calls, note, courier) comes back here within a minute. Your current sheet and its columns can be kept.',
+            'Reliez votre sheet : vos commandes à la livraison s’y écrivent, et ce que vos closers y changent (statut, appels, note, livreur) revient ici. Tout seul chaque minute avec Pro et Business, d’un clic avec les autres formules. Votre sheet actuel et ses colonnes peuvent être gardés.',
+            'Link your sheet: your cash on delivery orders are written to it, and what your closers change there (status, calls, note, courier) comes back here. On its own every minute on Pro and Business, in one click on the other plans. Your current sheet and its columns can be kept.',
           )}
         </p>
         <div className="mt-2">

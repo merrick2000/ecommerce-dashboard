@@ -41,7 +41,9 @@ await boss.work<JobPayloads['sheets.sync']>('sheets.sync', { batchSize: 1, local
 await boss.work('sheets.tick', async () => {
   const [{ db }, { sheetConnections }, { eq }, { enqueue }] = await Promise.all([import('./db/client'), import('./db/schema'), import('drizzle-orm'), import('./jobs/queue')])
   const rows = await db.select({ id: sheetConnections.storeId }).from(sheetConnections).where(eq(sheetConnections.status, 'active'))
-  for (const r of rows) await enqueue('sheets.sync', { storeId: r.id }, { singletonKey: `sheets.sync:${r.id}` })
+  const { autoSyncAllowed } = await import('./services/sheets/sync')
+  // Automatic sync: Pro and Business plans (the others sync when the seller asks).
+  for (const r of rows) if (await autoSyncAllowed(r.id)) await enqueue('sheets.sync', { storeId: r.id }, { singletonKey: `sheets.sync:${r.id}` })
 })
 await boss.work('traffic.maintain', async () => (await import('./services/traffic-retention')).maintainTraffic())
 

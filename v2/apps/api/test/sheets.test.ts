@@ -5,15 +5,18 @@ import { db } from '../src/db/client'
 import { orderEvents, orders, sheetConnections, users } from '../src/db/schema'
 import { encrypt } from '../src/lib/crypto'
 import { syncSheet } from '../src/services/sheets/sync'
+import { enqueued } from '../src/jobs/queue'
+import { currencyFormat, sheetDate, whatsappLink } from '../src/services/sheets/style'
 import { Client } from './helpers'
 
 /** Google Sheets sync of orders, against an in-memory Google (tokens, Drive, Sheets values). */
 const realFetch = globalThis.fetch
 const google = {
   version: 1,
-  files: new Map<string, { title: string; tabs: Map<string, string[][]> }>(),
+  files: new Map<string, { title: string; tabs: Map<string, any[][]> }>(),
   revoked: 0,
   batches: [] as Record<string, any>[][],
+  shares: new Map<string, { id: string; emailAddress: string; role: string; type: string }[]>(),
 }
 const tabOf = (range: string) => {
   const m = /^'((?:[^']|'')+)'(?:!([A-Z]+)(\d+)(?::[A-Z]+\d+)?)?$/.exec(range)!
@@ -34,6 +37,23 @@ function fakeGoogle(url: string, init?: RequestInit): Response {
     google.files.set(id, { title: body.name, tabs: new Map([['Feuille 1', []]]) })
     google.version++
     return Response.json({ id })
+  }
+  const perm = /^\/drive\/v3\/files\/([^/]+)\/permissions(?:\/([^/]+))?$/.exec(u.pathname)
+  if (u.host === 'www.googleapis.com' && perm) {
+    const id = decodeURIComponent(perm[1]!)
+    const list = google.shares.get(id) ?? [{ id: 'owner1', emailAddress: 'closers@gmail.com', role: 'owner', type: 'user' }]
+    google.shares.set(id, list)
+    if (init?.method === 'DELETE') {
+      google.shares.set(id, list.filter((p) => p.id !== perm[2]))
+      return new Response(null, { status: 204 })
+    }
+    if (init?.method === 'POST') {
+      if (!/^[^@]+@[^@]+$/.test(body.emailAddress)) return Response.json({ error: { message: 'Invalid sharing request' } }, { status: 400 })
+      const p = { id: `p${list.length + 1}`, emailAddress: body.emailAddress, role: body.role, type: body.type }
+      list.push(p)
+      return Response.json({ id: p.id })
+    }
+    return Response.json({ permissions: list })
   }
   if (u.host === 'www.googleapis.com' && u.pathname.startsWith('/drive/v3/files/')) {
     const f = google.files.get(decodeURIComponent(u.pathname.split('/').pop()!))
@@ -154,7 +174,7 @@ describe('synchro Google Sheets des commandes', () => {
     const conn = (await db.select().from(sheetConnections).where(eq(sheetConnections.storeId, storeId)))[0]!
     const sheetId = conn.spreadsheetId!
     const grid = () => google.files.get(sheetId)!.tabs.get('Commandes Zuri')!
-    expect(grid()[0]).toEqual(['N° commande', 'Date', 'Statut', 'Appels', 'Note', 'Client', 'Téléphone', 'Ville', 'Adresse', 'Produits', 'Quantité', 'Total', 'Livreur', 'Synchro'])
+    expect(grid()[0]).toEqual(['N° commande', 'Date', 'Mis à jour le', 'Statut', 'Appels', 'Note', 'Client', 'Téléphone', 'Ville', 'Adresse', 'Produits', 'Quantité', 'Total', 'Livreur', 'Synchro'])
 
     // A cash on delivery order arrives: written at the next sync, at the bottom.
     const o = await visitor.post('/api/v1/orders', { storeSlug: 'sheets-shop', productId, customerName: 'Awa', customerPhone: '+22997000001', city: 'Cotonou', quantity: 2 })
@@ -162,15 +182,15 @@ describe('synchro Google Sheets des commandes', () => {
     const number = o.body.order.orderNumber as string
     expect((await syncSheet(storeId))!.appended).toBe(1)
     const row = grid().find((r) => r[0] === number)!
-    expect(row[2]).toBe('Nouvelle')
-    expect(row[5]).toBe('Awa')
-    expect(row[9]).toBe('Sac x2')
-    expect(row[11]).toBe('16000')
-    expect(row[13]).toBe('OK')
+    expect(row[3]).toBe('Nouvelle')
+    expect(row[6]).toBe('Awa')
+    expect(row[10]).toBe('Sac x2')
+    expect(row[12]).toBe(16000)
+    expect(row[14]).toBe('OK')
     // The added row gets a plain format and the status dropdown (not the header's look).
     const fmt = google.batches.at(-1)!
     expect(fmt.some((r) => r.repeatCell?.range.startRowIndex === 1 && r.repeatCell?.range.endRowIndex === 2)).toBe(true)
-    expect(fmt.find((r) => r.setDataValidation)?.setDataValidation.range).toMatchObject({ startRowIndex: 1, endRowIndex: 2, startColumnIndex: 2, endColumnIndex: 3 })
+    expect(fmt.find((r) => r.setDataValidation)?.setDataValidation.range).toMatchObject({ startRowIndex: 1, endRowIndex: 2, startColumnIndex: 3, endColumnIndex: 4 })
 
     // Our own write is read back once (a closer may have typed meanwhile), then nothing changed: not read at all.
     expect((await syncSheet(storeId))!.applied).toBe(0)
@@ -188,12 +208,12 @@ describe('synchro Google Sheets des commandes', () => {
     const events = await db.select().from(orderEvents).where(eq(orderEvents.orderId, after!.id))
     expect(events.filter((e) => e.type === 'status').map((e) => e.message)).toEqual(['Google Sheets : Nouvelle → Confirmée', 'Google Sheets : Confirmée → Expédiée'])
     expect(events.some((e) => e.type === 'note' && e.message === 'Client OK pour demain matin')).toBe(true)
-    expect(grid().find((r) => r[0] === number)![2]).toBe('Expédiée')
+    expect(grid().find((r) => r[0] === number)![3]).toBe('Expédiée')
 
     // Delivered from the dashboard: the sheet follows (cash collected on delivery).
     expect((await owner.post(`/api/stores/${storeId}/orders/${after!.id}/status`, { fulfillmentStatus: 'delivered' })).status).toBe(200)
     await syncSheet(storeId)
-    expect(grid().find((r) => r[0] === number)![2]).toBe('Livrée')
+    expect(grid().find((r) => r[0] === number)![3]).toBe('Livrée')
 
     // Rows sorted by the closers: still found by order number.
     const o2 = await visitor.post('/api/v1/orders', { storeSlug: 'sheets-shop', productId, customerName: 'Koffi', customerPhone: '+22997000002', city: 'Abomey' })
@@ -205,21 +225,21 @@ describe('synchro Google Sheets des commandes', () => {
     await syncSheet(storeId)
     const [k] = await db.select().from(orders).where(eq(orders.orderNumber, o2.body.order.orderNumber))
     expect(k).toMatchObject({ fulfillmentStatus: 'unreachable', callAttempts: 1 })
-    expect(grid().find((r) => r[0] === o2.body.order.orderNumber)![3]).toBe('1')
+    expect(grid().find((r) => r[0] === o2.body.order.orderNumber)![4]).toBe(1)
   }, 30_000)
 
   test('statut inconnu ou passage impossible : rien n’est changé, la ligne le dit', async () => {
     const conn = (await db.select().from(sheetConnections).where(eq(sheetConnections.storeId, storeId)))[0]!
     const grid = () => google.files.get(conn.spreadsheetId!)!.tabs.get('Commandes Zuri')!
-    const delivered = grid().find((r) => r[2] === 'Livrée')!
+    const delivered = grid().find((r) => r[3] === 'Livrée')!
     edit(conn.spreadsheetId!, delivered[0]!, 'Statut', 'Nouvelle')
-    const unreachable = grid().find((r) => r[2] === 'Injoignable')!
+    const unreachable = grid().find((r) => r[3] === 'Injoignable')!
     edit(conn.spreadsheetId!, unreachable[0]!, 'Statut', 'peut-être')
     const r = (await syncSheet(storeId))!
     expect(r.errors).toBe(2)
-    expect(grid().find((x) => x[0] === delivered[0])![13]).toBe('Passage « Livrée » → « Nouvelle » impossible')
-    expect(grid().find((x) => x[0] === delivered[0])![2]).toBe('Livrée')
-    expect(grid().find((x) => x[0] === unreachable[0])![13]).toBe('Statut inconnu « peut-être »')
+    expect(grid().find((x) => x[0] === delivered[0])![14]).toBe('Passage « Livrée » → « Nouvelle » impossible')
+    expect(grid().find((x) => x[0] === delivered[0])![3]).toBe('Livrée')
+    expect(grid().find((x) => x[0] === unreachable[0])![14]).toBe('Statut inconnu « peut-être »')
     const [still] = await db.select().from(orders).where(and(eq(orders.storeId, storeId), eq(orders.orderNumber, unreachable[0]!)))
     expect(still!.fulfillmentStatus).toBe('unreachable')
     const status = (await owner.get(`/api/stores/${storeId}/sheets`)).body
@@ -246,7 +266,7 @@ describe('synchro Google Sheets des commandes', () => {
     const at = header.indexOf('Rappel closer')
     expect(at).toBe(header.indexOf('Synchro') + 1)
     expect(g1.find((r) => r[0] === tagged)![at]).toBe('Rappeler à 18h')
-    expect(g1.find((r) => r[0] === tagged)![header.indexOf('Montant')]).toMatch(/^\d+$/)
+    expect(g1.find((r) => r[0] === tagged)![header.indexOf('Montant')]).toBeNumber()
 
     // Duplicate header: refused.
     const dup = s.settings.columns.map((c: { key: string }) => (c.key === 'city' ? { ...c, header: 'Client' } : c))
@@ -318,5 +338,89 @@ describe('sheet existant du vendeur : ses colonnes, ses mots', () => {
     expect(after!.fulfillmentStatus).toBe('unreachable')
     expect(grid.find((r) => r[0] === number)![4]).toBe('Pas de réponse')
     expect(grid[1]![4]).toBe('Livré')
+  }, 30_000)
+})
+
+describe('Google Sheets : apparence, devises, WhatsApp, partage, suivi', () => {
+  const owner = new Client()
+  const visitor = new Client()
+
+  test('formats de montant par devise, date en heure locale, lien WhatsApp', () => {
+    expect(currencyFormat('XOF').pattern).toBe('#,##0 "FCFA"')
+    expect(currencyFormat('EUR').pattern).toBe('#,##0.00 "€"')
+    expect(currencyFormat('USD').pattern).toBe('"$" #,##0.00')
+    // 2026-01-01 00:30 UTC is 01:30 in Lagos: serial of 2026-01-01 + 1.5 h.
+    expect(sheetDate(new Date('2026-01-01T00:30:00Z'), 'Africa/Lagos')).toBeCloseTo(46023 + 1.5 / 24, 5)
+    expect(whatsappLink('+229 97 00 00 01')).toBe('https://wa.me/22997000001')
+    expect(whatsappLink('12')).toBeNull()
+  })
+
+  test('look Zuri, nom du produit pour le sheet, ID produit, partage et journal des changements', async () => {
+    await db.insert(users).values({ email: 'sheets-look@test.dev', name: 'Look', passwordHash: await Bun.password.hash('motdepasse-solide', { algorithm: 'argon2id' }) }).onConflictDoNothing()
+    await owner.post('/api/auth/login', { email: 'sheets-look@test.dev', password: 'motdepasse-solide' })
+    const storeId = (await owner.post('/api/stores', { name: 'Look Shop', slug: 'look-shop', currency: 'XOF' })).body.id as string
+    const productId = (await owner.post(`/api/stores/${storeId}/products`, { type: 'physical', name: 'Montre dorée', isActive: true, price: 15000 })).body.id as string
+    await db.insert(sheetConnections).values({ storeId, refreshTokenEnc: encrypt('rt-look'), googleEmail: 'closers@gmail.com', createdAt: new Date(Date.now() - 60_000) })
+    const before = google.batches.length
+    expect((await owner.post(`/api/stores/${storeId}/sheets/create`, { name: 'Look' })).status).toBe(200)
+    const sent = google.batches.slice(before).flat()
+    // Coloured rows by status (none for new orders), filter buttons, tall header.
+    const rules = sent.filter((r) => r.addConditionalFormatRule)
+    expect(rules).toHaveLength(6)
+    expect(rules[0]!.addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=$D2="Confirmée"')
+    expect(sent.some((r) => r.setBasicFilter)).toBe(true)
+
+    // Name shown in the sheet for the product, and its ID column.
+    const s = (await owner.get(`/api/stores/${storeId}/sheets`)).body
+    const columns = s.settings.columns.map((c: { key: string }) => (c.key === 'productId' ? { ...c, on: true } : c))
+    expect((await owner.put(`/api/stores/${storeId}/sheets/settings`, { ...s.settings, columns, productNames: { [productId]: 'MONTRE-OR' } })).status).toBe(200)
+    expect((await owner.get(`/api/stores/${storeId}/sheets`)).body.settings.productNames[productId]).toBe('MONTRE-OR')
+
+    const o = await visitor.post('/api/v1/orders', { storeSlug: 'look-shop', productId, customerName: 'Koffi', customerPhone: '+22997000077', city: 'Cotonou', quantity: 1 })
+    const number = o.body.order.orderNumber as string
+    const mark = google.batches.length
+    await syncSheet(storeId)
+    const conn = (await db.select().from(sheetConnections).where(eq(sheetConnections.storeId, storeId)))[0]!
+    const grid = google.files.get(conn.spreadsheetId!)!.tabs.get('Commandes Zuri')!
+    const header = grid[0]!
+    const row = grid.find((r) => r[0] === number)!
+    expect(row[header.indexOf('Produits')]).toBe('MONTRE-OR')
+    expect(row[header.indexOf('ID produit')]).toBe(productId)
+    expect(row[header.indexOf('Total')]).toBe(15000)
+    expect(typeof row[header.indexOf('Date')]).toBe('number')
+    const after = google.batches.slice(mark).flat()
+    const link = after.find((r) => r.updateCells?.fields === 'userEnteredFormat.textFormat.link')
+    expect(link!.updateCells.rows[0].values[0].userEnteredFormat.textFormat.link.uri).toBe('https://wa.me/22997000077')
+    const money = after.find((r) => r.updateCells?.fields === 'userEnteredFormat.numberFormat')
+    expect(money!.updateCells.rows[0].values[0].userEnteredFormat.numberFormat.pattern).toBe('#,##0 "FCFA"')
+
+    // Delivered in the sheet: the order moves in Zuri, the team is told, the change shows in the activity.
+    const queued = enqueued.length
+    const cells = google.files.get(conn.spreadsheetId!)!.tabs.get('Commandes Zuri')!
+    cells.find((r) => r[0] === number)![header.indexOf('Statut')] = 'Livrée'
+    google.version++
+    await syncSheet(storeId)
+    const [done] = await db.select().from(orders).where(eq(orders.orderNumber, number))
+    expect(done!.fulfillmentStatus).toBe('delivered')
+    const told = enqueued.slice(queued).filter((j) => j.name === 'notify.dispatch' && (j.data as { event: string }).event === 'order.status')
+    expect(told.some((j) => (j.data as { data: { title: string } }).data.title === `Livrée : ${number}`)).toBe(true)
+    const feed = (await owner.get(`/api/stores/${storeId}/sheets/activity`)).body.items as { orderNumber: string; message: string }[]
+    expect(feed.some((x) => x.orderNumber === number && x.message.startsWith('Google Sheets'))).toBe(true)
+
+    // A change refused: the people managing the integration are told.
+    const q2 = enqueued.length
+    cells.find((r) => r[0] === number)![header.indexOf('Statut')] = 'Nouvelle'
+    google.version++
+    await syncSheet(storeId)
+    expect(enqueued.slice(q2).some((j) => j.name === 'notify.dispatch' && (j.data as { event: string }).event === 'sheets.issue')).toBe(true)
+
+    // Sharing the file by email, then removing the person; the owner cannot be removed.
+    expect((await owner.post(`/api/stores/${storeId}/sheets/shares`, { email: 'Agence@Livraison.com', role: 'writer' })).status).toBe(200)
+    const shares = (await owner.get(`/api/stores/${storeId}/sheets/shares`)).body.shares as { id: string; email: string; role: string }[]
+    expect(shares.map((x) => x.role)).toEqual(['owner', 'writer'])
+    expect(shares[1]!.email).toBe('agence@livraison.com')
+    expect((await owner.req('DELETE', `/api/stores/${storeId}/sheets/shares/${shares[0]!.id}`)).status).toBe(422)
+    expect((await owner.req('DELETE', `/api/stores/${storeId}/sheets/shares/${shares[1]!.id}`)).status).toBe(200)
+    expect((await owner.get(`/api/stores/${storeId}/sheets/shares`)).body.shares).toHaveLength(1)
   }, 30_000)
 })

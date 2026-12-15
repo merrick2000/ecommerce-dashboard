@@ -73,6 +73,8 @@ const M = {
     card: 'Carte bancaire et PayPal avec ton propre compte',
     noBranding: 'Sans la mention « Boutique créée avec Zuri »',
     team: 'Équipe de closers et répartition des commandes',
+    sheetsManual: 'Google Sheets des commandes, synchronisé quand tu le demandes',
+    sheetsAuto: 'Google Sheets synchronisé tout seul, dans les deux sens, chaque minute',
     always: ['0 % de commission sur les ventes', 'Paiement à la livraison', 'Pixel Facebook, API Conversions, TikTok'],
     freeNote: (d: string) => `Disponible jusqu’au ${d}.`,
     timelineTitle: 'Le calendrier du lancement',
@@ -127,6 +129,8 @@ const M = {
     card: 'Bank card and PayPal with your own account',
     noBranding: 'Without the "Store built with Zuri" badge',
     team: 'Closer team and order assignment',
+    sheetsManual: 'Orders Google Sheet, synced when you ask',
+    sheetsAuto: 'Google Sheet synced on its own, both ways, every minute',
     always: ['0% commission on sales', 'Cash on delivery', 'Facebook pixel, Conversions API, TikTok'],
     freeNote: (d: string) => `Available until ${d}.`,
     timelineTitle: 'Launch timeline',
@@ -244,6 +248,7 @@ const jsonLd = [
                 {p.features.onlinePayments && <li>{M.online}</li>}
                 {p.features.cardPayments && <li>{M.card}</li>}
                 {p.features.removeBranding && <li>{M.noBranding}</li>}
+                <li>{p.features.sheetsAutoSync ? M.sheetsAuto : M.sheetsManual}</li>
               </ul>
               <a class={p.highlight ? 'mk-btn mk-btn-amber' : 'mk-btn-ghost'} href={`${signup}?plan=${p.id}`}>{M.cta}</a>
             </div>

@@ -1321,6 +1321,7 @@ export const NOTIFICATION_EVENTS = {
   'order.status': { label: 'Statut modifié', description: 'Un membre confirme, expédie, livre ou annule une commande.', permission: 'orders.view' },
   'lead.abandoned': { label: 'Panier abandonné', description: 'Un client a commencé sa commande sans la terminer.', permission: 'customers.view' },
   'team.activity': { label: 'Équipe', description: 'Un membre rejoint l’équipe ou accepte une invitation.', permission: 'team.manage' },
+  'sheets.issue': { label: 'Problème Google Sheets', description: 'Une modification du fichier n’a pas pu être appliquée, ou la synchronisation s’est arrêtée.', permission: 'integrations.manage' },
 } as const satisfies Record<string, { label: string; description: string; permission: Permission }>
 export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS
 export const NOTIFICATION_EVENT_KEYS = Object.keys(NOTIFICATION_EVENTS) as NotificationEvent[]
@@ -1332,7 +1333,7 @@ export type NotificationPrefs = Partial<Record<NotificationEvent, ChannelPrefs>>
 
 /** Réglages par défaut : push pour tout ce qui concerne le membre ; email pour les ventes côté propriétaire. */
 export function defaultChannelPrefs(event: NotificationEvent, role: StoreRole): ChannelPrefs {
-  const email = (role === 'owner' || role === 'admin') && (event === 'order.new' || event === 'order.paid' || event === 'order.followup')
+  const email = (role === 'owner' || role === 'admin') && (event === 'order.new' || event === 'order.paid' || event === 'order.followup' || event === 'sheets.issue')
   return { push: true, email, telegram: true }
 }
 
@@ -1417,16 +1418,25 @@ export interface PlanDef {
   /** Limites (null = illimité). */
   limits: { stores: number | null; products: number | null; ordersPerMonth: number | null; members: number | null }
   /** removeBranding : la mention « Boutique créée avec Zuri » peut être retirée des boutiques. cardPayments: bank card (Stripe) and PayPal with the seller's own account. */
-  features: { onlinePayments: boolean; cardPayments: boolean; aiImport: boolean; team: boolean; capi: boolean; removeBranding: boolean }
+  features: {
+    onlinePayments: boolean
+    cardPayments: boolean
+    aiImport: boolean
+    team: boolean
+    capi: boolean
+    removeBranding: boolean
+    /** Google Sheets kept in sync on its own (both ways, about every minute). Without it: sync on demand only. */
+    sheetsAutoSync: boolean
+  }
   highlight?: boolean
 }
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false, sheetsAutoSync: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false, sheetsAutoSync: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheetsAutoSync: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheetsAutoSync: true } },
 }
 /** Durées d'abonnement proposées. 1 et 6 mois : prix plein. 1 an : 2 mois offerts. 2 ans : 6 mois offerts (-25 %). */
 export const BILLING_MONTHS = [1, 6, 12, 24] as const

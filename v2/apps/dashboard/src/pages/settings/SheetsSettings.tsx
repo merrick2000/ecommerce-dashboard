@@ -1,9 +1,8 @@
-import type { FulfillmentStatus } from '@zuri/shared'
 import { SHEET_EDITABLE, SHEET_FIELD_LABEL, SHEET_REQUIRED, type SheetColumn } from '@zuri/shared/sheets'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, FilePlus2, FolderOpen, Pencil, RefreshCw, Unplug } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ConfirmDialog } from '@/components/Dialog'
 import { DragHandle, draggingClass, useSortable } from '@/components/Sortable'
 import { useToast } from '@/components/Toast'
@@ -12,6 +11,7 @@ import { useStoreId } from '@/hooks/auth'
 import { api } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { fdate } from '../admin/shared'
+import { SheetExtras, type SheetSettingsView } from './SheetExtras'
 import { SheetMapping, type MappingResult } from './SheetMapping'
 
 interface SheetsInfo {
@@ -25,9 +25,11 @@ interface SheetsInfo {
   spreadsheetName: string | null
   spreadsheetUrl: string | null
   tab: string
-  settings: { codOnly: boolean; since: string | null; layout: 'zuri' | 'sheet'; statusLabels: Partial<Record<FulfillmentStatus, string>>; columns: SheetColumn[] }
+  settings: SheetSettingsView
   lastSyncAt: string | null
   lastErrors: { row: number | null; order: string | null; message: string; at: string }[]
+  /** Pro and Business: synced on its own. Free and Starter: Sync button only. */
+  autoSync: boolean
 }
 
 const ERRORS: Record<string, () => string> = {
@@ -140,7 +142,7 @@ export function SheetsSettings() {
     },
   })
   const save = useMutation({
-    mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { columns: cols, codOnly, since: since || null, layout: data!.settings.layout, statusLabels: data!.settings.statusLabels }),
+    mutationFn: () => api.put(`/stores/${storeId}/sheets/settings`, { ...data!.settings, columns: cols, codOnly, since: since || null }),
     onSuccess: () => {
       toast.success(t('Colonnes enregistrées, le sheet est à jour', 'Columns saved, the sheet is up to date'))
       done()
@@ -151,7 +153,7 @@ export function SheetsSettings() {
     },
   })
   const applyMap = useMutation({
-    mutationFn: (m: MappingResult) => api.put(`/stores/${storeId}/sheets/settings`, { ...m, codOnly, since: since || null }),
+    mutationFn: (m: MappingResult) => api.put(`/stores/${storeId}/sheets/settings`, { productNames: data!.settings.productNames, styled: data!.settings.styled, ...m, codOnly, since: since || null }),
     onSuccess: () => {
       setMapping(false)
       toast.success(t('C’est parti : vos commandes s’écrivent dans le sheet', 'Done: your orders are being written to the sheet'))
@@ -212,7 +214,7 @@ export function SheetsSettings() {
       collapsible
       title="Google Sheets"
       summary={summary}
-      description={t('Vos commandes à la livraison dans un Google Sheets partagé avec vos closers. Ce qu’ils y changent (statut, appels, note, livreur, adresse) revient dans Zuri en une minute environ, et ce que vous changez dans Zuri s’écrit dans le sheet.', 'Your cash on delivery orders in a Google Sheet shared with your closers. What they change there (status, calls, note, courier, address) comes back in Zuri within about a minute, and what you change in Zuri is written to the sheet.')}
+      description={t('Vos commandes à la livraison dans un Google Sheets partagé avec vos closers. Ce qu’ils y changent (statut, appels, note, livreur, adresse) revient dans Zuri, et ce que vous changez dans Zuri s’écrit dans le sheet : tout seul chaque minute avec Pro et Business, avec le bouton Synchroniser sur les autres formules.', 'Your cash on delivery orders in a Google Sheet shared with your closers. What they change there (status, calls, note, courier, address) comes back in Zuri, and what you change in Zuri is written to the sheet: on its own every minute on Pro and Business, with the Sync button on the other plans.')}
     >
       {!data.connected || data.status === 'paused' ? (
         <div className="space-y-3">
@@ -272,8 +274,18 @@ export function SheetsSettings() {
               </Button>
             </div>
           </div>
+          {!data.autoSync && (
+            <p className="rounded-lg border border-line bg-surface-2/60 p-3 text-[13px]">
+              {t('Avec votre formule, le fichier se synchronise quand vous appuyez sur ', 'On your plan, the sheet syncs when you press ')}
+              <strong>{t('Synchroniser', 'Sync')}</strong>
+              {t(' : les nouvelles commandes y sont écrites et les changements de vos closers reviennent dans Zuri. ', ': new orders are written to it and your closers’ changes come back to Zuri. ')}
+              <Link to={`/stores/${storeId}/billing`} className="font-medium text-accent hover:underline">
+                {t('Avec Pro, tout se fait seul, chaque minute.', 'With Pro, it all happens on its own, every minute.')}
+              </Link>
+            </p>
+          )}
           <p className="text-[12.5px] text-muted">
-            {t('Partagez ce sheet avec vos closers depuis Google Sheets (bouton Partager). Dans la colonne Statut, ils choisissent dans la liste ; ils peuvent trier, filtrer et ajouter leurs propres colonnes, Zuri retrouve chaque commande par son numéro.', 'Share this sheet with your closers from Google Sheets (Share button). In the Status column they pick from the list; they can sort, filter and add their own columns, Zuri finds each order by its number.')}
+            {t('Partagez ce sheet avec vos closers ci-dessous, dans « Personnes qui ont accès ». Dans la colonne Statut, ils choisissent dans la liste ; ils peuvent trier, filtrer et ajouter leurs propres colonnes, Zuri retrouve chaque commande par son numéro.', 'Share this sheet with your closers below, in “People with access”. In the Status column they pick from the list; they can sort, filter and add their own columns, Zuri finds each order by its number.')}
           </p>
 
           {data.lastErrors.length > 0 && (
@@ -379,6 +391,8 @@ export function SheetsSettings() {
             </div>
           </div>
           )}
+
+          <SheetExtras settings={data.settings} onChanged={done} />
 
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <Button size="sm" variant="ghost" onClick={() => sync.mutate(true)} loading={sync.isPending}>
