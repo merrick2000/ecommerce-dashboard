@@ -367,7 +367,7 @@ describe('Google Sheets : apparence, devises, WhatsApp, partage, suivi', () => {
     // Coloured rows by status (none for new orders), filter buttons, tall header.
     const rules = sent.filter((r) => r.addConditionalFormatRule)
     expect(rules).toHaveLength(6)
-    expect(rules[0]!.addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=TRIM(""&$C2)="Confirmée"')
+    expect(rules[0]!.addConditionalFormatRule.rule.booleanRule.condition.values[0].userEnteredValue).toBe('=$C2="Confirmée"')
     expect(sent.some((r) => r.setBasicFilter)).toBe(true)
 
     // Name shown in the sheet for the product, and its ID column.

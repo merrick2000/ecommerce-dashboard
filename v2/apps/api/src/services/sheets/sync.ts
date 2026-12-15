@@ -412,6 +412,11 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
         .onConflictDoUpdate({ target: [sheetRows.storeId, sheetRows.orderId], set: { values: dsql`excluded.values`, error: dsql`excluded.error`, syncedAt: dsql`excluded.synced_at` } })
     }
     await tellTeam(store, moved, errors, editor, lang)
+    if (result.applied || result.written || result.appended || result.errors || restyle) {
+      console.log(
+        `[sheets] ${store.name} : ${result.applied} ligne(s) changée(s) dans le fichier appliquée(s), ${result.written} ligne(s) réécrite(s), ${result.appended} commande(s) ajoutée(s)${result.errors ? `, ${result.errors} refusée(s)` : ''}${restyle ? ', mise en forme Zuri appliquée' : ''}${editor && result.applied ? ` (fichier modifié par ${editor})` : ''}`,
+      )
+    }
     const recent = [...errors].map(([orderId, message]) => {
       const o = fresh.find((x) => x.id === orderId)
       return { row: o ? (map.rowOf.get(o.orderNumber.toUpperCase()) ?? null) : null, order: o?.orderNumber ?? null, message, at: startedAt.toISOString() }
@@ -435,6 +440,14 @@ async function runSync(storeId: string, opts: { full?: boolean; skipPull?: boole
       await pauseSheet(storeId, e.message)
       return null
     }
+    // A whole run failed (Google refused a request, network): said in the logs and in the dashboard, not silently.
+    const message = e instanceof Error ? e.message : String(e)
+    console.error(`[sheets] ${store.name} : synchro impossible : ${message}`)
+    await db
+      .update(sheetConnections)
+      .set({ lastErrors: [{ row: null, order: null, message: `${lang === 'en' ? 'Sync failed' : 'Synchro impossible'} : ${message.slice(0, 300)}`, at: startedAt.toISOString() }, ...(conn.lastErrors ?? [])].slice(0, 20) })
+      .where(eq(sheetConnections.storeId, storeId))
+      .catch(() => undefined)
     throw e
   }
 }

@@ -186,25 +186,37 @@ export async function dispatchNotification(job: { storeId: string; event: Notifi
   if (!store) return
   const recipients = await resolveRecipients(storeId, event, data)
   const url = appUrl(data.path)
+  /** What was really sent, for one log line per notification (to see why someone got nothing). */
+  const sent = { push: 0, noDevice: 0, email: 0, telegram: 0, failed: 0 }
   await Promise.all(
     recipients.map(async (r) => {
       const loc = r.lang === 'en' && data.en ? { ...data, ...data.en } : data
       const title = loc.title
       const body = r.canSeeRevenue && loc.bodyWithAmount ? loc.bodyWithAmount : loc.body
       const tasks: Promise<unknown>[] = []
-      if (r.channels.push) tasks.push(sendPushToUser(r.userId, { title, body, url, tag: data.tag, event, sound: data.sound }))
+      if (r.channels.push)
+        tasks.push(
+          sendPushToUser(r.userId, { title, body, url, tag: data.tag, event, sound: data.sound }).then((n) => {
+            sent.push += n
+            if (!n) sent.noDevice++
+          }),
+        )
       if (r.channels.email) {
         const mail =
           data.sale && (event === 'order.new' || event === 'order.paid')
             ? sellerSaleEmail({ ...data.sale, lang: r.lang }, { event, showAmounts: r.canSeeRevenue })
             : notificationEmail({ title, body, url, storeName: store.name, lang: r.lang, cta: loc.cta })
-        tasks.push(sendEmail(r.email, mail.subject, mail.html, { fromName: `${store.name} via Zuri`, localPart: 'notifications' }))
+        tasks.push(sendEmail(r.email, mail.subject, mail.html, { fromName: `${store.name} via Zuri`, localPart: 'notifications' }).then(() => void sent.email++))
       }
       if (r.channels.telegram && r.telegramChatId && telegramEnabled()) {
-        tasks.push(sendTelegramTo(r.telegramChatId, `<b>${escapeHtml(title)}</b>\n${escapeHtml(body)}\n<i>${escapeHtml(store.name)}</i>\n\n<a href="${escapeHtml(url)}">${r.lang === 'en' ? 'Open in Zuri' : 'Ouvrir dans Zuri'}</a>`))
+        tasks.push(sendTelegramTo(r.telegramChatId, `<b>${escapeHtml(title)}</b>\n${escapeHtml(body)}\n<i>${escapeHtml(store.name)}</i>\n\n<a href="${escapeHtml(url)}">${r.lang === 'en' ? 'Open in Zuri' : 'Ouvrir dans Zuri'}</a>`).then(() => void sent.telegram++))
       }
       const failed = (await Promise.allSettled(tasks)).filter((t) => t.status === 'rejected')
+      sent.failed += failed.length
       if (failed.length) console.warn(`[notify] ${event} → ${r.userId} : ${failed.length} canal(aux) en échec`, failed.map((f) => (f as PromiseRejectedResult).reason?.message ?? f))
     }),
+  )
+  console.log(
+    `[notify] ${store.name} · ${event} « ${data.title} » : ${recipients.length} destinataire(s), push ${sent.push} appareil(s)${sent.noDevice ? ` (${sent.noDevice} sans appareil abonné)` : ''}, email ${sent.email}, Telegram ${sent.telegram}${sent.failed ? `, ${sent.failed} échec(s)` : ''}`,
   )
 }

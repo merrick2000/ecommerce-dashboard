@@ -3,14 +3,14 @@
  * amounts in each order's currency, dates as real dates and phone numbers that open WhatsApp.
  *
  * Everything here is a Google Sheets batchUpdate request. Zuri's colour rules are recognised by their formula
- * (TRIM(""&$X2)="word"), so they are replaced on each run without touching the seller's own rules.
+ * (=$X2="word"), so they are replaced on each run without touching the seller's own rules.
  */
 import { SHEET_STATUS_COLOR, SHEET_STATUS_LABEL, sheetStatusText, type SheetField } from '@zuri/shared/sheets'
 import type { FulfillmentStatus } from '@zuri/shared'
 import { colLetter } from './google'
 
 /** Bumped when the look changes: connected sheets get the new one once, at their next sync. */
-export const STYLE_VERSION = 1
+export const STYLE_VERSION = 2
 
 type Words = Partial<Record<FulfillmentStatus, string>> | undefined
 type Range = { sheetId: number; startRowIndex?: number; endRowIndex?: number; startColumnIndex?: number; endColumnIndex?: number }
@@ -24,7 +24,11 @@ const HEADER_BG = '#1e3a34'
 const HEADER_TEXT = '#ffffff'
 const HEADER_HEIGHT = 42
 const ROW_HEIGHT = 34
-const MARKER = 'TRIM(""&$'
+/**
+ * Zuri's colour rules: `=$C2="Confirmée"`, no function name (a sheet in French would not know TRIM by that
+ * name). Recognised by their exact shape; the first version's TRIM(""&$C2) rules are recognised too.
+ */
+const OURS = /^=(\$[A-Z]{1,3}2|TRIM\(""&\$[A-Z]{1,3}2\))="/
 
 /** Width of each column, in pixels: roomy where the text is long, narrow for small numbers. */
 const WIDTH: Record<SheetField, number> = {
@@ -175,7 +179,7 @@ export function styleRequests(s: StyleInput): unknown[] {
   // Colour rules: Zuri's previous ones removed (highest index first), then one per status on the whole row.
   const ours = s.rules
     .map((r, index) => ({ index, f: r.booleanRule?.condition?.type === 'CUSTOM_FORMULA' ? (r.booleanRule.condition.values?.[0]?.userEnteredValue ?? '') : '' }))
-    .filter((r) => r.f.includes(MARKER))
+    .filter((r) => OURS.test(r.f))
     .map((r) => r.index)
     .sort((a, b) => b - a)
   for (const index of ours) out.push({ deleteConditionalFormatRule: { sheetId, index } })
@@ -193,7 +197,7 @@ export function styleRequests(s: StyleInput): unknown[] {
           rule: {
             ranges: [{ sheetId, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: Math.max(width, 1) }],
             booleanRule: {
-              condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: `=${MARKER}${letter}2)="${word}"` }] },
+              condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: `=$${letter}2="${word}"` }] },
               format: { backgroundColor: rgb(color.bg), ...(color.text ? { textFormat: { foregroundColor: rgb(color.text) } } : {}) },
             },
           },
