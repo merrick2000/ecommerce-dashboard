@@ -101,7 +101,16 @@ export async function planForStore(storeId: string): Promise<EffectivePlan> {
  * Store beyond the owner's plan (e.g. a 2nd store after the Pro trial): kept intact but shown as paused to
  * customers until the owner picks a plan again. The main store (oldest open one) always stays online.
  */
+const overPlanCache = new Map<string, { at: number; v: boolean }>()
 export async function storeOverPlan(storeId: string): Promise<boolean> {
+  const hit = overPlanCache.get(storeId)
+  if (hit && Date.now() - hit.at < 60_000) return hit.v
+  const v = await computeOverPlan(storeId)
+  if (overPlanCache.size > 5000) overPlanCache.clear()
+  overPlanCache.set(storeId, { at: Date.now(), v })
+  return v
+}
+async function computeOverPlan(storeId: string): Promise<boolean> {
   const owner = await storeOwner(storeId)
   if (!owner || owner.isPlatformAdmin) return false
   const max = (await planForUser(owner)).limits.stores

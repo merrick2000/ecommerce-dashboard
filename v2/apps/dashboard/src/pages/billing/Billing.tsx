@@ -100,7 +100,8 @@ function PlanCard({ plan, current, months, onPick, canPay, promo, cur, card }: {
         <li className={cx('flex gap-2', !plan.features.cardPayments && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Carte bancaire et PayPal avec ton propre compte', 'Bank card and PayPal with your own account')}</li>
         <li className={cx('flex gap-2', !plan.features.removeBranding && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Sans la mention « Boutique créée avec Zuri »', 'Without the "Store built with Zuri" badge')}</li>
         <li className={cx('flex gap-2', !plan.features.sheets && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Google Sheets synchronisé tout seul, dans les deux sens', 'Google Sheet synced on its own, both ways')}</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {t('Paiement à la livraison, pixel et API Conversions, 0 % de commission', 'Cash on delivery, pixel and Conversions API, 0% commission')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {t('Paiement à la livraison, 0 % de commission', 'Cash on delivery, 0% commission')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.features.capi ? t('Pixel Facebook, API Conversions, TikTok', 'Facebook pixel, Conversions API, TikTok') : t('Pixel Facebook seul', 'Facebook pixel only')}</li>
       </ul>
       {plan.priceXof > 0 && (
         <Button className="mt-5" variant={plan.highlight ? 'primary' : 'secondary'} onClick={onPick} disabled={!canPay}>

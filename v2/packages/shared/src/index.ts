@@ -1423,7 +1423,10 @@ export interface PlanDef {
     cardPayments: boolean
     aiImport: boolean
     team: boolean
+    /** Meta Conversions API (server events). The browser Facebook pixel works on every plan. */
     capi: boolean
+    /** TikTok pixel. */
+    tiktok: boolean
     removeBranding: boolean
     /** Google Sheets of the orders (connect, sync). Pro and Business only. */
     sheets: boolean
@@ -1435,12 +1438,12 @@ export interface PlanDef {
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 5, ordersPerMonth: 30, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: 5, ordersPerMonth: 30, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: 1000, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheets: true, sheetsAutoSync: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheets: true, sheetsAutoSync: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 5, ordersPerMonth: 30, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: false, tiktok: false, removeBranding: false, sheets: false, sheetsAutoSync: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, tiktok: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: 1000, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, tiktok: true, removeBranding: true, sheets: true, sheetsAutoSync: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, tiktok: true, removeBranding: true, sheets: true, sheetsAutoSync: true } },
 }
-/** New grid (Starter 5 products and 30 orders, Pro 1000 orders, Google Sheets from Pro) and the Pro trial start here. */
+/** New grid (free 5 products and 30 orders, Starter 10 and 100, Pro 1000 orders, Google Sheets from Pro, Conversions API from Starter) and the Pro trial start here. */
 export const PRICING_FROM = '2026-12-18T00:00:00Z'
 /** Pro trial length: after it, the account falls back to the free plan (nothing deleted, Pro features locked). */
 export const TRIAL_DAYS = 3

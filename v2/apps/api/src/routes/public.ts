@@ -413,7 +413,8 @@ export const publicRoutes = new Hono<AppEnv>()
       marketingPopups: await popupsForProduct(store.id, product.id, product.content, cfg?.settings),
       /** Formulaire effectif : celui du produit s'il est personnalisé, sinon celui de la boutique. */
       orderForm: parseOrderForm(product.content.orderForm ?? cfg?.settings.form),
-      tracking: { facebookPixelId: cfg?.facebookPixelId ?? null, tiktokPixelId: cfg?.tiktokPixelId ?? null },
+      // TikTok pixel: Starter and above. The Facebook pixel works on every plan.
+      tracking: { facebookPixelId: cfg?.facebookPixelId ?? null, tiktokPixelId: cfg?.tiktokPixelId && (await planForStore(store.id)).features.tiktok ? cfg.tiktokPixelId : null },
       onlinePaymentEnabled,
       /** Ways the customer can pay online, for the payment mention under the button (Mobile Money, card). */
       payWith: {
@@ -521,7 +522,7 @@ export const publicRoutes = new Hono<AppEnv>()
       // Thème + pixels : la page commande garde l'apparence de la boutique et peut déclarer l'achat une fois payé.
       primaryColor: cfg?.settings.primaryColor ?? DEFAULT_CHECKOUT.primaryColor,
       template: cfg?.settings.template ?? DEFAULT_CHECKOUT.template,
-      tracking: { facebookPixelId: cfg?.facebookPixelId ?? null, tiktokPixelId: cfg?.tiktokPixelId ?? null },
+      tracking: { facebookPixelId: cfg?.facebookPixelId ?? null, tiktokPixelId: cfg?.tiktokPixelId && (await planForStore(order.storeId)).features.tiktok ? cfg.tiktokPixelId : null },
       createdAt: order.createdAt,
     })
   })

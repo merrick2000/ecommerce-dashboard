@@ -75,7 +75,9 @@ const M = {
     team: 'Équipe de closers et répartition des commandes',
     priceChange: 'Les prix changent après Noël. Toute période payée avant le 25 décembre garde le prix actuel jusqu’à son terme. La formule Starter disparaîtra en 2027.',
     sheetsAuto: 'Google Sheets synchronisé tout seul, dans les deux sens, chaque minute',
-    always: ['0 % de commission sur les ventes', 'Paiement à la livraison', 'Pixel Facebook, API Conversions, TikTok'],
+    always: ['0 % de commission sur les ventes', 'Paiement à la livraison'],
+    pixelOnly: 'Pixel Facebook',
+    pixelsAll: 'Pixel Facebook, API Conversions, TikTok',
     freeNote: (_d: string) => 'Après tes 3 jours d’essai Pro.',
     timelineTitle: 'Comment ça marche',
     timeline: [
@@ -130,7 +132,9 @@ const M = {
     team: 'Closer team and order assignment',
     priceChange: 'Prices change after Christmas. Any period paid before December 25 keeps today’s price until it ends. The Starter plan will be retired in 2027.',
     sheetsAuto: 'Google Sheet synced on its own, both ways, every minute',
-    always: ['0% commission on sales', 'Cash on delivery', 'Facebook pixel, Conversions API, TikTok'],
+    always: ['0% commission on sales', 'Cash on delivery'],
+    pixelOnly: 'Facebook pixel',
+    pixelsAll: 'Facebook pixel, Conversions API, TikTok',
     freeNote: (_d: string) => 'After your 3-day Pro trial.',
     timelineTitle: 'How it works',
     timeline: [
@@ -242,6 +246,7 @@ const jsonLd = [
                 <li>{M.orders(p.limits.ordersPerMonth)}</li>
                 <li>{M.members(p.limits.members)}</li>
                 {M.always.map((x) => <li>{x}</li>)}
+                <li>{p.features.capi ? M.pixelsAll : M.pixelOnly}</li>
                 {p.features.team && <li>{M.team}</li>}
                 {p.features.onlinePayments && <li>{M.online}</li>}
                 {p.features.cardPayments && <li>{M.card}</li>}

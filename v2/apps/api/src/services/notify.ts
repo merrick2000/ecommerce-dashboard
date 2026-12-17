@@ -366,6 +366,8 @@ export function capiPayload(e: CapiEvent) {
 export async function sendCapiEvent(e: CapiEvent): Promise<CapiResult> {
   // Token refused earlier: nothing is sent until the seller saves a working one (no useless calls, no log noise).
   if (e.storeId && !e.force && (await (await import('./capi-pause')).capiPaused(e.storeId))) return { ok: false, status: null, eventsReceived: null, fbtraceId: null, error: 'paused' }
+  // Conversions API: Starter and above (the browser pixel keeps working on the free plan).
+  if (e.storeId && !e.force && !(await (await import('./platform')).planForStore(e.storeId)).features.capi) return { ok: false, status: null, eventsReceived: null, fbtraceId: null, error: 'plan' }
   const body = JSON.stringify(capiPayload(e))
   let last: CapiResult = { ok: false, status: null, eventsReceived: null, fbtraceId: null, error: 'Envoi impossible' }
   let tokenRefused = false
