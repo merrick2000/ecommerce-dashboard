@@ -510,7 +510,8 @@ export const publicRoutes = new Hono<AppEnv>()
       paymentStatus: order.paymentStatus,
       fulfillmentStatus: order.fulfillmentStatus,
       eventId: order.eventId,
-      pixelEvent: arrivalEvent(order, cfg?.codPurchaseOn),
+      // Paid (manual payment marked paid, COD collected): the browser Purchase pairs with the server one (same event_id).
+      pixelEvent: order.paymentStatus === 'paid' ? ('Purchase' as const) : arrivalEvent(order, cfg?.codPurchaseOn),
       // Event orders: the tickets are the delivery (shown on the page), no download step.
       canDownload: order.kind !== 'physical' && order.paymentStatus === 'paid' && !tks.length,
       // Fenêtre d'accès au produit digital (ouverte au premier clic sur « Accéder ») et adresse de l'email, masquée.
