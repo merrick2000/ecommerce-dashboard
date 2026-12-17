@@ -22,6 +22,13 @@ const text = bf
     ? `${bf.label} : -${bf.percent} % sur toutes les formules jusqu’au ${bfEnd}${offerOn ? ', et tout reste gratuit jusque-là' : ''}.`
     : `${bf.label}: -${bf.percent}% on every plan until ${bfEnd}${offerOn ? ', and everything stays free until then' : ''}.`
   : o.short
+// Price change notice: shown on every marketing page until Christmas, when no other offer takes the bar.
+const priceChange = !bf && !offerOn && Date.now() < Date.parse('2026-12-26T00:00:00Z')
+const pricing = lang === 'fr' ? '/tarifs' : '/en/pricing'
+const changeText =
+  lang === 'fr'
+    ? 'Les prix changent après Noël. Toute période payée avant le 25 décembre garde le prix actuel jusqu’à son terme. La formule Starter disparaîtra en 2027.'
+    : 'Prices change after Christmas. Any period paid before December 25 keeps today’s price until it ends. The Starter plan will be retired in 2027.'
 ---
 
 {
@@ -34,6 +41,15 @@ const text = bf
         </span>
       )}
       <span class="mk-promo-cta">{o.cta}</span>
+    </a>
+  )
+}
+
+{
+  priceChange && (
+    <a class="mk-promo" href={pricing}>
+      <span class="mk-promo-text">{changeText}</span>
+      <span class="mk-promo-cta">{lang === 'fr' ? 'Voir les tarifs' : 'See pricing'}</span>
     </a>
   )
 }
