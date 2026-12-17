@@ -73,7 +73,7 @@ const M = {
     card: 'Carte bancaire et PayPal avec ton propre compte',
     noBranding: 'Sans la mention « Boutique créée avec Zuri »',
     team: 'Équipe de closers et répartition des commandes',
-    sheetsManual: 'Google Sheets des commandes, synchronisé quand tu le demandes',
+    priceChange: 'Les prix changent après Noël. Toute période payée avant le 25 décembre garde le prix actuel jusqu’à son terme. La formule Starter disparaîtra en 2027.',
     sheetsAuto: 'Google Sheets synchronisé tout seul, dans les deux sens, chaque minute',
     always: ['0 % de commission sur les ventes', 'Paiement à la livraison', 'Pixel Facebook, API Conversions, TikTok'],
     freeNote: (d: string) => `Disponible jusqu’au ${d}.`,
@@ -129,7 +129,7 @@ const M = {
     card: 'Bank card and PayPal with your own account',
     noBranding: 'Without the "Store built with Zuri" badge',
     team: 'Closer team and order assignment',
-    sheetsManual: 'Orders Google Sheet, synced when you ask',
+    priceChange: 'Prices change after Christmas. Any period paid before December 25 keeps today’s price until it ends. The Starter plan will be retired in 2027.',
     sheetsAuto: 'Google Sheet synced on its own, both ways, every minute',
     always: ['0% commission on sales', 'Cash on delivery', 'Facebook pixel, Conversions API, TikTok'],
     freeNote: (d: string) => `Available until ${d}.`,
@@ -190,6 +190,7 @@ const jsonLd = [
   </section>
 
   <div class="mk-wrap">
+    <p class="mk-plan-promo" style="margin:0 auto 1.25rem;max-width:46rem;text-align:center">{M.priceChange}</p>
     <div class="mk-cur-switch" role="group" aria-label={M.curLabel}>
       <span>{M.curLabel}</span>
       {(['xof', 'eur', 'usd'] as const).map((c) => (
@@ -248,7 +249,7 @@ const jsonLd = [
                 {p.features.onlinePayments && <li>{M.online}</li>}
                 {p.features.cardPayments && <li>{M.card}</li>}
                 {p.features.removeBranding && <li>{M.noBranding}</li>}
-                <li>{p.features.sheetsAutoSync ? M.sheetsAuto : M.sheetsManual}</li>
+                {p.features.sheets && <li>{M.sheetsAuto}</li>}
               </ul>
               <a class={p.highlight ? 'mk-btn mk-btn-amber' : 'mk-btn-ghost'} href={`${signup}?plan=${p.id}`}>{M.cta}</a>
             </div>

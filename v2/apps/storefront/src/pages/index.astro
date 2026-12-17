@@ -24,9 +24,9 @@ const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGI
 const signup = `${appOrigin}/register`
 const offer = await launchOffer('fr')
 
-const title = 'Boutique en ligne gratuite, paiement à la livraison | Zuri (Zurisell)'
+const title = 'Boutique en ligne avec paiement à la livraison | Zuri (Zurisell)'
 const description =
-  'Crée ta boutique en ligne gratuitement : paiement à la livraison, Mobile Money, closers et suivi des livraisons. Pages rapides même en 3G, 0 % de commission.'
+  'Crée ta boutique en ligne : paiement à la livraison, Mobile Money, closers et suivi des livraisons. Pages rapides même en 3G, 0 % de commission.'
 
 const countries = ['Côte d’Ivoire', 'Sénégal', 'Bénin', 'Cameroun', 'Togo', 'Mali', 'Burkina Faso', 'Niger', 'Guinée', 'Gabon', 'RD Congo']
 
@@ -96,7 +96,7 @@ const who = [
 ]
 
 const faqs = [
-  { q: 'Peut-on créer une boutique en ligne gratuitement ?', a: offer.active ? `Oui. Zuri est gratuit jusqu’au ${offer.day} : commandes illimitées, toutes les fonctions incluses et 0 % de commission sur tes ventes. Ensuite, Zuri devient payant, et les vendeurs inscrits avant le ${offer.day} ont leur premier mois offert.` : 'Oui. La formule gratuite permet de créer ta boutique et de tester Zuri sans carte bancaire. Pour vendre sans limite, les formules payantes commencent à 4 900 F par mois, avec 0 % de commission sur tes ventes.' },
+  { q: 'Peut-on créer une boutique en ligne gratuitement ?', a: offer.active ? `Oui. Zuri est gratuit jusqu’au ${offer.day} : commandes illimitées, toutes les fonctions incluses et 0 % de commission sur tes ventes. Ensuite, Zuri devient payant, et les vendeurs inscrits avant le ${offer.day} ont leur premier mois offert.` : 'La formule gratuite permet de créer ta boutique et de tester Zuri sans carte bancaire jusqu’au 25 décembre. Ensuite, les formules commencent à 4 900 F par mois, avec 0 % de commission sur tes ventes. Les prix changent après Noël.' },
   { q: 'Il me faut une carte bancaire ?', a: 'Non. Tu crées ta boutique avec ton email ou ton compte Google, sans carte et sans dollars.' },
   { q: 'Shopify fonctionne-t-il en Afrique ?', a: 'Tu peux ouvrir une boutique Shopify depuis l’Afrique, mais l’abonnement se paie en dollars par carte, Shopify Payments n’est disponible dans aucun pays africain selon la liste officielle de Shopify, et le formulaire COD, les packs, le compte à rebours ou les avis passent par des applis payantes. Zuri inclut tout ça, en FCFA, avec le Mobile Money.' },
   { q: 'Comment intégrer Mobile Money à mon site ?', a: 'Avec Zuri, tu connectes ton compte FeexPay, FedaPay, PayDunya ou PawaPay depuis tes paramètres, et tes clients paient par Orange Money, MTN MoMo, Moov Money ou Wave selon leur pays. Pas une ligne de code.' },
@@ -124,7 +124,7 @@ const jsonLd = [
     description,
     inLanguage: 'fr',
     areaServed: countries,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'XOF', description: 'Gratuit pendant le lancement, 0 % de commission' },
+    offers: { '@type': 'Offer', price: '4900', priceCurrency: 'XOF', description: 'Dès 4 900 F par mois, 0 % de commission' },
   },
   {
     '@context': 'https://schema.org',
@@ -144,12 +144,12 @@ const jsonLd = [
           <span class="mk-pill"><Icon name="phone" size={16} /> Mobile Money</span>
           <span class="mk-pill mk-pill-green"><Icon name="check" size={16} /> 0 % de commission</span>
         </div>
-        <h1 class="mk-h1">Crée ta boutique en ligne gratuitement. <mark>Encaisse à la livraison</mark> et par Mobile Money.</h1>
+        <h1 class="mk-h1">Crée ta boutique en ligne. <mark>Encaisse à la livraison</mark> et par Mobile Money.</h1>
         <p class="mk-hero-sub">
           De la pub Facebook à l’argent encaissé : une page de vente qui s’ouvre même en 3G, des closers qui confirment chaque commande, des livraisons suivies. Et enfin le vrai chiffre : <strong>ce que tu as encaissé</strong>, pas ce qu’on t’a promis.
         </p>
         <div class="mk-hero-cta">
-          <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique gratuitement</a>
+          <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique</a>
           <a class="mk-btn-ghost" href="#comment">Voir comment ça marche</a>
         </div>
         <ul class="mk-reassure">
@@ -393,7 +393,7 @@ const jsonLd = [
     </div>
   </section>
 
-  <MidCta lang="fr" href={signup} tone="amber" text="Compte à rebours, stock limité, packs, popup des ventes : tout s’active en un clic, sans appli à payer." button="Activer ces leviers gratuitement" />
+  <MidCta lang="fr" href={signup} tone="amber" text="Compte à rebours, stock limité, packs, popup des ventes : tout s’active en un clic, sans appli à payer." button="Activer ces leviers" />
 
   <!-- ─── Tout inclus vs applis Shopify ─── -->
   <section class="mk-section">
@@ -431,7 +431,7 @@ const jsonLd = [
               <th scope="row">Total</th>
               <td>9 abonnements</td>
               <td class="mk-no">≈ 137 $ / mois</td>
-              <td class="mk-col-zuri">0 F pendant le lancement</td>
+              <td class="mk-col-zuri">Dès 4 900 F / mois</td>
             </tr>
           </tbody>
         </table>
@@ -525,25 +525,26 @@ const jsonLd = [
   <section class="mk-section mk-section-alt" id="tarif">
     <div class="mk-wrap mk-center">
       <span class="mk-eyebrow">Tarif</span>
-      <h2 class="mk-h2">Boutique en ligne gratuite pendant le lancement.</h2>
-      <p class="mk-lead">Pas de carte, pas d’engagement, pas de commission, pas d’appli à payer en plus. Teste sur tes vraies pubs.</p>
+      <h2 class="mk-h2">Un prix clair, sans commission sur tes ventes.</h2>
+      <p class="mk-lead">Pas d’engagement, pas de commission, pas d’appli à payer en plus. Paiement par Mobile Money.</p>
     </div>
     <div class="mk-wrap">
       <div class="mk-price">
-        <span class="mk-eyebrow">Offre de lancement</span>
-        <div class="mk-price-amount"><b>0 F</b><span>par mois</span></div>
+        <span class="mk-eyebrow">Formules</span>
+        <div class="mk-price-amount"><b>Dès 4 900 F</b><span>par mois</span></div>
         <ul>
-          <li>Commandes illimitées, 0 % de commission</li>
+          <li>0 % de commission sur tes ventes</li>
           <li>Pages de vente rapides et formulaire sur mesure</li>
           <li>Compte à rebours, stock limité, popup des ventes, packs</li>
           <li>Équipe de closers et suivi des livraisons</li>
           <li>Paiement à la livraison et Mobile Money</li>
           <li>Pixel Facebook, API Conversions et TikTok</li>
           <li>Import du catalogue Shopify (fichier CSV)</li>
-          <li>Plusieurs boutiques</li>
+          <li>Google Sheets des commandes dès la formule Pro</li>
+          <li>Commandes illimitées avec Business ou l’offre sur mesure</li>
         </ul>
-        <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique gratuitement</a>
-        <p class="mk-price-note">{offer.active ? `Zuri devient payant après le ${offer.day}. Inscrit avant cette date, ton premier mois est offert.` : 'Formule gratuite pour démarrer, puis formules dès 4 900 F par mois. Payable au mois, sur 6 mois, 1 an ou 2 ans.'}</p>
+        <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique</a>
+        <p class="mk-price-note">{offer.active ? `Zuri devient payant après le ${offer.day}. Inscrit avant cette date, ton premier mois est offert.` : 'Les prix changent après Noël : toute période payée avant le 25 décembre garde le prix actuel. La formule Starter disparaîtra en 2027.'}</p>
         <p class="mk-price-note"><a href="/tarifs">Voir toutes les formules et les prix</a></p>
       </div>
       <div style="margin-top:24px">
@@ -582,10 +583,10 @@ const jsonLd = [
       <h2 class="mk-h2">Ta prochaine pub mérite une boutique qui encaisse.</h2>
       <p class="mk-lead">Crée ta boutique ce soir, mets le lien dans ta pub demain matin.</p>
       <div class="mk-hero-cta">
-        <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique gratuitement</a>
+        <a class="mk-btn mk-btn-amber" href={signup}>Créer ma boutique</a>
       </div>
       <ul class="mk-reassure">
-        <li>Gratuit pendant le lancement</li>
+        <li>Dès 4 900 F par mois</li>
         <li>0 % de commission</li>
         <li>En français, en FCFA</li>
       </ul>

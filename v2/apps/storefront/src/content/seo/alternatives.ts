@@ -37,12 +37,12 @@ export const ALTERNATIVES: AlternativePage[] = [
     competitor: "Shopify",
     competitorUrl: "https://www.shopify.com",
     title: {
-      fr: "Alternative à Shopify en Afrique : gratuite, COD et Mobile Money | Zuri",
+      fr: "Alternative à Shopify en Afrique : 0 % de commission, COD et Mobile Money | Zuri",
       en: "Shopify alternative for Africa: cash on delivery and Mobile Money | Zuri",
     },
     description: {
-      fr: "Shopify est solide, mais pensé pour la carte bancaire. Zuri te donne le COD, les closers et le Mobile Money en FCFA, sans abonnement pendant le lancement.",
-      en: "Shopify is solid but built around card payments. Zuri gives you cash on delivery, closers and Mobile Money in CFA francs, free during launch.",
+      fr: "Shopify est solide, mais pensé pour la carte bancaire. Zuri te donne le COD, les closers et le Mobile Money en FCFA, dès 4 900 FCFA par mois et sans commission.",
+      en: "Shopify is solid but built around card payments. Zuri gives you cash on delivery, closers and Mobile Money in CFA francs, from 4,900 CFA francs a month with no commission.",
     },
     h1: {
       fr: "L'alternative à Shopify pensée pour vendre en Afrique",
@@ -93,7 +93,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "27 $/mois (19 $ en annuel)", en: "$27/month ($19 yearly)" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
+      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "27 $/mois (19 $ en annuel)", en: "$27/month ($19 yearly)" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
       [{ fr: "Commission sur les ventes", en: "Commission on sales" }, { fr: "2 % à 0,6 % avec un prestataire tiers", en: "2% to 0.6% with a third party provider" }, { fr: "0 %", en: "0%" }],
       [{ fr: "Mobile Money", en: "Mobile Money" }, { fr: "Via applications ou prestataires tiers", en: "Through third party apps or providers" }, { fr: "Inclus via tes comptes FeexPay, FedaPay, PayDunya, PawaPay", en: "Included through your FeexPay, FedaPay, PayDunya, PawaPay accounts" }],
       [{ fr: "Formulaire COD en une page", en: "One page COD form" }, { fr: "Application (ex. EasySell, 0 à 9,95 $ et plus)", en: "App (e.g. EasySell, $0 to $9.95 and up)" }, { fr: "Inclus et personnalisable", en: "Included and customizable" }],
@@ -142,8 +142,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Shopify est-il gratuit ?", en: "Is Shopify free?" },
         a: {
-          fr: "Non. Shopify propose un essai de 3 jours sans carte, puis 1 $ par mois pendant 3 mois, puis le forfait Basic à 27 $ par mois sans engagement (19 $ en annuel). Zuri est gratuit pendant la phase de lancement, sans carte bancaire.",
-          en: "No. Shopify offers a 3 day trial without a card, then $1 per month for 3 months, then the Basic plan at $27 per month billed monthly ($19 billed yearly). Zuri is free during its launch phase, with no bank card needed.",
+          fr: "Non. Shopify propose un essai de 3 jours sans carte, puis 1 $ par mois pendant 3 mois, puis le forfait Basic à 27 $ par mois sans engagement (19 $ en annuel). Zuri démarre à 4 900 FCFA par mois, sans commission sur tes ventes.",
+          en: "No. Shopify offers a 3 day trial without a card, then $1 per month for 3 months, then the Basic plan at $27 per month billed monthly ($19 billed yearly). Zuri starts at 4,900 CFA francs a month, with no commission on your sales.",
         },
       },
       {
@@ -228,7 +228,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix du logiciel", en: "Software price" }, { fr: "Gratuit", en: "Free" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
+      [{ fr: "Prix du logiciel", en: "Software price" }, { fr: "Gratuit", en: "Free" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
       [{ fr: "Hébergement", en: "Hosting" }, { fr: "À payer (25 $ à 350 $/mois selon WooCommerce)", en: "Paid separately ($25 to $350/month per WooCommerce)" }, { fr: "Inclus", en: "Included" }],
       [{ fr: "Maintenance et sécurité", en: "Maintenance and security" }, { fr: "À ta charge", en: "Your job" }, { fr: "Gérées par Zuri", en: "Handled by Zuri" }],
       [{ fr: "Vitesse mobile", en: "Mobile speed" }, { fr: "≈ 35 % des sites passent les Core Web Vitals", en: "About 35% of sites pass Core Web Vitals" }, { fr: "Pages ultra légères (≈ 23 Ko de JS)", en: "Ultra light pages (about 23 KB of JS)" }],
@@ -365,7 +365,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Vendre en ligne", en: "Selling online" }, { fr: "Forfait payant (Core ou plus)", en: "Paid plan (Core or higher)" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
+      [{ fr: "Vendre en ligne", en: "Selling online" }, { fr: "Forfait payant (Core ou plus)", en: "Paid plan (Core or higher)" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
       [{ fr: "Type d'outil", en: "Type of tool" }, { fr: "Créateur de sites généraliste", en: "General website builder" }, { fr: "Pages de vente et gestion COD", en: "Sales pages and COD management" }],
       [{ fr: "Éditeur visuel libre", en: "Free form visual editor" }, { fr: "Oui, très complet", en: "Yes, very complete" }, { fr: "Sections prêtes à l'emploi", en: "Ready made sections" }],
       [{ fr: "Mobile Money", en: "Mobile Money" }, { fr: "Non mentionné sur la page des forfaits", en: "Not mentioned on the plans page" }, { fr: "Inclus via tes comptes PSP", en: "Included through your PSP accounts" }],
@@ -409,8 +409,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Wix est-il gratuit ?", en: "Is Wix free?" },
         a: {
-          fr: "Wix a un forfait gratuit pour créer un site, mais il ne permet pas d'accepter des paiements. Pour vendre, il faut un forfait payant (Core ou supérieur), dont le prix varie selon le pays. Zuri est gratuit pendant le lancement, ventes comprises.",
-          en: "Wix has a free plan to build a site, but it does not let you accept payments. To sell, you need a paid plan (Core or higher), with prices that vary by country. Zuri is free during launch, sales included.",
+          fr: "Wix a un forfait gratuit pour créer un site, mais il ne permet pas d'accepter des paiements. Pour vendre, il faut un forfait payant (Core ou supérieur), dont le prix varie selon le pays. Zuri coûte dès 4 900 F par mois, ventes comprises.",
+          en: "Wix has a free plan to build a site, but it does not let you accept payments. To sell, you need a paid plan (Core or higher), with prices that vary by country. Zuri costs from $9.99 a month, sales included.",
         },
       },
       {
@@ -430,8 +430,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Combien coûte vraiment Zuri ?", en: "How much does Zuri really cost?" },
         a: {
-          fr: "Zuri est gratuit pendant la phase de lancement, sans carte bancaire et sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
-          en: "Zuri is free during its launch phase, with no bank card and no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
+          fr: "Zuri coûte dès 4 900 FCFA par mois, sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
+          en: "Zuri costs from 4,900 CFA francs a month, with no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
         },
       },
     ],
@@ -495,10 +495,10 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "Sans abonnement jusqu'à 5 000 $ de ventes", en: "No subscription until $5,000 in sales" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
+      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "Sans abonnement jusqu'à 5 000 $ de ventes", en: "No subscription until $5,000 in sales" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
       [{ fr: "Commission COD (sans abonnement)", en: "COD fee (no subscription)" }, { fr: "0,5 % puis 0,25 %", en: "0.5% then 0.25%" }, { fr: "0 %", en: "0%" }],
       [{ fr: "Commission paiement en ligne", en: "Online payment fee" }, { fr: "1 % puis 0,5 %", en: "1% then 0.5%" }, { fr: "0 % (frais de ton prestataire)", en: "0% (your provider's fees)" }],
-      [{ fr: "Abonnements", en: "Subscriptions" }, { fr: "29 $ à 229 $/mois", en: "$29 to $229/month" }, { fr: "Aucun pendant le lancement", en: "None during launch" }],
+      [{ fr: "Abonnements", en: "Subscriptions" }, { fr: "29 $ à 229 $/mois", en: "$29 to $229/month" }, { fr: "4 900 à 24 900 FCFA/mois", en: "4,900 to 24,900 CFA/month" }],
       [{ fr: "Mobile Money Afrique de l'Ouest", en: "West Africa Mobile Money" }, { fr: "Non présenté sur la page tarifs", en: "Not presented on the pricing page" }, { fr: "FeexPay, FedaPay, PayDunya, PawaPay", en: "FeexPay, FedaPay, PayDunya, PawaPay" }],
       [{ fr: "Formulaire COD", en: "COD form" }, { fr: "Oui", en: "Yes" }, { fr: "Oui, personnalisable", en: "Yes, customizable" }],
       [{ fr: "Closers avec attribution automatique", en: "Closers with automatic assignment" }, { fr: "Comptes équipe (1 à 19 selon forfait)", en: "Staff accounts (1 to 19 by plan)" }, { fr: "Inclus", en: "Included" }],
@@ -560,8 +560,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Zuri est-il aussi éprouvé que YouCan ?", en: "Is Zuri as proven as YouCan?" },
         a: {
-          fr: "Soyons honnêtes : Zuri est nouveau sur le marché, YouCan existe depuis plus longtemps. Tu peux tester Zuri gratuitement en parallèle sur un produit avant de déplacer toute ta boutique.",
-          en: "To be honest: Zuri is new on the market, and YouCan has been around longer. You can test Zuri for free on one product before moving your whole store.",
+          fr: "Soyons honnêtes : Zuri est nouveau sur le marché, YouCan existe depuis plus longtemps. Tu peux tester Zuri en parallèle sur un produit, dès 4 900 FCFA par mois, avant de déplacer toute ta boutique.",
+          en: "To be honest: Zuri is new on the market, and YouCan has been around longer. You can test Zuri on one product, from 4,900 CFA francs a month, before moving your whole store.",
         },
       },
       {
@@ -632,7 +632,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "9,99 $/mois après 30 jours d'essai", en: "$9.99/month after a 30 day trial" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
+      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "9,99 $/mois après 30 jours d'essai", en: "$9.99/month after a 30 day trial" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
       [{ fr: "Frais sur le COD", en: "COD fees" }, { fr: "0,20 %, 0,10 % ou 0 % selon forfait", en: "0.20%, 0.10% or 0% by plan" }, { fr: "0 %", en: "0%" }],
       [{ fr: "Frais sur le paiement en ligne", en: "Online payment fees" }, { fr: "1,5 % ou 0,50 % selon forfait", en: "1.5% or 0.50% by plan" }, { fr: "0 % (frais de ton prestataire)", en: "0% (your provider's fees)" }],
       [{ fr: "Langue", en: "Language" }, { fr: "Anglais", en: "English" }, { fr: "Français et anglais", en: "French and English" }],
@@ -709,12 +709,12 @@ export const ALTERNATIVES: AlternativePage[] = [
     competitor: "EasyAfrik",
     competitorUrl: "https://easyafrik.com",
     title: {
-      fr: "Alternative à EasyAfrik : COD, Mobile Money et closers, gratuit au lancement | Zuri",
-      en: "EasyAfrik alternative: COD, Mobile Money and closers, free at launch | Zuri",
+      fr: "Alternative à EasyAfrik : COD, Mobile Money et closers, 0 % de commission | Zuri",
+      en: "EasyAfrik alternative: COD, Mobile Money and closers, 0% commission | Zuri",
     },
     description: {
-      fr: "EasyAfrik crée des pages COD avec l'IA, en FCFA. Zuri fait aussi l'import par IA, ajoute le Mobile Money via tes comptes et reste gratuit pendant le lancement.",
-      en: "EasyAfrik builds COD pages with AI, in CFA francs. Zuri also imports with AI, adds Mobile Money through your accounts and is free during launch.",
+      fr: "EasyAfrik crée des pages COD avec l'IA, en FCFA. Zuri fait aussi l'import par IA, ajoute le Mobile Money via tes comptes et démarre à 4 900 FCFA par mois.",
+      en: "EasyAfrik builds COD pages with AI, in CFA francs. Zuri also imports with AI, adds Mobile Money through your accounts and starts at 4,900 CFA francs a month.",
     },
     h1: {
       fr: "L'alternative à EasyAfrik avec Mobile Money et closers inclus",
@@ -757,8 +757,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix", en: "Price" }, { fr: "8 900 à 34 900 FCFA/mois", en: "8,900 to 34,900 CFA francs/month" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
-      [{ fr: "Essai", en: "Trial" }, { fr: "7 jours", en: "7 days" }, { fr: "Pas besoin, gratuit au lancement", en: "Not needed, free at launch" }],
+      [{ fr: "Prix", en: "Price" }, { fr: "8 900 à 34 900 FCFA/mois", en: "8,900 to 34,900 CFA francs/month" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
+      [{ fr: "Essai", en: "Trial" }, { fr: "7 jours", en: "7 days" }, { fr: "Abonnement dès 4 900 FCFA/mois", en: "Subscription from 4,900 CFA/month" }],
       [{ fr: "Création de page par IA", en: "AI page creation" }, { fr: "Oui, quota selon forfait", en: "Yes, quota by plan" }, { fr: "Page de vente prête en quelques minutes", en: "Sales page ready in minutes" }],
       [{ fr: "Mobile Money", en: "Mobile Money" }, { fr: "Non mentionné sur la page d'accueil", en: "Not mentioned on the home page" }, { fr: "FeexPay, FedaPay, PayDunya, PawaPay", en: "FeexPay, FedaPay, PayDunya, PawaPay" }],
       [{ fr: "Outils d'urgence", en: "Urgency tools" }, { fr: "Oui", en: "Yes" }, { fr: "Oui, avec popup des ventes réelles", en: "Yes, with real sales popup" }],
@@ -794,8 +794,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Quelle est la meilleure alternative à EasyAfrik ?", en: "What is the best EasyAfrik alternative?" },
         a: {
-          fr: "Si tu veux le même type de page COD rapide en FCFA, mais avec le Mobile Money et la gestion des closers inclus, Zuri est une option directe, gratuite pendant le lancement. Teste les deux sur un produit et compare tes taux de confirmation.",
-          en: "If you want the same kind of fast COD page in CFA francs, but with Mobile Money and closer management included, Zuri is a direct option, free during launch. Test both on one product and compare your confirmation rates.",
+          fr: "Si tu veux le même type de page COD rapide en FCFA, mais avec le Mobile Money et la gestion des closers inclus, Zuri est une option directe, dès 4 900 FCFA par mois. Teste les deux sur un produit et compare tes taux de confirmation.",
+          en: "If you want the same kind of fast COD page in CFA francs, but with Mobile Money and closer management included, Zuri is a direct option, from 4,900 CFA francs a month. Test both on one product and compare your confirmation rates.",
         },
       },
       {
@@ -822,8 +822,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Combien coûte vraiment Zuri ?", en: "How much does Zuri really cost?" },
         a: {
-          fr: "Zuri est gratuit pendant la phase de lancement, sans carte bancaire et sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
-          en: "Zuri is free during its launch phase, with no bank card and no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
+          fr: "Zuri coûte dès 4 900 FCFA par mois, sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
+          en: "Zuri costs from 4,900 CFA francs a month, with no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
         },
       },
       {
@@ -894,8 +894,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix", en: "Price" }, { fr: "Gratuit ou Pro à 15 000 FCFA/mois", en: "Free or Pro at 15,000 CFA francs/month" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
-      [{ fr: "Nombre de produits", en: "Number of products" }, { fr: "50 en gratuit, illimité en Pro", en: "50 on free, unlimited on Pro" }, { fr: "Illimité", en: "Unlimited" }],
+      [{ fr: "Prix", en: "Price" }, { fr: "Gratuit ou Pro à 15 000 FCFA/mois", en: "Free or Pro at 15,000 CFA francs/month" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
+      [{ fr: "Nombre de produits", en: "Number of products" }, { fr: "50 en gratuit, illimité en Pro", en: "50 on free, unlimited on Pro" }, { fr: "5 en Starter, illimité dès Pro", en: "5 on Starter, unlimited from Pro" }],
       [{ fr: "Gestion des livreurs", en: "Driver management" }, { fr: "Point fort, intégrée", en: "Core strength, built in" }, { fr: "Zones de livraison et statuts COD", en: "Delivery zones and COD statuses" }],
       [{ fr: "Closers avec attribution automatique", en: "Closers with automatic assignment" }, { fr: "Multi-utilisateur en Pro", en: "Multiple users on Pro" }, { fr: "Inclus", en: "Included" }],
       [{ fr: "Mobile Money", en: "Mobile Money" }, { fr: "Prestataire non précisé sur la page", en: "Provider not named on the page" }, { fr: "FeexPay, FedaPay, PayDunya, PawaPay", en: "FeexPay, FedaPay, PayDunya, PawaPay" }],
@@ -957,8 +957,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Combien coûte vraiment Zuri ?", en: "How much does Zuri really cost?" },
         a: {
-          fr: "Zuri est gratuit pendant la phase de lancement, sans carte bancaire et sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
-          en: "Zuri is free during its launch phase, with no bank card and no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
+          fr: "Zuri coûte dès 4 900 FCFA par mois, sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
+          en: "Zuri costs from 4,900 CFA francs a month, with no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
         },
       },
       {
@@ -981,8 +981,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       en: "OwaShop alternative: COD, Mobile Money and closers in CFA francs | Zuri",
     },
     description: {
-      fr: "OwaShop propose une boutique COD avec WhatsApp et pixel Meta à 10,99 $ par boutique. Zuri inclut les closers, le Mobile Money et le multi-boutiques, gratuit au lancement.",
-      en: "OwaShop offers a COD store with WhatsApp and Meta pixel at $10.99 per store. Zuri includes closers, Mobile Money and multiple stores, free at launch.",
+      fr: "OwaShop propose une boutique COD avec WhatsApp et pixel Meta à 10,99 $ par boutique. Zuri inclut les closers, le Mobile Money et le multi-boutiques, dès 4 900 FCFA par mois.",
+      en: "OwaShop offers a COD store with WhatsApp and Meta pixel at $10.99 per store. Zuri includes closers, Mobile Money and multiple stores, from 4,900 CFA francs a month.",
     },
     h1: {
       fr: "L'alternative à OwaShop avec closers et Mobile Money inclus",
@@ -1025,8 +1025,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix", en: "Price" }, { fr: "10,99 $/mois par boutique", en: "$10.99/month per store" }, { fr: "Gratuit pendant le lancement", en: "Free during launch" }],
-      [{ fr: "Période gratuite", en: "Free period" }, { fr: "1 an, 10 ventes ou 85 $ de ventes", en: "1 year, 10 sales or $85 in sales" }, { fr: "Toute la phase de lancement, sans limite de ventes", en: "The whole launch phase, no sales limit" }],
+      [{ fr: "Prix", en: "Price" }, { fr: "10,99 $/mois par boutique", en: "$10.99/month per store" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
+      [{ fr: "Période gratuite", en: "Free period" }, { fr: "1 an, 10 ventes ou 85 $ de ventes", en: "1 year, 10 sales or $85 in sales" }, { fr: "Abonnement dès 4 900 FCFA/mois", en: "Subscription from 4,900 CFA/month" }],
       [{ fr: "Multi-boutiques", en: "Multiple stores" }, { fr: "Oui, chacune payante", en: "Yes, each one paid" }, { fr: "Oui, inclus", en: "Yes, included" }],
       [{ fr: "Paiement à la livraison", en: "Cash on delivery" }, { fr: "Oui", en: "Yes" }, { fr: "Oui, formulaire personnalisable", en: "Yes, customizable form" }],
       [{ fr: "Closers et statuts COD", en: "Closers and COD statuses" }, { fr: "Non présentés", en: "Not presented" }, { fr: "Inclus", en: "Included" }],
@@ -1062,8 +1062,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Quelle est la meilleure alternative à OwaShop ?", en: "What is the best OwaShop alternative?" },
         a: {
-          fr: "Si tu fais déjà plus de 10 ventes par mois ou si tu as plusieurs boutiques, Zuri t'évite de payer par boutique pendant le lancement et ajoute la gestion des closers et le Mobile Money.",
-          en: "If you already make more than 10 sales a month or run several stores, Zuri saves you from paying per store during launch and adds closer management and Mobile Money.",
+          fr: "Si tu fais déjà plus de 10 ventes par mois ou si tu as plusieurs boutiques, Zuri ajoute la gestion des closers et le Mobile Money, dès 4 900 FCFA par mois.",
+          en: "If you already make more than 10 sales a month or run several stores, Zuri adds closer management and Mobile Money, from 4,900 CFA francs a month.",
         },
       },
       {
@@ -1162,9 +1162,9 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "Gratuit (0,3 % par commande)", en: "Free (0.3% per order)" }, { fr: "Gratuit pendant le lancement, 0 %", en: "Free during launch, 0%" }],
-      [{ fr: "Forfaits payants", en: "Paid plans" }, { fr: "16,99 $, 39 $, 89 $/mois", en: "$16.99, $39, $89/month" }, { fr: "Aucun pendant le lancement", en: "None during launch" }],
-      [{ fr: "Limite de produits", en: "Product limit" }, { fr: "100 ou 1 000 selon forfait, illimité en Business", en: "100 or 1,000 by plan, unlimited on Business" }, { fr: "Illimité", en: "Unlimited" }],
+      [{ fr: "Prix de départ", en: "Starting price" }, { fr: "Gratuit (0,3 % par commande)", en: "Free (0.3% per order)" }, { fr: "Dès 4 900 FCFA/mois, 0 %", en: "From 4,900 CFA/month, 0%" }],
+      [{ fr: "Forfaits payants", en: "Paid plans" }, { fr: "16,99 $, 39 $, 89 $/mois", en: "$16.99, $39, $89/month" }, { fr: "4 900 à 24 900 FCFA/mois", en: "4,900 to 24,900 CFA/month" }],
+      [{ fr: "Limite de produits", en: "Product limit" }, { fr: "100 ou 1 000 selon forfait, illimité en Business", en: "100 or 1,000 by plan, unlimited on Business" }, { fr: "5 en Starter, illimité dès Pro", en: "5 on Starter, unlimited from Pro" }],
       [{ fr: "Inscription", en: "Sign up" }, { fr: "Carte ou PayPal pour l'essai", en: "Card or PayPal for the trial" }, { fr: "Sans carte bancaire", en: "No bank card" }],
       [{ fr: "Mobile Money Afrique de l'Ouest", en: "West Africa Mobile Money" }, { fr: "Non cité sur la page tarifs", en: "Not named on the pricing page" }, { fr: "FeexPay, FedaPay, PayDunya, PawaPay", en: "FeexPay, FedaPay, PayDunya, PawaPay" }],
       [{ fr: "Anti fausses commandes", en: "Fake order protection" }, { fr: "Bannir les faux clients", en: "Ban fake customers" }, { fr: "Confirmation par closers et statuts", en: "Closer confirmation and statuses" }],
@@ -1227,8 +1227,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Combien coûte vraiment Zuri ?", en: "How much does Zuri really cost?" },
         a: {
-          fr: "Zuri est gratuit pendant la phase de lancement, sans carte bancaire et sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
-          en: "Zuri is free during its launch phase, with no bank card and no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
+          fr: "Zuri coûte dès 4 900 FCFA par mois, sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
+          en: "Zuri costs from 4,900 CFA francs a month, with no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
         },
       },
       {
@@ -1299,7 +1299,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Abonnement", en: "Subscription" }, { fr: "Aucun", en: "None" }, { fr: "Aucun pendant le lancement", en: "None during launch" }],
+      [{ fr: "Abonnement", en: "Subscription" }, { fr: "Aucun", en: "None" }, { fr: "4 900 à 24 900 FCFA/mois", en: "4,900 to 24,900 CFA/month" }],
       [{ fr: "Commission", en: "Commission" }, { fr: "15 % puis 10 % au-delà de 5 000 $", en: "15% then 10% above $5,000" }, { fr: "0 % (frais de ton prestataire seulement)", en: "0% (only your provider's fees)" }],
       [{ fr: "Qui encaisse l'argent", en: "Who collects the money" }, { fr: "Chariow, puis crédit sur ton portefeuille", en: "Chariow, then credited to your wallet" }, { fr: "Ton propre compte PSP, Zuri ne détient jamais l'argent", en: "Your own PSP account, Zuri never holds the money" }],
       [{ fr: "Délai de crédit des revenus", en: "Earnings credit delay" }, { fr: "72 heures (art. 11.2)", en: "72 hours (art. 11.2)" }, { fr: "Selon ton prestataire", en: "Depends on your provider" }],
@@ -1425,7 +1425,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Abonnement", en: "Subscription" }, { fr: "Aucun", en: "None" }, { fr: "Aucun pendant le lancement", en: "None during launch" }],
+      [{ fr: "Abonnement", en: "Subscription" }, { fr: "Aucun", en: "None" }, { fr: "4 900 à 24 900 FCFA/mois", en: "4,900 to 24,900 CFA/month" }],
       [{ fr: "Commission", en: "Commission" }, { fr: "5 % par vente", en: "5% per sale" }, { fr: "0 % (frais de ton prestataire seulement)", en: "0% (only your provider's fees)" }],
       [{ fr: "Qui encaisse l'argent", en: "Who collects the money" }, { fr: "Maketou, puis versement", en: "Maketou, then payout" }, { fr: "Ton propre compte PSP", en: "Your own PSP account" }],
       [{ fr: "Délai de versement", en: "Payout delay" }, { fr: "Généralement sous 72 h", en: "Generally within 72 hours" }, { fr: "Selon ton prestataire", en: "Depends on your provider" }],
@@ -1558,7 +1558,7 @@ export const ALTERNATIVES: AlternativePage[] = [
       },
     ],
     compare: [
-      [{ fr: "Abonnement", en: "Subscription" }, { fr: "Non requis pour vendre", en: "Not required to sell" }, { fr: "Aucun pendant le lancement", en: "None during launch" }],
+      [{ fr: "Abonnement", en: "Subscription" }, { fr: "Non requis pour vendre", en: "Not required to sell" }, { fr: "4 900 à 24 900 FCFA/mois", en: "4,900 to 24,900 CFA/month" }],
       [{ fr: "Frais par vente", en: "Fee per sale" }, { fr: "4 % + 50 ₦ (ventes en naira)", en: "4% + ₦50 (naira sales)" }, { fr: "0 % (frais de ton prestataire seulement)", en: "0% (only your provider's fees)" }],
       [{ fr: "Faire payer les frais au client", en: "Pass fees to the customer" }, { fr: "Oui, en option", en: "Yes, optional" }, { fr: "Pas de frais Zuri à répercuter", en: "No Zuri fee to pass on" }],
       [{ fr: "Qui encaisse l'argent", en: "Who collects the money" }, { fr: "Selar, puis versement", en: "Selar, then payout" }, { fr: "Ton propre compte PSP", en: "Your own PSP account" }],
@@ -1616,8 +1616,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Zuri est-il aussi connu que Selar ?", en: "Is Zuri as well known as Selar?" },
         a: {
-          fr: "Non, Zuri est nouveau. Il est gratuit pendant le lancement, donc tu peux le tester sur un produit sans risque avant de décider.",
-          en: "No, Zuri is new. It is free during launch, so you can test it on one product without risk before deciding.",
+          fr: "Non, Zuri est nouveau. Il démarre à 4 900 FCFA par mois, sans commission, donc tu peux le tester sur un produit avant de décider.",
+          en: "No, Zuri is new. It starts at 4,900 CFA francs a month with no commission, so you can test it on one product before deciding.",
         },
       },
       {
@@ -1630,8 +1630,8 @@ export const ALTERNATIVES: AlternativePage[] = [
       {
         q: { fr: "Combien coûte vraiment Zuri ?", en: "How much does Zuri really cost?" },
         a: {
-          fr: "Zuri est gratuit pendant la phase de lancement, sans carte bancaire et sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
-          en: "Zuri is free during its launch phase, with no bank card and no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
+          fr: "Zuri coûte dès 4 900 FCFA par mois, sans commission sur tes ventes. Les commandes en paiement à la livraison n'ont aucun frais Zuri. Pour les paiements Mobile Money, seul ton prestataire (FeexPay, FedaPay, PayDunya ou PawaPay) prend ses frais habituels, que tu retrouves dans ton contrat avec lui. Zuri ne touche jamais ton argent : il arrive directement sur ton compte.",
+          en: "Zuri costs from 4,900 CFA francs a month, with no commission on your sales. Cash on delivery orders have no Zuri fees. For Mobile Money payments, only your provider (FeexPay, FedaPay, PayDunya or PawaPay) takes its usual fees, as set in your contract with them. Zuri never touches your money: it goes straight to your account, and you can follow what you actually collected in your dashboard.",
         },
       },
     ],

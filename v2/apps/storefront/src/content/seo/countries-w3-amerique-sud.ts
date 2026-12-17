@@ -131,8 +131,8 @@ export const COUNTRIES_W3_AMERIQUE_SUD: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission sur mes ventes au Brésil ?', en: 'Does Zuri take a commission on my sales in Brazil?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement. Tu paies ta pub et ta livraison.',
-          en: 'No: 0% commission, and Zuri is free during launch. You pay for your ads and your delivery.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois. Tu paies ta pub et ta livraison.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month. You pay for your ads and your delivery.',
         },
       },
     ],
@@ -254,8 +254,8 @@ export const COUNTRIES_W3_AMERIQUE_SUD: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission sur mes ventes en Argentine ?', en: 'Does Zuri take a commission on my sales in Argentina?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement. Tu paies ta pub et ta livraison.',
-          en: 'No: 0% commission, and Zuri is free during launch. You pay for your ads and your delivery.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois. Tu paies ta pub et ta livraison.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month. You pay for your ads and your delivery.',
         },
       },
     ],
@@ -493,8 +493,8 @@ export const COUNTRIES_W3_AMERIQUE_SUD: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission sur mes ventes au Paraguay ?', en: 'Does Zuri take a commission on my sales in Paraguay?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement.',
-          en: 'No: 0% commission, and Zuri is free during launch.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month.',
         },
       },
     ],
@@ -619,8 +619,8 @@ export const COUNTRIES_W3_AMERIQUE_SUD: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission sur mes ventes en Bolivie ?', en: 'Does Zuri take a commission on my sales in Bolivia?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement.',
-          en: 'No: 0% commission, and Zuri is free during launch.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month.',
         },
       },
     ],
@@ -742,8 +742,8 @@ export const COUNTRIES_W3_AMERIQUE_SUD: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission sur mes ventes au Chili ?', en: 'Does Zuri take a commission on my sales in Chile?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement.',
-          en: 'No: 0% commission, and Zuri is free during launch.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month.',
         },
       },
     ],

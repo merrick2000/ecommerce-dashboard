@@ -95,8 +95,8 @@ const mk =
   })
 
 const ZURI_PRICE = l(
-  'Formule gratuite pour démarrer, puis dès 4 900 F par mois',
-  'Free plan to start, then from $9.99 a month',
+  'Formules dès 4 900 F par mois, sans commission',
+  'Plans from $9.99 a month, no commission',
 )
 const ZURI_NEW = l(
   'Produit nouveau, lancé en 2026 : moins de recul et moins de retours de vendeurs que les plateformes installées.',
@@ -107,8 +107,8 @@ const ZURI_DOMAIN = l(
   'No custom domain yet (it is coming): your store runs on a Zuri address.',
 )
 const ZURI_PAID = l(
-  'La formule gratuite est limitée : pour vendre sans limite, il faut une formule payante (dès 4 900 F par mois).',
-  'The free plan is limited: to sell without limits you need a paid plan (from $9.99 a month).',
+  'Pas de formule gratuite durable : les formules commencent à 4 900 F par mois, et les commandes illimitées sont réservées à Business.',
+  'No lasting free plan: plans start at $9.99 a month, and unlimited orders are for Business only.',
 )
 const ZURI_ECOSYSTEM = l(
   'Écosystème plus petit : pas de marketplace d’applications, peu de thèmes, pas d’application mobile.',
@@ -671,8 +671,8 @@ const pageAfrica: BestPage = {
     faq(
       'Zuri est-il vraiment gratuit ?',
       'Is Zuri really free?',
-      'Zuri a une formule gratuite pour démarrer, puis des formules dès 4 900 F par mois (1 an : 2 mois offerts, 2 ans : 6 mois offerts). Il n’y a pas de commission sur tes ventes ; seuls les frais de ton prestataire de paiement s’appliquent quand tu encaisses en ligne.',
-      'Zuri has a free plan to start, then plans from $9.99 a month (1 year: 2 months free, 2 years: 6 months free). There is no commission on your sales; only your payment provider’s fees apply when you collect online.',
+      'Zuri a des formules dès 4 900 F par mois (1 an : 2 mois offerts, 2 ans : 6 mois offerts). Il n’y a pas de commission sur tes ventes ; seuls les frais de ton prestataire de paiement s’appliquent quand tu encaisses en ligne.',
+      'Zuri has plans from $9.99 a month (1 year: 2 months free, 2 years: 6 months free). There is no commission on your sales; only your payment provider’s fees apply when you collect online.',
     ),
     faq(
       'Faut-il une carte bancaire pour créer sa boutique ?',
@@ -826,8 +826,8 @@ const pageShopifyAlt: BestPage = {
     faq(
       'Quelle est la meilleure alternative gratuite à Shopify ?',
       'What is the best free Shopify alternative?',
-      'Pour vendre en COD, Zuri (formule gratuite, puis dès 4 900 F par mois), YouCan (rien avant 5 000 $ de ventes, puis commission) et Storeino (gratuit avec 0,3 % par commande). WooCommerce est gratuit mais l’hébergement est payant.',
-      'For COD selling, Zuri (free plan, then from $9.99 a month), YouCan (nothing until $5,000 in sales, then commission) and Storeino (free with 0.3% per order). WooCommerce is free but hosting is paid.',
+      'Pour vendre en COD, Zuri (dès 4 900 F par mois, sans commission), YouCan (rien avant 5 000 $ de ventes, puis commission) et Storeino (gratuit avec 0,3 % par commande). WooCommerce est gratuit mais l’hébergement est payant.',
+      'For COD selling, Zuri (from $9.99 a month, no commission), YouCan (nothing until $5,000 in sales, then commission) and Storeino (free with 0.3% per order). WooCommerce is free but hosting is paid.',
     ),
     faq(
       'Shopify est-il trop cher pour l’Afrique ?',
@@ -913,8 +913,8 @@ const pageFree: BestPage = {
     h2('Ce que « gratuit » veut dire chez chacun', 'What « free » means at each one'),
     list([
       [
-        'Zuri : formule gratuite limitée pour découvrir, puis formules dès 4 900 F par mois avec tout inclus et 0 % de commission.',
-        'Zuri: a limited free plan to try it, then plans from $9.99 a month with everything included and 0% commission.',
+        'Zuri : formules dès 4 900 F par mois et 0 % de commission.',
+        'Zuri: plans from $9.99 a month and 0% commission.',
       ],
       [
         'Selika : gratuit sans limite de durée, mais 50 produits maximum et sous-domaine selika.io.',

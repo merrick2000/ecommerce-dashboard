@@ -15,6 +15,7 @@ import { env } from '../lib/env'
 import { HttpError } from '../lib/errors'
 import { rateLimit } from '../lib/rate-limit'
 import { v } from '../lib/validate'
+import { assertFeature, planForStore } from '../services/platform'
 import { googleEnabled, sheetsConnectUrl } from './google'
 import { GoogleAccessLost, GoogleApiError, accessToken, addShare, createSpreadsheet, listShares, readValues, removeShare, spreadsheetInfo } from '../services/sheets/google'
 import { autoSyncAllowed, checkPaused, forgetActiveSheets, pauseSheet, prepareSheet, syncSheet } from '../services/sheets/sync'
@@ -61,6 +62,11 @@ async function applyLayout(storeId: string, opts: { pullFirst: boolean; previous
 
 export const sheetRoutes = new Hono<AppEnv>()
   .use(requirePermission('integrations.manage'))
+  // Google Sheets is part of Pro and Business. Reading the screen and unlinking stay open to every plan.
+  .use(async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'DELETE') await assertFeature(await planForStore(c.get('store').id), 'sheets')
+    await next()
+  })
   .get('/', async (c) => {
     const store = c.get('store')
     let conn = await connection(store.id)
@@ -100,6 +106,8 @@ export const sheetRoutes = new Hono<AppEnv>()
       lastSyncAt: conn?.lastSyncAt?.toISOString() ?? null,
       /** Pro and Business: kept in sync on its own. Free and Starter: Sync button only. */
       autoSync: await autoSyncAllowed(store.id),
+      /** Pro and Business: Google Sheets included. Below: the screen invites to upgrade. */
+      allowed: (await planForStore(store.id)).features.sheets,
       lastErrors: conn?.lastErrors ?? [],
     })
   })

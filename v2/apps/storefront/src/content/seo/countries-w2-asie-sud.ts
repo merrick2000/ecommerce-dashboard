@@ -127,8 +127,8 @@ export const COUNTRIES_W2_ASIE_SUD: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Inde ?', en: 'Is there a free online store builder for India?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta publicité et ta société de livraison, qui facture ses frais d’expédition et d’encaissement selon ses propres conditions.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads and your delivery company, which charges its shipping and collection fees on its own terms.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta publicité et ta société de livraison, qui facture ses frais d’expédition et d’encaissement selon ses propres conditions.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads and your delivery company, which charges its shipping and collection fees on its own terms.',
         },
       },
     ],
@@ -260,8 +260,8 @@ export const COUNTRIES_W2_ASIE_SUD: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit au Pakistan ?', en: 'Is there a free online store builder for Pakistan?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies seulement ta publicité et ta société de livraison.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You only pay for your ads and your delivery company.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies seulement ta publicité et ta société de livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You only pay for your ads and your delivery company.',
         },
       },
     ],
@@ -391,8 +391,8 @@ export const COUNTRIES_W2_ASIE_SUD: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit au Bangladesh ?', en: 'Is there a free online store builder for Bangladesh?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies seulement ta publicité et ta société de livraison.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You only pay for your ads and your delivery company.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies seulement ta publicité et ta société de livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You only pay for your ads and your delivery company.',
         },
       },
     ],

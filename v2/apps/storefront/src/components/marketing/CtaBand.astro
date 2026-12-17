@@ -10,8 +10,8 @@ interface Props {
 const { lang, title, text } = Astro.props
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
 const L = {
-  fr: { title: 'Crée ta boutique en ligne gratuitement', text: 'Paiement à la livraison, Mobile Money, closers et vrais chiffres. 0 % de commission, sans carte bancaire.', btn: 'Créer ma boutique gratuitement' },
-  en: { title: 'Create your online store for free', text: 'Cash on delivery, Mobile Money, closers and real numbers. 0% commission, no credit card.', btn: 'Create my store for free' },
+  fr: { title: 'Crée ta boutique en ligne', text: 'Paiement à la livraison, Mobile Money, closers et vrais chiffres. 0 % de commission, sans carte bancaire.', btn: 'Créer ma boutique' },
+  en: { title: 'Create your online store', text: 'Cash on delivery, Mobile Money, closers and real numbers. 0% commission, no credit card.', btn: 'Create my store' },
 }[lang]
 ---
 

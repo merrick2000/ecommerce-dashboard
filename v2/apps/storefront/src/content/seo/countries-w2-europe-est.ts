@@ -126,8 +126,8 @@ export const COUNTRIES_W2_EUROPE_EST: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il une boutique en ligne gratuite pour vendre en Roumanie ?', en: 'Is there a free online store builder to sell in Romania?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de ramburs de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s ramburs fees.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de ramburs de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s ramburs fees.',
         },
       },
     ],
@@ -251,8 +251,8 @@ export const COUNTRIES_W2_EUROPE_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit pour vendre en Pologne ?', en: 'Is Zuri free for selling in Poland?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de paiement à la livraison de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s cash on delivery fees.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de paiement à la livraison de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s cash on delivery fees.',
         },
       },
     ],
@@ -375,8 +375,8 @@ export const COUNTRIES_W2_EUROPE_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit pour vendre en Tchéquie ?', en: 'Is Zuri free for selling in Czechia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de dobírka de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s dobírka fees.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de dobírka de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s dobírka fees.',
         },
       },
     ],
@@ -498,8 +498,8 @@ export const COUNTRIES_W2_EUROPE_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit pour vendre en Hongrie ?', en: 'Is Zuri free for selling in Hungary?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais d’utánvét de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s utánvét fees.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais d’utánvét de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s utánvét fees.',
         },
       },
     ],
@@ -622,8 +622,8 @@ export const COUNTRIES_W2_EUROPE_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit pour vendre en Bulgarie ?', en: 'Is Zuri free for selling in Bulgaria?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de paiement à la livraison de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s cash on delivery fees.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et les frais de paiement à la livraison de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads, your delivery and your carrier’s cash on delivery fees.',
         },
       },
     ],

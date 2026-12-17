@@ -125,8 +125,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Afrique du Sud ?', en: 'Is there a free online store builder in South Africa?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission sur tes ventes. Tu paies seulement tes frais de pub et de livraison.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission on your sales. You only pay your own ad and delivery costs.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission sur tes ventes. Tu paies seulement tes frais de pub et de livraison.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission on your sales. You only pay your own ad and delivery costs.',
         },
       },
     ],
@@ -241,8 +241,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Namibie ?', en: 'Is there a free online store builder in Namibia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission. Tu paies seulement tes frais de pub et de livraison.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission. You only pay your own ad and delivery costs.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission. Tu paies seulement tes frais de pub et de livraison.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission. You only pay your own ad and delivery costs.',
         },
       },
     ],
@@ -356,8 +356,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit au Botswana ?', en: 'Is there a free online store builder in Botswana?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission sur tes ventes.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission on your sales.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission sur tes ventes.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission on your sales.',
         },
       },
     ],
@@ -482,8 +482,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit au Zimbabwe ?', en: 'Is there a free online store builder in Zimbabwe?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission. Tu paies seulement les frais pawaPay sur les paiements EcoCash.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission. You only pay pawaPay’s fees on EcoCash payments.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission. Tu paies seulement les frais pawaPay sur les paiements EcoCash.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission. You only pay pawaPay’s fees on EcoCash payments.',
         },
       },
     ],
@@ -598,8 +598,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit au Malawi ?', en: 'Is there a free online store builder in Malawi?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission. Tu gardes tout ce que tu encaisses à la livraison.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission. You keep everything you collect on delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission. Tu gardes tout ce que tu encaisses à la livraison.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission. You keep everything you collect on delivery.',
         },
       },
     ],
@@ -714,8 +714,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit au Mozambique ?', en: 'Is there a free online store builder in Mozambique?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission sur tes ventes.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission on your sales.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission sur tes ventes.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission on your sales.',
         },
       },
     ],
@@ -830,8 +830,8 @@ export const COUNTRIES_W1_AUSTRALE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Angola ?', en: 'Is there a free online store builder in Angola?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission sur tes ventes.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission on your sales.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission sur tes ventes.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission on your sales.',
         },
       },
     ],
