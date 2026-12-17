@@ -432,7 +432,7 @@ export default function OrderForm(p: OrderFormProps) {
 
     if (o.paymentMethod === 'manual') {
       // Not paid yet: a lead for the pixels; Purchase fires on the order page once the seller marks it paid.
-      leadOnce(o.token, { value: o.total, currency: o.currency, numItems: quantity })
+      leadOnce(o.token, { value: o.total, currency: o.currency, eventId: o.eventId, numItems: quantity })
       setStage({ kind: 'done', orderNumber: o.orderNumber, token: o.token, backorder: Boolean(o.backorder), manual: { methods: methodsFor(p.manualMethods ?? [], cc), total: o.total } })
       requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: 'start' }))
       return

@@ -232,11 +232,12 @@ export function purchaseOnce(token: string, data: { value: number; currency: str
 }
 
 /** Order placed but paid later by hand (manual payment): Lead now, Purchase on the order page once paid. */
-export function leadOnce(token: string, data: { value: number; currency: string; numItems?: number }): void {
+export function leadOnce(token: string, data: { value: number; currency: string; eventId?: string | null; numItems?: number }): void {
   if (noTrack()) return
   const fired = getJSON<string[]>('sf_lead') ?? []
   if (fired.includes(token)) return
-  pixel('Lead', 'PlaceAnOrder', { value: data.value, currency: data.currency, numItems: data.numItems })
+  // Same event_id as the server Lead sent at order arrival, so Meta counts it once.
+  pixel('Lead', 'PlaceAnOrder', { value: data.value, currency: data.currency, numItems: data.numItems }, data.eventId ?? undefined)
   loadPixels()
   setJSON('sf_lead', [...fired.slice(-49), token])
 }
