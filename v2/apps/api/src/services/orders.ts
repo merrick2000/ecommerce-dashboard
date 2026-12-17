@@ -159,7 +159,7 @@ export async function createPublicOrder(input: PublicOrderCreate, ctx: RequestCo
   const result = await db.transaction(async (tx) => {
     const [store] = await tx.select().from(stores).where(eq(stores.slug, input.storeSlug)).limit(1)
     if (!store || store.closedAt) throw notFound('Boutique')
-    if (store.status === 'paused') throw new HttpError(409, 'Cette boutique est en pause : les commandes reprendront bientôt.', 'store_paused')
+    if (store.status === 'paused' || (await (await import('./platform')).storeOverPlan(store.id))) throw new HttpError(409, 'Cette boutique est en pause : les commandes reprendront bientôt.', 'store_paused')
 
     // No lock here: holding the product row for the whole order made every order of a product wait in line.
     // Overselling is prevented by reserveLine (atomic "take only if enough is left").

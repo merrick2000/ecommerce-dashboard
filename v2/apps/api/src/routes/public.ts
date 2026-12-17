@@ -24,7 +24,7 @@ import { poAccount } from '../services/po'
 import { accessState, digitalItems, fileForProduct, maskEmail, verifyFileLink } from '../services/digital-access'
 import { normalizeTicketCode, orderTickets, placesLeft } from '../services/tickets'
 import { rateBetween, rates } from '../services/fx'
-import { planForStore, storeCartAllowed, storeOwner } from '../services/platform'
+import { planForStore, storeCartAllowed, storeOverPlan, storeOwner } from '../services/platform'
 import { hasOnlinePayment } from '../payments/service'
 import { referralCodeFor } from '../services/referrals'
 import { displayPrice, evaluatePromoCode, roundMoney } from '../services/pricing'
@@ -69,6 +69,8 @@ async function storeBySlug(slug: string) {
   const [store] = await db.select().from(stores).where(eq(stores.slug, slug)).limit(1)
   if (!store) throw notFound('Boutique')
   if (store.closedAt) throw new HttpError(410, 'Cette boutique est fermée', 'store_closed')
+  // Beyond the owner's plan: shown paused (nothing deleted) until the owner pays again.
+  if (store.status !== 'paused' && (await storeOverPlan(store.id))) return { ...store, status: 'paused' as const, pauseMessage: null }
   return store
 }
 

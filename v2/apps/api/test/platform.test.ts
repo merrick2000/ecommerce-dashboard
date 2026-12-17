@@ -83,8 +83,19 @@ describe('formules', () => {
     const early = new Date('2026-11-10')
     expect(effectivePlan({ createdAt: early, now: new Date('2026-11-20') }).reason).toBe('launch')
     expect(effectivePlan({ createdAt: early, now: new Date('2026-12-10') }).reason).toBe('early')
-    expect(effectivePlan({ createdAt: new Date('2026-12-05'), now: new Date('2026-12-10') }).reason).toBe('free')
-    expect(effectivePlan({ createdAt: new Date('2026-12-05'), now: new Date('2027-01-05') }).reason).toBe('expired')
+    // Accounts that existed before the new grid: 3 days of Pro from 18 December, then the free plan.
+    expect(effectivePlan({ createdAt: new Date('2026-12-05'), now: new Date('2026-12-19') })).toMatchObject({ plan: 'pro', reason: 'trial' })
+    expect(effectivePlan({ createdAt: new Date('2026-12-05'), now: new Date('2027-01-05') })).toMatchObject({ plan: 'free', reason: 'free' })
+    // New accounts: 3 days of Pro from sign up.
+    expect(effectivePlan({ createdAt: new Date('2027-01-10T08:00:00Z'), now: new Date('2027-01-13T07:00:00Z') }).reason).toBe('trial')
+    expect(effectivePlan({ createdAt: new Date('2027-01-10T08:00:00Z'), now: new Date('2027-01-13T09:00:00Z') })).toMatchObject({ plan: 'free', limits: { stores: 1, products: 5 } })
+    // Paid before the new grid: old limits kept. Paid after, or offered: new limits.
+    const end = new Date('2027-03-01')
+    expect(effectivePlan({ createdAt: early, now: new Date('2027-01-05'), subscription: { plan: 'starter', currentPeriodEnd: end, source: 'paid', createdAt: new Date('2026-12-10') } }).limits).toMatchObject({ products: null, ordersPerMonth: 1000 })
+    expect(effectivePlan({ createdAt: early, now: new Date('2027-01-05'), subscription: { plan: 'starter', currentPeriodEnd: end, source: 'paid', createdAt: new Date('2026-12-10') } }).features.sheets).toBe(true)
+    expect(effectivePlan({ createdAt: early, now: new Date('2027-01-05'), subscription: { plan: 'pro', currentPeriodEnd: end, source: 'paid', createdAt: new Date('2026-12-10') } }).limits.ordersPerMonth).toBeNull()
+    expect(effectivePlan({ createdAt: early, now: new Date('2027-01-05'), subscription: { plan: 'starter', currentPeriodEnd: end, source: 'paid', createdAt: new Date('2026-12-20') } }).limits).toMatchObject({ products: 5, ordersPerMonth: 30 })
+    expect(effectivePlan({ createdAt: early, now: new Date('2027-01-05'), subscription: { plan: 'starter', currentPeriodEnd: end, source: 'offered', createdAt: new Date('2026-12-10') } }).limits.products).toBe(5)
     expect(effectivePlan({ createdAt: early, now: new Date('2027-01-05'), subscription: { plan: 'pro', currentPeriodEnd: new Date('2027-02-01') } }).plan).toBe('pro')
   })
 })

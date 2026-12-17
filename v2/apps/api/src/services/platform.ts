@@ -97,6 +97,25 @@ export async function planForStore(storeId: string): Promise<EffectivePlan> {
   return planForUser(owner)
 }
 
+/**
+ * Store beyond the owner's plan (e.g. a 2nd store after the Pro trial): kept intact but shown as paused to
+ * customers until the owner picks a plan again. The main store (oldest open one) always stays online.
+ */
+export async function storeOverPlan(storeId: string): Promise<boolean> {
+  const owner = await storeOwner(storeId)
+  if (!owner || owner.isPlatformAdmin) return false
+  const max = (await planForUser(owner)).limits.stores
+  if (max === null) return false
+  const rows = await db
+    .select({ id: stores.id })
+    .from(storeMembers)
+    .innerJoin(stores, eq(stores.id, storeMembers.storeId))
+    .where(and(eq(storeMembers.userId, owner.id), eq(storeMembers.role, 'owner'), isNull(stores.closedAt)))
+    .orderBy(stores.createdAt)
+  const i = rows.findIndex((r) => r.id === storeId)
+  return i >= max
+}
+
 const LIMIT_LABEL = { stores: 'boutiques', products: 'produits', members: 'membres d’équipe', ordersPerMonth: 'commandes par mois' } as const
 
 /** Refuse l'action si la limite de la formule est atteinte (402 : passer à une formule supérieure). */
