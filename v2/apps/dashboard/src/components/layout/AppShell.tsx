@@ -376,12 +376,13 @@ export function AppShell() {
             <PauseCircle className="size-4 shrink-0" /> {t('Ta boutique est en pause : personne ne peut commander.', 'Your store is paused: nobody can order.')} <span className="font-semibold underline">{t('Rouvrir', 'Reopen')}</span>
           </NavLink>
         )}
-        {me?.plan && ['early', 'free', 'expired'].includes(me.plan.reason) && (
+        {me?.plan && ['early', 'trial', 'free', 'expired'].includes(me.plan.reason) && (
           <NavLink to={`${base}/billing`} className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] hover:border-accent sm:px-4 sm:py-3 sm:text-sm">
             <Crown className="size-4 shrink-0 text-accent" />
             <span className="min-w-0 flex-1 basis-48">
               {me.plan.reason === 'early' && <>{t('Ton mois offert en Pro se termine le', 'Your free month of Pro ends on')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
-              {me.plan.reason === 'free' && <>{t('Tu es sur l’offre gratuite (limitée) jusqu’au', 'You are on the free plan (limited) until')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}.</>}
+              {me.plan.reason === 'trial' && <>{t('Ton essai Pro se termine le', 'Your Pro trial ends on')} {new Date(me.plan.until!).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.</>}
+              {me.plan.reason === 'free' && <>{t('Ton essai Pro est terminé : les fonctions Pro sont en pause, rien n’est supprimé.', 'Your Pro trial has ended: Pro features are paused, nothing is deleted.')}</>}
               {me.plan.reason === 'expired' && <>{t('L’offre gratuite est terminée : choisis une formule pour continuer.', 'Your free plan has ended: choose a plan to continue.')}</>}
             </span>
             <span className="ml-auto font-semibold whitespace-nowrap text-accent">{t('Voir les formules', 'See plans')}</span>

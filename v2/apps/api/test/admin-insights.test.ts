@@ -161,14 +161,14 @@ describe('super admin insights', () => {
     expect((await admin.get('/api/admin/users?sub=rich')).status).toBe(422)
   })
 
-  test('expired accounts follow the launch calendar', async () => {
+  test('after the launch, unpaid accounts are in their Pro trial (it starts with the new grid)', async () => {
     const past = new Date(planNow - 5 * DAY).toISOString()
     await setSetting('billing.launch', { unlimitedUntil: past, earlyBirdUntil: past, freePlanUntil: past })
     try {
-      expect(emails(await admin.get('/api/admin/users?sub=expired&type=sellers'))).toEqual(['b', 'c', 'e'])
-      expect((await admin.get('/api/admin/users?sub=trial&type=sellers')).body.total).toBe(0)
+      expect(emails(await admin.get('/api/admin/users?sub=trial&type=sellers'))).toEqual(['b', 'c', 'e'])
+      expect((await admin.get('/api/admin/users?sub=expired&type=sellers')).body.total).toBe(0)
       const row = (await admin.get('/api/admin/users?q=ins-b-')).body.data[0]
-      expect(row.subState).toBe('expired')
+      expect(row.subState).toBe('trial')
     } finally {
       await setSetting('billing.launch', null)
     }

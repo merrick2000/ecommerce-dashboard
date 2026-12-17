@@ -107,8 +107,8 @@ const ZURI_DOMAIN = l(
   'No custom domain yet (it is coming): your store runs on a Zuri address.',
 )
 const ZURI_PAID = l(
-  'Pas de formule gratuite durable : les formules commencent à 4 900 F par mois, et les commandes illimitées sont réservées à Business.',
-  'No lasting free plan: plans start at $9.99 a month, and unlimited orders are for Business only.',
+  '3 jours d’essai Pro, puis une offre gratuite très limitée : les formules commencent à 4 900 F par mois, et les commandes illimitées sont réservées à Business.',
+  'A 3-day Pro trial, then a very limited free plan: plans start at $9.99 a month, and unlimited orders are for Business only.',
 )
 const ZURI_ECOSYSTEM = l(
   'Écosystème plus petit : pas de marketplace d’applications, peu de thèmes, pas d’application mobile.',

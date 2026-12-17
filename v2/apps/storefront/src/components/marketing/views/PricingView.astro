@@ -75,14 +75,15 @@ const M = {
     team: 'Équipe de closers et répartition des commandes',
     priceChange: 'Les prix changent après Noël. Toute période payée avant le 25 décembre garde le prix actuel jusqu’à son terme. La formule Starter disparaîtra en 2027.',
     sheetsAuto: 'Google Sheets synchronisé tout seul, dans les deux sens, chaque minute',
-    always: ['0 % de commission sur les ventes', 'Paiement à la livraison', 'Pixel Facebook, API Conversions, TikTok'],
-    freeNote: (d: string) => `Disponible jusqu’au ${d}.`,
-    timelineTitle: 'Le calendrier du lancement',
+    always: ['0 % de commission sur les ventes', 'Paiement à la livraison'],
+    pixelOnly: 'Pixel Facebook',
+    pixelsAll: 'Pixel Facebook, API Conversions, TikTok',
+    freeNote: (_d: string) => 'Après tes 3 jours d’essai Pro.',
+    timelineTitle: 'Comment ça marche',
     timeline: [
-      { when: `Jusqu’au ${dateFmt(LAUNCH.unlimitedUntil)}`, what: 'Tout est gratuit et illimité pour tout le monde, toutes fonctions comprises.' },
-      { when: `Inscrit avant le ${dateFmt(LAUNCH.unlimitedUntil)}`, what: `La formule Pro t’est offerte jusqu’au ${dateFmt(LAUNCH.earlyBirdUntil)} : ton premier mois est gratuit.` },
-      { when: `Jusqu’au ${dateFmt(LAUNCH.freePlanUntil)}`, what: 'L’offre gratuite limitée reste disponible pour découvrir Zuri.' },
-      { when: 'Ensuite', what: 'Tu choisis la formule adaptée à ton volume. Ta boutique et tes commandes restent en place.' },
+      { when: 'À l’inscription', what: '3 jours d’essai Pro : toutes les fonctions, sans payer.' },
+      { when: 'Après 3 jours', what: 'Ton compte passe à l’offre gratuite : ta boutique principale reste en ligne, les fonctions Pro sont en pause. Rien n’est supprimé.' },
+      { when: 'Dès que tu choisis une formule', what: 'Tout revient comme avant : tes boutiques, tes réglages, ton Google Sheets.' },
     ],
     compareTitle: 'Combien coûte une boutique ailleurs ?',
     compareText: 'Sur les plateformes facturées en dollars, l’abonnement ne suffit pas : il faut souvent ajouter des applis pour le formulaire de commande, les packs, les avis ou le pixel. Fais le calcul avec ton propre cas :',
@@ -131,14 +132,15 @@ const M = {
     team: 'Closer team and order assignment',
     priceChange: 'Prices change after Christmas. Any period paid before December 25 keeps today’s price until it ends. The Starter plan will be retired in 2027.',
     sheetsAuto: 'Google Sheet synced on its own, both ways, every minute',
-    always: ['0% commission on sales', 'Cash on delivery', 'Facebook pixel, Conversions API, TikTok'],
-    freeNote: (d: string) => `Available until ${d}.`,
-    timelineTitle: 'Launch timeline',
+    always: ['0% commission on sales', 'Cash on delivery'],
+    pixelOnly: 'Facebook pixel',
+    pixelsAll: 'Facebook pixel, Conversions API, TikTok',
+    freeNote: (_d: string) => 'After your 3-day Pro trial.',
+    timelineTitle: 'How it works',
     timeline: [
-      { when: `Until ${dateFmt(LAUNCH.unlimitedUntil)}`, what: 'Everything is free and unlimited for everyone, all features included.' },
-      { when: `Signed up before ${dateFmt(LAUNCH.unlimitedUntil)}`, what: `You get the Pro plan free until ${dateFmt(LAUNCH.earlyBirdUntil)}: your first month is on us.` },
-      { when: `Until ${dateFmt(LAUNCH.freePlanUntil)}`, what: 'The limited free plan stays available to try Zuri.' },
-      { when: 'After that', what: 'You pick the plan that fits your volume. Your store and orders stay in place.' },
+      { when: 'When you sign up', what: '3-day Pro trial: every feature, without paying.' },
+      { when: 'After 3 days', what: 'Your account moves to the free plan: your main store stays online, Pro features are paused. Nothing is deleted.' },
+      { when: 'As soon as you pick a plan', what: 'Everything comes back as it was: your stores, your settings, your Google Sheet.' },
     ],
     compareTitle: 'What does a store cost elsewhere?',
     compareText: 'On platforms billed in dollars, the subscription is rarely enough: you often add apps for the order form, bundles, reviews or the pixel. Run the numbers for your own case:',
@@ -208,7 +210,6 @@ const jsonLd = [
         plans.map((p) => {
           const total = (c: Cur, m: number) => (c === 'xof' ? priceFor(p.id, m) : intlPriceFor(p.id, c, m))
           const perMonth = (c: Cur, n: number, m: number) => (c === 'xof' ? cur.xof.month(Math.round(n / m)) : cur[c].month(Math.round((n / m) * 100) / 100))
-          const freeOpen = Date.parse(LAUNCH.freePlanUntil) > Date.now()
           const off = (c: Cur, n: number) => (c === 'xof' ? promoPrice(n, promo) : promoPriceIntl(n, promo))
           return (
             <div class={`mk-plan${p.highlight ? ' mk-plan-hl' : ''}`}>
@@ -233,7 +234,7 @@ const jsonLd = [
                         <b>{cur[c].month(0)}</b>
                         <span>{M.month}</span>
                       </div>
-                      <p class="mk-plan-note">{freeOpen ? M.freeNote(dateFmt(LAUNCH.freePlanUntil)) : M.freeNoteLater}</p>
+                      <p class="mk-plan-note">{M.freeNote('')}</p>
                     </>
                   )}
                 </div>
@@ -245,6 +246,7 @@ const jsonLd = [
                 <li>{M.orders(p.limits.ordersPerMonth)}</li>
                 <li>{M.members(p.limits.members)}</li>
                 {M.always.map((x) => <li>{x}</li>)}
+                <li>{p.features.capi ? M.pixelsAll : M.pixelOnly}</li>
                 {p.features.team && <li>{M.team}</li>}
                 {p.features.onlinePayments && <li>{M.online}</li>}
                 {p.features.cardPayments && <li>{M.card}</li>}

@@ -55,8 +55,10 @@ export function planSummary(p: EffectivePlan) {
       return { title: t('Ton mois offert en Pro', 'Your free month of Pro'), text: t(`Formule Pro offerte jusqu’au ${date(p.until)}. Choisis ta formule avant pour ne pas être interrompu.`, `Free Pro plan until ${date(p.until)}. Pick your plan before then so nothing stops.`) }
     case 'subscription':
       return { title: t(`Formule ${name}`, `${name} plan`), text: t(`Active jusqu’au ${date(p.until)}.`, `Active until ${date(p.until)}.`) }
+    case 'trial':
+      return { title: t('Essai Pro de 3 jours', '3-day Pro trial'), text: t(`Toutes les fonctions Pro jusqu’au ${date(p.until)}. Ensuite, ton compte passe à l’offre gratuite : rien n’est supprimé, et tout revient dès que tu choisis une formule.`, `Every Pro feature until ${date(p.until)}. After that, your account moves to the free plan: nothing is deleted, and everything comes back as soon as you pick a plan.`) }
     case 'free':
-      return { title: t('Offre gratuite (limitée)', 'Free offer (limited)'), text: t(`Disponible jusqu’au ${date(p.until)}. Passe à une formule payante pour vendre sans limite.`, `Available until ${date(p.until)}. Upgrade to a paid plan to sell without limits.`) }
+      return { title: t('Offre gratuite (limitée)', 'Free plan (limited)'), text: t('Ta boutique principale reste en ligne, les fonctions Pro sont en pause. Rien n’est supprimé : choisis une formule et tout revient.', 'Your main store stays online, Pro features are paused. Nothing is deleted: pick a plan and everything comes back.') }
     case 'expired':
       return { title: t('Aucune formule active', 'No active plan'), text: t('L’offre gratuite est terminée. Choisis une formule pour continuer à ajouter des produits.', 'The free offer has ended. Pick a plan to keep adding products.') }
   }
@@ -98,7 +100,8 @@ function PlanCard({ plan, current, months, onPick, canPay, promo, cur, card }: {
         <li className={cx('flex gap-2', !plan.features.cardPayments && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Carte bancaire et PayPal avec ton propre compte', 'Bank card and PayPal with your own account')}</li>
         <li className={cx('flex gap-2', !plan.features.removeBranding && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Sans la mention « Boutique créée avec Zuri »', 'Without the "Store built with Zuri" badge')}</li>
         <li className={cx('flex gap-2', !plan.features.sheets && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Google Sheets synchronisé tout seul, dans les deux sens', 'Google Sheet synced on its own, both ways')}</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {t('Paiement à la livraison, pixel et API Conversions, 0 % de commission', 'Cash on delivery, pixel and Conversions API, 0% commission')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {t('Paiement à la livraison, 0 % de commission', 'Cash on delivery, 0% commission')}</li>
+        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.features.capi ? t('Pixel Facebook, API Conversions, TikTok', 'Facebook pixel, Conversions API, TikTok') : t('Pixel Facebook seul', 'Facebook pixel only')}</li>
       </ul>
       {plan.priceXof > 0 && (
         <Button className="mt-5" variant={plan.highlight ? 'primary' : 'secondary'} onClick={onPick} disabled={!canPay}>
@@ -322,6 +325,8 @@ function CurrentPlan({ plan, title, text, renewal }: { plan: EffectivePlan; titl
         ? { label: t('Expirée', 'Expired'), tone: 'red' as const }
         : plan.reason === 'free'
           ? { label: t('Gratuite', 'Free'), tone: 'neutral' as const }
+          : plan.reason === 'trial'
+            ? { label: t('Essai', 'Trial'), tone: 'amber' as const }
           : { label: t('Offerte', 'Complimentary'), tone: 'amber' as const }
   const soon = days !== null && days <= 7 && plan.reason !== 'subscription'
   return (

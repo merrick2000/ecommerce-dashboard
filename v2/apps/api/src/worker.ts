@@ -119,6 +119,8 @@ await boss.work<JobPayloads['campaign.siteBeta']>('campaign.siteBeta', async ([j
 await boss.work('onboarding.run', async () => {
   const n = await runOnboarding()
   if (n) console.log(`[onboarding] ${n} email(s) envoyé(s)`)
+  const tr = await (await import('./services/trial')).runTrialNotices()
+  if (tr) console.log(`[essai] ${tr} email(s) de fin d’essai Pro`)
   const b = await runBillingRecovery()
   if (b) console.log(`[abonnements] ${b} relance(s) de paiement abandonné`)
   // Email log kept 180 days.

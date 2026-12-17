@@ -268,7 +268,7 @@ async function contextFor(r: Recipient, promo: BillingPromo): Promise<LastDayCon
   const { launchCalendar, planNow } = await import('./platform')
   const sub = r.sub_plan && r.sub_end ? { plan: r.sub_plan, currentPeriodEnd: r.sub_end } : null
   const eff = effectivePlan({ createdAt: r.created_at, subscription: sub, now: planNow(), launch: await launchCalendar() })
-  const kind: LastDayContext['status']['kind'] = eff.reason === 'subscription' || eff.reason === 'early' ? 'early' : eff.reason === 'free' ? 'free' : eff.reason === 'launch' ? 'launch' : 'expired'
+  const kind: LastDayContext['status']['kind'] = eff.reason === 'subscription' || eff.reason === 'early' || eff.reason === 'trial' ? 'early' : eff.reason === 'free' ? 'free' : eff.reason === 'launch' ? 'launch' : 'expired'
   return {
     lang: langOf(r.signup_source, r.store_locale, r.ui_locale),
     cur: billingCurrencyFor(r.country ?? r.store_country),

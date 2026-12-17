@@ -3,7 +3,7 @@
  * activation funnel. Everything is aggregated in Postgres: per-owner facts are computed in one grouped pass
  * over orders and products (no query per account), feature checks are EXISTS lookups on indexed store ids.
  */
-import { PAYMENT_PROVIDERS, PROVIDER_FAMILY, type PaymentProvider } from '@zuri/shared'
+import { PAYMENT_PROVIDERS, PRICING_FROM, PROVIDER_FAMILY, TRIAL_DAYS, trialEnd, type PaymentProvider } from '@zuri/shared'
 import { sql as dsql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../db/client'
@@ -203,16 +203,18 @@ async function accountConds(f: FilterInput): Promise<SQL[]> {
 }
 
 /**
- * Same rule as effectivePlan (@zuri/shared) for an account without an active subscription: the free period
- * is over (launch calendar of the super admin), so the account is expired.
+ * Same rule as effectivePlan (@zuri/shared) for an account without an active subscription: its Pro trial is
+ * over, so the account is on the free plan (shown as expired here).
  */
 async function expiredCond(now: Date): Promise<SQL> {
   const cal = await launchCalendar()
   const t = now.getTime()
   const unlimited = Date.parse(cal.unlimitedUntil)
-  if (t <= unlimited || t <= Date.parse(cal.freePlanUntil)) return dsql`false`
-  if (t <= Date.parse(cal.earlyBirdUntil)) return dsql`(u.created_at > ${new Date(unlimited).toISOString()}::timestamptz)`
-  return dsql`true`
+  if (t <= unlimited) return dsql`false`
+  // Pro trial over (3 days after sign up, or after the new grid for older accounts).
+  const trialOver = dsql`(greatest(u.created_at, ${PRICING_FROM}::timestamptz) + make_interval(days => ${TRIAL_DAYS}) <= ${now.toISOString()}::timestamptz)`
+  if (t <= Date.parse(cal.earlyBirdUntil)) return dsql`(u.created_at > ${new Date(unlimited).toISOString()}::timestamptz and ${trialOver})`
+  return trialOver
 }
 
 const where = (c: SQL[]) => (c.length ? dsql`where ${dsql.join(c, dsql` and `)}` : dsql``)
@@ -418,7 +420,8 @@ export async function expiredFor(createdAt: Date | string): Promise<boolean> {
   const cal = await launchCalendar()
   const t = planNow().getTime()
   const unlimited = Date.parse(cal.unlimitedUntil)
-  if (t <= unlimited || t <= Date.parse(cal.freePlanUntil)) return false
-  if (t <= Date.parse(cal.earlyBirdUntil)) return new Date(createdAt).getTime() > unlimited
-  return true
+  if (t <= unlimited) return false
+  const over = t >= trialEnd(createdAt)
+  if (t <= Date.parse(cal.earlyBirdUntil)) return new Date(createdAt).getTime() > unlimited && over
+  return over
 }

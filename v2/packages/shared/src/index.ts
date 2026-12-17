@@ -1423,7 +1423,10 @@ export interface PlanDef {
     cardPayments: boolean
     aiImport: boolean
     team: boolean
+    /** Meta Conversions API (server events). The browser Facebook pixel works on every plan. */
     capi: boolean
+    /** TikTok pixel. */
+    tiktok: boolean
     removeBranding: boolean
     /** Google Sheets of the orders (connect, sync). Pro and Business only. */
     sheets: boolean
@@ -1435,11 +1438,23 @@ export interface PlanDef {
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: 5, ordersPerMonth: 30, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: 1000, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheets: true, sheetsAutoSync: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheets: true, sheetsAutoSync: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 5, ordersPerMonth: 30, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: false, tiktok: false, removeBranding: false, sheets: false, sheetsAutoSync: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, tiktok: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: 1000, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, tiktok: true, removeBranding: true, sheets: true, sheetsAutoSync: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, tiktok: true, removeBranding: true, sheets: true, sheetsAutoSync: true } },
 }
+/** New grid (free 5 products and 30 orders, Starter 10 and 100, Pro 1000 orders, Google Sheets from Pro, Conversions API from Starter) and the Pro trial start here. */
+export const PRICING_FROM = '2026-12-18T00:00:00Z'
+/** Pro trial length: after it, the account falls back to the free plan (nothing deleted, Pro features locked). */
+export const TRIAL_DAYS = 3
+/** Limits and features of paid subscriptions taken before PRICING_FROM: kept as they were. */
+const LEGACY: Partial<Record<PlanId, Pick<PlanDef, 'limits' | 'features'>>> = {
+  starter: { limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { ...PLANS.starter.features, sheets: true } },
+  pro: { limits: { ...PLANS.pro.limits, ordersPerMonth: null }, features: PLANS.pro.features },
+}
+/** End of the Pro trial: 3 days after sign up, or after PRICING_FROM for accounts that existed before. */
+export const trialEnd = (createdAt: Date | string) => Math.max(new Date(createdAt).getTime(), Date.parse(PRICING_FROM)) + TRIAL_DAYS * 86_400_000
+
 /** Durées d'abonnement proposées. 1 et 6 mois : prix plein. 1 an : 2 mois offerts. 2 ans : 6 mois offerts (-25 %). */
 export const BILLING_MONTHS = [1, 6, 12, 24] as const
 export type BillingMonths = (typeof BILLING_MONTHS)[number]
@@ -1511,28 +1526,34 @@ export const LAUNCH: LaunchCalendar = {
 
 export interface EffectivePlan {
   plan: PlanId
-  /** launch : gratuit illimité du lancement · early : mois offert · subscription : payé ou offert par l'admin · free : offre gratuite · expired : plus de formule active. */
-  reason: 'launch' | 'early' | 'subscription' | 'free' | 'expired'
+  /** launch : gratuit illimité du lancement · early : mois offert · trial : essai Pro de 3 jours · subscription : payé ou offert par l'admin · free : offre gratuite · expired : plus de formule active (ancien). */
+  reason: 'launch' | 'early' | 'trial' | 'subscription' | 'free' | 'expired'
   /** Date de fin de la situation actuelle (ISO), si elle en a une. */
   until: string | null
   limits: PlanDef['limits']
   features: PlanDef['features']
 }
 
-export function effectivePlan(input: { createdAt: Date | string; subscription?: { plan: PlanId; currentPeriodEnd: Date | string } | null; now?: Date; launch?: LaunchCalendar }): EffectivePlan {
+export function effectivePlan(input: { createdAt: Date | string; subscription?: { plan: PlanId; currentPeriodEnd: Date | string; source?: string; createdAt?: Date | string } | null; now?: Date; launch?: LaunchCalendar }): EffectivePlan {
   const now = (input.now ?? new Date()).getTime()
   const created = new Date(input.createdAt).getTime()
   const cal = input.launch ?? LAUNCH
   const unlimited = Date.parse(cal.unlimitedUntil)
   const early = Date.parse(cal.earlyBirdUntil)
-  const free = Date.parse(cal.freePlanUntil)
   const make = (plan: PlanId, reason: EffectivePlan['reason'], until: number | null): EffectivePlan => ({ plan, reason, until: until ? new Date(until).toISOString() : null, limits: PLANS[plan].limits, features: PLANS[plan].features })
   const sub = input.subscription
-  if (sub && new Date(sub.currentPeriodEnd).getTime() > now) return make(sub.plan, 'subscription', new Date(sub.currentPeriodEnd).getTime())
+  if (sub && new Date(sub.currentPeriodEnd).getTime() > now) {
+    const plan = make(sub.plan, 'subscription', new Date(sub.currentPeriodEnd).getTime())
+    // Paid before the new grid: the old limits stay.
+    const legacy = sub.source === 'paid' && sub.createdAt && new Date(sub.createdAt).getTime() < Date.parse(PRICING_FROM) ? LEGACY[sub.plan] : undefined
+    return legacy ? { ...plan, ...legacy } : plan
+  }
   if (now <= unlimited) return { ...make('business', 'launch', unlimited), limits: { stores: null, products: null, ordersPerMonth: null, members: null } }
   if (created <= unlimited && now <= early) return make('pro', 'early', early)
-  if (now <= free) return make('free', 'free', free)
-  return { ...make('free', 'expired', null), limits: { stores: 1, products: 0, ordersPerMonth: 0, members: 1 } }
+  const trial = trialEnd(input.createdAt)
+  if (now < trial) return make('pro', 'trial', trial)
+  // After the trial: free plan, nothing deleted, Pro features locked until the seller pays.
+  return make('free', 'free', null)
 }
 
 export const billingCheckoutSchema = z.object({
