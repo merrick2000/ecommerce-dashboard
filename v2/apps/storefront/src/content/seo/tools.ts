@@ -64,7 +64,7 @@ export const TOOLS: ToolPage[] = [
     faqs: [
       { q: { fr: 'D’où viennent les prix ?', en: 'Where do the prices come from?' }, a: { fr: 'Ce sont les prix publics relevés en novembre 2026 sur shopify.com et le Shopify App Store (première offre payante, sans engagement, hors taxes). Ils peuvent évoluer : vérifie sur les fiches officielles.', en: 'They are public prices checked in November 2026 on shopify.com and the Shopify App Store (first paid plan, no commitment, before tax). They may change: check the official listings.' } },
       { q: { fr: 'Les applis gratuites ne suffisent pas ?', en: 'Are free app plans not enough?' }, a: { fr: 'Plusieurs applis ont une offre gratuite limitée (souvent environ 60 commandes par mois). Dès que tu vends régulièrement, tu passes sur l’offre payante.', en: 'Several apps have a limited free plan (often around 60 orders a month). As soon as you sell regularly, you move to the paid plan.' } },
-      { q: { fr: 'Et sur Zuri ?', en: 'And on Zuri?' }, a: { fr: 'Toutes ces fonctions sont incluses, sans appli à ajouter, et Zuri est gratuit pendant le lancement, avec 0 % de commission.', en: 'All these features are included, with no apps to add, and Zuri is free during launch, with 0% commission.' } },
+      { q: { fr: 'Et sur Zuri ?', en: 'And on Zuri?' }, a: { fr: 'Toutes ces fonctions sont incluses, sans appli à ajouter, et Zuri coûte dès 4 900 F par mois, avec 0 % de commission.', en: 'All these features are included, with no apps to add, and Zuri costs from $9.99 a month, with 0% commission.' } },
     ],
     related: ['astuces-vendre-en-ligne', 'page-de-vente-qui-convertit', 'pixel-facebook-api-conversions'],
   },

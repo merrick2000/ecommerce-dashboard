@@ -191,6 +191,7 @@ ${step(
 <tr><td class="zp" style="${X};padding-top:24px">
 ${button(c.sheetsUrl, en ? 'Link my Google Sheet' : 'Relier mon Google Sheets')}
 <p style="margin:12px 0 0;font-size:13px;line-height:1.55;color:#78716c">${en ? 'Zuri only sees the file it creates or the one you pick, nothing else in your Google Drive.' : 'Zuri ne voit que le fichier qu’il crée ou celui que vous choisissez, rien d’autre dans votre Google Drive.'}</p>
+<p style="margin:8px 0 0;font-size:13px;line-height:1.55;color:#78716c">${en ? 'Google Sheets is included in the Pro and Business plans.' : 'Google Sheets est inclus dans les formules Pro et Business.'}</p>
 </td></tr>
 ${offerHtml}
 <tr><td class="zp" style="${X};padding-top:28px">

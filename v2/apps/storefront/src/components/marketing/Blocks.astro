@@ -13,7 +13,7 @@ interface Props {
 }
 const { blocks, lang } = Astro.props
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
-const cta = lang === 'fr' ? 'Créer ma boutique gratuitement' : 'Create my store for free'
+const cta = lang === 'fr' ? 'Créer ma boutique' : 'Create my store'
 ---
 
 <div class="mk-prose">

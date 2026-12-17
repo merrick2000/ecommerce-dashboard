@@ -57,7 +57,7 @@ export const COMPARISONS: ComparisonPage[] = [
     },
     compare: [
       [{ fr: "Origine", en: "Origin" }, { fr: "Bénin (Cotonou)", en: "Benin (Cotonou)" }, { fr: "Afrique francophone et anglophone", en: "French and English speaking Africa" }],
-      [{ fr: "Créer la boutique", en: "Create the store" }, { fr: "Gratuit", en: "Free" }, { fr: "Gratuit pendant le lancement, puis dès 4 900 FCFA/mois", en: "Free during launch, then from 4,900 CFA/month" }],
+      [{ fr: "Créer la boutique", en: "Create the store" }, { fr: "Gratuit", en: "Free" }, { fr: "Dès 4 900 FCFA/mois", en: "From 4,900 CFA/month" }],
       [{ fr: "Commission sur les ventes en ligne", en: "Fee on online sales" }, { fr: "4 % sur les ventes que ShopX encaisse", en: "4% on sales ShopX collects" }, { fr: "0 %", en: "0%" }],
       [{ fr: "Mobile Money", en: "Mobile Money" }, { fr: "Via FedaPay (MTN MoMo, Moov, Celtiis, Coris, BMO au Bénin ; 6 pays)", en: "Through FedaPay (MTN MoMo, Moov, Celtiis, Coris, BMO in Benin; 6 countries)" }, { fr: "Via vos comptes FedaPay, FeexPay, PayDunya ou pawaPay", en: "Through your FedaPay, FeexPay, PayDunya or pawaPay accounts" }],
       [{ fr: "Carte bancaire", en: "Bank card" }, { fr: "« Pas encore disponible »", en: "“Not yet available”" }, { fr: "Selon le prestataire connecté", en: "Depending on the connected provider" }],
@@ -69,7 +69,7 @@ export const COMPARISONS: ComparisonPage[] = [
     ],
     blocks: [
       { type: "h2", text: { fr: "Deux modèles de prix", en: "Two pricing models" } },
-      { type: "p", text: { fr: "ShopX est gratuit à la création et se rémunère par une commission : 4 % sur les ventes qu'il encaisse pour vous, rien sur celles que vous encaissez vous-même, et 8 % annoncés sur les ventes de sa future place de marché OlaShop. Zuri fonctionne par abonnement en FCFA (gratuit pendant le lancement) et ne prend aucune commission : l'argent va directement sur votre compte de paiement, avec retrait le jour même ou sous 24 heures selon le statut du compte et la formule.", en: "ShopX is free to create and earns a commission: 4% on sales it collects for you, nothing on those you collect yourself, and 8% announced on sales from its upcoming OlaShop marketplace. Zuri works by subscription in CFA francs (free during launch) and takes no commission: money goes straight to your payment account, with payout the same day or within 24 hours depending on account status and plan." } },
+      { type: "p", text: { fr: "ShopX est gratuit à la création et se rémunère par une commission : 4 % sur les ventes qu'il encaisse pour vous, rien sur celles que vous encaissez vous-même, et 8 % annoncés sur les ventes de sa future place de marché OlaShop. Zuri fonctionne par abonnement en FCFA (dès 4 900 FCFA par mois) et ne prend aucune commission : l'argent va directement sur votre compte de paiement, avec retrait le jour même ou sous 24 heures selon le statut du compte et la formule.", en: "ShopX is free to create and earns a commission: 4% on sales it collects for you, nothing on those you collect yourself, and 8% announced on sales from its upcoming OlaShop marketplace. Zuri works by subscription in CFA francs (from 4,900 CFA francs a month) and takes no commission: money goes straight to your payment account, with payout the same day or within 24 hours depending on account status and plan." } },
       { type: "h2", text: { fr: "Livraison", en: "Delivery" } },
       { type: "p", text: { fr: "ShopX propose son propre coursier dans les villes du Bénin qu'il dessert : il encaisse à la remise du colis, et un acompte couvrant la course est demandé à la commande. Zuri ne fournit pas de livreurs : il gère vos zones, vos frais, la confirmation par votre équipe et le suivi jusqu'à l'encaissement, avec vos propres livreurs, dans plusieurs pays.", en: "ShopX offers its own courier in the Benin cities it serves: it collects at handover, and a deposit covering the ride is required at order time. Zuri does not provide couriers: it manages your zones, fees, confirmation by your team and tracking until cash is collected, with your own couriers, in several countries." } },
       { type: "h2", text: { fr: "Publicité", en: "Advertising" } },
@@ -106,7 +106,7 @@ export const COMPARISONS: ComparisonPage[] = [
     },
     compare: [
       [{ fr: "Marché", en: "Market" }, { fr: "Nigeria (prix en naira, domaine .com.ng)", en: "Nigeria (naira prices, .com.ng domain)" }, { fr: "Afrique francophone et anglophone, diaspora", en: "French and English speaking Africa, diaspora" }],
-      [{ fr: "Prix", en: "Price" }, { fr: "Starter 5 000 ₦/mois, Pro 10 000 ₦/mois (facturés au trimestre), essai 14 jours", en: "Starter ₦5,000/month, Pro ₦10,000/month (billed quarterly), 14 day trial" }, { fr: "Gratuit pendant le lancement, puis 4 900 à 24 900 FCFA/mois", en: "Free during launch, then 4,900 to 24,900 CFA/month" }],
+      [{ fr: "Prix", en: "Price" }, { fr: "Starter 5 000 ₦/mois, Pro 10 000 ₦/mois (facturés au trimestre), essai 14 jours", en: "Starter ₦5,000/month, Pro ₦10,000/month (billed quarterly), 14 day trial" }, { fr: "4 900 à 24 900 FCFA/mois", en: "4,900 to 24,900 CFA/month" }],
       [{ fr: "Mobile Money", en: "Mobile Money" }, { fr: "Non mentionné", en: "Not mentioned" }, { fr: "Oui (FedaPay, FeexPay, PayDunya, pawaPay)", en: "Yes (FedaPay, FeexPay, PayDunya, pawaPay)" }],
       [{ fr: "Paiement à la livraison", en: "Cash on delivery" }, { fr: "Non mentionné", en: "Not mentioned" }, { fr: "Oui, avec closers et zones de livraison", en: "Yes, with closers and delivery zones" }],
       [{ fr: "Langue", en: "Language" }, { fr: "Anglais", en: "English" }, { fr: "Français et anglais", en: "French and English" }],
@@ -206,8 +206,8 @@ export const COMPARISONS: ComparisonPage[] = [
         type: "cta",
         title: { fr: "Tu vends surtout en COD et Mobile Money ?", en: "Do you mostly sell with COD and Mobile Money?" },
         text: {
-          fr: "Zuri inclut le formulaire COD, les closers et le Mobile Money, sans hébergement à gérer et gratuitement pendant le lancement.",
-          en: "Zuri includes the COD form, closers and Mobile Money, with no hosting to manage, free during launch.",
+          fr: "Zuri inclut le formulaire COD, les closers et le Mobile Money, sans hébergement à gérer, dès 4 900 FCFA par mois.",
+          en: "Zuri includes the COD form, closers and Mobile Money, with no hosting to manage, from 4,900 CFA francs a month.",
         },
       },
     ],
@@ -337,8 +337,8 @@ export const COMPARISONS: ComparisonPage[] = [
       },
     ],
     verdict: {
-      fr: "Shopify est le meilleur choix si la vente est le cœur de ton activité et que tu veux un écosystème d'applications très large. Wix est le meilleur choix si tu veux un site complet et joli, avec la boutique comme une fonction parmi d'autres. Si tu es un vendeur africain qui vit du paiement à la livraison et du Mobile Money, les deux te demanderont d'ajouter des outils pour gérer tes closers et le paiement local : Zuri est une option qui les inclut, gratuitement pendant le lancement.",
-      en: "Shopify is the best choice if selling is the core of your business and you want a very large app ecosystem. Wix is the best choice if you want a complete, beautiful website with the store as one feature among others. If you are an African seller who lives on cash on delivery and Mobile Money, both will require extra tools to manage closers and local payments: Zuri is an option that includes them, free during launch.",
+      fr: "Shopify est le meilleur choix si la vente est le cœur de ton activité et que tu veux un écosystème d'applications très large. Wix est le meilleur choix si tu veux un site complet et joli, avec la boutique comme une fonction parmi d'autres. Si tu es un vendeur africain qui vit du paiement à la livraison et du Mobile Money, les deux te demanderont d'ajouter des outils pour gérer tes closers et le paiement local : Zuri est une option qui les inclut, dès 4 900 FCFA par mois.",
+      en: "Shopify is the best choice if selling is the core of your business and you want a very large app ecosystem. Wix is the best choice if you want a complete, beautiful website with the store as one feature among others. If you are an African seller who lives on cash on delivery and Mobile Money, both will require extra tools to manage closers and local payments: Zuri is an option that includes them, from 4,900 CFA francs a month.",
     },
     faqs: [
       {
@@ -441,14 +441,14 @@ export const COMPARISONS: ComparisonPage[] = [
         type: "cta",
         title: { fr: "Tu vends en Afrique de l'Ouest ?", en: "Selling in West Africa?" },
         text: {
-          fr: "Zuri combine le meilleur des deux pour le COD : gratuit pendant le lancement, 0 % de commission, Mobile Money en FCFA et closers inclus.",
-          en: "Zuri brings COD essentials together: free during launch, 0% commission, Mobile Money in CFA francs and closers included.",
+          fr: "Zuri combine le meilleur des deux pour le COD : dès 4 900 FCFA par mois, 0 % de commission, Mobile Money en FCFA et closers inclus.",
+          en: "Zuri brings COD essentials together: from 4,900 CFA francs a month, 0% commission, Mobile Money in CFA francs and closers included.",
         },
       },
     ],
     verdict: {
-      fr: "YouCan est plus adapté si tu débutes en COD avec un petit budget, surtout au Maroc ou en Afrique du Nord, grâce à son démarrage sans abonnement. Shopify est plus adapté si tu veux une plateforme mondiale, très rapide et extensible, et que tu acceptes de payer un abonnement et des applications. Pour un vendeur d'Afrique de l'Ouest ou centrale qui vend en COD et en Mobile Money, Zuri est une troisième option : gratuit pendant le lancement, sans commission, avec les prestataires locaux FeexPay, FedaPay, PayDunya et PawaPay.",
-      en: "YouCan fits better if you are starting COD on a small budget, especially in Morocco or North Africa, thanks to its no subscription start. Shopify fits better if you want a global, very fast and extensible platform, and accept paying for a subscription and apps. For a seller in West or Central Africa who sells with COD and Mobile Money, Zuri is a third option: free during launch, no commission, with local providers FeexPay, FedaPay, PayDunya and PawaPay.",
+      fr: "YouCan est plus adapté si tu débutes en COD avec un petit budget, surtout au Maroc ou en Afrique du Nord, grâce à son démarrage sans abonnement. Shopify est plus adapté si tu veux une plateforme mondiale, très rapide et extensible, et que tu acceptes de payer un abonnement et des applications. Pour un vendeur d'Afrique de l'Ouest ou centrale qui vend en COD et en Mobile Money, Zuri est une troisième option : dès 4 900 FCFA par mois, sans commission, avec les prestataires locaux FeexPay, FedaPay, PayDunya et PawaPay.",
+      en: "YouCan fits better if you are starting COD on a small budget, especially in Morocco or North Africa, thanks to its no subscription start. Shopify fits better if you want a global, very fast and extensible platform, and accept paying for a subscription and apps. For a seller in West or Central Africa who sells with COD and Mobile Money, Zuri is a third option: from 4,900 CFA francs a month, no commission, with local providers FeexPay, FedaPay, PayDunya and PawaPay.",
     },
     faqs: [
       {
@@ -565,8 +565,8 @@ export const COMPARISONS: ComparisonPage[] = [
       },
     ],
     verdict: {
-      fr: "Choisis WooCommerce si tu veux la liberté totale, si tu as des compétences techniques ou un développeur, et si tu veux pouvoir tout changer plus tard. Choisis Wix si tu veux un site joli et complet sans te soucier de la technique, et que le forfait de ton pays te convient. Si ton activité est la vente de produits en paiement à la livraison et en Mobile Money en Afrique, ni l'un ni l'autre n'inclut nativement la gestion des closers : Zuri est une option pensée pour ce cas, gratuite pendant le lancement.",
-      en: "Choose WooCommerce if you want total freedom, have technical skills or a developer, and want to be able to change anything later. Choose Wix if you want a beautiful, complete site without worrying about technical work, and the plan in your country suits you. If your business is selling products with cash on delivery and Mobile Money in Africa, neither includes closer management natively: Zuri is an option built for that case, free during launch.",
+      fr: "Choisis WooCommerce si tu veux la liberté totale, si tu as des compétences techniques ou un développeur, et si tu veux pouvoir tout changer plus tard. Choisis Wix si tu veux un site joli et complet sans te soucier de la technique, et que le forfait de ton pays te convient. Si ton activité est la vente de produits en paiement à la livraison et en Mobile Money en Afrique, ni l'un ni l'autre n'inclut nativement la gestion des closers : Zuri est une option pensée pour ce cas, dès 4 900 FCFA par mois.",
+      en: "Choose WooCommerce if you want total freedom, have technical skills or a developer, and want to be able to change anything later. Choose Wix if you want a beautiful, complete site without worrying about technical work, and the plan in your country suits you. If your business is selling products with cash on delivery and Mobile Money in Africa, neither includes closer management natively: Zuri is an option built for that case, from 4,900 CFA francs a month.",
     },
     faqs: [
       {
@@ -897,14 +897,14 @@ export const COMPARISONS: ComparisonPage[] = [
         type: "cta",
         title: { fr: "Et si tu voulais le Mobile Money aussi ?", en: "What if you want Mobile Money too?" },
         text: {
-          fr: "Zuri crée ta page COD en quelques minutes, se connecte à FeexPay, FedaPay, PayDunya et PawaPay, et reste gratuit pendant le lancement.",
-          en: "Zuri builds your COD page in minutes, connects to FeexPay, FedaPay, PayDunya and PawaPay, and stays free during launch.",
+          fr: "Zuri crée ta page COD en quelques minutes, se connecte à FeexPay, FedaPay, PayDunya et PawaPay, et démarre à 4 900 FCFA par mois.",
+          en: "Zuri builds your COD page in minutes, connects to FeexPay, FedaPay, PayDunya and PawaPay, and starts at 4,900 CFA francs a month.",
         },
       },
     ],
     verdict: {
-      fr: "EasyAfrik est un bon choix si tu veux lancer vite des pages COD grâce à l'IA, avec un prix fixe en FCFA et des outils d'urgence complets. YouCan est un bon choix si tu veux démarrer sans abonnement, avoir des domaines personnalisés ou si tu vends surtout au Maghreb. Si tu veux en plus encaisser en Mobile Money via des prestataires d'Afrique de l'Ouest et gérer tes closers avec attribution automatique, Zuri est une option à tester, gratuite pendant le lancement et sans commission.",
-      en: "EasyAfrik is a good choice if you want to launch COD pages fast with AI, at a fixed price in CFA francs, with complete urgency tools. YouCan is a good choice if you want to start without a subscription, need custom domains or mostly sell in North Africa. If you also want to collect Mobile Money through West African providers and manage your closers with automatic assignment, Zuri is an option worth testing, free during launch with no commission.",
+      fr: "EasyAfrik est un bon choix si tu veux lancer vite des pages COD grâce à l'IA, avec un prix fixe en FCFA et des outils d'urgence complets. YouCan est un bon choix si tu veux démarrer sans abonnement, avoir des domaines personnalisés ou si tu vends surtout au Maghreb. Si tu veux en plus encaisser en Mobile Money via des prestataires d'Afrique de l'Ouest et gérer tes closers avec attribution automatique, Zuri est une option à tester, dès 4 900 FCFA par mois et sans commission.",
+      en: "EasyAfrik is a good choice if you want to launch COD pages fast with AI, at a fixed price in CFA francs, with complete urgency tools. YouCan is a good choice if you want to start without a subscription, need custom domains or mostly sell in North Africa. If you also want to collect Mobile Money through West African providers and manage your closers with automatic assignment, Zuri is an option worth testing, from 4,900 CFA francs a month with no commission.",
     },
     faqs: [
       {
@@ -1014,8 +1014,8 @@ export const COMPARISONS: ComparisonPage[] = [
       },
     ],
     verdict: {
-      fr: "Lightfunnels est un bon choix si tu testes beaucoup de produits en publicité, si tu veux des tunnels avec upsells et si tu travailles en anglais. Shopify est un meilleur choix si tu construis une marque avec un catalogue, que tu veux un écosystème immense et une boutique parmi les plus rapides. Pour un vendeur d'Afrique francophone qui vend en COD et en Mobile Money, Zuri est une troisième option : une page de vente unique très légère comme un tunnel, la gestion des closers, les prestataires FeexPay, FedaPay, PayDunya et PawaPay, en français et gratuitement pendant le lancement.",
-      en: "Lightfunnels is a good choice if you test many products with ads, want funnels with upsells and work in English. Shopify is a better choice if you are building a brand with a catalog and want a huge ecosystem and one of the fastest store platforms. For a seller in French speaking Africa who sells with COD and Mobile Money, Zuri is a third option: a very light single sales page like a funnel, closer management, FeexPay, FedaPay, PayDunya and PawaPay providers, in French and English, free during launch.",
+      fr: "Lightfunnels est un bon choix si tu testes beaucoup de produits en publicité, si tu veux des tunnels avec upsells et si tu travailles en anglais. Shopify est un meilleur choix si tu construis une marque avec un catalogue, que tu veux un écosystème immense et une boutique parmi les plus rapides. Pour un vendeur d'Afrique francophone qui vend en COD et en Mobile Money, Zuri est une troisième option : une page de vente unique très légère comme un tunnel, la gestion des closers, les prestataires FeexPay, FedaPay, PayDunya et PawaPay, en français, dès 4 900 FCFA par mois.",
+      en: "Lightfunnels is a good choice if you test many products with ads, want funnels with upsells and work in English. Shopify is a better choice if you are building a brand with a catalog and want a huge ecosystem and one of the fastest store platforms. For a seller in French speaking Africa who sells with COD and Mobile Money, Zuri is a third option: a very light single sales page like a funnel, closer management, FeexPay, FedaPay, PayDunya and PawaPay providers, in French and English, from 4,900 CFA francs a month.",
     },
     faqs: [
       {

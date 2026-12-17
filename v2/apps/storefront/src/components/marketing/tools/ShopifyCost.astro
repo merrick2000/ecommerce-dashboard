@@ -6,8 +6,8 @@ interface Props {
 }
 const { lang } = Astro.props
 const L = {
-  fr: { plan: 'Forfait Shopify', apps: 'Applis nécessaires', rate: 'Taux de change (1 $ en ta devise)', month: 'Par mois', year: 'Par an', zuri: 'Sur Zuri', zuriText: 'Tout est inclus, 0 % de commission, gratuit pendant le lancement.', note: 'Prix publics relevés en novembre 2026 (première offre payante, sans engagement, hors taxes). Vérifie les tarifs actuels sur les fiches officielles.' },
-  en: { plan: 'Shopify plan', apps: 'Apps you need', rate: 'Exchange rate (1 $ in your currency)', month: 'Per month', year: 'Per year', zuri: 'On Zuri', zuriText: 'Everything included, 0% commission, free during launch.', note: 'Public prices checked in November 2026 (first paid plan, no commitment, before tax). Check current prices on the official listings.' },
+  fr: { plan: 'Forfait Shopify', apps: 'Applis nécessaires', rate: 'Taux de change (1 $ en ta devise)', month: 'Par mois', year: 'Par an', zuri: 'Sur Zuri', zuriText: 'Tout est inclus, 0 % de commission, dès 4 900 F par mois.', note: 'Prix publics relevés en novembre 2026 (première offre payante, sans engagement, hors taxes). Vérifie les tarifs actuels sur les fiches officielles.' },
+  en: { plan: 'Shopify plan', apps: 'Apps you need', rate: 'Exchange rate (1 $ in your currency)', month: 'Per month', year: 'Per year', zuri: 'On Zuri', zuriText: 'Everything included, 0% commission, from $9.99 a month.', note: 'Public prices checked in November 2026 (first paid plan, no commitment, before tax). Check current prices on the official listings.' },
 }[lang]
 const plans = [
   { id: 'basic', label: 'Basic', price: 27 },

@@ -23,8 +23,8 @@ const { niche: n, lang } = Astro.props
 const fr = lang === 'fr'
 const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGIN ?? `https://app.${env.BASE_DOMAIN ?? 'zurisell.store'}`)
 const L = fr
-  ? { niches: 'Vendre par métier', why: 'Pourquoi ça se vend bien en ligne', products: 'Idées de produits à proposer', ads: 'Dans tes pubs, à éviter absolument', adsText: 'Ces erreurs font refuser tes publicités ou bloquer ton compte publicitaire.', related: 'Guides pour aller plus loin', others: 'Autres métiers', cities: 'Vendre en ligne par ville', cta: 'Créer ma boutique gratuitement', cta2: 'Lire le guide offert' }
-  : { niches: 'Sell by category', why: 'Why it sells well online', products: 'Product ideas to offer', ads: 'In your ads, never do this', adsText: 'These mistakes get ads rejected or your ad account restricted.', related: 'Guides to go further', others: 'Other categories', cities: 'Selling online by city', cta: 'Create my store for free', cta2: 'Read the free guide' }
+  ? { niches: 'Vendre par métier', why: 'Pourquoi ça se vend bien en ligne', products: 'Idées de produits à proposer', ads: 'Dans tes pubs, à éviter absolument', adsText: 'Ces erreurs font refuser tes publicités ou bloquer ton compte publicitaire.', related: 'Guides pour aller plus loin', others: 'Autres métiers', cities: 'Vendre en ligne par ville', cta: 'Créer ma boutique', cta2: 'Lire le guide offert' }
+  : { niches: 'Sell by category', why: 'Why it sells well online', products: 'Product ideas to offer', ads: 'In your ads, never do this', adsText: 'These mistakes get ads rejected or your ad account restricted.', related: 'Guides to go further', others: 'Other categories', cities: 'Selling online by city', cta: 'Create my store', cta2: 'Read the free guide' }
 const related = n.related.map((s) => GUIDES.find((g) => g.slug.fr === s)).filter((g) => !!g)
 const bonus = GUIDES.find((g) => g.slug.fr === 'guide-offert-produit-gagnant-pub-facebook')
 const jsonLd = [

@@ -128,8 +128,8 @@ export const COUNTRIES_W2_LATAM: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission sur mes ventes au Mexique ?', en: 'Does Zuri take a commission on my sales in Mexico?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement. Tu paies ta pub, ta livraison et la commission d’encaissement de ta société de livraison.',
-          en: 'No: 0% commission, and Zuri is free during launch. You pay for your ads, your delivery and your delivery company’s cash collection fee.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois. Tu paies ta pub, ta livraison et la commission d’encaissement de ta société de livraison.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month. You pay for your ads, your delivery and your delivery company’s cash collection fee.',
         },
       },
     ],
@@ -256,8 +256,8 @@ export const COUNTRIES_W2_LATAM: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit en Colombie ?', en: 'Is Zuri free in Colombia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et la commission d’encaissement de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads, delivery and your carrier’s collection fee.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub, ta livraison et la commission d’encaissement de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads, delivery and your carrier’s collection fee.',
         },
       },
     ],
@@ -384,8 +384,8 @@ export const COUNTRIES_W2_LATAM: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission au Pérou ?', en: 'Does Zuri take a commission in Peru?' },
         a: {
-          fr: 'Non : 0 % de commission, et Zuri est gratuit pendant le lancement.',
-          en: 'No: 0% commission, and Zuri is free during launch.',
+          fr: 'Non : 0 % de commission. Zuri coûte dès 9,99 $ par mois.',
+          en: 'No: 0% commission. Zuri costs from $9.99 a month.',
         },
       },
     ],
@@ -499,8 +499,8 @@ export const COUNTRIES_W2_LATAM: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit en Équateur ?', en: 'Is Zuri free in Ecuador?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission. Tu paies ta pub et ta livraison.',
-          en: 'Zuri is free during launch, with 0% commission. You pay for your ads and delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission. Tu paies ta pub et ta livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission. You pay for your ads and delivery.',
         },
       },
     ],
@@ -614,8 +614,8 @@ export const COUNTRIES_W2_LATAM: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit au Guatemala ?', en: 'Is Zuri free in Guatemala?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission. Tu paies ta pub, ta livraison et la commission d’encaissement de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission. You pay for your ads, delivery and your carrier’s collection fee.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission. Tu paies ta pub, ta livraison et la commission d’encaissement de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission. You pay for your ads, delivery and your carrier’s collection fee.',
         },
       },
     ],

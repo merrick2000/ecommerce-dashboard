@@ -123,8 +123,8 @@ export const COUNTRIES_W2_ASIE_SUD_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit aux Philippines ?', en: 'Is Zuri free in the Philippines?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You only pay for your ads and delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You only pay for your ads and delivery.',
         },
       },
     ],
@@ -250,8 +250,8 @@ export const COUNTRIES_W2_ASIE_SUD_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit en Indonésie ?', en: 'Is Zuri free in Indonesia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You only pay for your ads and delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You only pay for your ads and delivery.',
         },
       },
     ],
@@ -373,8 +373,8 @@ export const COUNTRIES_W2_ASIE_SUD_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit en Malaisie ?', en: 'Is Zuri free in Malaysia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You only pay for your ads and delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You only pay for your ads and delivery.',
         },
       },
     ],
@@ -496,8 +496,8 @@ export const COUNTRIES_W2_ASIE_SUD_EST: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit au Vietnam ?', en: 'Is Zuri free in Vietnam?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You only pay for your ads and delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies seulement ta pub et ta livraison.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You only pay for your ads and delivery.',
         },
       },
     ],

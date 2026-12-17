@@ -122,7 +122,7 @@ const build = (d: CityData): CityPage => {
       en: `${d.note.en} Here is how to launch your online store in ${nE}, organise delivery zones area by area and get paid with cash on delivery${mm ? ` or Mobile Money (${mm})` : ''}.`,
     },
   }
-  const freeFaq = { q: { fr: `Peut-on vendre en ligne à ${d.name} sans payer d’abonnement ?`, en: `Can I sell online in ${nE} without a subscription?` }, a: { fr: 'Oui. Zuri est gratuit pendant le lancement, sans commission sur tes ventes. Tu crées ta boutique en quelques minutes depuis ton téléphone.', en: 'Yes. Zuri is free during launch, with no commission on your sales. You can create your store in minutes from your phone.' } }
+  const freeFaq = { q: { fr: `Peut-on vendre en ligne à ${d.name} sans payer d’abonnement ?`, en: `Can I sell online in ${nE} without a subscription?` }, a: { fr: 'Oui. Zuri coûte dès 4 900 F par mois, sans commission sur tes ventes. Tu crées ta boutique en quelques minutes depuis ton téléphone.', en: 'Yes. Zuri costs from $9.99 a month, with no commission on your sales. You can create your store in minutes from your phone.' } }
 
   // Grands marchés du paiement à la livraison hors d'Afrique (vague 2) : livraison par coursier ou société de livraison
   // qui encaisse à la porte, paiement à la livraison seulement (pas de paiement en ligne Zuri dans ces pays).

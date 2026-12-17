@@ -1425,6 +1425,8 @@ export interface PlanDef {
     team: boolean
     capi: boolean
     removeBranding: boolean
+    /** Google Sheets of the orders (connect, sync). Pro and Business only. */
+    sheets: boolean
     /** Google Sheets kept in sync on its own (both ways, about every minute). Without it: sync on demand only. */
     sheetsAutoSync: boolean
   }
@@ -1433,10 +1435,10 @@ export interface PlanDef {
 
 /** Grille proposée (FCFA par mois). Paiement annuel : 12 mois pour le prix de 10. */
 export const PLANS: Record<PlanId, PlanDef> = {
-  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false, sheetsAutoSync: false } },
-  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: null, ordersPerMonth: 1000, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false, sheetsAutoSync: false } },
-  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: null, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheetsAutoSync: true }, highlight: true },
-  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheetsAutoSync: true } },
+  free: { id: 'free', name: 'Gratuit', priceXof: 0, intl: { usd: 0, eur: 0, usdYear: 0, eurYear: 0 }, limits: { stores: 1, products: 10, ordersPerMonth: 100, members: 1 }, features: { onlinePayments: false, cardPayments: false, aiImport: false, team: false, capi: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
+  starter: { id: 'starter', name: 'Starter', priceXof: 4900, intl: { usd: 9.99, eur: 8.99, usdYear: 99.99, eurYear: 89.99 }, limits: { stores: 1, products: 5, ordersPerMonth: 30, members: 3 }, features: { onlinePayments: true, cardPayments: false, aiImport: true, team: true, capi: true, removeBranding: false, sheets: false, sheetsAutoSync: false } },
+  pro: { id: 'pro', name: 'Pro', priceXof: 9900, intl: { usd: 16.99, eur: 15.99, usdYear: 169.99, eurYear: 159.99 }, limits: { stores: 3, products: null, ordersPerMonth: 1000, members: 10 }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheets: true, sheetsAutoSync: true }, highlight: true },
+  business: { id: 'business', name: 'Business', priceXof: 24900, intl: { usd: 39.99, eur: 36.99, usdYear: 399.99, eurYear: 369.99 }, limits: { stores: 10, products: null, ordersPerMonth: null, members: null }, features: { onlinePayments: true, cardPayments: true, aiImport: true, team: true, capi: true, removeBranding: true, sheets: true, sheetsAutoSync: true } },
 }
 /** Durées d'abonnement proposées. 1 et 6 mois : prix plein. 1 an : 2 mois offerts. 2 ans : 6 mois offerts (-25 %). */
 export const BILLING_MONTHS = [1, 6, 12, 24] as const

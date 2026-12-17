@@ -122,8 +122,8 @@ export const COUNTRIES_W3_EUROPE_NORD: CountryPage[] = [
       {
         q: { fr: 'Combien coûte Zuri ?', en: 'How much does Zuri cost?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, sans commission sur tes ventes.',
-          en: 'Zuri is free during the launch period, with no commission on your sales.',
+          fr: 'Zuri coûte dès 4 900 F par mois, sans commission sur tes ventes.',
+          en: 'Zuri costs from $9.99 a month, with no commission on your sales.',
         },
       },
     ],

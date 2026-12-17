@@ -21,9 +21,9 @@ const appOrigin = import.meta.env.DEV ? 'http://localhost:5173' : (env.APP_ORIGI
 const signup = `${appOrigin}/register`
 const offer = await launchOffer('en')
 
-const title = 'Free online store with cash on delivery | Zuri (Zurisell)'
+const title = 'Online store with cash on delivery | Zuri (Zurisell)'
 const description =
-  'Create your online store for free: cash on delivery, Mobile Money, closers and delivery tracking. Pages that load fast even on 3G, 0% commission.'
+  'Create your online store: cash on delivery, Mobile Money, closers and delivery tracking. Pages that load fast even on 3G, 0% commission.'
 
 const pains = [
   { ico: 'phoneOff', title: 'Half of them never pick up.', text: 'Your ads bring orders. But when you call to confirm, the phone just rings.' },
@@ -65,7 +65,7 @@ const shopifyStack = [
 ]
 
 const faqs = [
-  { q: 'Can I create an online store for free?', a: offer.active ? `Yes. Zuri is free until ${offer.day}: unlimited orders, every feature included and 0% commission on your sales. After ${offer.day}, Zuri becomes a paid service, and sellers who sign up before ${offer.day} get their first month free.` : 'Yes. The free plan lets you create your store and try Zuri with no credit card. To sell without limits, paid plans start at $9.99 a month, with 0% commission on your sales.' },
+  { q: 'Can I create an online store for free?', a: offer.active ? `Yes. Zuri is free until ${offer.day}: unlimited orders, every feature included and 0% commission on your sales. After ${offer.day}, Zuri becomes a paid service, and sellers who sign up before ${offer.day} get their first month free.` : 'The free plan lets you create your store and try Zuri with no credit card until December 25. After that, plans start at $9.99 a month, with 0% commission on your sales. Prices change after Christmas.' },
   { q: 'Do I need a credit card?', a: 'No. Sign up with your email or your Google account, no card and no dollars needed.' },
   { q: 'Does Shopify work in Africa?', a: 'You can open a Shopify store from Africa, but the subscription is paid in dollars by card, Shopify Payments is not available in any African country according to Shopify’s official list, and the COD form, bundles, countdown or reviews come from paid apps. Zuri includes all of that, with Mobile Money.' },
   { q: 'Does Zuri hold my money?', a: 'Never. Mobile Money payments go straight to your own FeexPay, FedaPay, PayDunya or PawaPay account, and cash on delivery is collected by you or your rider. Zuri takes no commission and holds no payment.' },
@@ -77,7 +77,7 @@ const featuredCountries = COUNTRIES.filter((c) => c.primaryLang === 'en').slice(
 const featuredGuides = GUIDES.slice(0, 3)
 
 const jsonLd = [
-  { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Zuri', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url: 'https://zurisell.store/en', description, inLanguage: 'en', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: 'Free during launch, 0% commission' } },
+  { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Zuri', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url: 'https://zurisell.store/en', description, inLanguage: 'en', offers: { '@type': 'Offer', price: '9.99', priceCurrency: 'USD', description: 'From $9.99 a month, 0% commission' } },
   { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
 ]
 ---
@@ -91,12 +91,12 @@ const jsonLd = [
           <span class="mk-pill"><Icon name="phone" size={16} /> Mobile Money</span>
           <span class="mk-pill mk-pill-green"><Icon name="check" size={16} /> 0% commission</span>
         </div>
-        <h1 class="mk-h1">Create your online store for free. <mark>Get paid on delivery</mark> and by Mobile Money.</h1>
+        <h1 class="mk-h1">Create your online store. <mark>Get paid on delivery</mark> and by Mobile Money.</h1>
         <p class="mk-hero-sub">
           From your Facebook ad to the cash in your hand: a sales page that opens even on 3G, closers who confirm every order, tracked deliveries. And finally the real number: <strong>what you actually collected</strong>.
         </p>
         <div class="mk-hero-cta">
-          <a class="mk-btn mk-btn-amber" href={signup}>Create my store for free</a>
+          <a class="mk-btn mk-btn-amber" href={signup}>Create my store</a>
           <a class="mk-btn-ghost" href="#comment">See how it works</a>
         </div>
         <ul class="mk-reassure">
@@ -266,7 +266,7 @@ const jsonLd = [
     </div>
   </section>
 
-  <MidCta lang="en" href={signup} tone="amber" text="Countdown, limited stock, bundles, sales popups: all one click away, no apps to pay for." button="Turn these on for free" />
+  <MidCta lang="en" href={signup} tone="amber" text="Countdown, limited stock, bundles, sales popups: all one click away, no apps to pay for." button="Turn these on" />
 
   <section class="mk-section">
     <div class="mk-wrap">
@@ -303,7 +303,7 @@ const jsonLd = [
               <th scope="row">Total</th>
               <td>9 subscriptions</td>
               <td class="mk-no">≈ $137 / month</td>
-              <td class="mk-col-zuri">0 during launch</td>
+              <td class="mk-col-zuri">From $9.99 / month</td>
             </tr>
           </tbody>
         </table>
@@ -351,25 +351,26 @@ const jsonLd = [
   <section class="mk-section" id="tarif">
     <div class="mk-wrap mk-center">
       <span class="mk-eyebrow">Pricing</span>
-      <h2 class="mk-h2">Free online store during launch.</h2>
-      <p class="mk-lead">No card, no commitment, no commission, no extra apps. Test it on your real ads.</p>
+      <h2 class="mk-h2">Clear pricing, no commission on your sales.</h2>
+      <p class="mk-lead">No commitment, no commission, no extra apps to pay for.</p>
     </div>
     <div class="mk-wrap">
       <div class="mk-price">
-        <span class="mk-eyebrow">Launch offer</span>
-        <div class="mk-price-amount"><b>0</b><span>per month</span></div>
+        <span class="mk-eyebrow">Plans</span>
+        <div class="mk-price-amount"><b>From $9.99</b><span>per month</span></div>
         <ul>
-          <li>Unlimited orders, 0% commission</li>
+          <li>0% commission on your sales</li>
           <li>Fast sales pages and custom order form</li>
           <li>Countdown, limited stock, sales popup, bundles</li>
           <li>Closer team and delivery tracking</li>
           <li>Cash on delivery and Mobile Money</li>
           <li>Facebook pixel, Conversions API and TikTok</li>
           <li>Shopify catalog import (CSV file)</li>
-          <li>Multiple stores</li>
+          <li>Orders Google Sheet from the Pro plan</li>
+          <li>Unlimited orders with Business or a custom plan</li>
         </ul>
-        <a class="mk-btn mk-btn-amber" href={signup}>Create my store for free</a>
-        <p class="mk-price-note">{offer.active ? `Zuri becomes paid after ${offer.day}. Sign up before then and your first month is free.` : 'A free plan to start, then plans from $9.99 a month. Pay monthly, for 6 months, 1 year or 2 years.'}</p>
+        <a class="mk-btn mk-btn-amber" href={signup}>Create my store</a>
+        <p class="mk-price-note">{offer.active ? `Zuri becomes paid after ${offer.day}. Sign up before then and your first month is free.` : 'Prices change after Christmas: any period paid before December 25 keeps today’s price. The Starter plan will be retired in 2027.'}</p>
         <p class="mk-price-note"><a href="/en/pricing">See all plans and prices</a></p>
       </div>
       <div style="margin-top:24px">
@@ -406,7 +407,7 @@ const jsonLd = [
       <h2 class="mk-h2">Your next ad deserves a store that collects the cash.</h2>
       <p class="mk-lead">Create your store tonight, put the link in your ad tomorrow morning.</p>
       <div class="mk-hero-cta">
-        <a class="mk-btn mk-btn-amber" href={signup}>Create my store for free</a>
+        <a class="mk-btn mk-btn-amber" href={signup}>Create my store</a>
       </div>
     </div>
   </section>

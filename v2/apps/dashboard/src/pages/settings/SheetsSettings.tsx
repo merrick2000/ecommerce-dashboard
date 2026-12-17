@@ -32,6 +32,8 @@ interface SheetsInfo {
   lastErrors: { row: number | null; order: string | null; message: string; at: string }[]
   /** Pro and Business: synced on its own. Free and Starter: Sync button only. */
   autoSync: boolean
+  /** Google Sheets is part of Pro and Business. */
+  allowed: boolean
 }
 
 const ERRORS: Record<string, () => string> = {
@@ -197,6 +199,21 @@ export function SheetsSettings() {
 
   if (isPending) return <Skeleton className="h-24 rounded-xl" />
   if (!data?.available) return null
+  if (data.allowed === false)
+    return (
+      <Card collapsible title="Google Sheets" summary={t('Inclus dans Pro et Business', 'Included in Pro and Business')}>
+        <div className="space-y-3">
+          <p className="text-sm text-muted">
+            {data.connected
+              ? t('Votre formule n’inclut plus Google Sheets : la synchronisation de vos commandes est arrêtée. Passez à Pro pour la relancer, votre sheet et vos réglages sont gardés.', 'Your plan no longer includes Google Sheets: your orders are no longer synced. Upgrade to Pro to resume, your sheet and settings are kept.')
+              : t('Vos commandes dans un Google Sheets partagé avec vos closers, synchronisé tout seul dans les deux sens. Inclus dans les formules Pro et Business.', 'Your orders in a Google Sheet shared with your closers, synced on its own both ways. Included in the Pro and Business plans.')}
+          </p>
+          <Link to="/billing" className={buttonClass('primary', 'sm')}>
+            {t('Passer à Pro', 'Upgrade to Pro')}
+          </Link>
+        </div>
+      </Card>
+    )
   const setCol = (key: string, patch: Partial<SheetColumn>) => setCols((cs) => cs!.map((c) => (c.key === key ? { ...c, ...patch } : c)))
   const dirty = cols && data && (JSON.stringify(cols) !== JSON.stringify(data.settings.columns) || codOnly !== data.settings.codOnly || (since || null) !== data.settings.since)
   const summary = !data.connected
@@ -220,7 +237,7 @@ export function SheetsSettings() {
       collapsible
       title="Google Sheets"
       summary={summary}
-      description={t('Vos commandes à la livraison dans un Google Sheets partagé avec vos closers. Ce qu’ils y changent (statut, appels, note, livreur, adresse) revient dans Zuri, et ce que vous changez dans Zuri s’écrit dans le sheet : tout seul chaque minute avec Pro et Business, avec le bouton Synchroniser sur les autres formules.', 'Your cash on delivery orders in a Google Sheet shared with your closers. What they change there (status, calls, note, courier, address) comes back in Zuri, and what you change in Zuri is written to the sheet: on its own every minute on Pro and Business, with the Sync button on the other plans.')}
+      description={t('Vos commandes à la livraison dans un Google Sheets partagé avec vos closers. Ce qu’ils y changent (statut, appels, note, livreur, adresse) revient dans Zuri, et ce que vous changez dans Zuri s’écrit dans le sheet : tout seul, chaque minute.', 'Your cash on delivery orders in a Google Sheet shared with your closers. What they change there (status, calls, note, courier, address) comes back in Zuri, and what you change in Zuri is written to the sheet on its own, every minute.')}
     >
       {data.status === 'paused' && (data.pauseKind === 'trashed' || data.pauseKind === 'missing') ? (
         <div className="space-y-4">

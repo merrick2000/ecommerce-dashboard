@@ -97,7 +97,7 @@ function PlanCard({ plan, current, months, onPick, canPay, promo, cur, card }: {
         <li className={cx('flex gap-2', !plan.features.onlinePayments && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Mobile Money sur ta boutique', 'Mobile Money on your store')}</li>
         <li className={cx('flex gap-2', !plan.features.cardPayments && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Carte bancaire et PayPal avec ton propre compte', 'Bank card and PayPal with your own account')}</li>
         <li className={cx('flex gap-2', !plan.features.removeBranding && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Sans la mention « Boutique créée avec Zuri »', 'Without the "Store built with Zuri" badge')}</li>
-        <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {plan.features.sheetsAutoSync ? t('Google Sheets synchronisé tout seul, dans les deux sens, chaque minute', 'Google Sheet synced on its own, both ways, every minute') : t('Google Sheets des commandes, synchronisé quand vous le demandez', 'Orders Google Sheet, synced when you ask')}</li>
+        <li className={cx('flex gap-2', !plan.features.sheets && 'text-muted line-through')}><Check className="size-4 shrink-0 text-emerald-600" /> {t('Google Sheets synchronisé tout seul, dans les deux sens', 'Google Sheet synced on its own, both ways')}</li>
         <li className="flex gap-2"><Check className="size-4 shrink-0 text-emerald-600" /> {t('Paiement à la livraison, pixel et API Conversions, 0 % de commission', 'Cash on delivery, pixel and Conversions API, 0% commission')}</li>
       </ul>
       {plan.priceXof > 0 && (
@@ -651,6 +651,13 @@ export default function Billing() {
               </div>
             )}
             <PaymentMethods contact={data.cardContact} card={data.card} />
+            <div className="mt-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              <Tag className="mt-0.5 size-5 shrink-0" />
+              <div className="text-sm">
+                <p className="font-semibold">{t('Les prix changent après Noël', 'Prices change after Christmas')}</p>
+                <p>{t('Toute période payée avant le 25 décembre garde le prix actuel jusqu’à son terme. La formule Starter disparaîtra en 2027.', 'Any period paid before December 25 keeps today’s price until it ends. The Starter plan will be retired in 2027.')}</p>
+              </div>
+            </div>
             <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t('Les formules', 'Plans')}</h2>
               <div className="flex flex-wrap items-center gap-2">

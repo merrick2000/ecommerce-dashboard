@@ -119,8 +119,8 @@ export const COUNTRIES_W2_GOLFE: CountryPage[] = [
       {
         q: { fr: 'Zuri prend-il une commission aux Émirats ?', en: 'Does Zuri take a commission in the UAE?' },
         a: {
-          fr: 'Non : Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta pub et ta société de livraison.',
-          en: 'No: Zuri is free during launch, with 0% commission on your sales. You pay for your ads and your delivery company.',
+          fr: 'Non : Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta pub et ta société de livraison.',
+          en: 'No: Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads and your delivery company.',
         },
       },
     ],
@@ -249,8 +249,8 @@ export const COUNTRIES_W2_GOLFE: CountryPage[] = [
       {
         q: { fr: 'Existe-t-il un site de vente en ligne gratuit en Arabie saoudite ?', en: 'Is there a free online store builder for Saudi Arabia?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec un sous-domaine offert et 0 % de commission. Tu paies ta pub et ta livraison.',
-          en: 'Zuri is free during launch, with a free subdomain and 0% commission. You pay for your ads and delivery.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec un sous-domaine offert et 0 % de commission. Tu paies ta pub et ta livraison.',
+          en: 'Zuri costs from $9.99 a month, with a free subdomain and 0% commission. You pay for your ads and delivery.',
         },
       },
     ],

@@ -123,8 +123,8 @@ export const COUNTRIES_W3_ASIE_AUTRES: CountryPage[] = [
       {
         q: { fr: 'Zuri est-il gratuit au Népal ?', en: 'Is Zuri free in Nepal?' },
         a: {
-          fr: 'Zuri est gratuit pendant le lancement, avec 0 % de commission sur tes ventes. Tu paies ta publicité et ta livraison selon les conditions de ton transporteur.',
-          en: 'Zuri is free during launch, with 0% commission on your sales. You pay for your ads and delivery on your carrier’s terms.',
+          fr: 'Zuri coûte dès 4 900 F par mois, avec 0 % de commission sur tes ventes. Tu paies ta publicité et ta livraison selon les conditions de ton transporteur.',
+          en: 'Zuri costs from $9.99 a month, with 0% commission on your sales. You pay for your ads and delivery on your carrier’s terms.',
         },
       },
     ],

@@ -203,8 +203,8 @@ const blackFriday: GuidePage = {
     cta(
       'Prépare ton Black Friday sur Zuri',
       'Get your Black Friday ready on Zuri',
-      'Packs, prix barré, compte à rebours, relance des paniers et équipe de closers dans un seul outil, avec 0 % de commission. C’est gratuit pendant le lancement.',
-      'Bundles, strike through prices, countdowns, cart recovery and a closer team in one tool, with 0% commission. Free during launch.',
+      'Packs, prix barré, compte à rebours, relance des paniers et équipe de closers dans un seul outil, avec 0 % de commission. Dès 4 900 FCFA par mois.',
+      'Bundles, strike through prices, countdowns, cart recovery and a closer team in one tool, with 0% commission. From 4,900 CFA francs a month.',
     ),
   ],
   faqs: [
@@ -341,8 +341,8 @@ const seasonal: GuidePage = {
     cta(
       'Lance ta prochaine offre saisonnière en quelques minutes',
       'Launch your next seasonal offer in minutes',
-      'Avec Zuri, tu crées une page de vente légère avec pack, prix barré et compte à rebours vrai, puis tu suis tes commandes COD de la confirmation à la livraison. Gratuit pendant le lancement, 0 % de commission.',
-      'With Zuri you build a lightweight sales page with a bundle, strike through price and a real countdown, then track COD orders from confirmation to delivery. Free during launch, 0% commission.',
+      'Avec Zuri, tu crées une page de vente légère avec pack, prix barré et compte à rebours vrai, puis tu suis tes commandes COD de la confirmation à la livraison. Dès 4 900 FCFA par mois, 0 % de commission.',
+      'With Zuri you build a lightweight sales page with a bundle, strike through price and a real countdown, then track COD orders from confirmation to delivery. From 4,900 CFA francs a month, 0% commission.',
     ),
   ],
   faqs: [
@@ -634,8 +634,8 @@ const facebookAds: GuidePage = {
     cta(
       'Branche tes pubs Facebook sur de vraies commandes',
       'Connect your Facebook ads to real orders',
-      'Sur Zuri, le pixel Facebook et l’API Conversions sont intégrés, et ton tableau de bord affiche confirmation, livraison et chiffre encaissé. 0 % de commission, gratuit pendant le lancement.',
-      'On Zuri, the Facebook pixel and Conversions API are built in, and your dashboard shows confirmation, delivery and cash collected. 0% commission, free during launch.',
+      'Sur Zuri, le pixel Facebook et l’API Conversions sont intégrés, et ton tableau de bord affiche confirmation, livraison et chiffre encaissé. 0 % de commission, dès 4 900 FCFA par mois.',
+      'On Zuri, the Facebook pixel and Conversions API are built in, and your dashboard shows confirmation, delivery and cash collected. 0% commission, from 4,900 CFA francs a month.',
     ),
   ],
   faqs: [
@@ -922,8 +922,8 @@ const reduceReturns: GuidePage = {
     cta(
       'Moins de retours, plus d’argent encaissé',
       'Fewer returns, more cash collected',
-      'Formulaire COD personnalisable, frais par ville, statuts de commande, closers et Mobile Money via tes comptes : Zuri t’aide à livrer ce que tu vends. Gratuit pendant le lancement.',
-      'Customizable COD form, per city delivery fees, order statuses, closers and Mobile Money through your accounts: Zuri helps you deliver what you sell. Free during launch.',
+      'Formulaire COD personnalisable, frais par ville, statuts de commande, closers et Mobile Money via tes comptes : Zuri t’aide à livrer ce que tu vends. Dès 4 900 FCFA par mois.',
+      'Customizable COD form, per city delivery fees, order statuses, closers and Mobile Money through your accounts: Zuri helps you deliver what you sell. From 4,900 CFA francs a month.',
     ),
   ],
   faqs: [
@@ -1228,8 +1228,8 @@ const closers: GuidePage = {
     cta(
       'Monte ton équipe de closers sur Zuri',
       'Build your closer team on Zuri',
-      'Accès par closer, attribution automatique, statuts COD et taux de confirmation : tout ce qu’il faut pour piloter ton équipe. 0 % de commission, gratuit pendant le lancement.',
-      'Per closer access, automatic assignment, COD statuses and confirmation rate: everything you need to run your team. 0% commission, free during launch.',
+      'Accès par closer, attribution automatique, statuts COD et taux de confirmation : tout ce qu’il faut pour piloter ton équipe. 0 % de commission, dès 4 900 FCFA par mois.',
+      'Per closer access, automatic assignment, COD statuses and confirmation rate: everything you need to run your team. 0% commission, from 4,900 CFA francs a month.',
     ),
   ],
   faqs: [
@@ -1540,8 +1540,8 @@ const winningProduct: GuidePage = {
     cta(
       'Teste ton prochain produit gagnant sur Zuri',
       'Test your next winning product on Zuri',
-      'Page de vente légère, packs, pixel Facebook et TikTok, taux de confirmation et de livraison par produit. Gratuit pendant le lancement.',
-      'Lightweight sales page, bundles, Facebook and TikTok pixels, confirmation and delivery rates per product. Free during launch.',
+      'Page de vente légère, packs, pixel Facebook et TikTok, taux de confirmation et de livraison par produit. Dès 4 900 FCFA par mois.',
+      'Lightweight sales page, bundles, Facebook and TikTok pixels, confirmation and delivery rates per product. From 4,900 CFA francs a month.',
     ),
   ],
   faqs: [
@@ -1847,8 +1847,8 @@ const pixelCapi: GuidePage = {
     cta(
       'Pixel et API Conversions prêts en deux minutes',
       'Pixel and Conversions API ready in two minutes',
-      'Sur Zuri, colle ton identifiant de pixel et ton jeton : les événements partent du navigateur et du serveur, dédupliqués. Gratuit pendant le lancement, 0 % de commission.',
-      'On Zuri, paste your pixel ID and token: events go out from browser and server, deduplicated. Free during launch, 0% commission.',
+      'Sur Zuri, colle ton identifiant de pixel et ton jeton : les événements partent du navigateur et du serveur, dédupliqués. Dès 4 900 FCFA par mois, 0 % de commission.',
+      'On Zuri, paste your pixel ID and token: events go out from browser and server, deduplicated. From 4,900 CFA francs a month, 0% commission.',
     ),
   ],
   faqs: [
@@ -2125,7 +2125,7 @@ const codProfit: GuidePage = {
       ['Les frais de retrait ou de transfert de l’argent collecté par les livreurs.', 'Withdrawal or transfer fees on cash collected by couriers.'],
       ['Les produits abîmés, perdus ou volés pendant la livraison.', 'Products damaged, lost or stolen during delivery.'],
       ['Les codes promo et cadeaux offerts.', 'Promo codes and gifts given away.'],
-      ['Les abonnements aux outils (sur Zuri, 0 % de commission et gratuit pendant le lancement, mais compte tes autres outils).', 'Tool subscriptions (on Zuri, 0% commission and free during launch, but count your other tools).'],
+      ['Les abonnements aux outils (sur Zuri, 0 % de commission et un abonnement dès 4 900 FCFA par mois, compte aussi tes autres outils).', 'Tool subscriptions (on Zuri, 0% commission and a subscription from 4,900 CFA francs a month, count your other tools too).'],
       ['Ton propre temps : si tu ne te paies pas, ta marge est surestimée.', 'Your own time: if you do not pay yourself, your margin is overstated.'],
     ]),
     p(
@@ -2157,8 +2157,8 @@ const codProfit: GuidePage = {
     cta(
       'Tes vrais chiffres, sans tableur',
       'Your real numbers, without a spreadsheet',
-      'Zuri suit chaque commande de « nouvelle » à « livrée » ou « retournée », et affiche taux de confirmation, taux de livraison et chiffre encaissé par produit. 0 % de commission, gratuit pendant le lancement.',
-      'Zuri tracks each order from "new" to "delivered" or "returned", and shows confirmation rate, delivery rate and cash collected per product. 0% commission, free during launch.',
+      'Zuri suit chaque commande de « nouvelle » à « livrée » ou « retournée », et affiche taux de confirmation, taux de livraison et chiffre encaissé par produit. 0 % de commission, dès 4 900 FCFA par mois.',
+      'Zuri tracks each order from "new" to "delivered" or "returned", and shows confirmation rate, delivery rate and cash collected per product. 0% commission, from 4,900 CFA francs a month.',
     ),
   ],
   faqs: [
