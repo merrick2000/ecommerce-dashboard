@@ -287,14 +287,15 @@ export function startTracking(opts: { viewContent?: boolean } = {}): void {
     if (wa) track('whatsapp_click')
   })
 
-  // Pixels : après la première interaction, ou après un temps mort.
+  // Pixels: on the first interaction, or as soon as the page has loaded (first idle moment, 1 s at most).
+  // Loading early lets Meta count landing page views of visitors who leave quickly.
   const events = ['scroll', 'pointerdown', 'keydown', 'touchstart'] as const
   const go = () => {
     for (const ev of events) window.removeEventListener(ev, go)
     loadPixels()
   }
   for (const ev of events) window.addEventListener(ev, go, { passive: true, once: true })
-  const idle = () => ((window as { requestIdleCallback?: (cb: () => void, o?: object) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1)))(go, { timeout: 2000 })
-  if (document.readyState === 'complete') setTimeout(idle, 3500)
-  else window.addEventListener('load', () => setTimeout(idle, 3500), { once: true })
+  const idle = () => ((window as { requestIdleCallback?: (cb: () => void, o?: object) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1)))(go, { timeout: 1000 })
+  if (document.readyState === 'complete') idle()
+  else window.addEventListener('load', idle, { once: true })
 }
